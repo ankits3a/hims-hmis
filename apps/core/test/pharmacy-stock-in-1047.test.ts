@@ -2,13 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { counterPackOf, newId } from "@hmis/contracts";
 import { grantPermissionToRole } from "../src/kernel/auth/permissions";
 import { withTx } from "../src/kernel/db/client";
-import { events, grns, itemBarcodes, stockBatches, supplierBills, supplierCreditNotes } from "../src/kernel/db/schema";
+import { events, grnLines, grns, itemBarcodes, stockBatches, supplierBillLines, supplierBills, supplierCreditNotes } from "../src/kernel/db/schema";
 import {
   activateVendor, addBarcode, addVendorDocument, availableQty, billDraftFromGrn, cancelGrn, cancelStandaloneCredit, captureGrn, createPurchaseOrder,
   createSupplierBill, effectiveRegulation, getGrn, grnReceivedTotals, itemUomRows, lastPurchaseByItem, listStandaloneCredits, matchSupplierBill, postGrn,
   purchaseRegister,
-  recordStandaloneCredit, registerItem, registerVendor, replaceItemUom, runGateQc, setIssueUom, setPriceRegulation, supplierLedger, unbilledGrns, uomsByItems,
-  vendorCredits,
+  recordStandaloneCredit, registerItem, registerVendor, replaceItemUom, runGateQc, setIssueUom, setPriceRegulation, supplierLedger, unbilledGrns,
+  updateSupplierBill, uomsByItems, vendorCredits,
 } from "../src/modules/materials";
 import { registerSaleItem } from "../src/modules/pharmacy";
 import { counterPacks } from "../src/modules/pharmacy/bill-rows";
@@ -305,6 +305,21 @@ describe("#1047 pharmacy stock-in — sources, the invoice header, credits and p
     const matched = await matchSupplierBill(db, fx.incharge.actor, bill.id);
     expect(matched.status).toBe("matched");
     expect(matched.lines.map((l) => [l.differencePaise, l.mismatch])).toEqual([[0, []], [0, []]]);
+
+    // The money guard is RELAXED to half a paisa a pack and no further (`supplier_bill_lines_money_ck`, migration 0251):
+    // 20 strips at Rs 13.33 (Rs 266.60) may state Rs 266.50 to Rs 266.70. The act refuses Rs 266.71, and so does the database.
+    const asBilled = matched.lines.map((l) => ({ grnId, itemId: l.itemId, qtyPacks: l.qtyPacks, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps, taxablePaise: l.taxablePaise }));
+    const azeeAt = (taxablePaise: number): typeof asBilled => asBilled.map((l) => (l.itemId === fx.item.azithro ? { ...l, taxablePaise } : l));
+    expect(await codeOf(updateSupplierBill(db, fx.incharge.actor, bill.id, { lines: azeeAt(26_671) }))).toBe("bill_invalid");
+    expect((await updateSupplierBill(db, fx.incharge.actor, bill.id, { lines: azeeAt(26_670) })).taxablePaise).toBe(26_670 + 78_571);
+    const azeeLine = and(eq(supplierBillLines.billId, bill.id), eq(supplierBillLines.itemId, fx.item.azithro));
+    await expect(db.update(supplierBillLines).set({ taxablePaise: 26_671 }).where(azeeLine)).rejects.toThrow(/supplier_bill_lines_money_ck/);
+    // The GRN line's invoice value sits between the stock's value (200 × Rs 1.33) and that plus a paisa a tablet and a
+    // paisa a strip (the two floors); outside it the database refuses it.
+    const a1Line = and(eq(grnLines.grnId, grnId), eq(grnLines.itemId, fx.item.azithro));
+    expect((await db.select().from(grnLines).where(a1Line)).map((l) => l.lineValuePaise)).toEqual([26_667]);
+    await expect(db.update(grnLines).set({ lineValuePaise: 200 * 133 - 1 }).where(a1Line)).rejects.toThrow(/grn_lines_line_value_ck/);
+    await expect(db.update(grnLines).set({ lineValuePaise: 200 * 134 + 20 + 1 }).where(a1Line)).rejects.toThrow(/grn_lines_line_value_ck/);
   });
 
   it("walk 2026-11-13: a row's refusals are said in words — never a code, a column key or an empty quote", async () => {

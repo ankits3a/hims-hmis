@@ -81,6 +81,12 @@ export type BillLineInput = {
   /** #637 — the discount as an amount off the list rate, per pack, in paise. Not with `discountBps`. */
   discountPaise?: number;
   /**
+   * #1053 — the line's value before GST, when the bill states one that packs × a whole-paisa rate cannot (a rate with
+   * GST taken out: 20 strips at Rs 14.00 with 5% in it are Rs 266.67, at the nearest rate Rs 13.33). Within half a
+   * paisa a pack of packs × rate (`bill_invalid` otherwise); left out, it is packs × rate. `billDraftFromGrn` sets it.
+   */
+  taxablePaise?: number;
+  /**
    * STORES S6b (#1116, decision 4) — the line's input-credit mark and reverse charge, as the accounts officer confirmed
    * them. Only a Stores item line or a service line carries them (`bill_invalid` on a pharmacy line). Reverse charge:
    * the supplier's bill carries no GST on the line (its GST columns are 0), the hospital owes it.
@@ -406,7 +412,9 @@ async function expectationsOf(db: Db | Tx, grnRows: readonly GrnRow[]): Promise<
     const cur = out.get(k);
     const c = cost.get(k) ?? { base: 0, paise: 0 };
     c.base += l.qtyAcceptedBase;
-    c.paise += l.qtyAcceptedBase * l.unitCostPaise;
+    // #1053 — a line typed from a supplier's invoice is worth what the invoice states (`grn_lines.line_value_paise`),
+    // not its floored cost per unit × units; any other line its cost × units.
+    c.paise += l.lineValuePaise === null ? l.qtyAcceptedBase * l.unitCostPaise : acceptedShare(l.lineValuePaise, l.qtyAcceptedBase, l.qtyBase);
     cost.set(k, c);
     const pl = g.purchaseOrderId === null ? undefined : poLines.find((p) => p.purchaseOrderId === g.purchaseOrderId && p.itemId === l.itemId);
     out.set(k, {
@@ -415,7 +423,8 @@ async function expectationsOf(db: Db | Tx, grnRows: readonly GrnRow[]): Promise<
       gstRateBps: pl?.gstRateBps ?? gst ?? 0,
     });
   }
-  // Without a PO line the GRN's own weighted cost per base unit is the yardstick.
+  // Without a PO line the GRN's own value per base unit is the yardstick: a whole number of paise over the units, so the
+  // value of every unit accepted is that sum exactly (`valueAt`).
   for (const [k, e] of out) {
     if (e.rate.paise === 0 && e.rate.per === 1) {
       const c = cost.get(k)!;
@@ -423,6 +432,16 @@ async function expectationsOf(db: Db | Tx, grnRows: readonly GrnRow[]): Promise<
     }
   }
   return out;
+}
+
+/**
+ * #1053 — the share of an invoice line's value the gate accepted, half up to the paisa. QC accepts a line whole or not at
+ * all, so this is the value or nothing; the sum stays exact for any share (BigInt: no float, no overflow).
+ */
+function acceptedShare(valuePaise: number, acceptedBase: number, qtyBase: number): number {
+  if (acceptedBase === qtyBase) return valuePaise;
+  const num = BigInt(2) * BigInt(valuePaise) * BigInt(acceptedBase) + BigInt(qtyBase);
+  return Number(num / (BigInt(2) * BigInt(qtyBase)));
 }
 
 /** Expected taxable value of `base` units at a per-base rate, rounded to the paisa. */
@@ -569,8 +588,14 @@ async function resolveLines(tx: Tx, vendorId: string, input: readonly BillLineIn
     if (!storesLine && (gstCredit !== null || reverseCharge !== null)) {
       throw new MaterialsError("bill_invalid", `line for ${item.code}: a pharmacy line carries no GST credit or reverse-charge mark`, { itemId: l.itemId });
     }
-    // GST is on the DISCOUNTED value: packs × net rate (#637). Reverse charge: the supplier bills none.
-    const taxablePaise = l.qtyPacks * d.ratePaise;
+    // GST is on the DISCOUNTED value: packs × net rate (#637), or the value the bill states within half a paisa a pack
+    // of it (#1053, `supplier_bill_lines_money_ck`). Reverse charge: the supplier bills none.
+    const taxablePaise = l.taxablePaise ?? l.qtyPacks * d.ratePaise;
+    if (!Number.isSafeInteger(taxablePaise) || taxablePaise < 0 || 2 * Math.abs(taxablePaise - l.qtyPacks * d.ratePaise) > l.qtyPacks) {
+      throw new MaterialsError("bill_invalid", `line for ${item.code}: the value before GST is the packs × the rate, to within half a paisa a pack`, {
+        itemId: l.itemId, taxablePaise, qtyPacks: l.qtyPacks, ratePaise: d.ratePaise,
+      });
+    }
     const split = splitGst(reverseCharge === true ? 0 : lineGstPaise(taxablePaise, l.gstRateBps), interState);
     const resolved = {
       grnId: named(l.grnId) ? l.grnId : null, sesId: named(l.sesId) ? l.sesId : null, itemId: l.itemId, uom: pack?.uom ?? item.baseUom, multiplier, qtyPacks: l.qtyPacks, ratePaise: d.ratePaise,
@@ -768,6 +793,8 @@ const storedInput = (l: typeof supplierBillLines.$inferSelect): BillLineInput =>
   ...(l.grnId !== null ? { grnId: l.grnId } : { sesId: l.sesId ?? "" }), itemId: l.itemId, uom: l.uom, qtyPacks: l.qtyPacks, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps,
   ...(l.listRatePaise === null ? {} : { listRatePaise: l.listRatePaise, ...(l.discountBps !== 0 ? { discountBps: l.discountBps } : { discountPaise: l.discountPaise }) }),
   ...(l.gstCredit === null ? {} : { gstCredit: l.gstCredit as BillGstCredit }), ...(l.reverseCharge === null ? {} : { reverseCharge: l.reverseCharge }),
+  // #1053 — a value the bill stated beside packs × rate is kept as stated.
+  ...(l.taxablePaise === l.qtyPacks * l.ratePaise ? {} : { taxablePaise: l.taxablePaise }),
 });
 
 export async function updateSupplierBill(
@@ -1013,10 +1040,16 @@ export async function billDraftFromGrn(db: Db, actor: Actor, grnId: string, opts
     const multiplier = whole ? pack.toBaseMultiplier : 1;
     // #637: the PO line's list rate and discount, when the bill is drafted in the PO's own pack.
     const discounted = pl !== undefined && pl.listRatePaise !== null && pl.discountBps > 0 && pl.multiplier === multiplier;
+    const qtyPacks = e.acceptedBase / multiplier;
+    const ratePaise = packRate(multiplier, e.rate);
+    // #1053 — without a PO line the GRN's own value is billed to the paisa (an invoice typed with GST in the rate is
+    // Rs 266.67 for 20 strips, at the nearest rate Rs 13.33); it rides the line only when packs × rate cannot say it.
+    const taxablePaise = pl === undefined ? valueAt(e.acceptedBase, e.rate) : qtyPacks * ratePaise;
     return {
       grnId: g.id, itemId: e.itemId, itemCode: item.code, itemName: item.name, uom, multiplier,
-      qtyPacks: e.acceptedBase / multiplier, ratePaise: packRate(multiplier, e.rate), gstRateBps: e.gstRateBps, expectedBase: e.acceptedBase,
+      qtyPacks, ratePaise, gstRateBps: e.gstRateBps, expectedBase: e.acceptedBase,
       listRatePaise: discounted ? pl.listRatePaise : null, discountBps: discounted ? pl.discountBps : 0,
+      ...(taxablePaise === qtyPacks * ratePaise ? {} : { taxablePaise }),
     };
   }).sort((a, b) => a.itemName.localeCompare(b.itemName));
   return {

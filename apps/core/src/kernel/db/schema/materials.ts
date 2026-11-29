@@ -1184,6 +1184,15 @@ export const grnLines = pgTable(
     priceRefKind: text("price_ref_kind"),
     priceReasonCode: text("price_reason_code"),
     priceReasonText: text("price_reason_text"),
+    /**
+     * #1053 — a paid line typed from a supplier's invoice (`pharmacy/opening-stock.ts` `captureSupplierInvoice`): its
+     * value before GST for all `qty_base` units exactly as the invoice states it (packs × rate less the discount, a rate
+     * with GST divided by 1 + the rate once for the line, half up: `invoiceLinePaise`). The bill is drafted and matched
+     * on it (`supplier-bills.ts` `expectationsOf`); `unit_cost_paise` stays the floored cost per unit the stock is
+     * valued at. Null on every other line. Never below the stock's value, and above it by at most the two floors: a
+     * paisa a pack (the rate without GST) and a paisa a unit (the cost per unit).
+     */
+    lineValuePaise: bigint("line_value_paise", { mode: "number" }),
   },
   (t) => [
     index("grn_lines_grn_idx").on(t.grnId),
@@ -1195,6 +1204,8 @@ export const grnLines = pgTable(
       and (${t.priceRefKind} is null or ${t.priceRefKind} in ('last_receipt', 'contract'))
       and (${t.priceReasonCode} is null or ${t.priceReasonCode} in ('mrp_revised', 'scheme_changed', 'urgent_buy', 'other'))
       and (${t.priceReasonCode} is distinct from 'other' or coalesce(btrim(${t.priceReasonText}), '') <> '')`),
+    check("grn_lines_line_value_ck", sql`${t.lineValuePaise} is null or (not ${t.freeGoods}
+      and ${t.lineValuePaise} between ${t.qtyBase} * ${t.unitCostPaise} and ${t.qtyBase} * (${t.unitCostPaise} + 1) + ${t.qtyInUom})`),
   ],
 );
 
@@ -1353,7 +1364,13 @@ export const supplierBillLines = pgTable(
     index("supplier_bill_lines_ses_idx").on(t.sesId),
     check("supplier_bill_lines_doc_ck", sql`(${t.grnId} is null) <> (${t.sesId} is null)`),
     check("supplier_bill_lines_qty_ck", sql`${t.qtyPacks} >= 0 and ${t.multiplier} > 0 and ${t.expectedBase} >= 0`),
-    check("supplier_bill_lines_money_ck", sql`${t.ratePaise} >= 0 and ${t.gstRateBps} >= 0 and ${t.taxablePaise} = ${t.qtyPacks} * ${t.ratePaise}`),
+    // #1053 — the value before GST is packs × rate to within HALF A PAISA A PACK, not exactly: a rate with GST taken out
+    // (Rs 14.00 at 5% is Rs 13.3333 a strip) has no whole-paisa rate, so the invoice's line value (Rs 266.67 for 20) is
+    // kept with the nearest rate (Rs 13.33). Exactly packs × rate when the rate is whole; never negative.
+    check(
+      "supplier_bill_lines_money_ck",
+      sql`${t.ratePaise} >= 0 and ${t.gstRateBps} >= 0 and ${t.taxablePaise} >= 0 and 2 * abs(${t.taxablePaise} - ${t.qtyPacks} * ${t.ratePaise}) <= ${t.qtyPacks}`,
+    ),
   ],
 );
 

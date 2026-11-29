@@ -65,9 +65,14 @@ export async function bookFromDesk(
     const marks = m?.storesLine === true
       ? { gstCredit: t?.gstCredit ?? m.gstCredit, ...((t?.reverseCharge ?? m.reverseCharge) ? { reverseCharge: true } : {}) }
       : {};
+    const qtyPacks = t?.qtyPacks ?? l.qtyPacks;
+    const ratePaise = t?.ratePaise ?? l.ratePaise;
+    // #1053 — the draft's exact value (an invoice typed with GST in the rate) stands while the line is as drafted.
+    const drafted = "taxablePaise" in l ? l.taxablePaise : undefined;
+    const exact = drafted !== undefined && qtyPacks === l.qtyPacks && ratePaise === l.ratePaise ? { taxablePaise: drafted } : {};
     return {
       ...(input.kind === "grn" ? { grnId: input.id } : { sesId: input.id }), itemId: l.itemId, uom: l.uom,
-      qtyPacks: t?.qtyPacks ?? l.qtyPacks, ratePaise: t?.ratePaise ?? l.ratePaise, gstRateBps: l.gstRateBps, ...marks,
+      qtyPacks, ratePaise, gstRateBps: l.gstRateBps, ...exact, ...marks,
     };
   });
   const b = await createSupplierBill(db, actor, {
