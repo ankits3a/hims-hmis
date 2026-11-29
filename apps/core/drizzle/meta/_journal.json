@@ -1751,6 +1751,13 @@
       "when": 1795130065104,
       "tag": "0250_stores_s7",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1795958412292,
+      "tag": "0251_gst_rate_bill_exact",
+      "breakpoints": true
     }
   ]
 }

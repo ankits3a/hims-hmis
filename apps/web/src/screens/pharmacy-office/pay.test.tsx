@@ -329,6 +329,39 @@ describe("the office pays (parity P3)", () => {
     ]);
     expect(within(await screen.findByTestId("bill-sheet")).getByTestId("bill-line-CROC500")).toHaveTextContent("list ₹250.00 − 10%");
   });
+
+  it("#1053 an invoice typed with GST in the rate: the draft's exact value is shown and saved while the line stands; a typed qty drops it", async () => {
+    // 20 strips at Rs 14.00 with 5% GST in it: Rs 266.67 before GST, at the nearest rate Rs 13.33 (20 × Rs 13.33 = Rs 266.60).
+    const exact: WireBillDraft = {
+      ...draft, purchaseOrderId: null, poNo: null,
+      lines: [{ ...draft.lines[0]!, qtyPacks: 20, ratePaise: 1_333, taxablePaise: 26_667, gstRateBps: 500, expectedBase: 200 }], expectedTotalPaise: 28_000,
+    };
+    const calls = mock({
+      "GET /pharmacy/office/pay": officePay(),
+      "GET /pharmacy/office/bill-draft/g-1": exact,
+      "POST /materials/supplier-bills": { bill: bill({ status: "draft", heldReason: null }) },
+      "POST /materials/supplier-bills/b-1/match": { bill: bill() },
+      "GET /materials/supplier-bills/b-1": { bill: bill() },
+    }, HEAD);
+    renderWithRouter(<PayView />);
+    within(await screen.findByTestId("pay-section-toMatch")).getByTestId("grn-row-GRN2609250001").focus();
+    await userEvent.keyboard("{Enter}");
+    const sheet = await screen.findByTestId("bill-new-sheet");
+    const line = await within(sheet).findByTestId("bill-new-line-CROC500");
+    expect(line).toHaveTextContent("₹266.67");
+    expect(line).toHaveTextContent("—");
+    await userEvent.clear(within(sheet).getByLabelText("Qty CROC500"));
+    await userEvent.type(within(sheet).getByLabelText("Qty CROC500"), "19");
+    expect(line).toHaveTextContent("₹253.27");
+    await userEvent.clear(within(sheet).getByLabelText("Qty CROC500"));
+    await userEvent.type(within(sheet).getByLabelText("Qty CROC500"), "20");
+    expect(line).toHaveTextContent("₹266.67");
+    await userEvent.type(within(sheet).getByLabelText("Vendor's bill no."), "SI/1053{Enter}");
+    await waitFor(() => expect(calls.some((c) => c.path === "/materials/supplier-bills/b-1/match")).toBe(true));
+    expect((calls.find((c) => c.method === "POST" && c.path === "/materials/supplier-bills")!.body as { lines: unknown[] }).lines).toEqual([
+      { grnId: "g-1", itemId: "i-croc", uom: "strip", qtyPacks: 20, ratePaise: 1_333, taxablePaise: 26_667, gstRateBps: 500 },
+    ]);
+  });
 });
 
 /** #1047 — a supplier's credit note without a return: recorded from the pay screen, and set off by the next run. */

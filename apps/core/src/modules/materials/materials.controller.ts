@@ -292,6 +292,8 @@ const billLineBody = z.object({
   ratePaise: paise.nonnegative().optional(), gstRateBps: z.number().int().nonnegative().max(2_800),
   listRatePaise: paise.nonnegative().nullish(), discountBps: z.number().int().min(0).max(10_000).optional(),
   discountPaise: paise.nonnegative().optional(),
+  // #1053: the value before GST the draft carries when packs × rate cannot state it (`resolveLines` holds it to half a paisa a pack).
+  taxablePaise: paise.nonnegative().optional(),
 });
 const billBody = z.object({
   vendorId: id, vendorBillNo: z.string().min(1).max(64), billDate: dateStr, interState: z.boolean().optional(),

@@ -211,8 +211,11 @@ module has no view of either. Decision 0012: ward issue, ward returns, IP bill a
 - `sale-items.ts` `registerSaleItem` refuses an item with no GST slab (`gst_slab_unknown`), so nothing new goes on
   sale as exempt by omission; items already on sale with a blank slab still bill as exempt.
 - The desk's tender starts on Cash with the cash field at the exact payable (`apps/web/src/screens/pharmacy-desk/bill.tsx` `BillRail`).
-- 'Rate with GST' invoices draft the supplier bill up to a paisa per pack short (per-pack paise rounding;
-  `supplier_bill_lines_money_ck` forces taxable = packs x rate); within the match tolerance. Tracked as #1053.
+- A grid invoice line keeps its exact value before GST (#1053): `opening-stock.ts` `captureSupplierInvoice` writes
+  `grn_lines.line_value_paise` (`invoiceLinePaise`, check `grn_lines_line_value_ck`); `materials/supplier-bills.ts`
+  `expectationsOf` / `acceptedShare` read it, and `billDraftFromGrn` sends `taxablePaise` on a no-PO line when
+  packs x rate cannot state it. `supplier_bill_lines_money_ck` allows taxable within half a paisa a pack of packs x rate
+  (migration `gst_rate_bill_exact`). GRNs against a PO are unchanged.
 - The store is a constant, not a parameter: `claimDispense` and `planOpeningRows` use `OPD_PHARMACY_STORE_CODE`
   although `pharmacy_dispenses.store_resource_id` exists.
 - On the IPD integration branch, IPD and ER issues call `postMovements` directly and skip what a hand-over does:
