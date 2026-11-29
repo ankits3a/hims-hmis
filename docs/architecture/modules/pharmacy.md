@@ -356,6 +356,7 @@ Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`,
 - `pharmacy-controlled.controller.ts` — `/pharmacy/controlled`
 - `pharmacy-counter.controller.ts` — `/pharmacy/authorisations`, `/pharmacy/discount-requests`, `/pharmacy/dispenses`, `/pharmacy/find`, `/pharmacy/leakage`, `/pharmacy/paper-rx`, `/pharmacy/patients`, `/pharmacy/queue`, `/pharmacy/registers`, `/pharmacy/reorder`, `/pharmacy/settings`, `/pharmacy/short-book`, `/pharmacy/steward-requests`, `/pharmacy/summary`
 - `pharmacy-cycle-count.controller.ts` — `/pharmacy/cycle-counts`
+- `pharmacy-display.controller.ts` — `/pharmacy/display`
 - `pharmacy-doctor.controller.ts` — `/pharmacy/doctor`
 - `pharmacy-incidents.controller.ts` — `/pharmacy/incidents`
 - `pharmacy-items.controller.ts` — `/pharmacy/sale-items`

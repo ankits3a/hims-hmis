@@ -159,6 +159,7 @@ import { OutsideTests } from "./screens/outside-tests";
 import { LabDesk } from "./screens/lab-desk";
 import { PharmacyAuthorise } from "./screens/pharmacy-authorise";
 import { PharmacyDesk } from "./screens/pharmacy-desk/pharmacy-desk";
+import { PharmacyDisplay } from "./screens/pharmacy-display";
 import { PharmacyOffice, PharmacyOfficeReports } from "./screens/pharmacy-office/pharmacy-office";
 import { OFFICE_GRANTS, OFFICE_REDIRECTS } from "./screens/pharmacy-office/pages";
 import { PharmacyLeakage } from "./screens/pharmacy-leakage";
@@ -595,6 +596,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/reports/numbers", label: "nav.hospitalNumbers", permission: "lab.metrics.read", group: "admin", anyOf: ["radiology.metrics.read", "pharmacy.metrics.read"] },
   // PHASE PD — the pharmacy desk: one ticket in hand, one screen. PARITY P1 retired `/pharmacy/counter` into it.
   { to: "/pharmacy/desk", label: "nav.pharmacyDesk", permission: "pharmacy.dispense.read", group: "pharmacy" },
+  // Spec #1068 — the waiting-area pickup board, for the kiosk `display` account (as the OPD and imaging boards are).
+  { to: "/pharmacy/display", label: "nav.pharmacyDisplay", permission: "pharmacy.display.read", group: "pharmacy" },
   /*
    * PARITY P2 → GAP-CLOSURE B3 — the back office, and since B3 the one door to every stores screen.
    * `permission` is still `pharmacyManifest.menu`'s pairing; `anyOf` is every grant that shows the
@@ -1882,6 +1885,17 @@ const pharmacyDeskRoute = createRoute({
   component: function PharmacyDeskIdle() { return <PharmacyDesk ticketId={null} />; },
 });
 
+/**
+ * Spec #1068 — the pharmacy waiting-area TV. `fullViewport` and no shell: a TV shows the board and nothing else (the
+ * imaging hall board's rule), behind `pharmacy.display.read` on the server.
+ */
+const pharmacyDisplayRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/pharmacy/display",
+  component: PharmacyDisplay,
+  staticData: { fullViewport: true },
+});
+
 const pharmacyDeskTicketRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/pharmacy/desk/$ticketId",
@@ -2749,7 +2763,7 @@ export const router = createRouter({
       pcpndtFormFRoute, radiationSafetyRoute,
       // PLAN 16c T5 — 45 -> 47, the pharmacy: the dispense counter and the sale-items admin. TWO routes
       // and two NAV links. `caddyfile-parity.test.ts` pins the count and joins this task's Files list.
-      pharmacyCounterRoute, pharmacyDeskRoute, pharmacyDeskTicketRoute, pharmacyAuthoriseRoute, pharmacyItemsRoute, pharmacyPharmacistsRoute, pharmacyReorderRoute, pharmacyOfficeRoute, pharmacyOfficeReportsRoute, pharmacyH1RegisterRoute, materialsCountsRoute, materialsTransfersRoute, pharmacyLeakageRoute,
+      pharmacyCounterRoute, pharmacyDeskRoute, pharmacyDeskTicketRoute, pharmacyDisplayRoute, pharmacyAuthoriseRoute, pharmacyItemsRoute, pharmacyPharmacistsRoute, pharmacyReorderRoute, pharmacyOfficeRoute, pharmacyOfficeReportsRoute, pharmacyH1RegisterRoute, materialsCountsRoute, materialsTransfersRoute, pharmacyLeakageRoute,
       pharmacyRetailRoute, pharmacyRetailLicenceRoute, pharmacyDowntimeRoute,
       // PHASE 11i T9 — 50 -> 53, and every one of the three is a REDIRECT with no screen. They exist
       // because the catch-up deploy deletes three paths production has been serving since

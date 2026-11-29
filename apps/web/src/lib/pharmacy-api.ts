@@ -2,6 +2,7 @@ import type { WireBillRow, WireBillRowPack } from "./pharmacy-bill";
 import { api, ApiError } from "./api";
 import en from "../locales/en.json";
 import type { Eye, TaperStep } from "./eye-line";
+import type { PickupBoard } from "@hmis/contracts";
 
 /**
  * PLAN 16c — the pharmacy module's wire types and calls. Every shape here is what the server
@@ -16,6 +17,9 @@ export type WireSaleItem = {
 };
 
 export type WireSaleCandidate = { id: string; code: string; name: string; baseUom: string; gstRateBps: number | null };
+
+/** Spec #1068 — the waiting-area pickup board (`GET /pharmacy/display`, `pharmacy.display.read`): tokens only. */
+export const fetchPickupBoard = (): Promise<PickupBoard> => api<PickupBoard>("GET", "/pharmacy/display");
 
 function qs(params: Record<string, string | undefined>): string {
   const p = new URLSearchParams();

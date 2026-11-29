@@ -574,10 +574,11 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   /**
    * The kiosk TV account. 18-S RS3 adds the imaging hall board beside the OPD token board: the same
    * account drives the TV in either waiting hall, and both boards show tokens (imaging: token plus
-   * first name and initial) and nothing else.
+   * first name and initial) and nothing else. Spec #1068 adds the pharmacy's pickup board: tokens only.
    */
   // ER review (2026-10-15) — the ER wall screen (`er.board.wall`: initials or the alias, no UHID, no police chip).
-  { roleKey: "display", permissions: ["opd.display.read", "radiology.display.read", "er.board.wall"] },
+  // Spec #1068 — and the pharmacy's waiting-area pickup board (`pharmacy.display.read`: tokens only).
+  { roleKey: "display", permissions: ["opd.display.read", "radiology.display.read", "er.board.wall", "pharmacy.display.read"] },
   {
     roleKey: "pharmacy",
     permissions: [

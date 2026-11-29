@@ -6,7 +6,7 @@ import { setToken } from "./api";
 /**
  * A browser left untouched on a shared terminal signs itself out after the idle window (the server refuses an idle
  * session too). Screens that poll keep the SERVER session warm, so the browser counts the person's own input, not
- * requests. The wall displays (OPD and radiology queue boards) are left signed in.
+ * requests. The wall displays (OPD and radiology queue boards, the pharmacy pickup board) are left signed in.
  */
 function Who(): React.ReactElement {
   const { actor, ready } = useAuth();
@@ -21,6 +21,7 @@ it("idle is the person's input, not the clock alone; the display boards are exem
   expect(idleSignOutDue(t0, t0 + IDLE_SIGN_OUT_MS + 1, "/opd/desk")).toBe(true);
   expect(idleSignOutDue(t0, t0 + IDLE_SIGN_OUT_MS + 1, "/opd/display")).toBe(false);
   expect(idleSignOutDue(t0, t0 + IDLE_SIGN_OUT_MS + 1, "/radiology/display")).toBe(false);
+  expect(idleSignOutDue(t0, t0 + IDLE_SIGN_OUT_MS + 1, "/pharmacy/display")).toBe(false); // spec #1068, the pickup board
 });
 
 it("signs out after the idle window with no input, and input in between keeps it signed in", async () => {

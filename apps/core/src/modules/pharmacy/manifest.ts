@@ -45,6 +45,8 @@ export const pharmacyManifest: ModuleManifest = {
     { label: "Retail licence", path: "/pharmacy/retail-licence", permission: "pharmacy.retail.manage" },
     /** P20 — paper dispenses entered after an outage. */
     { label: "Paper dispenses", path: "/pharmacy/downtime", permission: "pharmacy.downtime.enter" },
+    /** Spec #1068 — the waiting-area TV. The kiosk role needs a door. */
+    { label: "Pickup board", path: "/pharmacy/display", permission: "pharmacy.display.read" },
   ],
   permissions: [
     /** Claim a queued Rx at the counter, which places the `medication` order; verify, pick, bill. */
@@ -191,6 +193,11 @@ export const pharmacyManifest: ModuleManifest = {
      * Held by `pharmacy` and `pharmacy_incharge`.
      */
     "pharmacy.bills.correct",
+    /**
+     * Spec #1068 — the waiting-area pickup board (`GET /pharmacy/display`): tokens being prepared and ready, no name,
+     * medicine or amount. Held by the kiosk `display` role alone, beside `opd.display.read`.
+     */
+    "pharmacy.display.read",
   ],
   /** T3 — D10: the Rx is at the counter before the patient is. Handler, worker install and census landed in the same commit. */
   subscriptions: [
