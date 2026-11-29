@@ -7,20 +7,22 @@ import { nextEpisodeNo } from "../../kernel/episodes/series";
 import { withTx } from "../../kernel/db/client";
 import {
   grnLines, grns, itemUoms, items, purchaseOrderLines, resources, stockBalances, stockBatches, stockRecalls, stockWriteOffLines,
-  stockWriteOffs, supplierBillLines, supplierBills, supplierCreditNotes, supplierReturnLines, supplierReturns, users, vendors,
+  stockWriteOffs, supplierBillLines, supplierBills, supplierCreditNotes, supplierRateClaims, supplierReturnLines, supplierReturns, users, vendors,
 } from "../../kernel/db/schema";
 import {
   EXPIRY_REPORT_PRESET_DAYS, EXPIRY_RETURN_WINDOW_DAYS, NEAR_EXPIRY_RETURN_DAYS, NON_SUPPLIER_VENDOR_CODES, TRANSIT_STORE_CODE,
 } from "./config";
 import { MaterialsError } from "./errors";
 import {
-  supplierCreditCancelled, supplierCreditNoted, supplierCreditRecorded, supplierReturnApproved, supplierReturnCancelled, supplierReturnClosed,
+  rateClaimCredited, supplierCreditCancelled, supplierCreditNoted, supplierCreditRecorded, supplierReturnApproved, supplierReturnCancelled, supplierReturnClosed,
   supplierReturnDispatched, supplierReturnDrafted, supplierReturnUpdated,
 } from "./events";
 import { istDay } from "./grn";
 import { postMovements } from "./ledger";
 import { lineGstPaise } from "./purchase-orders";
-import { addDays, daysBetween, vendorCredits } from "./supplier-bills";
+import { WITHHOLDING_CLAIM_STATUSES, lockRateClaim } from "./rate-claims";
+import { addDays, daysBetween, reservedByBill, vendorCredits } from "./supplier-bills";
+import type { RateClaimStatus } from "./rate-claims";
 import type { Actor } from "@hmis/contracts";
 import type { Custody } from "./controlled";
 import type { Db, Tx } from "../../kernel/db/client";
@@ -1059,12 +1061,22 @@ export type StandaloneCreditInput = {
   /** IGST (true) or CGST + SGST (false, the default) — how the purchase register and Tally split the GST. */
   interState?: boolean;
   note?: string | null;
+  /** #1072 — the rate claim this `rate_difference` note answers (sent or part-credited, this supplier's). */
+  claimId?: string | null;
 };
 export type StandaloneCreditView = {
   id: string; creditNo: string; vendorId: string; vendorCode: string; vendorName: string; kind: StandaloneCreditKind;
   vendorCreditNoteNo: string; creditNoteDate: string; taxablePaise: number; gstPaise: number; amountPaise: number; interState: boolean;
   note: string | null; status: "accepted" | "cancelled"; recordedAt: string; cancelReason: string | null;
+  /** #1072 — the rate claim it answers, and the part of it that settled the claim's bill at once. */
+  claimId: string | null; settledBillPaise: number;
 };
+
+type BillRow = typeof supplierBills.$inferSelect;
+
+/** A bill's status once `paid` paise of it are settled: paid in full, part-paid, or (nothing beyond its TDS) accepted. */
+const settledStatus = (b: Pick<BillRow, "totalPaise" | "tdsPaise">, paid: number): "paid" | "part_paid" | "accepted" =>
+  (paid >= b.totalPaise ? "paid" : paid > (b.tdsPaise ?? 0) ? "part_paid" : "accepted");
 
 /**
  * #1047 — **THE SUPPLIER'S CREDIT NOTE THAT ANSWERS NO RETURN.** Indian distributors send credit notes for a
@@ -1074,7 +1086,43 @@ export type StandaloneCreditView = {
  * theirs, its date, the taxable value and GST as printed — it is an ACCEPTED credit like a return's, so the next
  * payment run sets it off exactly the same way (`vendorCredits`), and the supplier ledger and purchase register
  * show it. Only to a real supplier; the same supplier note number twice is refused.
+ *
+ * #1072 — **AGAINST A RATE CLAIM** (`claimId`, a `rate_difference` note, at most what the claim still claims): the
+ * claim becomes credited (or part-credited). The run has been withholding the claim from its bill, so the note first
+ * settles what the bill still owes outside open runs (`settled_bill_paise`, the bill's paid goes up); only the rest
+ * (a bill already paid in full) is credit a later run sets off. So the same money is never set off twice.
  */
+/**
+ * #1072 — the claim a rate-difference note answers, checked and locked (its bill first): this supplier's, sent or
+ * part-credited, and the note no more than the claim still claims. `settle` is the part that settles the bill now:
+ * what an accepted bill still owes outside open runs, up to the note.
+ */
+async function claimToCredit(tx: Tx, vendorId: string, claimId: string, kind: StandaloneCreditKind, amountPaise: number): Promise<{
+  claim: typeof supplierRateClaims.$inferSelect; bill: BillRow; settle: number;
+}> {
+  if (kind !== "rate_difference") throw new MaterialsError("credit_invalid", "a credit note against a rate claim is a rate difference", { kind });
+  const [pre] = await tx.select({ billId: supplierRateClaims.billId }).from(supplierRateClaims).where(eq(supplierRateClaims.id, claimId));
+  if (pre === undefined) throw new MaterialsError("unknown_rate_claim", `rate claim ${claimId} not found`, { claimId });
+  const [bill] = await tx.select().from(supplierBills).where(eq(supplierBills.id, pre.billId)).for("update");
+  const claim = await lockRateClaim(tx, claimId);
+  if (claim.vendorId !== vendorId) throw new MaterialsError("credit_invalid", "the rate claim is another supplier's", { claimId });
+  if (!WITHHOLDING_CLAIM_STATUSES.includes(claim.status as RateClaimStatus)) {
+    throw new MaterialsError("claim_wrong_status", `the claim is ${claim.status}; a credit note answers a sent claim`, { status: claim.status });
+  }
+  const open = claim.totalPaise - claim.creditedPaise;
+  if (amountPaise > open) {
+    throw new MaterialsError("credit_invalid", `the credit note ₹${(amountPaise / 100).toFixed(2)} is more than the claim still claims, ₹${(open / 100).toFixed(2)}`, {
+      amountPaise, openPaise: open,
+    });
+  }
+  let settle = 0;
+  if (bill!.status === "accepted" || bill!.status === "part_paid") {
+    const reserved = (await reservedByBill(tx, [bill!.id])).get(bill!.id) ?? 0;
+    settle = Math.max(0, Math.min(amountPaise, bill!.totalPaise - bill!.paidPaise - reserved));
+  }
+  return { claim, bill: bill!, settle };
+}
+
 export async function recordStandaloneCredit(
   db: Db, actor: Actor, input: StandaloneCreditInput, now: Date = new Date(),
 ): Promise<{ creditNoteId: string; creditNo: string; amountPaise: number }> {
@@ -1106,6 +1154,8 @@ export async function recordStandaloneCredit(
     if (dup !== undefined) {
       throw new MaterialsError("credit_invalid", `the supplier's credit note ${no} is already recorded as ${dup.creditNo}`, { creditNo: dup.creditNo });
     }
+    // #1072 — against a rate claim: the claim's bill, then the claim (the lock order vendor → bill → claim).
+    const against = input.claimId == null || input.claimId === "" ? null : await claimToCredit(tx, v.id, input.claimId, input.kind, amountPaise);
     const creditNoteId = newId();
     const creditNo = await nextEpisodeNo(tx, "supplier_credit", today);
     await tx.insert(supplierCreditNotes).values({
@@ -1113,7 +1163,25 @@ export async function recordStandaloneCredit(
       taxablePaise: input.taxablePaise, gstPaise: input.gstPaise, interState: input.interState ?? false, note,
       amountPaise, debitNotePaise: amountPaise, differencePaise: 0, differenceReason: null,
       status: "accepted", recordedBy: actor.id, recordedAt: now,
+      ...(against === null ? {} : { claimId: against.claim.id, settledBillPaise: against.settle }),
     });
+    if (against !== null) {
+      const { claim, bill, settle } = against;
+      if (settle > 0) {
+        const paid = bill.paidPaise + settle;
+        await tx.update(supplierBills).set({ paidPaise: paid, status: settledStatus(bill, paid), updatedBy: actor.id, updatedAt: now }).where(eq(supplierBills.id, bill.id));
+      }
+      const credited = claim.creditedPaise + amountPaise;
+      const status = credited === claim.totalPaise ? "credited" : "part_credited";
+      await tx.update(supplierRateClaims).set({ creditedPaise: credited, status, updatedBy: actor.id, updatedAt: now }).where(eq(supplierRateClaims.id, claim.id));
+      await appendEvent(tx, rateClaimCredited.make({
+        occurredAt: now, actor, correlationId: claim.id,
+        payload: {
+          claimId: claim.id, billId: bill.id, billNo: bill.billNo, vendorId: v.id, totalPaise: claim.totalPaise, creditNoteId, amountPaise,
+          settledBillPaise: settle, creditedPaise: credited, status,
+        },
+      }));
+    }
     await appendEvent(tx, supplierCreditNoted.make({
       occurredAt: now, actor, correlationId: creditNoteId,
       payload: {
@@ -1137,19 +1205,48 @@ export async function cancelStandaloneCredit(db: Db, actor: Actor, creditNoteId:
     await tx.select({ id: vendors.id }).from(vendors).where(eq(vendors.id, pre.vendorId)).for("update");
     const [c] = await tx.select().from(supplierCreditNotes).where(eq(supplierCreditNotes.id, creditNoteId));
     if (c!.status !== "accepted") throw new MaterialsError("credit_invalid", `credit note ${c!.creditNo} is already cancelled`);
+    // #1072 — only the part that did not settle its claim's bill is pooled credit a run could have spent.
+    const pooled = c!.amountPaise - c!.settledBillPaise;
     const available = (await vendorCredits(tx, [c!.vendorId])).get(c!.vendorId)?.availablePaise ?? 0;
-    if (available < c!.amountPaise) {
-      throw new MaterialsError("credit_spent", `payment runs have spent ₹${((c!.amountPaise - Math.max(0, available)) / 100).toFixed(2)} of this credit; it cannot be cancelled`, {
+    if (available < pooled) {
+      throw new MaterialsError("credit_spent", `payment runs have spent ₹${((pooled - Math.max(0, available)) / 100).toFixed(2)} of this credit; it cannot be cancelled`, {
         amountPaise: c!.amountPaise, availablePaise: available,
       });
     }
     await tx.update(supplierCreditNotes).set({ status: "cancelled", cancelledBy: actor.id, cancelledAt: now, cancelReason: why.slice(0, MAX_TEXT) })
       .where(eq(supplierCreditNotes.id, c!.id));
+    if (c!.claimId !== null) await uncreditClaim(tx, actor, c!, now);
     await appendEvent(tx, supplierCreditCancelled.make({
       occurredAt: now, actor, correlationId: c!.id,
       payload: { creditNoteId: c!.id, creditNo: c!.creditNo, returnId: null, vendorId: c!.vendorId, amountPaise: c!.amountPaise, reason: why.slice(0, MAX_TEXT) },
     }));
   });
+}
+
+/**
+ * #1072 — a claim's credit note cancelled: what it settled on the bill is owed again, and the claim claims it again
+ * (back to sent, or part-credited by its other notes; a dropped claim stays dropped).
+ */
+async function uncreditClaim(tx: Tx, actor: Actor, c: typeof supplierCreditNotes.$inferSelect, now: Date): Promise<void> {
+  const [pre] = await tx.select({ billId: supplierRateClaims.billId }).from(supplierRateClaims).where(eq(supplierRateClaims.id, c.claimId!));
+  const [bill] = await tx.select().from(supplierBills).where(eq(supplierBills.id, pre!.billId)).for("update");
+  const claim = await lockRateClaim(tx, c.claimId!);
+  if (c.settledBillPaise > 0) {
+    const paid = bill!.paidPaise - c.settledBillPaise;
+    await tx.update(supplierBills).set({ paidPaise: paid, status: settledStatus(bill!, paid), updatedBy: actor.id, updatedAt: now }).where(eq(supplierBills.id, bill!.id));
+  }
+  const credited = claim.creditedPaise - c.amountPaise;
+  const status = claim.status === "dropped" ? "dropped" : credited === 0 ? "sent" : "part_credited";
+  await tx.update(supplierRateClaims).set({ creditedPaise: credited, status, updatedBy: actor.id, updatedAt: now }).where(eq(supplierRateClaims.id, claim.id));
+  if (status !== "dropped") {
+    await appendEvent(tx, rateClaimCredited.make({
+      occurredAt: now, actor, correlationId: claim.id,
+      payload: {
+        claimId: claim.id, billId: bill!.id, billNo: bill!.billNo, vendorId: c.vendorId, totalPaise: claim.totalPaise, creditNoteId: c.id,
+        amountPaise: -c.amountPaise, settledBillPaise: -c.settledBillPaise, creditedPaise: credited, status,
+      },
+    }));
+  }
 }
 
 /** The credits without a return, newest first — the pay screen's list. Read by whoever reads returns or pays. */
@@ -1163,7 +1260,7 @@ export async function listStandaloneCredits(db: Db, actor: Actor, filter: { vend
     id: c.id, creditNo: c.creditNo, vendorId: c.vendorId, vendorCode: code, vendorName: trade ?? legal, kind: c.kind as StandaloneCreditKind,
     vendorCreditNoteNo: c.vendorCreditNoteNo, creditNoteDate: c.creditNoteDate, taxablePaise: c.taxablePaise ?? 0, gstPaise: c.gstPaise ?? 0,
     amountPaise: c.amountPaise, interState: c.interState ?? false, note: c.note, status: c.status as "accepted" | "cancelled",
-    recordedAt: c.recordedAt.toISOString(), cancelReason: c.cancelReason,
+    recordedAt: c.recordedAt.toISOString(), cancelReason: c.cancelReason, claimId: c.claimId, settledBillPaise: c.settledBillPaise,
   }));
 }
 

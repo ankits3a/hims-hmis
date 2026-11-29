@@ -85,9 +85,10 @@ const CENSUS: Record<string, string[]> = {
     "old_masked", "requested_by", "status", "vendor_id",
   ],
   // Owner 2026-10-04 — a vendor's quoted rate per item (the rate contract).
+  // #1072 — the contract's trade discount and scheme (buy N, get M), defaulted / null.
   vendor_item_rates: [
-    "created_at", "created_by", "ended_at", "ended_by", "gst_rate_bps", "id", "item_id", "mrp_paise", "multiplier",
-    "rate_paise", "source", "uom", "valid_from", "valid_to", "vendor_id",
+    "created_at", "created_by", "discount_bps", "ended_at", "ended_by", "gst_rate_bps", "id", "item_id", "mrp_paise", "multiplier",
+    "rate_paise", "scheme_buy", "scheme_free", "source", "uom", "valid_from", "valid_to", "vendor_id",
   ],
   stock_batches: [
     "batch_no", "consignment_lot_id", "created_at", "created_by", "estimated_cost", "expiry_date",
@@ -201,10 +202,21 @@ const CENSUS: Record<string, string[]> = {
     "batch_id", "cgst_paise", "gst_rate_bps", "hsn_code", "id", "igst_paise", "item_id", "ledger_entry_id", "note", "qty_base",
     "rate_paise", "reason", "return_id", "sgst_paise", "store_resource_id", "taxable_paise",
   ],
+  // #1072 — `claim_id` (the rate claim a rate-difference note answers) and `settled_bill_paise`.
   supplier_credit_notes: [
-    "amount_paise", "cancel_reason", "cancelled_at", "cancelled_by", "credit_no", "credit_note_date", "debit_note_paise",
+    "amount_paise", "cancel_reason", "cancelled_at", "cancelled_by", "claim_id", "credit_no", "credit_note_date", "debit_note_paise",
     "difference_paise", "difference_reason", "gst_paise", "id", "inter_state", "kind", "note", "recorded_at", "recorded_by",
-    "return_id", "status", "taxable_paise", "vendor_credit_note_no", "vendor_id",
+    "return_id", "settled_bill_paise", "status", "taxable_paise", "vendor_credit_note_no", "vendor_id",
+  ],
+  /** #1072 — a supplier rate claim, one per bill, and its lines. */
+  supplier_rate_claims: [
+    "bill_id", "created_at", "created_by", "credited_paise", "drop_reason", "drop_reason_code", "dropped_at", "dropped_by", "excess_paise",
+    "gst_paise", "id", "inter_state", "sent_at", "sent_by", "status", "total_paise", "updated_at", "updated_by", "vendor_id",
+  ],
+  supplier_rate_claim_lines: [
+    "base_qty", "billed_paise", "claim_id", "contract_discount_bps", "contract_multiplier", "contract_paise", "contract_rate_paise",
+    "excess_paise", "free_base", "grn_id", "gst_paise", "gst_rate_bps", "id", "item_id", "multiplier", "qty_packs", "rate_id",
+    "scheme_buy", "scheme_free", "uom",
   ],
   stock_write_offs: [
     "approval_id", "disposal_agency", "disposal_date", "id", "manifest_no", "note", "posted_at", "posted_by", "reason",
@@ -252,8 +264,8 @@ describe("the materials tables (Plan 14 T1)", () => {
    * each, and the prose count followed the bullets rather than the tables. Recorded here as a
    * number rather than only in CLOSE, so the next phase that reads this family counts what exists.
    */
-  it("there are exactly THIRTY-FIVE of them — the plan's prose said fifteen (F2); parity P2 added three, P3 five, P4 six, P6's item merge one, A6b's indent two, the 2026-09-30 settings row one, the 2026-10-04 vendor rate contract one, Stores S1 (#1111) the category tree one", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(36);
+  it("there are exactly THIRTY-FIVE of them — the plan's prose said fifteen (F2); parity P2 added three, P3 five, P4 six, P6's item merge one, A6b's indent two, the 2026-09-30 settings row one, the 2026-10-04 vendor rate contract one, Stores S1 (#1111) the category tree one, the rate claim (#1072) two", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(38);
   });
 
   // ───────────────────── the five semantic CHECKs, read out BY NAME ─────────────────────

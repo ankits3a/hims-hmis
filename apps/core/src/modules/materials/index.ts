@@ -133,6 +133,15 @@ export {
 } from "./price-check";
 export type { PriceCheck, PriceContract, PriceReason, PriceReasonCode, PriceReceipt, PurchaseAnalysisReport, PurchaseAnalysisRow } from "./price-check";
 export type { ContractRate, VendorRateInput, VendorRateResult, VendorRateView } from "./vendor-rates";
+/** #1072 (ruling 0103) — the supplier rate claim: drafted at the bill's match, sent, credited or dropped; withheld by the run. */
+export { RATE_CLAIM_MIN_EXCESS_PAISE, RATE_CLAIM_UNANSWERED_DAYS } from "./config";
+export {
+  RATE_CLAIM_DROP_REASONS, RATE_CLAIM_STATUSES, claimHoldsByBill, contractPerBase, contractValuePaise, dropRateClaim, getRateClaim, judgeClaimLine,
+  listRateClaims, rateClaimGapsBetween, sendRateClaim, unansweredRateClaims,
+} from "./rate-claims";
+export type {
+  ClaimLineJudgement, ClaimTerms, RateClaimDropReason, RateClaimFilter, RateClaimGap, RateClaimLineView, RateClaimStatus, RateClaimSummary, RateClaimView,
+} from "./rate-claims";
 
 // ── PHARMACY PARITY P3 — supplier bills, payables, payment runs ──
 export { PAYMENT_RUN_APPROVAL_TYPE } from "./approval-types";

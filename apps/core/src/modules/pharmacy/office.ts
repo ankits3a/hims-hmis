@@ -1,7 +1,8 @@
 import {
   billDraftFromGrn, draftReturnFromRecall, draftSupplierReturns, expiryReport, getPurchaseOrder, getRecall, getSupplierReturn, getWriteOff,
   listPaymentRuns, listPurchaseOrders, listRecalls, listSupplierBills, listSupplierReturns, overduePurchaseOrders, payables,
-  planPaymentRun, planSupplierReturns, purchaseOrdersAwaiting, unbilledGrns, vendorCredits, writeOffsAwaitingApproval, writeOffsReadyToPost,
+  planPaymentRun, planSupplierReturns, purchaseOrdersAwaiting, unansweredRateClaims, unbilledGrns, vendorCredits, writeOffsAwaitingApproval,
+  writeOffsReadyToPost,
 } from "../materials";
 import { loadOpdConfig } from "../opd";
 import { getPatientSummaries } from "../patients";
@@ -9,7 +10,8 @@ import { esc } from "../../kernel/printing/render";
 import { planPurchaseDrafts } from "./purchase-drafts";
 import { listOpenShortBook } from "./short-book";
 import type {
-  BillDraft, BillSummary, PayableRow, PoSummary, RecallSummary, RecallView, ReturnSummary, ReturnView, RunSummary, UnbilledGrn, WriteOffSummary,
+  BillDraft, BillSummary, PayableRow, PoSummary, RateClaimSummary, RecallSummary, RecallView, ReturnSummary, ReturnView, RunSummary, UnbilledGrn,
+  WriteOffSummary,
 } from "../materials";
 import type { ShortBookView } from "./short-book";
 import type { Actor } from "@hmis/contracts";
@@ -210,10 +212,12 @@ export type OfficeReturns = {
   writeOffsToPost: WriteOffSummary[];
   openRecalls: RecallSummary[];
   creditPaise: number;
+  /** #1072 — rate claims sent 30 days ago or more with no credit note yet (oldest first). */
+  claimsUnanswered?: RateClaimSummary[];
 };
 
 export async function officeReturns(db: Db, actor: Actor, now: Date = new Date()): Promise<OfficeReturns> {
-  const [expired, next90, plan, live, writeOffsAwaiting, writeOffsToPost, openRecalls, credits] = await Promise.all([
+  const [expired, next90, plan, live, writeOffsAwaiting, writeOffsToPost, openRecalls, credits, claimsUnanswered] = await Promise.all([
     expiryReport(db, actor, { preset: "expired" }, now),
     expiryReport(db, actor, { preset: "90" }, now),
     planSupplierReturns(db, now),
@@ -222,6 +226,7 @@ export async function officeReturns(db: Db, actor: Actor, now: Date = new Date()
     writeOffsReadyToPost(db, actor),
     listRecalls(db, actor, { statuses: ["open"] }),
     vendorCredits(db),
+    unansweredRateClaims(db, now),
   ]);
   const within = (days: number) => next90.rows.filter((r) => r.daysToExpiry <= days);
   const value = (rows: { costValuePaise: number }[]): number => rows.reduce((s, r) => s + r.costValuePaise, 0);
@@ -239,6 +244,7 @@ export async function officeReturns(db: Db, actor: Actor, now: Date = new Date()
     awaitingCredit: live.filter((r) => r.status === "dispatched"),
     writeOffsAwaiting, writeOffsToPost, openRecalls,
     creditPaise: [...credits.values()].reduce((s, c) => s + Math.max(0, c.acceptedPaise - c.appliedPaise), 0),
+    claimsUnanswered,
   };
 }
 

@@ -61,6 +61,8 @@ Source: `apps/core/src/modules/materials/`
   - `PO_RECEIPT_TOLERANCE_BPS`
   - `PRICE_CHECK_THRESHOLD_BPS`
   - `QUARANTINE_STORE_CODE`
+  - `RATE_CLAIM_MIN_EXCESS_PAISE`
+  - `RATE_CLAIM_UNANSWERED_DAYS`
   - `TRANSIT_STORE_CODE`
   - types: `BlacklistReason`
 - `consumption.ts`
@@ -260,6 +262,20 @@ Source: `apps/core/src/modules/materials/`
   - `nearExpiryMinDays(shelfLifeDays: number | null): number`
   - `qcLine(ctx: QcContext, line: QcLine): QcVerdict`
   - types: `QcContext`, `QcLine`, `QcVerdict`, `RuleCode`
+- `rate-claims.ts`
+  - `RATE_CLAIM_DROP_REASONS`
+  - `RATE_CLAIM_STATUSES: readonly RateClaimStatus[]`
+  - `claimHoldsByBill(db: Db | Tx, billIds: readonly string[]): Promise<Map<string, number>>`
+  - `contractPerBase(terms: ClaimTerms): number`
+  - `contractValuePaise(terms: ClaimTerms, baseQty: number): number`
+  - `dropRateClaim(db: Db, actor: Actor, claimId: string, reason: { code: RateClaimDropReason; text?: string | null }, now: Date = new Date()): …`
+  - `getRateClaim(db: Db, actor: Actor, claimId: string): Promise<RateClaimView>`
+  - `judgeClaimLine(input: { billedPaise: number; paidBase: number; freeBase: number; gstRateBps: number; terms: ClaimTerms }): ClaimLineJudgeme…`
+  - `listRateClaims(db: Db, actor: Actor, filter: RateClaimFilter = {}): Promise<RateClaimSummary[]>`
+  - `rateClaimGapsBetween(db: Db | Tx, start: Date, end: Date): Promise<RateClaimGap[]>`
+  - `sendRateClaim(db: Db, actor: Actor, claimId: string, now: Date = new Date()): Promise<RateClaimView>`
+  - `unansweredRateClaims(db: Db | Tx, now: Date): Promise<RateClaimSummary[]>`
+  - types: `ClaimLineJudgement`, `ClaimTerms`, `RateClaimDropReason`, `RateClaimFilter`, `RateClaimGap`, `RateClaimLineView`, `RateClaimStatus`, `RateClaimSummary`, `RateClaimView`
 - `recalls.ts`
   - `RECALL_SOURCES: readonly RecallSource[]`
   - `closeRecall(db: Db, actor: Actor, recallId: string, note: string, now: Date = new Date()): Promise<RecallView>`
@@ -427,13 +443,13 @@ Source: `apps/core/src/modules/materials/`
 
 ## Tables (`kernel/db/schema/materials.ts`)
 
-`consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_categories`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors`
+`consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_categories`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_rate_claim_lines`, `supplier_rate_claims`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors`
 
 Foreign keys into: `formulary`, `resources`
 
 ## HTTP routes
 
 - `materials-indents.controller.ts` — `/materials/indents`
-- `materials.controller.ts` — `/materials/adjustments`, `/materials/bank-changes`, `/materials/barcodes`, `/materials/consumptions`, `/materials/counts`, `/materials/expiring`, `/materials/expiry-report`, `/materials/grns`, `/materials/items`, `/materials/payables`, `/materials/payment-runs`, `/materials/purchase-orders`, `/materials/purchase-vendors`, `/materials/recalls`, `/materials/settings`, `/materials/stock`, `/materials/stock-levels`, `/materials/stores`, `/materials/supplier-bills`, `/materials/supplier-credits`, `/materials/supplier-returns`, `/materials/transfers`, `/materials/vendor-rates`, `/materials/vendors`, `/materials/write-offs`
+- `materials.controller.ts` — `/materials/adjustments`, `/materials/bank-changes`, `/materials/barcodes`, `/materials/consumptions`, `/materials/counts`, `/materials/expiring`, `/materials/expiry-report`, `/materials/grns`, `/materials/items`, `/materials/payables`, `/materials/payment-runs`, `/materials/purchase-orders`, `/materials/purchase-vendors`, `/materials/rate-claims`, `/materials/recalls`, `/materials/settings`, `/materials/stock`, `/materials/stock-levels`, `/materials/stores`, `/materials/supplier-bills`, `/materials/supplier-credits`, `/materials/supplier-returns`, `/materials/transfers`, `/materials/vendor-rates`, `/materials/vendors`, `/materials/write-offs`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/materials`
