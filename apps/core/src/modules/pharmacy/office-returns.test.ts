@@ -77,7 +77,8 @@ describe("the office returns (parity P4)", () => {
     expect(home.expiring).toMatchObject({ expired: 1, d30: 1, d60: 1, d90: 1, expiredValuePaise: 10_000, d30ValuePaise: 5_000 });
     expect(home.plan).toMatchObject({ vendors: 2, lines: 2, taxablePaise: 15_000, toDestroy: 0 });
 
-    const drafts = await officeDraftReturns(db, fx.pharmacist.actor, NOW);
+    const { drafts, extended, skipped } = await officeDraftReturns(db, fx.pharmacist.actor, NOW);
+    expect([drafts.length, extended, skipped]).toEqual([2, [], []]);
     const delhi = drafts.find((r) => r.vendorId === del.vendorId)!;
     expect([delhi.interState, delhi.igstPaise, delhi.cgstPaise]).toEqual([true, 600, 0]); // Delhi → Bihar: IGST
     const acme = drafts.find((r) => r.vendorId !== del.vendorId)!;

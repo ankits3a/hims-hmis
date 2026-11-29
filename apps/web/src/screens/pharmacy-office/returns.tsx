@@ -31,7 +31,8 @@ import type {
  * open recalls. Every row opens its sheet.
  *
  *   - E opens the EXPIRY REPORT (Healthray s13/s14): presets, Item-wise | Supplier-wise, CSV.
- *   - D reviews the agent's plan; "Make the drafts" writes one DRAFT return per vendor ticked.
+ *   - D reviews the agent's plan; "Make the drafts" writes one DRAFT return per vendor ticked, or adds to the
+ *     vendor's open agent draft (#1074, the weekly expiry run's writer); NDPS stock is never in the plan.
  *   - A return is approved by the head (never its drafter; A), dispatched by somebody else (D), which
  *     issues our DEBIT NOTE (P prints it); the vendor's credit note is recorded on it and the next
  *     payment run sets it off.
@@ -211,7 +212,7 @@ export function ReturnsView({ initialOpen }: { initialOpen?: Open } = {}): React
 
       {open?.kind === "expiry" && <ExpirySheet initial={open.preset} onClose={() => setOpen(null)} onReturn={(id) => setOpen({ kind: "return", id })} />}
       {open?.kind === "plan" && <PlanSheet onClose={() => setOpen(null)} onWriteOff={(c) => setOpen({ kind: "newWriteoff", candidates: c })}
-        onMade={(n, first) => { setNotice(t("pharmacyOffice.returns.made", { count: n })); setOpen(first === null ? null : { kind: "return", id: first }); }} />}
+        onMade={(said, first) => { setNotice(said); setOpen(first === null ? null : { kind: "return", id: first }); }} />}
       {open?.kind === "return" && <ReturnSheet id={open.id} onClose={() => setOpen(null)} onDone={setNotice} />}
       {open?.kind === "newWriteoff" && <NewWriteOffSheet candidates={open.candidates} onClose={() => setOpen(null)} onRaised={(w) => { setNotice(t("pharmacyOffice.returns.writeOff.raised", { no: w.writeOffNo })); setOpen({ kind: "writeoff", id: w.id }); }} />}
       {open?.kind === "writeoff" && <WriteOffSheet id={open.id} onClose={() => setOpen(null)} onDone={setNotice} />}
@@ -373,7 +374,7 @@ function ExpirySheet({ initial, onClose, onReturn }: { initial: ExpiryPreset; on
 
 // ═══════════════════════════════════ the agent's plan ═══════════════════════════════════
 
-function PlanSheet({ onClose, onMade, onWriteOff }: { onClose: () => void; onMade: (n: number, first: string | null) => void; onWriteOff: (c: WireDestroyCandidate[]) => void }): React.ReactElement {
+function PlanSheet({ onClose, onMade, onWriteOff }: { onClose: () => void; onMade: (notice: string, first: string | null) => void; onWriteOff: (c: WireDestroyCandidate[]) => void }): React.ReactElement {
   const { t } = useTranslation();
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -386,9 +387,17 @@ function PlanSheet({ onClose, onMade, onWriteOff }: { onClose: () => void; onMad
   const make = async (): Promise<void> => {
     setBusy(true); setError(null);
     try {
-      const drafts = await draftReturns(chosen);
+      const done = await draftReturns(chosen);
       await qc.invalidateQueries({ queryKey: ["pharmacy", "office"] });
-      onMade(drafts.length, drafts[0]?.id ?? null);
+      // #1074 — a vendor's open agent draft is added to, not drafted again; one whose draft no longer fits is named.
+      const made = done.drafts.length - done.extended.length;
+      const nameOf = (id: string): string => p?.groups.find((g) => g.vendorId === id)?.vendorName ?? id;
+      const said = [
+        made > 0 ? t("pharmacyOffice.returns.made", { count: made }) : null,
+        done.extended.length > 0 ? t("pharmacyOffice.returns.addedTo", { count: done.extended.length }) : null,
+        done.skipped.length > 0 ? t("pharmacyOffice.returns.notChanged", { vendors: done.skipped.map((s) => nameOf(s.vendorId)).join(", ") }) : null,
+      ].filter((x): x is string => x !== null);
+      onMade(said.join(" "), done.drafts[0]?.id ?? null);
     } catch (e) {
       setError(materialsErrorText(e, t));
     } finally {

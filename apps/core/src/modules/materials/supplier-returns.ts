@@ -12,6 +12,7 @@ import {
 import {
   EXPIRY_REPORT_PRESET_DAYS, EXPIRY_RETURN_WINDOW_DAYS, NEAR_EXPIRY_RETURN_DAYS, NON_SUPPLIER_VENDOR_CODES, TRANSIT_STORE_CODE,
 } from "./config";
+import { isControlledStore } from "./controlled";
 import { MaterialsError } from "./errors";
 import {
   supplierCreditCancelled, supplierCreditNoted, supplierCreditRecorded, supplierReturnApproved, supplierReturnCancelled, supplierReturnClosed,
@@ -478,6 +479,11 @@ export type ReturnPlan = {
  * expired within its vendor's window, near expiry, or recalled, less what is reserved, frozen (unless
  * recalled) or already on a live return or write-off, grouped by the vendor that supplied it, at the
  * GRN's cost and the purchase's GST rate. Expired stock that cannot go back is listed apart.
+ *
+ * #1074 — the plan is what `topUpAgentReturns` would add, so the page, the copilot and "Make the drafts" agree with
+ * the weekly expiry run: NDPS stock is never planned (the controlled cabinet's, and a narcotic-class item's wherever
+ * it sits — its return and destruction follow the controlled register), and a store's batch already on its vendor's
+ * open agent draft stays as the draft says (counted in `alreadyHeld`).
  */
 export async function planSupplierReturns(db: Db | Tx, now: Date = new Date(), opts: { storeResourceId?: string | null } = {}): Promise<ReturnPlan> {
   const today = istDay(now);
@@ -501,6 +507,12 @@ export async function planSupplierReturns(db: Db | Tx, now: Date = new Date(), o
   const committed = await committedByPair(db, rows.map((r) => r.batchId));
   const gst = await purchaseGstRates(db, rows);
   const packs = await packsOf(db, rows.map((r) => r.itemId));
+  const storeIds = [...new Set(rows.map((r) => r.storeResourceId))];
+  const cabinets = new Set(storeIds.length === 0 ? [] : (await db.select({ id: resources.id, attributes: resources.attributes }).from(resources)
+    .where(inArray(resources.id, storeIds))).filter(isControlledStore).map((s) => s.id));
+  const openDraftIds = [...(await openAgentDrafts(db, rows.flatMap((r) => (r.vendorId === null ? [] : [r.vendorId])))).values()].map((d) => d.id);
+  const onOpenDraft = new Set(openDraftIds.length === 0 ? [] : (await db.select({ store: supplierReturnLines.storeResourceId, batch: supplierReturnLines.batchId })
+    .from(supplierReturnLines).where(inArray(supplierReturnLines.returnId, openDraftIds))).map((l) => pairKey(l.store, l.batch)));
   const groups = new Map<string, ReturnPlanGroup>();
   const toDestroy: DestroyCandidate[] = [];
   let alreadyHeld = 0;
@@ -526,6 +538,8 @@ export async function planSupplierReturns(db: Db | Tx, now: Date = new Date(), o
     }
     if (v.pastWindow) { destroy("past_window"); continue; }
     if (!v.returnable || v.reason === null) continue;
+    if (cabinets.has(r.storeResourceId) || r.storageClass === "narcotic") continue;
+    if (onOpenDraft.has(pairKey(r.storeResourceId, r.batchId))) continue;
     const rate = r.landedCostPaise;
     const g = groups.get(r.vendorId) ?? {
       vendorId: r.vendorId, vendorCode: r.vendorCode!, vendorName: r.vendorName ?? r.vendorCode!, gstin: r.vendorGstin, lines: [], taxablePaise: 0,
@@ -854,27 +868,48 @@ async function writeNewReturn(
   return (await readSupplierReturn(db, id))!;
 }
 
+/** #1074 — what a press of "make the drafts" did. */
+export type DraftReturnsResult = {
+  /** The drafts made or added to, in the plan's vendor order. */
+  drafts: ReturnView[];
+  /** Which of `drafts` were the vendor's open agent draft, the new lines added to it. */
+  extended: string[];
+  /** A vendor whose open draft no longer fits the stock, or whose lines no longer resolve: nothing written for it. */
+  skipped: AgentReturnsResult["skipped"];
+};
+
 /**
- * The person's press of "make the drafts": the agent's plan as one DRAFT return per vendor. Nothing
- * is approved or dispatched. `vendorIds` narrows it to the vendors the person ticked.
+ * The person's press of "make the drafts": the agent's plan, through the weekly expiry run's writer
+ * (`topUpAgentReturns`, #1074) — at most ONE open agent draft per vendor, the plan's lines added to it, NDPS left out
+ * (the plan never holds it). Nothing is approved or dispatched. `vendorIds` narrows it to the vendors the person
+ * ticked. A second press with nothing new due is refused and writes nothing.
  */
 export async function draftSupplierReturns(
   db: Db, actor: Actor, now: Date = new Date(),
   opts: { hospitalStateCode?: string | null; storeResourceId?: string | null; vendorIds?: readonly string[] } = {},
-): Promise<ReturnView[]> {
+): Promise<DraftReturnsResult> {
   await requirePerm(db, actor, RETURNS_MANAGE, "drafting returns to suppliers");
   const plan = await planSupplierReturns(db, now, { storeResourceId: opts.storeResourceId ?? null });
   const groups = opts.vendorIds === undefined ? plan.groups : plan.groups.filter((g) => opts.vendorIds!.includes(g.vendorId));
   if (groups.length === 0) throw new MaterialsError("return_invalid", "nothing is due to go back: no expired-within-window, near-expiry or recalled stock that a return does not already hold");
-  const made: ReturnView[] = [];
-  for (const g of groups) {
-    made.push(await createSupplierReturn(db, actor, {
-      vendorId: g.vendorId,
-      note: `Drafted by the agent from the expiry list (${plan.asOf})`,
-      lines: g.lines.map((l) => ({ batchId: l.batchId, storeResourceId: l.storeResourceId, qtyBase: l.qtyBase, reason: l.reason, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps })),
-    }, { source: "agent", now, hospitalStateCode: opts.hospitalStateCode ?? null }));
+  const done = await topUpAgentReturns(db, actor, now, {
+    lines: groups.flatMap((g) => g.lines.map((l) => ({
+      vendorId: g.vendorId, batchId: l.batchId, storeResourceId: l.storeResourceId, qtyBase: l.qtyBase, reason: l.reason, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps,
+    }))),
+    hospitalStateCode: opts.hospitalStateCode ?? null,
+    note: `Drafted by the agent from the expiry list (${plan.asOf})`,
+  });
+  const touched = [...done.created, ...done.extended];
+  if (touched.length === 0 && done.skipped.length === 0) {
+    // Another writer drafted the same stock between the plan's read and the lock.
+    throw new MaterialsError("return_invalid", "nothing new is due to go back: every batch due is already on its supplier's open draft", { why: "already_on_draft" });
   }
-  return made;
+  const order = groups.map((g) => g.vendorId);
+  return {
+    drafts: touched.sort((a, b) => order.indexOf(a.vendorId) - order.indexOf(b.vendorId)),
+    extended: done.extended.map((r) => r.id),
+    skipped: done.skipped,
+  };
 }
 
 /** #1063 — one line the weekly expiry run wants on its vendor's draft. */
@@ -889,6 +924,24 @@ export type AgentReturnsResult = {
 };
 
 /**
+ * #1074 — each vendor's OPEN AGENT DRAFT, the one `topUpAgentReturns` adds to: its newest draft whose source is
+ * `agent`. Keyed by vendor.
+ */
+async function openAgentDrafts(db: Db | Tx, vendorIds: readonly string[]): Promise<Map<string, ReturnRow>> {
+  const out = new Map<string, ReturnRow>();
+  const wanted = [...new Set(vendorIds)];
+  if (wanted.length === 0) return out;
+  const rows = await db.select().from(supplierReturns)
+    .where(and(inArray(supplierReturns.vendorId, wanted), eq(supplierReturns.status, "draft"), eq(supplierReturns.source, "agent")))
+    .orderBy(desc(supplierReturns.createdAt), desc(supplierReturns.id));
+  for (const r of rows) if (!out.has(r.vendorId)) out.set(r.vendorId, r);
+  return out;
+}
+
+/** #1074 — the agent's drafts have one writer at a time (`topUpAgentReturns`). */
+const AGENT_RETURNS_LOCK = "materials.agent_returns";
+
+/**
  * #1063 — THE WEEKLY EXPIRY RUN'S DRAFTS: at most ONE open agent draft per supplier. A vendor that already has a
  * DRAFT the agent made gets the new lines ADDED to it (a store's batch already on it stays as the draft says — a
  * person may have changed it); a vendor with none gets a new draft, source `agent`. Nothing is approved, dispatched
@@ -898,46 +951,53 @@ export type AgentReturnsResult = {
  * the worker constructs one — `kernel/auth/guards.ts` refuses every non-user actor at the HTTP door — the trust the
  * pick sweep's `cancelDispense` already has. An agent or patient actor is refused like any caller without the grant.
  * A vendor whose lines no longer resolve is skipped with its refusal, never half-drafted.
+ *
+ * #1074 — the returns page's "Make the drafts" (`draftSupplierReturns`) writes through here too, with its own `note`.
+ * Every caller runs in ONE transaction under one advisory lock, so two writers (the Monday run, a Run now, a press)
+ * never both find a vendor with no open draft; each vendor is its own savepoint, so a skipped one leaves nothing.
  */
 export async function topUpAgentReturns(
-  db: Db, actor: Actor, now: Date, input: { lines: readonly AgentReturnLine[]; hospitalStateCode?: string | null },
+  db: Db, actor: Actor, now: Date, input: { lines: readonly AgentReturnLine[]; hospitalStateCode?: string | null; note?: string },
 ): Promise<AgentReturnsResult> {
   if (actor.type !== "system") await requirePerm(db, actor, RETURNS_MANAGE, "drafting returns to suppliers");
   const byVendor = new Map<string, ReturnLineInput[]>();
   for (const { vendorId, ...line } of input.lines) byVendor.set(vendorId, [...(byVendor.get(vendorId) ?? []), line]);
-  const out: AgentReturnsResult = { created: [], extended: [], linesAdded: 0, skipped: [] };
-  for (const [vendorId, lines] of [...byVendor.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    try {
-      const [open] = await db.select().from(supplierReturns)
-        .where(and(eq(supplierReturns.vendorId, vendorId), eq(supplierReturns.status, "draft"), eq(supplierReturns.source, "agent")))
-        .orderBy(desc(supplierReturns.createdAt), desc(supplierReturns.id)).limit(1);
-      if (open === undefined) {
-        out.created.push(await writeNewReturn(db, actor, {
-          vendorId, note: `Drafted by the weekly expiry run (${istDay(now)})`, lines,
-        }, { source: "agent", now, hospitalStateCode: input.hospitalStateCode ?? null }));
-        out.linesAdded += lines.length;
-        continue;
+  return withTx(db, async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${AGENT_RETURNS_LOCK}))`);
+    // The house savepoint cast: each vendor's write below opens a savepoint inside this transaction.
+    const exec = tx as unknown as Db;
+    const out: AgentReturnsResult = { created: [], extended: [], linesAdded: 0, skipped: [] };
+    for (const [vendorId, lines] of [...byVendor.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      try {
+        const open = (await openAgentDrafts(exec, [vendorId])).get(vendorId);
+        if (open === undefined) {
+          out.created.push(await writeNewReturn(exec, actor, {
+            vendorId, note: input.note ?? `Drafted by the weekly expiry run (${istDay(now)})`, lines,
+          }, { source: "agent", now, hospitalStateCode: input.hospitalStateCode ?? null }));
+          out.linesAdded += lines.length;
+          continue;
+        }
+        const existing = await exec.select().from(supplierReturnLines).where(eq(supplierReturnLines.returnId, open.id));
+        const have = new Set(existing.map((l) => pairKey(l.storeResourceId, l.batchId)));
+        const fresh = lines.filter((l) => !have.has(pairKey(l.storeResourceId, l.batchId)));
+        if (fresh.length === 0) continue;
+        out.extended.push(await rewriteReturn(exec, actor, open.id, {
+          lines: [
+            ...existing.map((l) => ({
+              batchId: l.batchId, storeResourceId: l.storeResourceId, qtyBase: l.qtyBase, reason: l.reason as ReturnLineReason,
+              ratePaise: l.ratePaise, gstRateBps: l.gstRateBps, note: l.note,
+            })),
+            ...fresh,
+          ],
+        }, now));
+        out.linesAdded += fresh.length;
+      } catch (e) {
+        if (!(e instanceof MaterialsError)) throw e;
+        out.skipped.push({ vendorId, code: e.code, message: e.message });
       }
-      const existing = await db.select().from(supplierReturnLines).where(eq(supplierReturnLines.returnId, open.id));
-      const have = new Set(existing.map((l) => pairKey(l.storeResourceId, l.batchId)));
-      const fresh = lines.filter((l) => !have.has(pairKey(l.storeResourceId, l.batchId)));
-      if (fresh.length === 0) continue;
-      out.extended.push(await rewriteReturn(db, actor, open.id, {
-        lines: [
-          ...existing.map((l) => ({
-            batchId: l.batchId, storeResourceId: l.storeResourceId, qtyBase: l.qtyBase, reason: l.reason as ReturnLineReason,
-            ratePaise: l.ratePaise, gstRateBps: l.gstRateBps, note: l.note,
-          })),
-          ...fresh,
-        ],
-      }, now));
-      out.linesAdded += fresh.length;
-    } catch (e) {
-      if (!(e instanceof MaterialsError)) throw e;
-      out.skipped.push({ vendorId, code: e.code, message: e.message });
     }
-  }
-  return out;
+    return out;
+  });
 }
 
 /**

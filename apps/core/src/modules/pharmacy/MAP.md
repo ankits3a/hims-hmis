@@ -159,7 +159,10 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   supplier (`materials/supplier-returns.ts` `topUpAgentReturns`, actor `EXPIRY_RUN_ACTOR`) under an advisory lock; a
   supplier whose draft no longer fits the stock is skipped and logged. Run log = event `expiry_actions.ran`.
   `moveExpiryBatch` drafts a transfer (`materials.stock.issue`). Page `?view=returns&page=expiring`. The returns
-  page's older "Make the drafts" (`draftSupplierReturns`) still makes a new draft per supplier and includes NDPS.
+  page's "Make the drafts" (`draftSupplierReturns`, #1074) writes through the same `topUpAgentReturns` (one transaction,
+  advisory lock `materials.agent_returns`, a savepoint per vendor); `planSupplierReturns` leaves out NDPS (a `controlled`
+  store or a `narcotic`-class item anywhere) and any batch already on the vendor's open agent draft. `toDestroy` still
+  lists NDPS stock.
 - The counter pack is one rule: `@hmis/contracts` `counterPackOf`, used by `bill-rows.ts` `counterPacks` and the web
   desk's `packOf`. Drug expiry is a month (#1048): `@hmis/contracts` `expiryFromLabel`, `monthEndOf`,
   `sameExpiryMonth`.
