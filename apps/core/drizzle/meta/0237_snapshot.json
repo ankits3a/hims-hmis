@@ -1,5 +1,5 @@
 {
-  "id": "74e84ba9-756c-4357-898c-dc55dda57afd",
+  "id": "5b4e4426-2156-4459-a523-99f7c52b6834",
   "prevId": "02bde5f3-c603-40a3-a7bd-6debd1ddb71c",
   "version": "7",
   "dialect": "postgresql",
@@ -20790,6 +20790,132 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.item_categories": {
+      "name": "item_categories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_hi": {
+          "name": "name_hi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "item_categories_code_lower_ux": {
+          "name": "item_categories_code_lower_ux",
+          "columns": [
+            {
+              "expression": "lower(\"code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "item_categories_parent_idx": {
+          "name": "item_categories_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "item_categories_parent_id_item_categories_id_fk": {
+          "name": "item_categories_parent_id_item_categories_id_fk",
+          "tableFrom": "item_categories",
+          "tableTo": "item_categories",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "item_categories_not_own_parent_ck": {
+          "name": "item_categories_not_own_parent_ck",
+          "value": "\"item_categories\".\"parent_id\" is null or \"item_categories\".\"parent_id\" <> \"item_categories\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.item_merges": {
       "name": "item_merges",
       "schema": "",
@@ -21501,6 +21627,32 @@
           "primaryKey": false,
           "notNull": false
         },
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "track_mode": {
+          "name": "track_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_aliases": {
+          "name": "search_aliases",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "patient_billable": {
+          "name": "patient_billable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -21529,6 +21681,21 @@
         }
       },
       "indexes": {
+        "items_category_idx": {
+          "name": "items_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "items_code_lower_ux": {
           "name": "items_code_lower_ux",
           "columns": [
@@ -21622,12 +21789,29 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "items_category_id_item_categories_id_fk": {
+          "name": "items_category_id_item_categories_id_fk",
+          "tableFrom": "items",
+          "tableTo": "item_categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "items_track_mode_ck": {
+          "name": "items_track_mode_ck",
+          "value": "\"items\".\"track_mode\" is null or \"items\".\"track_mode\" in ('expensed', 'shelf', 'durable')"
+        },
         "items_merged_ck": {
           "name": "items_merged_ck",
           "value": "(\"items\".\"merged_into_item_id\" is null) = (\"items\".\"merged_at\" is null) and (\"items\".\"merged_into_item_id\" is null or (\"items\".\"merged_into_item_id\" <> \"items\".\"id\" and not \"items\".\"active\"))"
@@ -41069,205 +41253,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.pharmacy_demand": {
-      "name": "pharmacy_demand",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "store_resource_id": {
-          "name": "store_resource_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "medicine_id": {
-          "name": "medicine_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "typed_name": {
-          "name": "typed_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "qty_asked_base": {
-          "name": "qty_asked_base",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispense_id": {
-          "name": "dispense_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "short_book_entry_id": {
-          "name": "short_book_entry_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "noted_by": {
-          "name": "noted_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "noted_at": {
-          "name": "noted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "pharmacy_demand_noted_idx": {
-          "name": "pharmacy_demand_noted_idx",
-          "columns": [
-            {
-              "expression": "noted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "pharmacy_demand_item_idx": {
-          "name": "pharmacy_demand_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "noted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "pharmacy_demand_store_resource_id_resources_id_fk": {
-          "name": "pharmacy_demand_store_resource_id_resources_id_fk",
-          "tableFrom": "pharmacy_demand",
-          "tableTo": "resources",
-          "columnsFrom": [
-            "store_resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pharmacy_demand_item_id_items_id_fk": {
-          "name": "pharmacy_demand_item_id_items_id_fk",
-          "tableFrom": "pharmacy_demand",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pharmacy_demand_medicine_id_formulary_medicines_id_fk": {
-          "name": "pharmacy_demand_medicine_id_formulary_medicines_id_fk",
-          "tableFrom": "pharmacy_demand",
-          "tableTo": "formulary_medicines",
-          "columnsFrom": [
-            "medicine_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pharmacy_demand_dispense_id_pharmacy_dispenses_id_fk": {
-          "name": "pharmacy_demand_dispense_id_pharmacy_dispenses_id_fk",
-          "tableFrom": "pharmacy_demand",
-          "tableTo": "pharmacy_dispenses",
-          "columnsFrom": [
-            "dispense_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pharmacy_demand_short_book_entry_id_pharmacy_short_book_id_fk": {
-          "name": "pharmacy_demand_short_book_entry_id_pharmacy_short_book_id_fk",
-          "tableFrom": "pharmacy_demand",
-          "tableTo": "pharmacy_short_book",
-          "columnsFrom": [
-            "short_book_entry_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "pharmacy_demand_source_ck": {
-          "name": "pharmacy_demand_source_ck",
-          "value": "\"pharmacy_demand\".\"source\" in ('desk_decline', 'counter_search', 'counter_short', 'balance_owed')"
-        },
-        "pharmacy_demand_qty_ck": {
-          "name": "pharmacy_demand_qty_ck",
-          "value": "\"pharmacy_demand\".\"qty_asked_base\" > 0"
-        },
-        "pharmacy_demand_named_ck": {
-          "name": "pharmacy_demand_named_ck",
-          "value": "\"pharmacy_demand\".\"item_id\" is not null or \"pharmacy_demand\".\"typed_name\" is not null"
-        },
-        "pharmacy_demand_typed_ck": {
-          "name": "pharmacy_demand_typed_ck",
-          "value": "\"pharmacy_demand\".\"typed_name\" is null or length(btrim(\"pharmacy_demand\".\"typed_name\")) between 2 and 120"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.pharmacy_dispense_lines": {
       "name": "pharmacy_dispense_lines",
       "schema": "",
@@ -41463,12 +41448,6 @@
         },
         "declined_reason": {
           "name": "declined_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "declined_reason_code": {
-          "name": "declined_reason_code",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -41682,10 +41661,6 @@
         "pharmacy_dispense_lines_declined_ck": {
           "name": "pharmacy_dispense_lines_declined_ck",
           "value": "\"pharmacy_dispense_lines\".\"status\" <> 'declined' or \"pharmacy_dispense_lines\".\"declined_reason\" is not null"
-        },
-        "pharmacy_dispense_lines_declined_code_ck": {
-          "name": "pharmacy_dispense_lines_declined_code_ck",
-          "value": "\"pharmacy_dispense_lines\".\"declined_reason_code\" is null or (\"pharmacy_dispense_lines\".\"status\" = 'declined' and \"pharmacy_dispense_lines\".\"declined_reason_code\" in ('not_in_stock', 'patient_declined', 'cost', 'other'))"
         },
         "pharmacy_dispense_lines_added_ck": {
           "name": "pharmacy_dispense_lines_added_ck",
@@ -44048,20 +44023,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "asked_count": {
-          "name": "asked_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "asked_qty_base": {
-          "name": "asked_qty_base",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {
@@ -44186,11 +44147,7 @@
         },
         "pharmacy_short_book_source_ck": {
           "name": "pharmacy_short_book_source_ck",
-          "value": "\"pharmacy_short_book\".\"source\" in ('desk', 'agent', 'reorder', 'counter')"
-        },
-        "pharmacy_short_book_asked_ck": {
-          "name": "pharmacy_short_book_asked_ck",
-          "value": "\"pharmacy_short_book\".\"asked_count\" >= 0 and \"pharmacy_short_book\".\"asked_qty_base\" >= 0"
+          "value": "\"pharmacy_short_book\".\"source\" in ('desk', 'agent', 'reorder')"
         },
         "pharmacy_short_book_resolution_ck": {
           "name": "pharmacy_short_book_resolution_ck",
@@ -57398,6 +57355,145 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.stores_item_requests": {
+      "name": "stores_item_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shelf_id": {
+          "name": "shelf_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "resolved_item_id": {
+          "name": "resolved_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_by": {
+          "name": "resolved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stores_item_requests_status_idx": {
+          "name": "stores_item_requests_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stores_item_requests_shelf_id_resources_id_fk": {
+          "name": "stores_item_requests_shelf_id_resources_id_fk",
+          "tableFrom": "stores_item_requests",
+          "tableTo": "resources",
+          "columnsFrom": [
+            "shelf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stores_item_requests_resolved_item_id_items_id_fk": {
+          "name": "stores_item_requests_resolved_item_id_items_id_fk",
+          "tableFrom": "stores_item_requests",
+          "tableTo": "items",
+          "columnsFrom": [
+            "resolved_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stores_item_requests_status_ck": {
+          "name": "stores_item_requests_status_ck",
+          "value": "\"stores_item_requests\".\"status\" in ('open', 'created', 'use_existing')"
+        },
+        "stores_item_requests_resolution_ck": {
+          "name": "stores_item_requests_resolution_ck",
+          "value": "(\"stores_item_requests\".\"status\" = 'open') = (\"stores_item_requests\".\"resolved_item_id\" is null and \"stores_item_requests\".\"resolved_at\" is null)"
+        }
+      },
       "isRLSEnabled": false
     }
   },

@@ -28,6 +28,21 @@ export const WAITING_KINDS = [
   "alerts.unanswered",
   "roster.leaveToDecide",
   "roster.leaveRefused",
+  // STORES S2a (#1112) — the three Now cards' lines: the HOD's, the keeper's, the department's.
+  "stores.indentsToApprove",
+  "stores.toPick",
+  "stores.toReceive",
+  // STORES S4b (#1114) — a committee seat's condemnations to sign (the HOD's is department-scoped, so a waiting line).
+  "stores.condemnToSign",
+  // STORES S5c (#1115) — "Purchase to approve" (the HOD's, department-scoped) and "Award to sign" (a committee seat's).
+  "stores.purchaseToApprove",
+  "stores.awardToSign",
+  // STORES S6c (#1116) — "Service to confirm" (department-scoped) and "Flags to review" (the materials head's and the stores
+  // auditor's). "MSME bill due soon" is a payment, so it is a notice and a Now card, never a waiting line (done-means 5).
+  "stores.servicesToConfirm",
+  "stores.flagsToReview",
+  // STORES S7 (#1117) — the stock planner's top-up for the department's in-charge: "3 run out in 2 days" (department-scoped).
+  "stores.runningOut",
   "reminders.today",
   "roster.dutiesToday",
 ] as const;
@@ -60,6 +75,15 @@ export const WAITING_WEB_HREF: Record<WaitingKind, string | null> = {
   "alerts.unanswered": null,
   "roster.leaveToDecide": "/roster/leave",
   "roster.leaveRefused": "/roster/leave",
+  "stores.indentsToApprove": "/stores/approve",
+  "stores.toPick": "/stores/pick",
+  "stores.toReceive": "/stores/receive",
+  "stores.condemnToSign": "/stores/condemn",
+  "stores.purchaseToApprove": "/stores/buy",
+  "stores.awardToSign": "/stores/buying",
+  "stores.servicesToConfirm": "/stores/services",
+  "stores.flagsToReview": "/stores/pay",
+  "stores.runningOut": "/stores/topup",
   "reminders.today": null,
   "roster.dutiesToday": "/roster/my-duties",
 };
@@ -75,6 +99,15 @@ export const WAITING_TONE: Record<WaitingKind, WaitingTone> = {
   "alerts.unanswered": "warn",
   "roster.leaveToDecide": "warn",
   "roster.leaveRefused": "warn",
+  "stores.indentsToApprove": "warn",
+  "stores.toPick": "warn",
+  "stores.toReceive": "calm",
+  "stores.condemnToSign": "warn",
+  "stores.purchaseToApprove": "warn",
+  "stores.awardToSign": "warn",
+  "stores.servicesToConfirm": "warn",
+  "stores.flagsToReview": "warn",
+  "stores.runningOut": "hot",
   "reminders.today": "calm",
   "roster.dutiesToday": "calm",
 };
