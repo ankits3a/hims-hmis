@@ -160,6 +160,14 @@ IPD (the ipd module's eMAR `issueMed`) consumes straight from PHARM-OPD to the p
 from ER-SAT and prices through materials, a third price door. Neither uses indents, transfers or reservations, and this
 module has no view of either. Decision 0012: ward issue, ward returns, IP bill and MAR wait for IPD.
 
+### 4.8 Counter turnaround (#1071)
+`counter-times.ts` `counterTimes` / `counterStepTotals` read the dispense's workflow transitions (no new columns):
+`COUNTER_STEPS` prescription->claim->verify->pick->bill->hand-over, per IST day, median and slowest tickets; a step over
+`STEP_CAP_MINUTES` (480) is left out and counted. The bill step is credited to whoever issued the invoice; the token is
+the visit's latest OPD queue entry. Route `GET /pharmacy/office/reports/counter-times` (`pharmacy.reports.read`, also
+`pharmacy.dispense.read`). Person rows only for `staff.reports.read` holders or a `teamOf` supervisor; a pharmacist sees
+own times and the average. `metrics.ts` `PharmacyMetrics.counterTimes` feeds Hospital numbers.
+
 ## 5. Invariants (do not break)
 - `stock_balances` is never negative (CHECK + ordered lock in `materials/ledger.ts` `postMovements`).
 - `pharmacy_reg_h1` and the controlled stock register refuse UPDATE/DELETE by trigger.
