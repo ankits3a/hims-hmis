@@ -2094,6 +2094,55 @@
       "when": 1792594210586,
       "tag": "0299_ipd_ward_safety_extra",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1795958412292,
+      "tag": "0300_gst_rate_bill_exact",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1795964306922,
+      "tag": "0301_pharmacy_upi_qr",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1795964353371,
+      "tag": "0302_supplier_rate_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1795968682235,
+      "tag": "0303_catalogue_hygiene",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795969106557,
+      "tag": "0304_cycle_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1795972860978,
+      "tag": "0305_pharmacy_bill_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1795972961283,
+      "tag": "0306_min_max_short_book",
+      "breakpoints": true
     }
   ]
 }
