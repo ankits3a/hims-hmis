@@ -1482,6 +1482,10 @@ owner. Nobody approves a discount they asked for.
 `pharmacy`, `pharmacy_assistant`, `pharmacy_incharge`, `ot_nurse`, `recovery_nurse`, `radiographer` and
 `daycare_coordinator`. `pharmacy.trays.manage` (setting up a tray, naming its keepers, keeping its list) goes to
 `pharmacy_incharge`. Both are defaults the owner may change.
+**Catalogue hygiene (#1069) holds a new drug item until somebody else approves it.**
+`pharmacy.items.approve` (approving, correcting, rejecting or replacing a new drug item before it is sold, dispensed
+or ordered, and reading the items view's data checks) goes to `pharmacy_incharge` and `materials_head`, and never
+decides an item the same person added. A default the owner may change.
 
 | Permission | pharmacy | pharmacy_assistant | pharmacy_incharge |
 |---|---|---|---|
@@ -1490,6 +1494,7 @@ owner. Nobody approves a discount they asked for.
 | `pharmacy.dispense.scheduled` | ✓ | | |
 | `pharmacy.sale_items.manage` | ✓ | | |
 | `pharmacy.sale_items.discount` | | | ✓ |
+| `pharmacy.items.approve` | | | ✓ |
 | `pharmacy.pharmacists.manage` | ✓ | | |
 | `pharmacy.register.read` | ✓ | | ✓ |
 | `pharmacy.register.read_sealed` | | | ✓ |

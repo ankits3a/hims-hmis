@@ -1328,6 +1328,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // with the reason, and carries it out once approved. The approval is the medical superintendent's,
       // through `materials_stock_adjustment` (never the head who raised it). DEFAULT — owner may change.
       "materials.items.merge",
+      // #1069 (catalogue hygiene) — the head approves a NEW drug item as the in-charge does (never one they added),
+      // and reads the items view's data checks. DEFAULT — owner may change.
+      "pharmacy.items.approve",
       // PHARMACY PARITY P5 — the office's reports, and the margin: the head buys, so the head reads
       // what the buying earned and what the shelf is worth. DEFAULT — owner may change.
       "pharmacy.reports.read",
@@ -1925,6 +1928,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // OWNER 2026-10-02 — an item's standing discount to the patient (0 to 25%) is set by the in-charge,
       // whose own discount limit under the 2026-09-30 ruling is 25%. The counter does not hold it.
       "pharmacy.sale_items.discount",
+      // #1069 (catalogue hygiene) — the in-charge approves a NEW drug item before it is sold, dispensed or ordered,
+      // and reads the items view's data checks. Never one they added: the act refuses the asker. DEFAULT — owner may change.
+      "pharmacy.items.approve",
       "pharmacy.register.read",
       "pharmacy.register.read_sealed",
       // P19 — the pharmacist named on the Form 20/21 licence records it.
