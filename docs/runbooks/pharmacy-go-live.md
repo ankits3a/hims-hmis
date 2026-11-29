@@ -249,9 +249,9 @@ A blank slab still bills as exempt.
 >   - a batch with under 30 days to expiry, or recalled. Quarantine that one instead.
 >   - more than was dispensed, net of earlier returns.
 
-## 4. What refuses, and why — all 139 codes
+## 4. What refuses, and why — all 140 codes
 
-`errors.ts` declares 139, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
+`errors.ts` declares 140, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
 table falls behind it. The table used to name 13, and the drill above provokes several of the
 missing ones. Every code's patient-facing sentence is in `apps/web/src/locales/en.json` under
 `pharmacyErrors.*`; that file and `errors.ts` are pinned against each other in BOTH directions by
@@ -277,6 +277,7 @@ missing ones. Every code's patient-facing sentence is in `apps/web/src/locales/e
 | `authorisation_not_needed` | the doctor was asked to authorise a refusal the check does not raise on that line | ask about the refusal the line actually shows |
 | `authorisation_not_pending` · `unknown_authorisation` | the request was already decided, or does not exist | read the decision on the ticket |
 | `invalid_short_book_entry` · `unknown_short_book_entry` · `short_book_resolved` | a short-book note with no real drug name or a zero quantity; a row that is gone; a row already ordered, received or dismissed | name the drug; re-read `/pharmacy/reorder` |
+| `level_suggestion_closed` | a suggested level (#1067) already accepted or rejected, or one the next week's run replaced | re-read the suggested levels on the reorder list |
 | `nothing_to_print` | the desk asked for the bill and labels before the ticket was billed | take the money first; the paper follows the hand-over |
 | `gst_statement_unreadable` | the office's GSTR-2B reconciliation (parity P5) was given a file that is neither the portal's JSON nor a CSV with the supplier GSTIN, invoice number, date and taxable value | §14 — download the JSON from the GST portal, or save the Excel's B2B sheet as CSV |
 | `tally_ledgers_unconfirmed` · `invalid_tally_ledgers` | the Tally export (parity P5) before the accountant confirmed the ledger names; a ledger name left empty or over 100 characters | §15 — Reports → 9 → L, type each name as TallyPrime has it, save |

@@ -255,7 +255,7 @@ export const retailLicenceRecorded = defineEvent("retail.licence_recorded", MODU
  */
 export const shortBookNoted = defineEvent("short_book.noted", MODULE, z.object({
   entryId: id, storeResourceId: id, itemId: id.nullable(), drugName: z.string().min(1),
-  qtyWanted: z.number().int().positive().nullable(), source: z.enum(["desk", "agent", "reorder", "counter"]), dispenseId: id.nullable(),
+  qtyWanted: z.number().int().positive().nullable(), source: z.enum(["desk", "agent", "reorder", "counter", "reopen"]), dispenseId: id.nullable(),
 }));
 
 /** P1 — a short-book entry was closed: ordered, received, or dismissed. */

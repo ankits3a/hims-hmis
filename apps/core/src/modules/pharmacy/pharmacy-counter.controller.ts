@@ -44,6 +44,8 @@ import type { StewardLineState, StewardRequestDetail, StewardVerdict } from "./a
 import type { AuthorisationDetail } from "./authorisations";
 import type { AuthorisationRow } from "./authorisation-reads";
 import { reorderAdvice } from "./replenishment";
+import { acceptLevelSuggestions, levelSuggestions, rejectLevelSuggestion, runLevelSuggestions } from "./levels";
+import type { LevelPreview, LevelRunSummary } from "./levels";
 import { acceptReturn } from "./returns";
 import { h1Register } from "./registers";
 import { LEAKAGE_STORE_CODES, pharmacyLeakage } from "./leakage";
@@ -165,6 +167,9 @@ const shortBookBody = z.object({
   storeCode: z.string().min(1).max(40).optional(),
 });
 const resolveShortBody = z.object({ resolution: z.enum(["ordered", "received", "dismissed"]) });
+/** Spec #1067 — Accept one suggested level, or every ticked one; Reject one with a reason. */
+const acceptLevelsBody = z.object({ ids: z.array(idSchema).min(1).max(500) });
+const rejectLevelBody = z.object({ reason: z.string().max(500) });
 /** Spec #1046 D3 — `documents` narrows the paper: the bill at payment, the labels at hand-over; absent, both. */
 const paperDocuments = z.array(z.enum(["pharmacy_bill", "pharmacy_labels"])).min(1).max(2);
 const printBody = z.object({ reprint: z.boolean().optional(), documents: paperDocuments.optional() });
@@ -803,6 +808,53 @@ export class PharmacyCounterController {
   async reorder(): Promise<ReorderAdvice> {
     try {
       return await reorderAdvice(this.db, new Date());
+    } catch (e) {
+      return toHttp(e);
+    }
+  }
+
+  /**
+   * Spec #1067 — the week's suggested min / reorder / max at the two counters: a preview with each row's ₹ impact and
+   * the total. Who sets levels today (`setStockLevel`'s `materials.po.raise`) reads, runs, accepts and rejects; a run
+   * writes no level, an Accept writes through `setStockLevel` (event `stock_level.set`).
+   */
+  @RequirePermission("materials.po.raise", "hospital")
+  @Get("reorder/levels")
+  async levels(@CurrentActor() actor: Actor): Promise<LevelPreview> {
+    try {
+      return await levelSuggestions(this.db, actor, new Date());
+    } catch (e) {
+      return toHttp(e);
+    }
+  }
+
+  @RequirePermission("materials.po.raise", "hospital")
+  @Post("reorder/levels/run")
+  async runLevels(@CurrentActor() actor: Actor): Promise<LevelRunSummary> {
+    try {
+      return await runLevelSuggestions(this.db, actor, new Date(), { source: "now" });
+    } catch (e) {
+      return toHttp(e);
+    }
+  }
+
+  @RequirePermission("materials.po.raise", "hospital")
+  @Post("reorder/levels/accept")
+  async acceptLevels(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ accepted: string[] }> {
+    const { ids } = parsed(acceptLevelsBody, body);
+    try {
+      return await acceptLevelSuggestions(this.db, actor, ids, new Date());
+    } catch (e) {
+      return toHttp(e);
+    }
+  }
+
+  @RequirePermission("materials.po.raise", "hospital")
+  @Post("reorder/levels/:id/reject")
+  async rejectLevel(@CurrentActor() actor: Actor, @Param("id") id: string, @Body() body: unknown): Promise<{ id: string; status: "rejected" }> {
+    const { reason } = parsed(rejectLevelBody, body);
+    try {
+      return await rejectLevelSuggestion(this.db, actor, id, reason, new Date());
     } catch (e) {
       return toHttp(e);
     }

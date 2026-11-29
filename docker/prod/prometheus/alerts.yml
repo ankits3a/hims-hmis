@@ -42,14 +42,14 @@ groups:
             `docker compose -p hmis-prod logs worker`.
 
       # Leg 1b — the TWELVE `dailyIst` jobs (six until Plan 07c T8, eight since 17a T5 added
-      # `sweepLabNonReturn` at 07:00, nine since 18a-iii T5's `sweepUnreadWatchman` at 08:00, ten since phase R's `sweepRosterWindows` at 01:30, eleven since R9's `runMonthlyProposals` at 02:10, twelve since pharmacy P6's `runRefillReminders` at 10:00). Each runs once every ~24h by design
+      # `sweepLabNonReturn` at 07:00, nine since 18a-iii T5's `sweepUnreadWatchman` at 08:00, ten since phase R's `sweepRosterWindows` at 01:30, eleven since R9's `runMonthlyProposals` at 02:10, twelve since pharmacy P6's `runRefillReminders` at 10:00, and #1067's `runLevelSuggestions` at 06:00). Each runs once every ~24h by design
       # (kernel/worker/scheduler.ts's `isDailyDue`), so staleness legitimately climbs to ~24h
       # between runs; 26h (93600s) gives a two-hour margin for scheduling jitter before treating
       # a missed day as an incident.
       - alert: HmisSchedulerJobStaleDaily
         expr: |
           hmis_scheduler_heartbeat_staleness_seconds{
-            job=~"sweepGuardianMajority|sweepAppointmentNoShows|sweepBatchExpiry|runDailyClose|createEventPartitions|retentionSweep|rollupUserDayFacts|sweepLabNonReturn|sweepUnreadWatchman|sweepRosterWindows|runMonthlyProposals|runRefillReminders|sweepOverdueQa|proposeMedicineNicknames|pruneCopilotAsks|sendUnitReports"
+            job=~"sweepGuardianMajority|sweepAppointmentNoShows|sweepBatchExpiry|runDailyClose|createEventPartitions|retentionSweep|rollupUserDayFacts|sweepLabNonReturn|sweepUnreadWatchman|sweepRosterWindows|runMonthlyProposals|runRefillReminders|runLevelSuggestions|sweepOverdueQa|proposeMedicineNicknames|pruneCopilotAsks|sendUnitReports"
           } > 93600
         for: 5m
         labels:
@@ -136,6 +136,9 @@ groups:
           # PHARMACY P6 (patient messages): the refill reminders. A job that never ran is silent —
           # patients who opted in simply stop hearing, and nobody can tell that from a quiet week.
           or absent(hmis_scheduler_heartbeat_staleness_seconds{job="runRefillReminders"})
+          # PHARMACY #1067: the week's suggested levels. It runs on Monday and heartbeats daily; a job that
+          # never ran leaves the reorder list on last month's levels, which looks exactly like a quiet week.
+          or absent(hmis_scheduler_heartbeat_staleness_seconds{job="runLevelSuggestions"})
           # 20-U infra: the duty board's 20:00/08:00 print. A job that never ran prints nothing,
           # and the wall keeps a sheet older than the twelve hours the board promises.
           or absent(hmis_scheduler_heartbeat_staleness_seconds{job="printRosterBoard"})

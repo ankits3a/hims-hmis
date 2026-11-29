@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/auth";
-import { fetchReorderAdvice, fetchShortBook, pharmacyErrorText, resolveShortBook } from "../lib/pharmacy-api";
-import { setStockLevel } from "../lib/purchase-api";
+import {
+  acceptLevelSuggestions, fetchLevelSuggestions, fetchReorderAdvice, fetchShortBook, pharmacyErrorText, rejectLevelSuggestion, resolveShortBook,
+  runLevelSuggestions,
+} from "../lib/pharmacy-api";
+import { rupees, setStockLevel } from "../lib/purchase-api";
 import { materialsErrorText } from "../lib/materials-api";
 import { Button } from "@/components/ui/button";
 import { OfficeHead } from "./pharmacy-office/office-page";
-import type { WireReorderLine } from "../lib/pharmacy-api";
+import type { WireLevel, WireLevelRow, WireReorderLine } from "../lib/pharmacy-api";
 import { dateLocale } from "../lib/date-locale";
 
 /**
@@ -47,6 +50,7 @@ export function PharmacyReorder(): React.ReactElement {
         )}
       </OfficeHead>
       <ShortBook />
+      {can("materials.po.raise") && <LevelSuggestions />}
       {advice.error !== null && <p role="alert" className="text-sm text-red-600">{pharmacyErrorText(advice.error, t)}</p>}
       {advice.data !== undefined && advice.data.items.length === 0 && <p className="text-sm">{t("pharmacyReorder.none")}</p>}
       {advice.data !== undefined && advice.data.items.length > 0 && (
@@ -266,12 +270,23 @@ function ShortBook(): React.ReactElement | null {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} data-testid={`short-${r.id}`}>
-                  <td>{r.drugName}{r.itemId === null && <span className="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground">{t("pharmacyReorder.short.notStocked")}</span>}</td>
+                  <td>
+                    {r.drugName}{r.itemId === null && <span className="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground">{t("pharmacyReorder.short.notStocked")}</span>}
+                    {/* Spec #1067 — a PO sent with the item marks the row on order; it stays open until the goods are posted. */}
+                    {r.purchaseOrderId != null && (
+                      <span className="pill on ml-1 whitespace-nowrap" data-testid={`short-on-order-${r.id}`}>{t("pharmacyReorder.short.onOrder", { po: r.poNo ?? "" })}</span>
+                    )}
+                  </td>
                   {/* #1064 follow-up — one pharmacy buys for both counters: which counter's shelf is short. */}
                   <td className="whitespace-nowrap" data-testid={`short-store-${r.id}`}>{r.storeCode === "PHARM-OPD" ? t("pharmacyReorder.short.stores.opd") : r.storeCode === "PHARM-RETAIL" ? t("pharmacyReorder.short.stores.walkIn") : (r.storeCode ?? "")}</td>
                   <td>{IST_WHEN.format(new Date(r.notedAt))} · {r.notedByName ?? "—"}</td>
                   {/* Spec #1064 — a row patients asked for carries how often and how much; a hand-noted row its wanted quantity. */}
-                  <td>{r.qtyWanted ?? ((r.askedQtyBase ?? 0) > 0 ? r.askedQtyBase : "")}</td>
+                  <td>
+                    {r.qtyWanted ?? ((r.askedQtyBase ?? 0) > 0 ? r.askedQtyBase : "")}
+                    {(r.receivedBase ?? 0) > 0 && wantedOf(r) > 0 && (
+                      <span className="block text-xs text-muted-foreground">{t("pharmacyReorder.short.receivedOf", { got: r.receivedBase, of: wantedOf(r) })}</span>
+                    )}
+                  </td>
                   <td>
                     {t(`pharmacyReorder.short.source.${r.source}`)}
                     {(r.askedCount ?? 0) > 0 && <span className="ml-1 text-xs text-muted-foreground" data-testid={`short-asked-${r.id}`}>· {t("pharmacyReorder.short.asked", { count: r.askedCount })}</span>}
@@ -292,5 +307,222 @@ function ShortBook(): React.ReactElement | null {
         </div>
       )}
     </section>
+  );
+}
+
+/** Spec #1067 — what a short-book row wants: the quantity noted or what patients asked for, whichever is larger. */
+function wantedOf(r: { qtyWanted: number | null; askedQtyBase?: number }): number {
+  return Math.max(r.qtyWanted ?? 0, r.askedQtyBase ?? 0);
+}
+
+const levelText = (l: WireLevel | null, none: string): string =>
+  (l === null ? none : `${String(l.minBase)} / ${String(l.reorderBase)} / ${String(l.maxBase)}`);
+/** A change in stock held, signed: +₹600.00, −₹800.00. */
+const signedRupees = (paise: number): string => (paise === 0 ? rupees(0) : `${paise > 0 ? "+" : "−"}${rupees(Math.abs(paise))}`);
+
+/**
+ * ═══ SPEC #1067 — THE WEEK'S SUGGESTED LEVELS, A PREVIEW ═══
+ *
+ * The Monday 06:00 IST run (or Run now) suggests min / reorder / max for every item at the two counters from 90 days of
+ * sales (decision 0101's cover rule, ruling 0103 Q4). Each row shows the level now, the suggestion, the use, the lead
+ * time, the class and its ₹ impact (the midpoint change × the latest cost); the total sits at the top. Nothing
+ * changes until a person accepts — one, or every ticked row; Reject needs a reason and hides the item for 4 weeks.
+ * Only who sets levels today (`materials.po.raise`) sees it.
+ */
+function LevelSuggestions(): React.ReactElement | null {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const preview = useQuery({ queryKey: ["pharmacy", "reorder", "levels"], queryFn: fetchLevelSuggestions, retry: false });
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /* A phone reads a card per item; the desk the table. jsdom has no matchMedia, so a test renders the table. */
+  const narrow = useNarrow(640);
+  const refresh = async (): Promise<void> => {
+    await qc.invalidateQueries({ queryKey: ["pharmacy", "reorder"] });
+  };
+  const act = async (fn: () => Promise<unknown>): Promise<void> => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      setError(pharmacyErrorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const accept = (ids: readonly string[]): Promise<void> => act(async () => {
+    await acceptLevelSuggestions(ids);
+    setTicked(new Set());
+  });
+  if (preview.error !== null) return <p role="alert" className="text-sm text-red-600">{pharmacyErrorText(preview.error, t)}</p>;
+  const data = preview.data;
+  if (data === undefined) return null;
+  const toggle = (id: string): void => setTicked((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const next = IST_WHEN.format(new Date(data.nextRunAt));
+  return (
+    <section className="space-y-2" data-testid="levels-suggest">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="ofp-label flex-1">{t("pharmacyReorder.sugg.title")}</h2>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void act(runLevelSuggestions)}>{t("pharmacyReorder.sugg.runNow")}</Button>
+      </div>
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        {data.lastRun === null
+          ? t("pharmacyReorder.sugg.never", { next })
+          : t("pharmacyReorder.sugg.lastRun", { when: IST_WHEN.format(new Date(data.lastRun.at)), count: data.lastRun.itemsChecked, next })}
+        <span className="hidden sm:inline">{" · "}{t("pharmacyReorder.sugg.intro")}</span>
+      </p>
+      {error !== null && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {data.rows.length === 0 ? <p className="text-sm">{t("pharmacyReorder.sugg.none")}</p> : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex-1 text-sm font-medium" data-testid="levels-total">
+              {t("pharmacyReorder.sugg.total", { amount: "" })}<span className="whitespace-nowrap">{signedRupees(data.totalImpactPaise)}</span>
+            </p>
+            <Button type="button" size="sm" disabled={busy || ticked.size === 0} onClick={() => void accept([...ticked])}>
+              {t("pharmacyReorder.sugg.acceptTicked", { count: ticked.size })}
+            </Button>
+          </div>
+          {narrow ? (
+            <ul className="space-y-2" data-testid="levels-cards">
+              {data.rows.map((r) => (
+                <LevelRow key={r.id} narrow row={r} ticked={ticked.has(r.id)} busy={busy} onTick={() => toggle(r.id)}
+                  onAccept={() => void accept([r.id])} onReject={(reason) => act(() => rejectLevelSuggestion(r.id, reason))} />
+              ))}
+            </ul>
+          ) : (
+          <div className="ofp-box ofp-scroll">
+            <table className="ofp-table min-w-[60rem]">
+              <thead>
+                <tr>
+                  <th />
+                  <th>{t("pharmacyReorder.item")}</th>
+                  <th>{t("pharmacyReorder.short.store")}</th>
+                  <th>{t("pharmacyReorder.sugg.now")}</th>
+                  <th>{t("pharmacyReorder.sugg.suggested")}</th>
+                  <th>{t("pharmacyReorder.sugg.use")}</th>
+                  <th>{t("pharmacyReorder.sugg.lead")}</th>
+                  <th>{t("pharmacyReorder.sugg.cls")}</th>
+                  <th>{t("pharmacyReorder.sugg.impact")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <LevelRow key={r.id} narrow={false} row={r} ticked={ticked.has(r.id)} busy={busy} onTick={() => toggle(r.id)}
+                    onAccept={() => void accept([r.id])} onReject={(reason) => act(() => rejectLevelSuggestion(r.id, reason))} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          )}
+        </>
+      )}
+      {data.setByHand.length > 0 && (
+        <details className="text-sm" data-testid="levels-by-hand">
+          <summary className="cursor-pointer">{t("pharmacyReorder.sugg.byHand", { count: data.setByHand.length })}</summary>
+          <ul className="ofp-box ofp-rows mt-1">
+            {data.setByHand.map((r) => (
+              <li key={r.id}>
+                {r.name} <span className="text-xs text-muted-foreground">{storeWord(r.storeCode, t)}</span>
+                {" · "}{t(r.kind === "expiry_near" ? "pharmacyReorder.sugg.expiryNear" : "pharmacyReorder.sugg.tooFew")}
+                {" · "}<span className="text-muted-foreground">{t("pharmacyReorder.sugg.sales", { count: r.sales })}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function storeWord(code: string, t: (k: string) => string): string {
+  return code === "PHARM-OPD" ? t("pharmacyReorder.short.stores.opd") : code === "PHARM-RETAIL" ? t("pharmacyReorder.short.stores.walkIn") : code;
+}
+
+/** True below `px`. jsdom has no `matchMedia`, so a test renders the wide layout (the office's `useNarrow`). */
+function useNarrow(px: number): boolean {
+  const query = `(max-width: ${String(px)}px)`;
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const m = window.matchMedia(query);
+    const on = (): void => setNarrow(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [query]);
+  return narrow;
+}
+
+/**
+ * One suggestion: tick, Accept, or Reject with a reason (nothing is sent until the reason is typed). A table row at the
+ * desk; a card on a phone, the suggestion and its ₹ first.
+ */
+function LevelRow({ row: r, narrow, ticked, busy, onTick, onAccept, onReject }: {
+  row: WireLevelRow; narrow: boolean; ticked: boolean; busy: boolean; onTick: () => void; onAccept: () => void; onReject: (reason: string) => Promise<void>;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const tick = <input type="checkbox" checked={ticked} onChange={onTick} aria-label={t("pharmacyReorder.sugg.tick", { name: r.name })} />;
+  const impact = r.impactPaise === null ? "—" : signedRupees(r.impactPaise);
+  const cls = `${r.vedClass} · ${r.abcClass}`;
+  const actions = !rejecting ? (
+    <>
+      <Button type="button" size="sm" variant="outline" className="mr-1" disabled={busy} onClick={onAccept}>{t("pharmacyReorder.sugg.accept")}</Button>
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>{t("pharmacyReorder.sugg.reject")}</Button>
+    </>
+  ) : (
+    <form className="flex flex-wrap items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (reason.trim() !== "") void onReject(reason.trim()); }}>
+      <input
+        className="w-40 rounded border px-1 py-0.5" value={reason} maxLength={500} autoFocus placeholder={t("pharmacyReorder.sugg.whyShort")}
+        aria-label={t("pharmacyReorder.sugg.why", { name: r.name })} onChange={(e) => setReason(e.target.value)}
+      />
+      <Button type="submit" size="sm" variant="outline" disabled={busy || reason.trim() === ""}>{t("pharmacyReorder.sugg.rejectWith")}</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={() => { setRejecting(false); setReason(""); }}>{t("pharmacyReorder.sugg.cancel")}</Button>
+    </form>
+  );
+  if (narrow) {
+    return (
+      <li className="ofp-box space-y-1 p-2" data-testid={`level-card-${r.code}-${r.storeCode}`}>
+        <div className="flex items-start gap-2">
+          {tick}
+          <span className="flex-1 font-medium">{r.name} <span className="text-xs font-normal text-muted-foreground">{storeWord(r.storeCode, t)}</span></span>
+          <span className="whitespace-nowrap text-sm">{impact}</span>
+        </div>
+        <div className="text-sm">
+          <b>{levelText(r.suggested, "")}</b>{" "}
+          <span className="text-muted-foreground">· {t("pharmacyReorder.sugg.now")} {levelText(r.current, t("pharmacyReorder.sugg.noLevel"))}</span>
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {t("pharmacyReorder.sugg.perDay", { n: r.usePerDay, uom: r.baseUom })} · {t("pharmacyReorder.sugg.lead")} {t("pharmacyReorder.sugg.leadDays", { count: r.leadDays })} · {cls}
+        </div>
+        <div className="pt-1">{actions}</div>
+      </li>
+    );
+  }
+  return (
+    <tr data-testid={`level-${r.code}-${r.storeCode}`}>
+      <td>{tick}</td>
+      <td>{r.name} <span className="text-xs text-muted-foreground">{r.code}</span></td>
+      <td className="whitespace-nowrap">{storeWord(r.storeCode, t)}</td>
+      <td className="whitespace-nowrap">{levelText(r.current, t("pharmacyReorder.sugg.noLevel"))}</td>
+      <td className="whitespace-nowrap font-medium">{levelText(r.suggested, "")}</td>
+      <td className="whitespace-nowrap">{r.usePerDay} {r.baseUom}</td>
+      <td className="whitespace-nowrap">{t("pharmacyReorder.sugg.leadDays", { count: r.leadDays })}</td>
+      <td className="whitespace-nowrap">
+        {cls}
+        {!r.classed && <span className="block text-xs text-muted-foreground">{t("pharmacyReorder.sugg.unclassed")}</span>}
+      </td>
+      <td className="whitespace-nowrap" data-testid="level-impact">{impact}</td>
+      <td className="whitespace-nowrap">{actions}</td>
+    </tr>
   );
 }

@@ -6,7 +6,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { roles, users } from "./auth";
 import { invoiceLines, invoices } from "./billing";
 import { formularyMedicines, formularySalts } from "./formulary";
-import { items, stockBatches, stockLedger, stockReservations, stockWriteOffs, transfers } from "./materials";
+import { items, purchaseOrders, stockBatches, stockLedger, stockReservations, stockWriteOffs, transfers } from "./materials";
 import { opdDoctors, opdEncounters, opdPrescriptions } from "./opd";
 import { orderItems, orders } from "./orders";
 import { patientAllergies, patients } from "./patients";
@@ -592,15 +592,30 @@ export const pharmacyShortBook = pgTable(
      */
     askedCount: integer("asked_count").notNull().default(0),
     askedQtyBase: integer("asked_qty_base").notNull().default(0),
+    /**
+     * Spec #1067 — CLOSED BY THE PURCHASE ITSELF (`short-book-close.ts`). A PO sent with the item for this store marks
+     * the row on order (the PO and when); it stays open. A cancelled PO clears both. Posted receipts at this store add
+     * to `received_base`; the row closes as `received` once that covers what is wanted. A supplier return of the
+     * item within 7 days of that receipt opens a NEW row, source `reopen`, `reopened_from` the closed one — a closed
+     * row is never edited.
+     */
+    purchaseOrderId: text("purchase_order_id").references(() => purchaseOrders.id),
+    onOrderAt: timestamp("on_order_at", { withTimezone: true }),
+    receivedBase: integer("received_base").notNull().default(0),
+    reopenedFrom: text("reopened_from").references((): AnyPgColumn => pharmacyShortBook.id),
   },
   (t) => [
     index("pharmacy_short_book_open_idx").on(t.storeResourceId, t.resolvedAt),
+    index("pharmacy_short_book_po_idx").on(t.purchaseOrderId),
     uniqueIndex("pharmacy_short_book_open_item_ux").on(t.storeResourceId, t.itemId).where(sql`${t.resolvedAt} is null and ${t.itemId} is not null`),
     uniqueIndex("pharmacy_short_book_open_name_ux").on(t.storeResourceId, sql`lower(${t.drugName})`).where(sql`${t.resolvedAt} is null and ${t.itemId} is null`),
     check("pharmacy_short_book_name_ck", sql`length(btrim(${t.drugName})) between 2 and 120`),
     check("pharmacy_short_book_qty_ck", sql`${t.qtyWanted} is null or ${t.qtyWanted} > 0`),
-    check("pharmacy_short_book_source_ck", sql`${t.source} in ('desk', 'agent', 'reorder', 'counter')`),
+    check("pharmacy_short_book_source_ck", sql`${t.source} in ('desk', 'agent', 'reorder', 'counter', 'reopen')`),
     check("pharmacy_short_book_asked_ck", sql`${t.askedCount} >= 0 and ${t.askedQtyBase} >= 0`),
+    check("pharmacy_short_book_on_order_ck", sql`(${t.purchaseOrderId} is null) = (${t.onOrderAt} is null)`),
+    check("pharmacy_short_book_received_ck", sql`${t.receivedBase} >= 0`),
+    check("pharmacy_short_book_reopen_ck", sql`(${t.source} = 'reopen') = (${t.reopenedFrom} is not null)`),
     check("pharmacy_short_book_resolution_ck", sql`${t.resolution} is null or ${t.resolution} in ('ordered', 'received', 'dismissed')`),
     check("pharmacy_short_book_resolved_ck", sql`(${t.resolvedAt} is null) = (${t.resolvedBy} is null) and (${t.resolvedAt} is null) = (${t.resolution} is null)`),
   ],
@@ -643,6 +658,87 @@ export const pharmacyDemand = pgTable(
     check("pharmacy_demand_qty_ck", sql`${t.qtyAskedBase} > 0`),
     check("pharmacy_demand_named_ck", sql`${t.itemId} is not null or ${t.typedName} is not null`),
     check("pharmacy_demand_typed_ck", sql`${t.typedName} is null or length(btrim(${t.typedName})) between 2 and 120`),
+  ],
+);
+
+/**
+ * ═══ SPEC #1067 — SUGGESTED MIN / REORDER / MAX, EACH WEEK, WITH A PREVIEW ═══
+ *
+ * `pharmacy_level_runs` is one row per run (the Monday 06:00 IST run, or "Run now"); `pharmacy_level_suggestions` one
+ * row per item per counter store in that run: the level it found, what it suggests (null when there were too few
+ * sales or the nearest expiry leaves no room), and every input the figure came from (use per day, sales, days in
+ * stock, lead time and where it came from, the classes, the pack, the cap, the cost), so a row can be recomputed by
+ * hand. A run writes NO level: only a person's Accept does, through materials' `setStockLevel` (`stock_level.set`).
+ * Reject keeps the level, needs a reason, and hides the item for 4 weeks unless its use moves more than 25%.
+ */
+export const pharmacyLevelRuns = pgTable(
+  "pharmacy_level_runs",
+  {
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    runBy: text("run_by").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    itemsChecked: integer("items_checked").notNull(),
+    suggested: integer("suggested").notNull(),
+    tooFewSales: integer("too_few_sales").notNull(),
+  },
+  (t) => [
+    index("pharmacy_level_runs_at_idx").on(t.at),
+    check("pharmacy_level_runs_source_ck", sql`${t.source} in ('weekly', 'now')`),
+    check("pharmacy_level_runs_counts_ck", sql`${t.itemsChecked} >= 0 and ${t.suggested} >= 0 and ${t.tooFewSales} >= 0`),
+  ],
+);
+
+export const pharmacyLevelSuggestions = pgTable(
+  "pharmacy_level_suggestions",
+  {
+    id: text("id").primaryKey(),
+    runId: text("run_id").notNull().references(() => pharmacyLevelRuns.id),
+    storeResourceId: text("store_resource_id").notNull().references(() => resources.id),
+    itemId: text("item_id").notNull().references(() => items.id),
+    /** `suggest` (numbers below), `same` (as set now), `too_few_sales` (under 5 sales in 90 days), `expiry_near`. */
+    kind: text("kind").notNull(),
+    /** `open` until a person decides; `hidden` = written while a recent rejection stands. */
+    status: text("status").notNull(),
+    curMinBase: integer("cur_min_base"),
+    curReorderBase: integer("cur_reorder_base"),
+    curMaxBase: integer("cur_max_base"),
+    minBase: integer("min_base"),
+    reorderBase: integer("reorder_base"),
+    maxBase: integer("max_base"),
+    usePerDay: numeric("use_per_day", { precision: 12, scale: 3 }).notNull(),
+    usedBase: integer("used_base").notNull(),
+    sales: integer("sales").notNull(),
+    daysInStock: integer("days_in_stock").notNull(),
+    leadDays: integer("lead_days").notNull(),
+    /** `item` (the item's own lead time), `history` (median PO-to-GRN of the last 3 POs), `default`. */
+    leadFrom: text("lead_from").notNull(),
+    vedClass: text("ved_class").notNull(),
+    abcClass: text("abc_class").notNull(),
+    classed: boolean("classed").notNull(),
+    safetyDays: integer("safety_days").notNull(),
+    coverDays: integer("cover_days").notNull(),
+    packBase: integer("pack_base").notNull(),
+    packUom: text("pack_uom"),
+    /** What sells before the nearest batch's expiry less 30 days; null with no dated stock. */
+    capBase: integer("cap_base"),
+    costPerBasePaise: integer("cost_per_base_paise"),
+    impactPaise: bigint("impact_paise", { mode: "number" }),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    rejectReason: text("reject_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("pharmacy_level_suggestions_run_idx").on(t.runId),
+    index("pharmacy_level_suggestions_item_idx").on(t.storeResourceId, t.itemId, t.createdAt),
+    check("pharmacy_level_suggestions_kind_ck", sql`${t.kind} in ('suggest', 'same', 'too_few_sales', 'expiry_near')`),
+    check("pharmacy_level_suggestions_status_ck", sql`${t.status} in ('open', 'accepted', 'rejected', 'hidden')`),
+    check("pharmacy_level_suggestions_lead_from_ck", sql`${t.leadFrom} in ('item', 'history', 'default')`),
+    check("pharmacy_level_suggestions_levels_ck", sql`(${t.minBase} is null and ${t.reorderBase} is null and ${t.maxBase} is null) or (${t.minBase} >= 0 and ${t.minBase} <= ${t.reorderBase} and ${t.reorderBase} < ${t.maxBase})`),
+    check("pharmacy_level_suggestions_suggest_ck", sql`(${t.kind} in ('suggest', 'same')) = (${t.minBase} is not null)`),
+    check("pharmacy_level_suggestions_decided_ck", sql`(${t.decidedAt} is null) = (${t.decidedBy} is null) and (${t.status} in ('accepted', 'rejected')) = (${t.decidedAt} is not null)`),
+    check("pharmacy_level_suggestions_reject_ck", sql`(${t.status} = 'rejected') = (${t.rejectReason} is not null)`),
   ],
 );
 

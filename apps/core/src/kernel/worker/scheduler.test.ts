@@ -29,6 +29,7 @@ import * as storesChaserMod from "../../modules/stores/chaser";
 import * as pharmacyMessagesMod from "../../modules/pharmacy/messages";
 import * as pharmacyExpiryActionsMod from "../../modules/pharmacy/expiry-actions";
 import * as pharmacyExceptionsMod from "../../modules/pharmacy/exceptions";
+import * as pharmacyLevelsMod from "../../modules/pharmacy/levels";
 import * as aerbQaMod from "../../modules/aerb/qa";
 import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
@@ -426,6 +427,15 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       return { ran: false, trigger: "schedule", asOf: "", batchesChecked: 0, returnsCreated: 0, returnsExtended: 0, linesAdded: 0, returnIds: [], skipped: [] };
     }),
     /**
+     * Spec #1067 — the pharmacy's weekly suggested levels, stubbed on `modules/pharmacy/levels` (the module the index
+     * re-exports FROM). Un-stubbed it would read the sale items and the ledger of a database this CLOCK test has no
+     * business touching; its behaviour is asserted in `modules/pharmacy/levels.test.ts`.
+     */
+    jest.spyOn(pharmacyLevelsMod, "runWeeklyLevelSuggestionsIfDue").mockImplementation(async () => {
+      invoked.push("runLevelSuggestions");
+      return null;
+    }),
+    /**
      * 18-S RS11 T3 — stubbed on `modules/aerb/qa`, the module the index re-exports FROM (the
      * eleventh's rule). Its behaviour is asserted in `modules/aerb/qa-overdue.test.ts`.
      */
@@ -566,6 +576,9 @@ const THE_EIGHTEEN = [
   // #1065 (ruling 0097) — the THIRTY-FOURTH, `dailyIst("08:00")`: yesterday's pharmacy exceptions to the owner,
   // registered beside the refill reminders. Past at the pin's 17:30 IST too, so it fires on the first tick.
   "sendPharmacyExceptionDigest",
+  // PHARMACY #1067 — the THIRTY-THIRD, `dailyIst("06:00")`: the week's suggested levels (it runs on Monday, or the
+  // first day after a missed Monday). Registered right after the refill reminders, which is where `jobs.ts` puts it.
+  "runLevelSuggestions",
   // 18-S RS11 T3 — the TWENTY-THIRD, `every(3_600_000)`: the overdue-QA sweep (aerb).
   "sweepOverdueQa",
   // 18-S RS10 T2 — the TWENTY-FOURTH, `every(60_000)`: the HOD's escalations on the obligation spine.

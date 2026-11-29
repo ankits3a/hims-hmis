@@ -1,4 +1,5 @@
-import type { StoresPar, StoresPlannerWord } from "@hmis/contracts";
+import { COVER_RULE_COVER_DAYS, COVER_RULE_SAFETY_DAYS, coverDaysOf, safetyDaysOf } from "@hmis/contracts";
+import type { CoverDays, SafetyDays, StoresPar, StoresPlannerWord } from "@hmis/contracts";
 
 /**
  * STORES S7 (#1117) — THE PLANNER'S ARITHMETIC, AND NOTHING ELSE (decisions 2, 3, 5, 6, 7, 8; ruling 0101 Q8).
@@ -12,11 +13,14 @@ export const WARN_HOURS = 48;
 export const URGENT_HOURS = 24;
 const DAY_MS = 86_400_000;
 
-/** Ruling 0101 Q8: safety days on top of lead time by VED, and the review period (cover) by ABC. */
-export const DEFAULT_SAFETY_DAYS = { V: 15, E: 7, D: 3 } as const;
-export const DEFAULT_COVER_DAYS = { A: 7, B: 15, C: 30 } as const;
-export type SafetyDays = { V: number; E: number; D: number };
-export type CoverDays = { A: number; B: number; C: number };
+/**
+ * Ruling 0101 Q8: safety days on top of lead time by VED, and the review period (cover) by ABC. The table and the two
+ * lookups live in `@hmis/contracts` (`cover-rule.ts`) since #1067, so the pharmacy's suggested levels (ruling 0103 Q4)
+ * read the same copy; these names stay for the planner's own callers.
+ */
+export const DEFAULT_SAFETY_DAYS = COVER_RULE_SAFETY_DAYS;
+export const DEFAULT_COVER_DAYS = COVER_RULE_COVER_DAYS;
+export type { CoverDays, SafetyDays };
 /** DECIDED: an item with no lead time and no PO-to-GRN history waits 7 days; one with no supply history is delivered weekly. */
 export const DEFAULT_LEAD_DAYS = 7;
 export const DEFAULT_SUPPLY_INTERVAL_DAYS = 7;
@@ -108,14 +112,7 @@ export function topUpQty(par: StoresPar, onHand: number, onWay: number, pack: nu
 }
 
 /** Ruling 0101 Q8 by class letter. Unknown VED is Essential, unknown ABC is B (DECIDED: the middle row). */
-export function safetyDaysOf(ved: string | null, t: SafetyDays): number {
-  const k = (ved ?? "").trim().toUpperCase().charAt(0);
-  return k === "V" ? t.V : k === "D" ? t.D : t.E;
-}
-export function coverDaysOf(abc: string | null, t: CoverDays): number {
-  const k = (abc ?? "").trim().toUpperCase().charAt(0);
-  return k === "A" ? t.A : k === "C" ? t.C : t.B;
-}
+export { coverDaysOf, safetyDaysOf };
 
 /**
  * Decision 7: reorder point = use per day × (lead time + safety days); order up to = reorder point + use per day ×

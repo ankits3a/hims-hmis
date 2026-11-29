@@ -42,6 +42,7 @@ export * from "./maintenance";
 export * from "./passes";
 export * from "./transport";
 export * from "./diet";
+export * from "./cover-rule";
 export * from "./doctor-desk";
 export * from "./gst-code";
 export * from "./drug-strength";

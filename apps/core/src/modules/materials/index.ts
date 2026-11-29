@@ -15,6 +15,8 @@ export { materialsManifest } from "./manifest";
 export { MaterialsError, materialsHttpStatus } from "./errors";
 export type { MaterialsErrorCode } from "./errors";
 export { MATERIALS_EVENTS, consignmentDeployed, materialConsumed } from "./events";
+// Spec #1067 — the purchase events the pharmacy's short book closes on (its consumer parses these payloads).
+export { grnReceived, purchaseOrderCancelled, purchaseOrderSent, supplierReturnDispatched } from "./events";
 export { MATERIALS_RESOURCE_KINDS } from "./kinds";
 export {
   MATERIALS_APPROVAL_TYPES, MRP_REVISION_APPROVAL_TYPE, NEAR_EXPIRY_APPROVAL_TYPE, VENDOR_BANK_CHANGE_APPROVAL_TYPE,
