@@ -249,6 +249,9 @@ describe("the materials error union (Plan 14 CLOSE, M8)", () => {
       // PHARMACY GAP A6b: an indent rejected or cancelled — the same.
       // #1047: a captured GRN cancelled — the same.
       reason_required: ["counts.ts", "grn.ts", "indents.ts", "payments.ts", "purchase-orders.ts", "recalls.ts", "supplier-bills.ts", "supplier-returns.ts"],
+      // #1066 — "no such count": the count's own 404, asked by a count's adjustment and by the cycle count's settle
+      // (`cycle-counts.ts`) — the same id addressed, the same meaning.
+      unknown_count: ["adjustments.ts", "counts.ts", "cycle-counts.ts"],
       // "no such vendor": the master's own 404, reached from a bill, a payment and a ledger.
       // Parity P4: the vendor a return is drafted to — the same master's 404.
       // #635: the vendor a rate contract is quoted by — the same master's 404.

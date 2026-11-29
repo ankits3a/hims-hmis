@@ -362,9 +362,11 @@ export const trayRestocked = defineEvent("trays.restocked", MODULE, z.object({
  * OWNER RULING 2026-10-02 — a pharmacy desk setting changed: which one, what it was, what it is now,
  * and (on the envelope) who changed it. "Who switched quick desk mode on, and when" is the question.
  */
-export const pharmacySettingsChanged = defineEvent("pharmacy_settings.changed", MODULE, z.object({
-  setting: z.enum(["quick_desk"]), from: z.boolean(), to: z.boolean(),
-}));
+export const pharmacySettingsChanged = defineEvent("pharmacy_settings.changed", MODULE, z.union([
+  z.object({ setting: z.literal("quick_desk"), from: z.boolean(), to: z.boolean() }),
+  // #1066 — items each pharmacy person is given to count a day (0 = off).
+  z.object({ setting: z.literal("cycle_count_items"), from: z.number().int(), to: z.number().int() }),
+]));
 
 /** OWNER 2026-10-02 — an item's standing discount to the patient was set, changed or removed (`toBps` 0). */
 export const saleItemDiscountSet = defineEvent("sale_item.discount_set", MODULE, z.object({

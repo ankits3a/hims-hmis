@@ -1509,12 +1509,24 @@ export const stockCounts = pgTable(
      * also "two different people"). A variance on either goes to the medical superintendent the same way.
      */
     kind: text("kind").notNull().default("blind"),
+    /**
+     * #1066 — a `cycle` count (the pharmacy's rolling daily count) is ONE item at one store, given to one person on
+     * one IST day: `item_id` is the item, `cycle_day` the day it was handed out. `scheduled_by` is the system
+     * (`materials/cycle-counts.ts` `CYCLE_COUNT_SCHEDULER`) and the counter may be a keeper of the store (this kind
+     * only). Both columns are null on every other kind (`stock_counts_cycle_ck`).
+     */
+    itemId: text("item_id").references(() => items.id),
+    cycleDay: date("cycle_day", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("stock_counts_resource_idx").on(t.resourceId, t.frozenAt),
-    uniqueIndex("stock_counts_one_counting_uq").on(t.resourceId).where(sql`${t.status} = 'counting'`),
-    check("stock_counts_kind_ck", sql`${t.kind} in ('blind', 'controlled_check')`),
+    // #1066: a cycle count is one item, many a day at one store; the one-sheet-per-store rule is the whole-store counts'.
+    uniqueIndex("stock_counts_one_counting_uq").on(t.resourceId).where(sql`${t.status} = 'counting' and ${t.kind} <> 'cycle'`),
+    index("stock_counts_cycle_counter_idx").on(t.counterUserId, t.cycleDay).where(sql`${t.kind} = 'cycle'`),
+    index("stock_counts_cycle_item_idx").on(t.resourceId, t.itemId, t.cycleDay).where(sql`${t.kind} = 'cycle'`),
+    check("stock_counts_kind_ck", sql`${t.kind} in ('blind', 'controlled_check', 'cycle')`),
+    check("stock_counts_cycle_ck", sql`(${t.kind} = 'cycle') = (${t.itemId} is not null and ${t.cycleDay} is not null)`),
     check("stock_counts_status_ck", sql`${t.status} in ('counting', 'submitted', 'closed', 'cancelled')`),
     check("stock_counts_sod_ck", sql`${t.counterUserId} <> ${t.scheduledBy}`),
     check("stock_counts_counted_ck", sql`(${t.countedAt} is null) = (${t.submittedAt} is null) and (${t.countedAt} is null or ${t.countedAt} >= ${t.frozenAt})`),
@@ -1543,6 +1555,12 @@ export const stockCountLines = pgTable(
     varianceQty: integer("variance_qty"),
     variancePaise: bigint("variance_paise", { mode: "number" }),
     flag: text("flag"),
+    /**
+     * #1066 — a `cycle` count only: the stock held at submission for picked tickets (`qty_reserved`), set aside in a
+     * basket and so outside both the count and the expected figure: `variance_qty = counted_qty − (system_qty +
+     * moved_qty − held_qty)`. Null on every other kind, whose counters count the reserved strips with the shelf.
+     */
+    heldQty: integer("held_qty"),
   },
   (t) => [
     uniqueIndex("stock_count_lines_batch_uq").on(t.countId, t.batchId),

@@ -96,6 +96,12 @@ export type { LeakageMismatch, LeakageReport } from "./leakage";
 /** #1065 (ruling 0097) — the day's exceptions on the owner's page, and the 08:00 IST digest the worker sends. */
 export { EXCEPTIONS_VIEW, EXCEPTION_KINDS, officeExceptions, pharmacyExceptionsOn, sendPharmacyExceptionDigest } from "./exceptions";
 export type { ExceptionKind, PharmacyExceptionDay, PharmacyExceptionRow } from "./exceptions";
+/** #1066 — the rolling daily cycle count: a few items a person a day, blind; its tracker. */
+export {
+  CYCLE_COUNT_DEFAULT_ITEMS, CYCLE_COUNT_MAX_ITEMS, CYCLE_COUNT_ROLES, CYCLE_COUNT_STORE_CODES, cycleCountItemsPerDay, cycleCountSheet,
+  cycleCountToday, cycleCountTracker, setCycleCountItems, submitCycleCount,
+} from "./cycle-count";
+export type { CycleCountDay, CycleCountItem, CycleCountResult, CycleCountSheet, CycleCountTracker, CycleTrackerPerson, CycleTrackerStore } from "./cycle-count";
 /** P16 — each drug's GST slab from the notification, and the sale category that follows it. */
 export {
   GST_NOTIFICATION, NIL_RATED_DRUGS, applyGstSlabPlan, gstSlabPlan, setItemGstSlab, suggestGstSlab, syncSaleItemCategory,

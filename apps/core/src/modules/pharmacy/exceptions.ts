@@ -9,7 +9,7 @@ import { raiseNotice } from "../../kernel/alerts/notices";
 import { withTx } from "../../kernel/db/client";
 import { usersHoldingRoleAtScope } from "../../kernel/workflow/roles";
 import { creditNotesBetween, invoiceHeadsByIds } from "../billing";
-import { consumptionRowsAt, findStoreByCode, getBatch, itemsByIds, purchaseAnalysisReport } from "../materials";
+import { CYCLE_KIND, consumptionRowsAt, findStoreByCode, getBatch, itemsByIds, purchaseAnalysisReport } from "../materials";
 import { DISCOUNT_INCHARGE_APPROVAL_TYPE, DISCOUNT_OWNER_APPROVAL_TYPE, discountDraftOf } from "./discount";
 import { RETAIL_REF_TYPE, istDateOf, istInstantOf, isIsoDate } from "./config";
 import { PharmacyError } from "./errors";
@@ -98,6 +98,8 @@ const LINK = {
   /** The purchase analysis report is the margin right's (`officePurchaseAnalysis`). */
   purchases: { link: "/pharmacy/office?view=reports&page=reports", linkNeeds: ["pharmacy.reports.margin"] },
   counts: { link: "/pharmacy/office?view=stock&page=counts", linkNeeds: ["materials.counts.perform"] },
+  // #1066 — a variance a daily cycle count confirmed: its tracker, under Reports (the cycle counts are not on Counts).
+  cycle: { link: "/pharmacy/office?view=reports&page=cycle", linkNeeds: ["pharmacy.reports.read"] },
   returns: { link: "/pharmacy/office?view=returns&page=returns", linkNeeds: ["materials.returns.manage", "materials.writeoffs.manage", "materials.recall.manage"] },
   bills: { link: "/pharmacy/office?view=pay&page=bills", linkNeeds: ["materials.bills.manage"] },
   downtime: { link: "/pharmacy/office?view=stock&page=downtime", linkNeeds: ["pharmacy.downtime.enter"] },
@@ -293,7 +295,7 @@ async function adjustments(db: Db, start: Date, end: Date): Promise<Draft[]> {
   const rows = await db.select({
     id: stockAdjustments.id, qtyDelta: stockAdjustments.qtyDelta, valuePaise: stockAdjustments.valuePaise, reason: stockAdjustments.reasonCode,
     postedAt: stockAdjustments.postedAt, postedBy: stockAdjustments.postedBy, approvedBy: approvals.decidedBy, itemName: items.name, storeCode: resources.code,
-    batchId: stockAdjustments.batchId, frozenAt: stockCounts.frozenAt,
+    batchId: stockAdjustments.batchId, frozenAt: stockCounts.frozenAt, countKind: stockCounts.kind,
   }).from(stockAdjustments)
     .innerJoin(stockCounts, eq(stockCounts.id, stockAdjustments.countId))
     .innerJoin(items, eq(items.id, stockAdjustments.itemId))
@@ -306,7 +308,9 @@ async function adjustments(db: Db, start: Date, end: Date): Promise<Draft[]> {
     out.push({
       id: `adjust:${r.id}`, kind: "stock_adjustment", paise: Math.abs(r.valuePaise), whoId: r.approvedBy ?? r.postedBy, at: iso(r.postedAt),
       what: `${r.itemName} ${batchNo} ${r.qtyDelta > 0 ? "+" : ""}${String(r.qtyDelta)} · ${r.reason.replaceAll("_", " ")} · ${r.storeCode}`,
-      ref: `count ${istDateOf(r.frozenAt)}`, ...LINK.counts,
+      ...(r.countKind === CYCLE_KIND
+        ? { ref: `cycle count ${istDateOf(r.frozenAt)}`, ...LINK.cycle }
+        : { ref: `count ${istDateOf(r.frozenAt)}`, ...LINK.counts }),
     });
   }
   return out;
