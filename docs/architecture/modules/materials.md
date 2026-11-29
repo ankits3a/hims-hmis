@@ -11,7 +11,7 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/materials/`
 
 - **Depends on modules:** `formulary`
-- **Used by modules:** `opd`, `ot`, `pharmacy`
+- **Used by modules:** `opd`, `ot`, `pharmacy`, `stores`
 - **Kernel used:** `approvals`, `auth`, `db`, `episodes`, `events`, `modules`, `resources`, `tokens`, `workflow`
 - **Subscribes to events:** `consignmentDeployed`
 
@@ -24,6 +24,7 @@ Source: `apps/core/src/modules/materials/`
   - `requestCountAdjustment(db: Db, actor: Actor, countId: string, input: { lines: { lineId: string; reasonCode: AdjustmentReason }[]; note?: st…`
   - types: `AdjustmentReason`, `AdjustmentView`
 - `approval-types.ts`
+  - `CONDEMNATION_OWNER_APPROVAL_TYPE`
   - `MATERIALS_APPROVAL_TYPES: (ApprovalTypeSpec & { closureSlaMinutes: number })[]`
   - `MRP_REVISION_APPROVAL_TYPE`
   - `NEAR_EXPIRY_APPROVAL_TYPE`
@@ -41,6 +42,7 @@ Source: `apps/core/src/modules/materials/`
   - `BLACKLIST_REASONS`
   - `BLACKLIST_YEARS`
   - `CASH_PAYMENT_DAILY_LIMIT_PAISE`
+  - `CONDEMNED_STORE_CODE`
   - `DEEMED_SUPPLY_DAYS`
   - `DEFAULT_SUPPLIER_TERMS_DAYS`
   - `EXPIRY_REPORT_PRESET_DAYS`
@@ -53,10 +55,12 @@ Source: `apps/core/src/modules/materials/`
   - `NEAR_EXPIRY_RETURN_DAYS`
   - `NON_SUPPLIER_VENDOR_CODES`
   - `OPENING_STOCK_SOURCE`
+  - `OUT_ON_PASS_STORE_CODE`
   - `PAYMENT_RUN_HORIZON_DAYS`
   - `PO_HEAD_APPROVAL_LIMIT_PAISE`
   - `PO_RECEIPT_TOLERANCE_BPS`
   - `PRICE_CHECK_THRESHOLD_BPS`
+  - `QUARANTINE_STORE_CODE`
   - `TRANSIT_STORE_CODE`
   - types: `BlacklistReason`
 - `consumption.ts`
@@ -115,13 +119,18 @@ Source: `apps/core/src/modules/materials/`
   - `runGateQc(tx: Tx, actor: Actor, grnId: string): Promise<{ status: string; verdicts: { grnLineId: string; verdict: string; rule?: RuleCode }…`
   - types: `CaptureLine`, `GrnLineRow`, `GrnRow`, `GrnWithLines`
 - `indents.ts`
+  - `addIndentLinesScoped(tx: Tx, indentId: string, lines: IndentLineInput[]): Promise<void>`
   - `cancelIndent(db: Db, actor: Actor, indentId: string, reason: string, now: Date = new Date()): Promise<IndentView>`
   - `getIndent(db: Db | Tx, indentId: string, now: Date = new Date()): Promise<IndentView | undefined>`
   - `issueIndent(db: Db, actor: Actor, indentId: string, input: IssueIndentInput = {}, now: Date = new Date()): Promise<IndentView>`
+  - `issueIndentScoped(db: Db, actor: Actor, indentId: string, input: IssueIndentInput = {}, now: Date = new Date()): Promise<IndentView>`
   - `listIndents(db: Db | Tx, filter: { storeId?: string; status?: IndentStatus } = {}, now: Date = new Date()): Promise<IndentView[]>`
   - `raiseIndent(db: Db, actor: Actor, input: RaiseIndentInput, now: Date = new Date()): Promise<IndentView>`
+  - `raiseIndentScoped(tx: Tx, actor: Actor, input: RaiseIndentInput, now: Date, approval: IndentApprovalInput | null = null): Promise<{ indentI…`
   - `rejectIndent(db: Db, actor: Actor, indentId: string, reason: string, now: Date = new Date()): Promise<IndentView>`
-  - types: `IndentLineInput`, `IndentStatus`, `IndentView`, `IssueIndentInput`, `RaiseIndentInput`
+  - `stampIndentApproval(tx: Tx, indentId: string, stamp: { decision: "approved" | "declined"; by: string; at: Date; reason: string | null; forH…`
+  - `stampIndentReview(tx: Tx, indentId: string, stamp: { decision: "agree" | "query"; by: string; at: Date; note: string | null }): Promise<voi…`
+  - types: `IndentApprovalInput`, `IndentLineInput`, `IndentStatus`, `IndentView`, `IssueIndentInput`, `RaiseIndentInput`
 - `item-merge.ts`
   - `executeItemMerge(db: Db, actor: Actor, mergeId: string, hooks: ItemMergeHooks = {}, now: Date = new Date()): Promise<ItemMergeView>`
   - `findDuplicateItems(db: Db, actor: Actor, opts: { limit?: number } = {}): Promise<{ suggestions: DuplicateSuggestion[]; scanned: number }>`
@@ -186,8 +195,14 @@ Source: `apps/core/src/modules/materials/`
   - `class MaterialsController`
 - `materials.module.ts`
   - `class MaterialsModule`
+- `opening-balances.ts`
+  - `OPENING_BALANCE_REF_TYPE`
+  - `hasOpeningBalance(db: Db | Tx, resourceId: string): Promise<boolean>`
+  - `postOpeningBalances(tx: Tx, actor: Actor, input: { resourceId: string; refId: string; occurredAt: Date; lines: readonly OpeningLine[] }): P…`
+  - types: `OpeningLine`
 - `payments.ts`
   - `PAYMENT_MODES: readonly PaymentMode[]`
+  - `REFERENCE_SHAPES: Readonly<Partial<Record<PaymentMode, { re: RegExp; words: string }>>>`
   - `assertNotRunAuthoriser(db: Db, actor: Actor, runId: string): Promise<void>`
   - `cancelPaymentRun(db: Db, actor: Actor, runId: string, reason: string, now: Date = new Date()): Promise<RunView>`
   - `createPaymentRun(db: Db, actor: Actor, input: { lines: RunLineInput[]; note?: string | null }, opts: { source?: "manual" | "agent"; now?: D…`
@@ -195,6 +210,7 @@ Source: `apps/core/src/modules/materials/`
   - `draftPaymentRun(db: Db, actor: Actor, now: Date = new Date()): Promise<RunView>`
   - `getPaymentRun(db: Db, actor: Actor, runId: string, now: Date = new Date()): Promise<RunView>`
   - `listPaymentRuns(db: Db, actor: Actor, filter: { statuses?: readonly RunStatus[]; limit?: number } = {}): Promise<RunSummary[]>`
+  - `normaliseReference(mode: PaymentMode, reference: string | null): string | null`
   - `planPaymentRun(db: Db, now: Date = new Date()): Promise<PaymentPlan>`
   - `recordVendorPayment(db: Db, actor: Actor, runId: string, vendorId: string, input: PaymentInput, now: Date = new Date()): Promise<RunView>`
   - `settlePaymentRuns(db: Db, now: Date = new Date(), runIds?: readonly string[]): Promise<number>`
@@ -217,25 +233,28 @@ Source: `apps/core/src/modules/materials/`
   - `approvalTierFor(totalPaise: number): "head" | "owner"`
   - `assertNotPoApprover(db: Db, actor: Actor, poId: string): Promise<void>`
   - `cancelPurchaseOrder(db: Db, actor: Actor, poId: string, reason: string, now: Date = new Date()): Promise<PoView>`
-  - `createPurchaseOrder(db: Db, actor: Actor, input: PoInput, opts: { source?: "manual" | "agent"; now?: Date } = {}): Promise<PoView>`
+  - `createPurchaseOrder(db: Db, actor: Actor, input: PoInput, opts: { source?: "manual" | "agent"; now?: Date; awardId?: string | null } = {}):…`
   - `decidePurchaseOrder(db: Db, actor: Actor, poId: string, verdict: "approve" | "reject", note: string, now: Date = new Date()): Promise<PoVie…`
   - `getPurchaseOrder(db: Db, actor: Actor, poId: string): Promise<PoView>`
   - `lastPurchaseByItem(db: Db | Tx, itemIds: readonly string[]): Promise<Map<string, LastPurchase>>`
   - `lineGstPaise(lineTotalPaise: number, gstRateBps: number): number`
   - `listPurchaseOrders(db: Db, actor: Actor, filter: PoFilter = {}): Promise<PoSummary[]>`
+  - `netRatePaise(listRatePaise: number, discountBps: number): number`
   - `onOrderAt(db: Db | Tx, storeResourceId: string, itemIds: readonly string[]): Promise<Map<string, { onOrderBase: number; inDraftBase: number…`
   - `overduePurchaseOrders(db: Db, actor: Actor, now: Date = new Date()): Promise<PoSummary[]>`
   - `purchasableVendors(db: Db, actor: Actor): Promise<{ id: string; code: string; name: string }[]>`
   - `purchaseOrderOfGrn(db: Db, grnId: string): Promise<string | null>`
   - `purchaseOrdersAwaiting(db: Db, actor: Actor): Promise<PoSummary[]>`
   - `receivableLines(db: Db, actor: Actor, poId: string): Promise<{ purchaseOrder: PoSummary; lines: { itemId: string; itemCode: string; itemNam…`
+  - `registerAwardPoGuard(guard: AwardPoGuard): () => void`
   - `sendPurchaseOrder(db: Db, actor: Actor, poId: string, now: Date = new Date()): Promise<PoView>`
   - `setStockLevel(db: Db, actor: Actor, input: { itemId: string; storeResourceId: string } & StockLevel, now: Date = new Date()): Promise<Stock…`
   - `settlePurchaseOrders(db: Db, now: Date = new Date(), poIds?: readonly string[]): Promise<number>`
   - `stockLevelsAt(db: Db | Tx, storeResourceId: string, itemIds: readonly string[]): Promise<Map<string, StockLevel>>`
   - `submitPurchaseOrder(db: Db, actor: Actor, poId: string, now: Date = new Date()): Promise<PoView>`
   - `updatePurchaseOrder(db: Db, actor: Actor, poId: string, patch: Partial<PoInput>, now: Date = new Date()): Promise<PoView>`
-  - types: `LastPurchase`, `PoFilter`, `PoInput`, `PoLineInput`, `PoLineView`, `PoStatus`, `PoSummary`, `PoView`, `StockLevel`
+  - `writeStockLevel(tx: Tx, actor: Actor, input: { itemId: string; storeResourceId: string } & StockLevel, now: Date = new Date()): Promise<Sto…`
+  - types: `AwardPoGuard`, `LastPurchase`, `PoFilter`, `PoInput`, `PoLineInput`, `PoLineView`, `PoStatus`, `PoSummary`, `PoView`, `StockLevel`
 - `qc.ts`
   - `daysBetween(from: string, to: string): number`
   - `nearExpiryMinDays(shelfLifeDays: number | null): number`
@@ -279,20 +298,26 @@ Source: `apps/core/src/modules/materials/`
   - types: `CatalogueItem`, `LossBooking`, `StockInKind`, `StockMovementRow`, `StockMovementSummary`, `StockOutKind`
 - `stores.ts`
   - `createStore(tx: Tx, actor: Actor, input: { code: string; name: string; parentId?: string | null; siteId?: string; attributes?: Record<strin…`
+  - `ensureCondemnedStore(tx: Tx, siteId = "main"): Promise<string>`
+  - `ensureOutOnPassStore(tx: Tx, siteId = "main"): Promise<string>`
+  - `ensureQuarantineStore(tx: Tx, siteId = "main"): Promise<string>`
   - `ensureTransitStore(tx: Tx, siteId = "main"): Promise<string>`
   - `findStoreByCode(db: Db | Tx, code: string, siteId = "main"): Promise<StoreRow | undefined>`
-  - `listStores(db: Db | Tx, opts: { siteId?: string; includeTransit?: boolean } = {}): Promise<StoreRow[]>`
+  - `listStores(db: Db | Tx, opts: { siteId?: string; includeTransit?: boolean; includeStoresDomain?: boolean; } = {}): Promise<StoreRow[]>`
   - `requireStore(db: Db | Tx, resourceId: string): Promise<StoreRow>`
   - `setStoreCustodianRoles(tx: Tx, actor: Actor, storeId: string, roleKeys: readonly string[]): Promise<void>`
   - `storeCustodianRoles(store: Pick<StoreRow, "attributes">): string[]`
   - types: `StoreRow`
 - `supplier-bills.ts`
   - `AGE_BUCKETS: readonly AgeBucket[]`
+  - `BILL_GST_CREDITS: readonly BillGstCredit[]`
   - `PAYABLE_BILL_STATUSES: readonly BillStatus[]`
   - `acceptBillDifference(db: Db, actor: Actor, billId: string, reason: string, now: Date = new Date()): Promise<BillView>`
   - `acceptSupplierBill(db: Db, actor: Actor, billId: string, now: Date = new Date()): Promise<BillView>`
+  - `addDays(isoDate: string, days: number): string`
   - `ageBucketOf(ageDays: number): AgeBucket`
   - `billDraftFromGrn(db: Db, actor: Actor, grnId: string, opts: { hospitalStateCode?: string | null } = {}): Promise<BillDraft>`
+  - `billHoldHooks(): BillHoldHooks | null`
   - `billsDueBy(db: Db | Tx, until: string): Promise<BillRow[]>`
   - `cancelSupplierBill(db: Db, actor: Actor, billId: string, reason: string, now: Date = new Date()): Promise<BillView>`
   - `createSupplierBill(db: Db, actor: Actor, input: BillInput, opts: { source?: "manual" | "agent"; now?: Date } = {}): Promise<BillView>`
@@ -304,13 +329,19 @@ Source: `apps/core/src/modules/materials/`
   - `matchSupplierBill(db: Db, actor: Actor, billId: string, now: Date = new Date()): Promise<BillView>`
   - `matchTolerancePaise(expectedPaise: number): number`
   - `payables(db: Db, actor: Actor, now: Date = new Date(), filter: { vendorId?: string } = {}): Promise<Payables>`
+  - `purchaseSplitsFor(db: Db | Tx, billIds: readonly string[]): Promise<Map<string, PurchaseSplit>>`
+  - `registerBillHoldHooks(hooks: BillHoldHooks): () => void`
+  - `registerBillTaxHooks(hooks: BillTaxHooks): () => void`
+  - `registerPurchaseSplitSource(source: PurchaseSplitSource): () => void`
+  - `registerServiceEntrySource(source: ServiceEntrySource): () => void`
   - `supplierLedger(db: Db, actor: Actor, vendorId: string, range: { from?: string | null; to?: string | null } = {}): Promise<SupplierLedger>`
   - `unbilledGrns(db: Db, actor: Actor, limit = 200): Promise<UnbilledGrn[]>`
   - `updateSupplierBill(db: Db, actor: Actor, billId: string, patch: Partial<BillInput>, now: Date = new Date()): Promise<BillView>`
   - `vendorBillKey(no: string): string`
   - `vendorCredits(db: Db | Tx, vendorIds?: readonly string[], exceptRunId?: string): Promise<Map<string, VendorCredit>>`
   - `withinMatch(actualPaise: number, expectedPaise: number): boolean`
-  - types: `AgeBucket`, `BillDraft`, `BillFilter`, `BillInput`, `BillLineInput`, `BillLineView`, `BillMismatch`, `BillStatus`, `BillSummary`, `BillView`, `LedgerEntry`, `PayableRow`, `Payables`, `SupplierLedger`, `SupplierSummaryRow`, `UnbilledGrn`, `VendorCredit`
+  - `writeBillLineTds(tx: Tx, billId: string, lines: readonly { lineId: string; tdsPaise: number }[], reason: string): Promise<BillRow>`
+  - types: `AgeBucket`, `BillBookingTax`, `BillDraft`, `BillFilter`, `BillGstCredit`, `BillHoldHooks`, `BillInput`, `BillLineInput`, `BillLineView`, `BillMismatch`, `BillStatus`, `BillSummary`, `BillTaxHooks`, `BillView`, `LedgerEntry`, `PayableRow`, `Payables`, `PurchaseSplit`, `PurchaseSplitEntry`, `PurchaseSplitSource`, `ServiceEntryLine`, `ServiceEntrySource`, `SupplierLedger`, `SupplierSummaryRow`, `UnbilledGrn`, `VendorCredit`
 - `supplier-returns.ts`
   - `EXPIRY_PRESETS: readonly ExpiryPreset[]`
   - `RETURN_LINE_REASONS: readonly ReturnLineReason[]`
@@ -341,10 +372,13 @@ Source: `apps/core/src/modules/materials/`
   - types: `CreditInput`, `DestroyCandidate`, `ExpiryPreset`, `ExpiryReport`, `ExpiryReportRow`, `ExpirySupplierRow`, `ReturnFilter`, `ReturnInput`, `ReturnLineInput`, `ReturnLineReason`, `ReturnLineView`, `ReturnPlan`, `ReturnPlanGroup`, `ReturnPlanLine`, `ReturnSource`, `ReturnStatus`, `ReturnSummary`, `ReturnVerdict`, `ReturnView`, `StandaloneCreditInput`, `StandaloneCreditKind`, `StandaloneCreditView`, `SupplierKind`
 - `transfers.ts`
   - `getTransfer(db: Db | Tx, transferId: string): Promise<TransferWithLines | undefined>`
+  - `inTransitByLine(db: Db | Tx, transferId: string, siteId?: string): Promise<Map<string, number>>`
   - `issueStock(tx: Tx, actor: Actor, input: { fromResourceId: string; toResourceId: string; lines: IssueLine[]; note?: string | null; occurredA…`
   - `listDiscrepancies(db: Db | Tx): Promise<TransferWithLines[]>`
   - `listTransfers(db: Db | Tx, filter: { status?: string; fromResourceId?: string; toResourceId?: string } = {}): Promise<TransferRow[]>`
+  - `receiveLate(tx: Tx, actor: Actor, transferId: string, lines: { lineId: string; qty: number }[], occurredAt: Date, siteId?: string, opts: { …`
   - `receiveStock(tx: Tx, actor: Actor, transferId: string, lines: { lineId: string; qtyReceived: number }[], occurredAt: Date, siteId?: string,…`
+  - `returnInTransit(tx: Tx, actor: Actor, transferId: string, lines: { lineId: string; qty: number; toResourceId?: string }[], occurredAt: Date…`
   - `transferWorklist(db: Db | Tx, filter: { storeId?: string }): Promise<{ awaiting: TransferView[]; recent: TransferView[] }>`
   - types: `IssueLine`, `TransferLineRow`, `TransferRow`, `TransferView`, `TransferWithLines`
 - `uom.ts`
@@ -393,7 +427,7 @@ Source: `apps/core/src/modules/materials/`
 
 ## Tables (`kernel/db/schema/materials.ts`)
 
-`consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors`
+`consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_categories`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors`
 
 Foreign keys into: `formulary`, `resources`
 

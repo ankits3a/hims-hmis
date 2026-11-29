@@ -1048,30 +1048,30 @@ and `postGrn` refuse the capturer with `grn_same_person` — on the screen, the 
 controlled-cabinet receipt alike. Each change appends `store_settings.changed` (from, to, who). The screen
 recommends turning it on once a second trained person is on every shift.
 
-| Permission | materials_head | storekeeper | pharmacy |
-|---|---|---|---|
-| `materials.items.read` | ✓ | ✓ | ✓ |
-| `materials.items.manage` | ✓ | | |
-| `materials.vendors.read` | ✓ | ✓ | |
-| `materials.vendors.manage` | ✓ | | |
-| `materials.stores.manage` | ✓ | | |
-| `materials.stock.read` | ✓ | ✓ | ✓ |
-| `materials.grn.capture` | ✓ | ✓ | |
-| `materials.grn.qc` | ✓ | | ✓ |
-| `materials.stock.issue` | ✓ | ✓ | |
-| `materials.stock.receive` | ✓ | ✓ | ✓ |
-| `materials.recall.manage` | ✓ | | |
-| `materials.counts.manage` | ✓ | | |
-| `materials.counts.perform` | ✓ | ✓ | ✓ |
-| `materials.po.raise` | ✓ | | ✓ |
-| `materials.bills.manage` | ✓ | | ✓ |
-| `materials.bills.accept_difference` | ✓ | | |
-| `materials.payments.prepare` | ✓ | | |
-| `materials.payments.record` | ✓ | | |
-| `materials.returns.manage` | ✓ | | ✓ |
-| `materials.returns.approve` | ✓ | | |
-| `materials.writeoffs.manage` | ✓ | | |
-| `materials.items.merge` | ✓ | | |
+| Permission | materials_head | storekeeper | pharmacy | accounts_officer |
+|---|---|---|---|---|
+| `materials.items.read` | ✓ | ✓ | ✓ | |
+| `materials.items.manage` | ✓ | | | |
+| `materials.vendors.read` | ✓ | ✓ | | |
+| `materials.vendors.manage` | ✓ | | | |
+| `materials.stores.manage` | ✓ | | | |
+| `materials.stock.read` | ✓ | ✓ | ✓ | |
+| `materials.grn.capture` | ✓ | ✓ | | |
+| `materials.grn.qc` | ✓ | | ✓ | |
+| `materials.stock.issue` | ✓ | ✓ | | |
+| `materials.stock.receive` | ✓ | ✓ | ✓ | |
+| `materials.recall.manage` | ✓ | | | |
+| `materials.counts.manage` | ✓ | | | |
+| `materials.counts.perform` | ✓ | ✓ | ✓ | |
+| `materials.po.raise` | ✓ | | ✓ | |
+| `materials.bills.manage` | ✓ | | ✓ | ✓ |
+| `materials.bills.accept_difference` | ✓ | | | |
+| `materials.payments.prepare` | ✓ | | | ✓ |
+| `materials.payments.record` | ✓ | | | ✓ |
+| `materials.returns.manage` | ✓ | | ✓ | |
+| `materials.returns.approve` | ✓ | | | |
+| `materials.writeoffs.manage` | ✓ | | | |
+| `materials.items.merge` | ✓ | | | |
 
 `owner` gains nothing new: the vendor bank-change approval reaches the owner through `approvals.*`,
 which that role already holds, and a `materials.*` string for it would be a second door to one
@@ -1698,6 +1698,119 @@ in-charge sees their own team because the team is computed from who they are, an
 person sees their own days — as one word a day (Present, Absent, Leave, Off, Partial, or Confirm for
 a day with a single punch), without times. A request to meet about a Confirm day goes to whoever
 holds `attendance_committee`; nobody is assigned to that role by any seed.
+
+**Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
+hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
+the same item table and ledger as the pharmacy. `stores.masters.manage` is held by `materials_head`; the new roles
+`department_store_incharge` (`stores.shelf.read`, `stores.shelf.work`) and `department_head`
+(`stores.shelf.read`) hold nothing else. Both are assigned AT a department, never hospital-wide, and
+every shelf act is asked at the shelf's department; nobody is assigned to either by any seed.
+
+**Stores tickets (decision 0099, S2a #1112, 2026-11-18).** A department asks its supplying store on a
+ticket (the materials indent), the head of department approves or declines it, the store's keeper
+claims and issues it, and every step is an event the audit pack lists. `stores.indents.approve` is held
+by `department_head` and `medical_superintendent`; `stores.nightstore.issue` by `duty_manager` and the new
+role `nursing_supervisor`; `stores.audit.read` by `materials_head`, `medical_superintendent`, `owner` and the
+new role `stores_auditor`, and the two new roles hold nothing else. The head approves AT its department;
+the superintendent holds it hospital-wide as the stand-in ("for HOD"). Nobody is assigned to either new
+role by any seed.
+
+**Stores custody (decision 0099, S2b #1112, 2026-11-19).** Once a ticket is issued, every pair of hands it
+passes through is a row nobody can change: the porter takes it by scanning the label on the issue voucher (or
+typing its last four digits), the next porter by their own scan, and the department signs per line, accepted,
+short, wrong or damaged. Wrong and damaged goods go back to the store and are never charged; a short waits in
+transit against the last person who held it until the materials head marks it found, returned or lost (a loss
+goes to the medical superintendent's approval). `stores.carry` is held by the new role `support_staff` (the
+porter), which holds nothing else here and is assigned by no seed.
+
+**Stores gate passes (decision 0099, S2c #1119, 2026-11-19).** Nothing leaves the hospital gate without a pass.
+A returnable pass (repair, calibration, refill, loan) names the items, who they go to and the day they are due
+back; the guard's scan moves the stock to an "out on pass" store and the scan on return brings it back, so it is
+always somewhere on the books. A non-returnable pass stands only on a dispatched supplier return or a posted
+write-off. The pass prints with a QR; the guard scans it or types its last four digits. Every scan is a row nobody
+can change. `stores.gatepass.raise` is held by `storekeeper` and `materials_head`; `stores.gatepass.scan` by the
+new role `security_guard`, which holds nothing else here and is assigned by no seed. The person who raised a pass
+is refused as its scanner.
+
+**Stores control tower (decision 0099, S3 #1113, 2026-11-19).** One board shows every open ticket in one of six
+lanes (requested, approved, picking, in transit, delivered today, stuck), the clock that broke for a stuck one,
+red cards, each department's shelf word under its floor, and the day's numbers; nothing on it is stored, it is read
+from the tickets and the ledger each time. `stores.tower.read` is held by `materials_head`, `storekeeper`,
+`medical_superintendent`, `duty_manager` and `owner`, and also gives the "Stuck" card on the home screen and the
+owner's one line on the phone ("3 stuck · 4B, OT"). `stores.spend.read` adds the month's spend per department at
+cost and is held by `owner`, `materials_head` and `medical_superintendent` only; a doctor never holds it. A minute
+sweep nudges inside the hospital, once per ticket per step: the approvers at 45 minutes, the store when a pick is
+late, the porter and the store when a leg passes 30 minutes. The copilot answers "where is my ticket" and six other
+Stores questions by keyword, and its one act, a shelf's reorder, raises a ticket only after the person taps Send.
+
+**Stores asset passport (decision 0099 Q3, 0101, S4a #1114, 2026-11-19).** Every unit of medical equipment, and
+every IT or furniture unit bought at ₹5,000 or more, carries one QR label from the day it is received; cheaper
+durables stay counted. The label opens the unit's passport on any phone: what it is, where it is, which department
+holds it, its warranty, AMC and calibration dates with a word each, and its last five events. Where a unit is and
+what it is doing is read from its events every time, never typed, and the units always agree with the stock books.
+`stores.assets.manage` is held by `biomedical_engineer` and `materials_head`; `stores.assets.read` by
+`materials_head`, `biomedical_engineer`, `medical_superintendent`, `stores_auditor` and `owner`;
+`stores.assets.export` by the new role `accounts_officer`, which holds nothing else here and is assigned by no seed.
+A department's own shelf staff read their own units without any of the three; anyone else who scans a unit sees only
+whose it is and "Found here".
+
+**Stores condemnation and disposal (decision 0101 Q5, S4b #1114, 2026-11-19).** A unit leaves the books only after the
+condemnation committee signs, each seat once and on the phone: the user department's HOD, accounts, the materials head,
+and biomedical for medical equipment. The medical superintendent then approves the write-off as today, and the owner
+too when the unit cost more than ₹50,000 or its cost is unknown. Disposal is a scrap sale, a buy-back or an e-waste
+recycler, and the guard's exit scan ends the unit's life; a lost unit is written off the same way, without a pass.
+`stores.assets.condemn` is held by `department_head` (at its department), `accounts_officer`, `materials_head` and
+`biomedical_engineer`.
+
+**Stores buying desk, front (decision 0101, S5a #1115, 2026-11-19).** A department asks to buy a non-stock or capital
+item on the phone and its HOD approves it in two taps, as a Stores ticket is approved; the medical superintendent stands
+in, and an HOD may hand the approval to a colleague for at most 30 days. The request is banded by value (one quote up to
+₹25,000, three quotes up to ₹5 lakh, the committee above that and for any medical equipment) and summed over 30 days so
+that splitting cannot lower a band. Finance sets each department's month budget: a warning at 80 % and at 100 %, never a
+refusal. A non-drug delivery's QC needs no pharmacist. A supplier "can quote" with PAN and GSTIN, and is "KYC complete"
+with its papers, a bank account past cooling-off and the category approved.
+`stores.purchase.request` is held by `department_store_incharge` and `department_head` (at their department);
+`stores.buying.manage` by `materials_head` and `purchase_officer`; `stores.budget.manage` by `accounts_officer` and
+`owner`; `stores.grn.qc` by `materials_head`, `biomedical_engineer` and `department_head` (at its department).
+
+**Stores buying desk, by hand (decision 0101, S5b #1115, 2026-11-19).** The buyer groups approved requests, takes one
+quote up to ₹25,000 (checked against the last price) or sends an RFQ to at least three suppliers, a tap that records
+who sent it and hands over one PDF per supplier: HMIS mails nothing. Quotes stay sealed until the reply-by date or until
+all are in; the comparative ranks landed cost with GST; an award that is not the lowest needs a reason, and only a
+supplier with complete KYC is awarded. Above ₹5 lakh and for medical equipment every committee seat signs, then the
+owner; any member may object or hand the seat over for a dated spell. The PO copies the award and is refused if it
+differs; its own approval tier is unchanged. When the goods pass QC the requester's delivery ticket is raised by itself.
+`stores.award.sign` is held by `materials_head`, `accounts_officer`, `medical_superintendent`, `biomedical_engineer` and
+`department_head` (at its department, the user HOD's seat).
+
+**Stores paying desk (decision 0101, S6a #1116, 2026-11-19).** Stores bills sit in pharmacy's one payables book. A
+department confirms a service (laundry month, AMC visit, manpower) on its phone; that service entry is billed like a
+GRN. Payment holds place themselves by rule on Stores bills (looks duplicate, unusual amount, bank changed recently, KYC
+incomplete, above PO, goods not received); a held bill stays out of every payment run. Up to ₹50,000 the materials head
+releases a hold with a reason, above that the owner; never on a bill they booked or whose PO they approved, and a bank
+change's hold ends only with time. Pharmacy-only bills are not held until the owner switches that on after a dry run.
+A NEFT, RTGS or UPI reference is checked for its shape and is never reused.
+`stores.ses.confirm` is held by `department_head` and `department_store_incharge` (at their department) and
+`biomedical_engineer`; `stores.holds.release` by `materials_head` and `owner`; `accounts_officer` also holds
+`materials.bills.manage`, `materials.payments.prepare`, `materials.payments.record`, `pharmacy.tally.export` and
+`stores.audit.read`.
+
+**Stores tax on the bill (decision 0101, S6b #1116, 2026-11-19).** HMIS applies tax rules the hospital's chartered
+accountant signs; it gives no tax advice. Each Stores or service bill line carries a GST input-credit mark (not available
+by default; eligible or shared where the CA's table allows) and reverse charge. TDS is proposed only from a TDS table the
+CA has signed (thresholds, the PAN-missing rate, lower-deduction certificates); with none signed, every bill books and
+pays as before. A supplier declared for e-invoicing whose bill claims credit is held until its IRN is entered. The MSME
+Act's clock (micro and small suppliers: 15 days from delivery, or the agreed days up to 45 with a signed agreement) and
+TDS on goods are switches, off until the owner turns them on after a dry run. The Tally export books Stores lines to
+category ledgers with department cost centres; a drug-only month's file is unchanged.
+`stores.tax.manage` is held by `accounts_officer` alone.
+
+**Stores stock planner (decision 0101, S7 #1117, 2026-11-19).** Each night, and again at every shelf use and receipt, the
+planner works out each shelf item's use per day and warns before it runs out; it drafts one top-up per shelf for the
+department's in-charge, who sends it as a normal ticket. It drafts central-store purchase requests for the materials head
+and suggests par levels each quarter that only the materials head accepts. It never sends, approves or changes anything by
+itself; automatic sending is off until the owner approves it for a department.
+`stores.planner.manage` is held by `materials_head` alone.
 
 **Copilot health (decision 0064, E0.1, 2026-10-10).** Every question put to the copilot leaves one
 row in its ledger for 180 days — the masked question only, never a name or number typed into it —
