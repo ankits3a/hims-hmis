@@ -1,6 +1,6 @@
 ---
 issue: 1070
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Correct a posted bill's non-money details without cancelling it (#1070)
@@ -50,3 +50,28 @@ page. Source: P1 item 8 of the pharmacy software study of 2026-11-14.
 ## Out of scope
 
 Changing the buyer; correcting an e-prescription; any money change (still cancel or return); the patient record.
+
+## Built (2026-11-29)
+
+- Code: `apps/core/src/modules/pharmacy/bill-correction.ts` (`correctBill`, `billForCorrection`); routes
+  `GET /pharmacy/bills/correction?no=<bill no.>` and `POST /pharmacy/bills/:invoiceId/corrections`
+  (`pharmacy-bills.controller.ts`). Body keys other than reason, prescriber, collector, remark and phone are refused
+  whole as `correction_not_allowed`; a bad value is `invalid_correction`; the same value again is
+  `nothing_to_correct`. A cancelled desk ticket answers `dispense_not_in_state`.
+- Migration `0251_pharmacy_bill_corrections`: the corrections table (one row per field changed, `act_id` per
+  submission, UPDATE/DELETE refused by trigger), `bill_remark` on `pharmacy_dispenses` and `pharmacy_retail_sales`,
+  and `notifications.to_phone`.
+- The window is 30 × 24 h from the invoice's `issued_at`. "The seller" is the walk-in `sold_by`; at the desk it is
+  whoever issued the invoice and whoever handed over. The in-charge is the `pharmacy_incharge` role.
+- A walk-in sale's own record is updated; a paper ticket's prescription row stays as typed and the correction rows
+  carry the new prescriber (read by the register and the sheet). The rx date is corrected on walk-in sales only. The
+  sheet edits an outside prescriber's words; choosing another hospital doctor is API-only (`prescriber.doctorId`).
+- The H1 register read returns `corrected` (the prescriber now, `on`, `by`); the screen strikes the entry through.
+- The reprint mark is "Corrected copy / संशोधित प्रति · <day of the last correction>" on the desk bill (server print)
+  and the walk-in bill (`WalkInBillAnnex`); the remark prints as "Remark: …".
+- Phone: an Indian mobile (ten digits, 6–9 first). The bill message is queued once with dedupe key
+  `pharmacy_bill_ready:<invoice>:to:<act>` and `to_phone`; the pump sends to it, and every other row still reads
+  the patient's phone at send time. A zero bill or a STOPped patient records the correction and queues nothing.
+- Exceptions page: kind `bill_correction`, one row per submission that changed a prescriber field on a scheduled
+  bill, ₹0, linking the desk ticket or the walk-in counter.
+- Screens: "Correct a bill" on the walk-in counter's day list and on the desk's closed ticket.
