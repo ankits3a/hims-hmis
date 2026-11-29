@@ -112,6 +112,7 @@ const SURFACE = [
   "referenceSectionsOf", // #616 — pure: one openFDA label → its reference sections
   "refreshRankSignals",
   "registerNicknameLookup", // decisions 0051/0055 — OPD registers its nickname reader with the prescriber's search
+  "registerShelfLookup", // #1142 — the pharmacy registers the OPD shelf's marks with the prescriber's search
   "rejectStaging",
   "renalDoseFor",
   "renalRulesByMedicine", // #621 — each product's REVIEWED renal bands, for the opd renal dose check

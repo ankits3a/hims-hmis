@@ -11082,7 +11082,9 @@
     "nickname": "nickname",
     "nicknameTitle": "Shown because this hospital has learned that what you typed is a nickname for this medicine. Check the full name before you pick it.",
     "nicknameAsk": "Other medicines have a similar name. Tap again to pick this one.",
-    "nicknameCross": "Not this medicine"
+    "nicknameCross": "Not this medicine",
+    "shelf": {"in_stock": "In stock", "low": "Low stock", "out": "Out of stock", "not_stocked": "Not stocked"},
+    "shelfTitle": "What the OPD pharmacy can hand over today"
   },
   "sigDrawer": {
     "frequency": "How often",
@@ -12451,6 +12453,8 @@
       }
     },
     "today": {
+      "quick": {"opening": "Stock in", "master": "Item master", "reorder": "Reorder", "h1": "H1 register"},
+      "more": "More",
       "wordmark": "PHARMACY OFFICE",
       "phoneWordmark": "OFFICE · {{view}}",
       "menuLabel": "Office",

@@ -70,6 +70,13 @@
 .d1.pof .pof-ent b { font-size: 13px; font-weight: 600; color: var(--ink); }
 .d1.pof .pof-ent .was { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--dim); }
 
+/* ── #1142: More — every page in its group, one panel under the header, anchored to the nav (not the button) so
+   it opens from the nav's left edge and fits a 1024 px screen ── */
+.d1.pof .pof-nav { position: relative; }
+.d1.pof .pof-navi.pof-navi-more { position: static; }
+.d1.pof .pof-more { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 64px); overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: start; gap: 8px 12px; }
+.d1.pof .pof-more-group [role="menu"] { display: flex; flex-direction: column; gap: 2px; }
+
 /* ── the phone (Phone.dc.html) ── */
 .d1.pof .pof-ptop { height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--card); border-bottom: 1px solid var(--line); position: relative; }
 .d1.pof .pof-pmenu { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px; font-weight: 600; }

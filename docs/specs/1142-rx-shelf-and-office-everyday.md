@@ -1,12 +1,12 @@
 ---
 issue: 1142
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — The OPD shelf first in the doctor's search; everyday pages first in the pharmacy office (#1142)
 
 Status: APPROVED 2026-11-29. The owner asked for this spec and its build in one instruction ("write spec and then
-build"), with the defaults below.
+build"), with the defaults below. BUILT 2026-11-29 as specified.
 
 ## What
 
