@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  STANDALONE_CREDIT_KINDS, cancelStandaloneCredit, fetchStandaloneCredits, fetchVendors, materialsErrorText, recordStandaloneCredit,
+  STANDALONE_CREDIT_KINDS, cancelStandaloneCredit, fetchRateClaims, fetchStandaloneCredits, fetchVendors, materialsErrorText, recordStandaloneCredit,
 } from "../../lib/materials-api";
 import { rupees } from "../../lib/purchase-api";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,10 @@ import type { StandaloneCreditKind } from "../../lib/materials-api";
  * number and date and its taxable value and GST as printed; the next payment run sets it off against the
  * supplier's bills exactly as a return's credit (the agent's draft already does). A credit recorded in error is
  * cancelled from the list while no run has spent it.
+ *
+ * #1072 — a rate difference may answer one of the supplier's sent RATE CLAIMS (picked here, or opened from the claim
+ * itself, `claims.tsx`): it closes the claim and settles what the run withheld from that bill, so it is not set off
+ * against another bill again.
  */
 const NON_SUPPLIERS = ["OPENING-STOCK", "TRIAL-STOCK"];
 const paiseOf = (text: string): number | null => (/^\s*\d+(\.\d{1,2})?\s*$/.test(text) ? Math.round(Number(text) * 100) : null);
@@ -79,15 +83,25 @@ export function SupplierCreditsSection({ onDone }: { onDone: (message: string) =
   );
 }
 
-function CreditSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (creditNo: string) => Promise<void> }): React.ReactElement {
+/** #1072 — the claim the note answers, when the sheet is opened from it: supplier fixed, the open amount prefilled. */
+export type CreditPreset = { vendorId: string; claimId: string; taxablePaise: number; gstPaise: number; label: string };
+const asRupees = (paise: number): string => (paise / 100).toFixed(2);
+
+export function CreditSheet({ onClose, onSaved, preset }: { onClose: () => void; onSaved: (creditNo: string) => Promise<void>; preset?: CreditPreset }): React.ReactElement {
   const { t } = useTranslation();
   const vendors = useQuery({ queryKey: ["materials", "vendors", "active"], queryFn: () => fetchVendors({ status: "active" }) });
-  const [vendorId, setVendorId] = useState("");
+  const [vendorId, setVendorId] = useState(preset?.vendorId ?? "");
   const [kind, setKind] = useState<StandaloneCreditKind>("rate_difference");
   const [no, setNo] = useState("");
   const [date, setDate] = useState(istToday);
-  const [taxable, setTaxable] = useState("");
-  const [gst, setGst] = useState("");
+  const [taxable, setTaxable] = useState(preset === undefined ? "" : asRupees(preset.taxablePaise));
+  const [gst, setGst] = useState(preset === undefined ? "" : asRupees(preset.gstPaise));
+  const [claimId, setClaimId] = useState(preset?.claimId ?? "");
+  // The supplier's claims still waiting for a credit note: a rate difference may answer one.
+  const claims = useQuery({
+    queryKey: ["materials", "rate-claims", "open", vendorId], enabled: vendorId !== "" && preset === undefined,
+    queryFn: () => fetchRateClaims({ vendorId, status: ["sent", "part_credited"] }),
+  });
   const [interState, setInterState] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +116,7 @@ function CreditSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (cred
     try {
       const done = await recordStandaloneCredit({
         vendorId, kind, vendorCreditNoteNo: no.trim(), creditNoteDate: date, taxablePaise: taxablePaise!, gstPaise: gstPaise!, interState,
-        note: note.trim() === "" ? null : note.trim(),
+        note: note.trim() === "" ? null : note.trim(), ...(kind === "rate_difference" && claimId !== "" ? { claimId } : {}),
       });
       await onSaved(done.creditNo);
     } catch (e) {
@@ -120,7 +134,7 @@ function CreditSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (cred
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={field}>
             {t("pharmacyOffice.pay.credits.supplier")}
-            <select className={box} value={vendorId} data-testid="pay-credit-vendor" onChange={(e) => setVendorId(e.target.value)}>
+            <select className={box} value={vendorId} data-testid="pay-credit-vendor" disabled={preset !== undefined} onChange={(e) => { setVendorId(e.target.value); setClaimId(""); }}>
               <option value="">{t("stockEntry.invoice.choose")}</option>
               {(vendors.data ?? []).filter((v) => !NON_SUPPLIERS.includes(v.code.toUpperCase())).map((v) => (
                 <option key={v.id} value={v.id}>{v.tradeName ?? v.legalName} ({v.code})</option>
@@ -129,10 +143,30 @@ function CreditSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (cred
           </label>
           <label className={field}>
             {t("pharmacyOffice.pay.credits.kindLabel")}
-            <select className={box} value={kind} data-testid="pay-credit-kind" onChange={(e) => setKind(e.target.value as StandaloneCreditKind)}>
+            <select className={box} value={kind} data-testid="pay-credit-kind" disabled={preset !== undefined} onChange={(e) => setKind(e.target.value as StandaloneCreditKind)}>
               {STANDALONE_CREDIT_KINDS.map((k) => <option key={k} value={k}>{t(`pharmacyOffice.pay.credits.kind.${k}`)}</option>)}
             </select>
           </label>
+          {kind === "rate_difference" && (preset !== undefined || (claims.data ?? []).length > 0) && (
+            <label className={field}>
+              {t("pharmacyOffice.pay.credits.claim")}
+              <select className={box} value={claimId} data-testid="pay-credit-claim" disabled={preset !== undefined} onChange={(e) => {
+                setClaimId(e.target.value);
+                const c = (claims.data ?? []).find((x) => x.id === e.target.value);
+                if (c !== undefined) {
+                  const gstOpen = Math.round((c.gstPaise * c.openPaise) / c.totalPaise);
+                  setTaxable(asRupees(c.openPaise - gstOpen)); setGst(asRupees(gstOpen));
+                }
+              }}>
+                {preset !== undefined
+                  ? <option value={preset.claimId}>{preset.label}</option>
+                  : <>
+                    <option value="">{t("pharmacyOffice.pay.credits.noClaim")}</option>
+                    {(claims.data ?? []).map((c) => <option key={c.id} value={c.id}>{`${c.billNo} · ${c.vendorBillNo} · ${rupees(c.openPaise)}`}</option>)}
+                  </>}
+              </select>
+            </label>
+          )}
           <label className={field}>
             {t("pharmacyOffice.pay.credits.number")}
             <input className={box} value={no} maxLength={64} data-testid="pay-credit-no" onChange={(e) => setNo(e.target.value)} />
@@ -159,7 +193,7 @@ function CreditSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (cred
           </label>
         </div>
         <p className="text-sm" data-testid="pay-credit-total">{t("pharmacyOffice.pay.credits.total", { amount: total === null ? "—" : rupees(total) })}</p>
-        <p className="text-xs text-muted-foreground">{t("pharmacyOffice.pay.credits.setOff")}</p>
+        <p className="text-xs text-muted-foreground">{t(kind === "rate_difference" && claimId !== "" ? "pharmacyOffice.pay.credits.setOffClaim" : "pharmacyOffice.pay.credits.setOff")}</p>
         <Button type="button" disabled={!ready} data-testid="pay-credit-save" onClick={() => void save()}>{t("pharmacyOffice.pay.credits.save")}</Button>
       </div>
     </Sheet>

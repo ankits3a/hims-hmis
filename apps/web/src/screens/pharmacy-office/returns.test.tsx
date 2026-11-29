@@ -118,6 +118,9 @@ describe("the office returns (parity P4)", () => {
     }, HEAD);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
     await userEvent.click(await screen.findByTestId("office-view-returns"));
+    // #1072 — whoever keeps returns also has Rate claims on the Returns side, so Returns opens a menu.
+    const drop = screen.queryByTestId("office-drop-returns");
+    if (drop !== null) await userEvent.click(within(drop).getByTestId("office-entry-returns"));
     expect(await screen.findByTestId("returns-count-expired")).toHaveTextContent("2");
     expect(screen.getByTestId("returns-count-expired")).toHaveTextContent("₹125.00");
     expect(screen.getByTestId("returns-count-d30")).toHaveTextContent("1");

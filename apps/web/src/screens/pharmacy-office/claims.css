@@ -1,0 +1,43 @@
+/*
+ * #1072 — the Rate claims page (`claims.tsx`), in the office's Paper & Pine (`office-page.css` tokens, scoped under
+ * `.pof-legacy`). One column of rows that reads the same at 390 px and at 1366 px: supplier and bill on the left,
+ * the rupees and the state on the right. The sheet's "paper" is the claim as it prints.
+ */
+.d1 .pof-legacy .rc-none { padding: 14px 12px; font-size: 13px; color: var(--dim); }
+.d1 .pof-legacy .rc-list { list-style: none; margin: 0; padding: 0; }
+.d1 .pof-legacy .rc-list > li + li { border-top: 1px solid var(--line2); }
+.d1 .pof-legacy .rc-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; cursor: pointer;
+}
+.d1 .pof-legacy .rc-row:hover { background: var(--hover, rgba(0, 0, 0, .03)); }
+.d1 .pof-legacy .rc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.d1 .pof-legacy .rc-vendor { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d1 .pof-legacy .rc-meta { display: flex; flex-wrap: wrap; column-gap: 10px; font: 500 11px/1.4 "IBM Plex Mono", monospace; color: var(--dim); }
+.d1 .pof-legacy .rc-meta > span { white-space: nowrap; }
+.d1 .pof-legacy .rc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.d1 .pof-legacy .rc-paise { font: 600 14px/1.2 "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-pill {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font: 600 10px/1.6 "IBM Plex Mono", monospace; letter-spacing: .06em;
+  text-transform: uppercase; border: 1px solid currentColor; white-space: nowrap;
+}
+.rc-pill.rc-draft { color: #8a5a00; }
+.rc-pill.rc-sent { color: #1f5f8b; }
+.rc-pill.rc-part_credited { color: #a33a1f; }
+.rc-pill.rc-credited { color: #2f6b3b; }
+.rc-pill.rc-dropped { color: #6b6b6b; }
+.rc-paper { border: 1px solid #d6d3cc; border-radius: 8px; padding: 12px; background: #fffdf8; }
+.rc-paper-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+.rc-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.rc-table th, .rc-table td { padding: 4px 6px; border-bottom: 1px solid #e5e2da; text-align: left; vertical-align: top; }
+.rc-table th { font-weight: 600; color: #555; }
+.rc-table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-total { margin-top: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A phone: each line a block — the item, then each figure on its own row with its column's name. */
+@media (max-width: 560px) {
+  .rc-table thead { display: none; }
+  .rc-table, .rc-table tbody, .rc-table tr, .rc-table td { display: block; }
+  .rc-table tr { padding: 6px 0; border-bottom: 1px solid #e5e2da; }
+  .rc-table td { border: 0; padding: 1px 0; }
+  .rc-table td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .rc-table td[data-label]::before { content: attr(data-label); color: #666; text-align: left; }
+}

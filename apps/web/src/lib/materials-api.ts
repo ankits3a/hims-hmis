@@ -287,10 +287,14 @@ export type WireStandaloneCredit = {
   id: string; creditNo: string; vendorId: string; vendorCode: string; vendorName: string; kind: StandaloneCreditKind;
   vendorCreditNoteNo: string; creditNoteDate: string; taxablePaise: number; gstPaise: number; amountPaise: number; interState: boolean;
   note: string | null; status: "accepted" | "cancelled"; recordedAt: string; cancelReason: string | null;
+  /** #1072 — the rate claim it answers (absent from an older server). */
+  claimId?: string | null; settledBillPaise?: number;
 };
 export async function recordStandaloneCredit(input: {
   vendorId: string; kind: StandaloneCreditKind; vendorCreditNoteNo: string; creditNoteDate: string; taxablePaise: number; gstPaise: number;
   interState?: boolean; note?: string | null;
+  /** #1072 — a rate-difference note against a sent rate claim. */
+  claimId?: string | null;
 }): Promise<{ creditNoteId: string; creditNo: string; amountPaise: number }> {
   return api("POST", "/materials/supplier-credits", input);
 }
@@ -299,6 +303,44 @@ export async function fetchStandaloneCredits(): Promise<WireStandaloneCredit[]> 
 }
 export async function cancelStandaloneCredit(id: string, reason: string): Promise<{ ok: true }> {
   return api("POST", `/materials/supplier-credits/${encodeURIComponent(id)}/cancel`, { reason });
+}
+
+// ── #1072 (ruling 0103) — the supplier rate claim (`modules/materials/rate-claims.ts`) ──
+export const RATE_CLAIM_DROP_REASONS = ["contract_out_of_date", "supplier_disputes", "other"] as const;
+export type RateClaimDropReason = (typeof RATE_CLAIM_DROP_REASONS)[number];
+export type RateClaimStatus = "draft" | "sent" | "part_credited" | "credited" | "dropped";
+export type WireRateClaim = {
+  id: string; billId: string; billNo: string; vendorBillNo: string; billDate: string; billStatus: string; billTotalPaise: number;
+  vendorId: string; vendorCode: string; vendorName: string; vendorGstin: string | null; status: RateClaimStatus; interState: boolean;
+  excessPaise: number; gstPaise: number; totalPaise: number; creditedPaise: number; openPaise: number;
+  sentAt: string | null; sentBy: string | null; droppedAt: string | null; droppedBy: string | null;
+  dropReasonCode: RateClaimDropReason | null; dropReason: string | null; createdAt: string;
+};
+export type WireRateClaimLine = {
+  id: string; grnId: string; grnNo: string; itemId: string; itemCode: string; itemName: string; hsnCode: string | null;
+  uom: string; multiplier: number; qtyPacks: number; freeBase: number; baseQty: number; billedPerBase: number; contractPerBase: number;
+  billedPaise: number; contractPaise: number; excessPaise: number; gstRateBps: number; gstPaise: number;
+  contract: { rateId: string; ratePaise: number; multiplier: number; discountBps: number; schemeBuy: number | null; schemeFree: number | null };
+};
+export type WireRateClaimView = WireRateClaim & {
+  grnNos: string[]; lines: WireRateClaimLine[]; names: Record<string, string>;
+  credits: { id: string; creditNo: string; vendorCreditNoteNo: string; creditNoteDate: string; amountPaise: number; settledBillPaise: number; status: string }[];
+};
+export async function fetchRateClaims(filter: { vendorId?: string; status?: RateClaimStatus[] } = {}): Promise<WireRateClaim[]> {
+  const q = new URLSearchParams();
+  if (filter.vendorId !== undefined) q.set("vendorId", filter.vendorId);
+  for (const s of filter.status ?? []) q.append("status", s);
+  const qs = q.toString();
+  return (await api<{ claims: WireRateClaim[] }>("GET", `/materials/rate-claims${qs === "" ? "" : `?${qs}`}`)).claims;
+}
+export async function fetchRateClaim(id: string): Promise<WireRateClaimView> {
+  return (await api<{ claim: WireRateClaimView }>("GET", `/materials/rate-claims/${encodeURIComponent(id)}`)).claim;
+}
+export async function sendRateClaim(id: string): Promise<WireRateClaimView> {
+  return (await api<{ claim: WireRateClaimView }>("POST", `/materials/rate-claims/${encodeURIComponent(id)}/send`, {})).claim;
+}
+export async function dropRateClaim(id: string, reason: { code: RateClaimDropReason; text?: string | null }): Promise<WireRateClaimView> {
+  return (await api<{ claim: WireRateClaimView }>("POST", `/materials/rate-claims/${encodeURIComponent(id)}/drop`, reason)).claim;
 }
 
 export async function postGrn(grnId: string): Promise<{ status: string; ledgerEntryIds: string[] }> {

@@ -576,3 +576,25 @@ export const grnPriceAboveReference = defineEvent("grn.price_above_reference", M
   unitCostPaise: paise, refPaisePerBase: z.number().nonnegative(), refKind: z.enum(["last_receipt", "contract"]),
   riseBps: z.number().int(), reasonCode: z.enum(["mrp_revised", "scheme_changed", "urgent_buy", "other"]), reasonText: z.string().nullable(),
 }));
+
+// ═══ #1072 — the supplier rate claim ═══
+
+const claimHead = { claimId: id, billId: id, billNo: z.string().min(1), vendorId: id, totalPaise: paise };
+
+/** A matched bill's pharmacy lines cost ₹50 or more above the supplier's own contract: a claim drafted (or re-judged in place). */
+export const rateClaimDrafted = defineEvent("rate_claim.drafted", MODULE, z.object({
+  ...claimHead, excessPaise: paise, gstPaise: paise, lines: z.number().int().nonnegative(), redrafted: z.boolean(),
+}));
+/** A person sent the claim to the supplier (printed or shared from a phone) and marked it sent. */
+export const rateClaimSent = defineEvent("rate_claim.sent", MODULE, z.object({ ...claimHead }));
+/** A supplier credit note recorded against the claim: how much of it, and the part that settled the bill at once. */
+export const rateClaimCredited = defineEvent("rate_claim.credited", MODULE, z.object({
+  ...claimHead, creditNoteId: id, amountPaise: paise, settledBillPaise: paise, creditedPaise: paise,
+  status: z.enum(["part_credited", "credited", "sent"]),
+}));
+/** The claim dropped, with its reason (a draft never sent, or a sent claim the hospital no longer presses). */
+export const rateClaimDropped = defineEvent("rate_claim.dropped", MODULE, z.object({
+  ...claimHead, fromStatus: z.string().min(1), reasonCode: z.enum(["contract_out_of_date", "supplier_disputes", "other"]), reason: z.string().nullable(),
+}));
+/** A draft claim withdrawn because its bill, matched again, no longer costs ₹50 above the contract. */
+export const rateClaimWithdrawn = defineEvent("rate_claim.withdrawn", MODULE, z.object({ ...claimHead }));

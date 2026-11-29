@@ -17,6 +17,7 @@ import {
   paymentRunUpdated, supplierPaymentRecorded,
 } from "./events";
 import { istDay } from "./grn";
+import { claimHoldsByBill } from "./rate-claims";
 import { addDays, billHoldHooks, billsDueBy, daysBetween, requirePayablesReader, reservedByBill, vendorCredits } from "./supplier-bills";
 import type { Actor } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
@@ -48,6 +49,10 @@ import type { Db, Tx } from "../../kernel/db/client";
  *   Credit`. A bill the credit covers whole rides on the run with nothing to pay; a vendor whose credit
  *   covers everything due is left off (listed apart) — no voucher is written for ₹0. What a run holds
  *   is reserved; recording the vendor's payment applies it; cancelling the run releases it.
+ * - **A rate claim sent** (#1072, ruling 0103 Q3): what a sent or part-credited claim still claims is withheld from its
+ *   bill (`claimHoldsByBill`) — the plan pays the contract rate, and no line may pay into the withheld part. The
+ *   supplier's credit note against the claim settles that part of the bill and is not set off again; a dropped claim
+ *   withholds nothing, so the next run pays the rest.
  */
 
 const PREPARE = "materials.payments.prepare";
@@ -109,8 +114,10 @@ async function requirePerm(db: Db | Tx, actor: Actor, perm: string, what: string
 export type PlanBill = {
   billId: string; billNo: string; vendorBillNo: string; billDate: string; dueDate: string; totalPaise: number; paidPaise: number;
   reservedPaise: number;
-  /** What the bill still owes, less what open runs already hold. */
+  /** What the bill still owes, less what open runs already hold (and, #1072, what a sent rate claim withholds). */
   owedPaise: number;
+  /** #1072 — present only when a sent rate claim withholds part of the bill: that part, unpaid until the claim is settled or dropped. */
+  claimPaise?: number;
   /** PARITY P4 — the vendor's available credit set against this bill (oldest due first). */
   creditPaise: number;
   /** What the run pays on it now: `owed − credit`. */
@@ -151,12 +158,14 @@ export async function planPaymentRun(db: Db, now: Date = new Date()): Promise<Pa
   const held = hooks === null || dueAll.length === 0 ? new Set<string>() : await hooks.openHolds(db, dueAll.map((b) => b.id), now);
   const due = held.size === 0 ? dueAll : dueAll.filter((b) => !held.has(b.id));
   const reserved = await reservedByBill(db, due.map((b) => b.id));
+  const claims = await claimHoldsByBill(db, due.map((b) => b.id));
   const vendorIds = [...new Set(due.map((b) => b.vendorId))];
   const vs = vendorIds.length === 0 ? [] : await db.select().from(vendors).where(inArray(vendors.id, vendorIds));
   const credit = await vendorCredits(db, vendorIds);
   const groups = new Map<string, PlanGroup & { coolingOffUntil: string | null; creditLeft: number }>();
   for (const b of due) {
-    const owed = b.totalPaise - b.paidPaise - (reserved.get(b.id) ?? 0);
+    // #1072 — a sent claim's open amount stays unpaid: the bill is paid at the contract rate.
+    const owed = b.totalPaise - b.paidPaise - (reserved.get(b.id) ?? 0) - (claims.get(b.id) ?? 0);
     if (owed <= 0) continue;
     const v = vs.find((x) => x.id === b.vendorId)!;
     const coolingOffUntil = v.firstPaymentAllowedAt !== null && v.firstPaymentAllowedAt > now ? v.firstPaymentAllowedAt.toISOString() : null;
@@ -173,6 +182,7 @@ export async function planPaymentRun(db: Db, now: Date = new Date()): Promise<Pa
     g.bills.push({
       billId: b.id, billNo: b.billNo, vendorBillNo: b.vendorBillNo, billDate: b.billDate, dueDate: b.dueDate!, totalPaise: b.totalPaise,
       paidPaise: b.paidPaise, reservedPaise: reserved.get(b.id) ?? 0, owedPaise: owed, creditPaise: setOff, payablePaise: owed - setOff,
+      ...(claims.has(b.id) ? { claimPaise: claims.get(b.id)! } : {}),
       overdueDays: Math.max(0, daysBetween(b.dueDate!, today)),
     });
     g.totalPaise += owed - setOff;
@@ -222,17 +232,20 @@ async function resolveLines(tx: Tx, runId: string | null, lines: readonly RunLin
   if (vendorIds.length > 0) await tx.select({ id: vendors.id }).from(vendors).where(inArray(vendors.id, vendorIds)).orderBy(asc(vendors.id)).for("update");
   const bills = await tx.select().from(supplierBills).where(inArray(supplierBills.id, ids)).for("update");
   const reserved = await reservedByBill(tx, ids, runId ?? undefined);
+  const claims = await claimHoldsByBill(tx, ids);
   const resolved = lines.map((l) => {
     const b = bills.find((x) => x.id === l.billId);
     if (b === undefined) throw new MaterialsError("unknown_supplier_bill", `supplier bill ${l.billId} not found`);
     if (b.status !== "accepted" && b.status !== "part_paid") {
       throw new MaterialsError("run_invalid", `bill ${b.billNo} is ${b.status}; only an accepted bill is paid`, { billNo: b.billNo, status: b.status });
     }
-    const available = b.totalPaise - b.paidPaise - (reserved.get(b.id) ?? 0);
+    // #1072 — never into what a sent rate claim withholds from the bill.
+    const claimPaise = claims.get(b.id) ?? 0;
+    const available = b.totalPaise - b.paidPaise - (reserved.get(b.id) ?? 0) - claimPaise;
     const credit = l.creditPaise ?? 0;
     if (!Number.isSafeInteger(l.payPaise) || !Number.isSafeInteger(credit) || l.payPaise < 0 || credit < 0 || l.payPaise + credit <= 0 || l.payPaise + credit > available) {
-      throw new MaterialsError("run_invalid", `bill ${b.billNo}: pay plus credit between ₹0.01 and ₹${(available / 100).toFixed(2)} (what it still owes, less other open runs)`, {
-        billNo: b.billNo, availablePaise: available, payPaise: l.payPaise, creditPaise: credit,
+      throw new MaterialsError("run_invalid", `bill ${b.billNo}: pay plus credit between ₹0.01 and ₹${(Math.max(0, available) / 100).toFixed(2)} (what it still owes, less other open runs${claimPaise > 0 ? " and its open rate claim" : ""})`, {
+        billNo: b.billNo, availablePaise: available, payPaise: l.payPaise, creditPaise: credit, ...(claimPaise > 0 ? { claimPaise } : {}),
       });
     }
     return { billId: b.id, vendorId: b.vendorId, payPaise: l.payPaise, creditPaise: credit };
