@@ -174,6 +174,15 @@ target screen; the page links only when the viewer holds one (no right was added
 `reminder`; the phone builds the sentence from `Notice.figures` (`kernel/push/phone-push.ts` `figureSentence`), so no
 patient text leaves. A day with none sends nothing. Expiring stock (#1063) is not in it yet.
 
+### 4.7 Correcting a posted bill's details (#1070)
+`bill-correction.ts` `correctBill` (right `pharmacy.bills.correct`) changes only the prescriber, the patient's contact
+and the remark of a posted pharmacy bill, never money, items or tax. Each correction is a row in an append-only
+corrections table (trigger refuses UPDATE/DELETE); the H1 register shows the corrected prescriber beside the original
+(`registers.ts` `H1RegisterRow.corrected`), never by UPDATE. A reprint says it is a corrected copy (`print.ts`
+`correctedCopyText`). A new phone number may get the bill message again: `messages.ts` `enqueueBillMessage` `toPhone`,
+stored on the outbox row (`notifications.to_phone`) — the one exception to the outbox storing no phone. Routes
+`GET /pharmacy/bills/correction?no=`, `POST /pharmacy/bills/:invoiceId/corrections`; Exceptions kind `bill_correction`.
+
 ## 5. Invariants (do not break)
 - `stock_balances` is never negative (CHECK + ordered lock in `materials/ledger.ts` `postMovements`).
 - `pharmacy_reg_h1` and the controlled stock register refuse UPDATE/DELETE by trigger.

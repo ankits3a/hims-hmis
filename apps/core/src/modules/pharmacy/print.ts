@@ -6,6 +6,7 @@ import { enqueuePrintJob } from "../../kernel/printing/enqueue";
 import { SAMAJ_SEVA_AMOUNT, billPage, esc, thermalPage } from "../../kernel/printing/render";
 import { relayServes } from "../../kernel/printing/served";
 import { getInvoice } from "../billing";
+import { lastCorrectionOf } from "./bill-correction";
 import { saleDiscountReason } from "./discount";
 import { loadOpdConfig } from "../opd";
 import { closingFor } from "./closing";
@@ -139,6 +140,11 @@ function balanceText(what: string, until: Date): string {
   return `Balance owed: ${what} — collect by ${IST_DAY.format(until)}`;
 }
 
+/** Spec #1070 — a bill reprinted after a correction says so, in both languages, with the correction's IST day. */
+export function correctedCopyText(at: Date): string {
+  return `Corrected copy / संशोधित प्रति · ${IST_DAY.format(at)}`;
+}
+
 /** Spec #1046 D5 — the pharmacist and their council registration; "—" for what is not on record (quick desk, 0022/0093). */
 export function pharmacistText(p: { name: string; registrationNo: string | null } | null): string {
   return p === null ? "—" : `${p.name} · Reg. ${p.registrationNo ?? "—"}`;
@@ -190,6 +196,8 @@ async function billPart(db: Db, requester: Actor | null, dispenseId: string, lab
   const money = closing.money;
   const tenders = money === null ? "" : money.tenders.map((t) => `${t.mode.toUpperCase()} ${rupees(t.amountPaise)}`).join(" + ");
   const pharmacist = label.pharmacist;
+  /* Spec #1070 — a correction after the bill: the remark it set, and the mark that this is the corrected copy. */
+  const corrected = (await lastCorrectionOf(db, [invoice.id])).get(invoice.id) ?? null;
 
   const body = `
     <div class="hd">
@@ -197,12 +205,14 @@ async function billPart(db: Db, requester: Actor | null, dispenseId: string, lab
       <div class="ad">${letterhead.legalName === undefined ? "" : `A unit of ${esc(letterhead.legalName)}<br>`}${letterhead.addressLines.map(esc).join("<br>")}${letterhead.gstin === undefined ? "" : `<br>GSTIN ${esc(letterhead.gstin)}`}<br>${esc(licenceText(label.licence))}</div>
     </div>
     <div class="ttl">${documentTitle(lines)}</div>
+    ${corrected === null ? "" : `<div class="ttl">${esc(correctedCopyText(corrected.at))}</div>`}
     <div class="row"><span class="k">Invoice</span><span class="v mo">${esc(invoice.invoiceNo)}</span></div>
     <div class="row"><span class="k">Date</span><span class="v">${esc(invoice.serviceDay)}${d.handedOverAt === null ? "" : ` ${esc(IST_TIME.format(d.handedOverAt))}`}</span></div>
     <div class="row"><span class="k">Patient</span><span class="v">${esc(label.patient.display)}</span></div>
     <div class="row"><span class="k">UHID</span><span class="v mo">${esc(label.patient.uhid)}</span></div>
     <div class="row"><span class="k">Ticket</span><span class="v mo">${esc(ticketLabel(label.dispenseNo))}</span></div>
     <div class="row"><span class="k">Pharmacist</span><span class="v">${esc(pharmacistText(pharmacist))}</span></div>
+    ${d.billRemark === null ? "" : `<div class="row"><span class="k">Remark</span><span class="v">${esc(d.billRemark)}</span></div>`}
     <div class="sec"><table>
       <thead><tr><th>Medicine</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead>
       <tbody>${rows}</tbody>

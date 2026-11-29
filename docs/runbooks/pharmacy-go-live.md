@@ -249,9 +249,9 @@ A blank slab still bills as exempt.
 >   - a batch with under 30 days to expiry, or recalled. Quarantine that one instead.
 >   - more than was dispensed, net of earlier returns.
 
-## 4. What refuses, and why — all 139 codes
+## 4. What refuses, and why — all 144 codes
 
-`errors.ts` declares 139, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
+`errors.ts` declares 144, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
 table falls behind it. The table used to name 13, and the drill above provokes several of the
 missing ones. Every code's patient-facing sentence is in `apps/web/src/locales/en.json` under
 `pharmacyErrors.*`; that file and `errors.ts` are pinned against each other in BOTH directions by
@@ -341,6 +341,11 @@ movement itself, which is why the pharmacy layer never needed its own recall che
 | `free_bill_takes_no_money` | the pharmacy fee switch makes this bill free, so it takes no tender, discount or credit (spec #1023) |
 | `discount_not_bound` | the approval does not cover THIS bill's discount: another dispense or cart, another %, another amount (the basket changed), or the cart was already sold | ask again for the bill as it stands |
 | `discount_needs_customer` | a walk-in discount that needs an approval with no customer named — an approval of money binds a patient | find or register the customer, then ask |
+| `correction_not_allowed` | a bill correction (spec #1070) asked to change money, a line, the tender, the patient, or a prescription the doctor signed on screen | cancel or return the bill instead (§ refunds) |
+| `correction_window_closed` | the bill is more than 30 days old | cancel or return it |
+| `correction_needs_incharge` | the prescriber on a bill with a Schedule H/H1 line is corrected by the pharmacy in-charge, and not by the one who sold it | call the in-charge, with the filed prescription |
+| `nothing_to_correct` | the bill already reads that, or has no such detail (no outside prescription, no attendant recorded) | check the bill as printed |
+| `invalid_correction` | a remark over 120 characters, a phone that is not a ten-digit mobile, a date after the sale, an empty name | correct the value |
 
 ## 5. The pilot window
 

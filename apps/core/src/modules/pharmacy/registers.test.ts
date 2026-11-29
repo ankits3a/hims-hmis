@@ -80,6 +80,8 @@ describe("the Schedule H1 register (pharmacy P9)", () => {
       qtyBase: 3,
       unit: "tablet",
       pharmacistRegNo: "MSPC-123456",
+      // Spec #1070 — never corrected: nothing beside the entry.
+      corrected: null,
     }]);
     const logged = await accessRows();
     expect(logged.map((r) => [r.actorId, r.patientId])).toEqual([[fx.pharmacist.id, fx.patient.id]]);

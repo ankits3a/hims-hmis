@@ -1,6 +1,6 @@
 import { and, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import {
-  approvals, cashierSessions, enteredInErrorMarks, events, grns, invoices, items, pharmacyDispenseLines, pharmacyDispenses,
+  approvals, cashierSessions, enteredInErrorMarks, events, grns, invoices, items, pharmacyBillCorrections, pharmacyDispenseLines, pharmacyDispenses,
   pharmacyRetailSaleLines, pharmacyRetailSales, resources, stockAdjustments, stockCounts, stockWriteOffs, supplierCreditNotes,
   supplierReturns, users, vendors,
 } from "../../kernel/db/schema";
@@ -36,6 +36,8 @@ import type { Db } from "../../kernel/db/client";
  *   purchase_price    a GRN line captured above the last paid price or the contract, with its reason (#1061)
  *   supplier_credit   a supplier's credit note accepted below our debit note
  *   downtime          a paper (downtime) sale entered that day
+ *   bill_correction   a prescriber corrected that day on a bill with a Schedule H/H1 line (spec #1070; ₹0, one row per
+ *                     correction, the in-charge who made it as "who")
  *
  * Each row: the kind, the rupees (paise, a magnitude — biggest first), who, when, what (codes and numbers;
  * the page is the owner's alone), the record's own reference, and a link to the screen that holds the record with
@@ -51,6 +53,7 @@ import type { Db } from "../../kernel/db/client";
 export const EXCEPTIONS_VIEW = "pharmacy.exceptions.view";
 export const EXCEPTION_KINDS = [
   "refund", "discount", "stock_adjustment", "write_off", "mrp_revision", "leakage", "cash", "purchase_price", "supplier_credit", "downtime",
+  "bill_correction",
 ] as const;
 export type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
 
@@ -101,6 +104,8 @@ const LINK = {
   returns: { link: "/pharmacy/office?view=returns&page=returns", linkNeeds: ["materials.returns.manage", "materials.writeoffs.manage", "materials.recall.manage"] },
   bills: { link: "/pharmacy/office?view=pay&page=bills", linkNeeds: ["materials.bills.manage"] },
   downtime: { link: "/pharmacy/office?view=stock&page=downtime", linkNeeds: ["pharmacy.downtime.enter"] },
+  /** Spec #1070 — a walk-in bill is opened at the walk-in counter (its list, and the correction sheet). */
+  retail: { link: "/pharmacy/retail", linkNeeds: ["pharmacy.retail.sell"] },
   leakage: { link: "/pharmacy/leakage", linkNeeds: ["billing.reports.read"] },
   drawers: { link: "/billing/office", linkNeeds: ["billing.reports.read"] },
 } satisfies Record<string, Go | ((id: string) => Go)>;
@@ -130,6 +135,7 @@ export async function pharmacyExceptionsOn(db: Db, day: string): Promise<Pharmac
     ...(await purchases(db, day)),
     ...(await supplierCredits(db, start, end)),
     ...(await downtime(db, start, end)),
+    ...(await billCorrections(db, start, end)),
   ];
   const names = await userNames(db, drafts.map((d) => d.whoId));
   const rows: PharmacyExceptionRow[] = drafts.map(({ whoId, whoName, sameMoneyAs, ...r }) => ({
@@ -469,4 +475,30 @@ async function downtime(db: Db, start: Date, end: Date): Promise<Draft[]> {
     what: `bill ${heads.get(r.invoiceId)?.invoiceNo ?? ""} sold on paper on ${istDateOf(r.soldAt)}, entered later · ${stores.get(r.storeId) ?? ""}`,
     ref: heads.get(r.invoiceId)?.invoiceNo ?? "", ...LINK.downtime,
   }));
+}
+
+/** Spec #1070 — a prescriber corrected on a bill with a Schedule H/H1 line: one row per correction (act), ₹0. */
+async function billCorrections(db: Db, start: Date, end: Date): Promise<Draft[]> {
+  const rows = await db.select().from(pharmacyBillCorrections).where(and(
+    eq(pharmacyBillCorrections.scheduled, true), gte(pharmacyBillCorrections.correctedAt, start), lt(pharmacyBillCorrections.correctedAt, end),
+    inArray(pharmacyBillCorrections.field, ["prescriber_name", "prescriber_reg_no", "prescriber_address", "rx_date", "prescriber_doctor"]),
+  ));
+  if (rows.length === 0) return [];
+  const heads = new Map((await invoiceHeadsByIds(db, rows.map((r) => r.invoiceId))).map((h) => [h.id, h] as const));
+  const acts = new Map<string, (typeof rows)[number][]>();
+  for (const r of rows) acts.set(r.actId, [...(acts.get(r.actId) ?? []), r]);
+  const label: Record<string, string> = {
+    prescriber_name: "name", prescriber_reg_no: "reg. no", prescriber_address: "address", rx_date: "date", prescriber_doctor: "doctor",
+  };
+  return [...acts.entries()].map(([actId, act]) => {
+    const first = act[0]!;
+    const bill = heads.get(first.invoiceId)?.invoiceNo ?? "";
+    const changed = act.filter((r) => r.field !== "prescriber_doctor" && r.field !== "prescriber_address")
+      .map((r) => `${label[r.field] ?? r.field} ${r.oldValue ?? "—"} → ${r.newValue ?? "—"}`);
+    return {
+      id: `correction:${actId}`, kind: "bill_correction" as const, paise: 0, whoId: first.correctedBy, at: first.correctedAt.toISOString(),
+      what: `bill ${bill} prescriber corrected${changed.length === 0 ? "" : `: ${changed.join(", ")}`} · ${first.reason}`,
+      ref: bill, ...(first.dispenseId !== null ? LINK.dispense(first.dispenseId) : LINK.retail),
+    };
+  });
 }

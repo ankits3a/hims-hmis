@@ -75,6 +75,8 @@ export async function seedPharmacyBase(db: Db): Promise<PharmacyFixture> {
 
   await ensureRole(db, "pharmacy");
   await ensureRole(db, "pharmacy_assistant");
+  // P17 — the pharmacist in charge's role exists with the other two (a suite grants it what it needs; no holder here).
+  await ensureRole(db, "pharmacy_incharge");
   for (const p of [
     "pharmacy.dispense.place", "pharmacy.dispense.read", "pharmacy.dispense.scheduled", "pharmacy.sale_items.manage",
     "pharmacy.pharmacists.manage", "pharmacy.register.read",

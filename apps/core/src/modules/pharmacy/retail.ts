@@ -24,6 +24,7 @@ import type { TenderKind, TenderPayables } from "./bill";
 import { assertDiscountCovered, pharmacyRoundingRule, quoteDiscount, requestDiscountApproval, saleDiscountPaise, saleDiscountReason } from "./discount";
 import type { DiscountAsk, DiscountQuote } from "./discount";
 import { assertNoColdChainHold } from "./cold-chain";
+import { lastCorrectionOf } from "./bill-correction";
 import { billRowsForInvoice, counterPacks } from "./bill-rows";
 import type { BillRow } from "./bill-rows";
 import {
@@ -1060,6 +1061,10 @@ export type RetailSaleView = {
    * the GST inside, the rounding (nearest rupee on cash, none on UPI/card) and what was collected. Read off the invoice.
    */
   money: { grossPaise: number; discountPaise: number; discountReason: string | null; taxPaise: number; roundingPaise: number; netPaise: number } | null;
+  /** Spec #1070 — the remark a correction printed on the bill; null when none. */
+  remark: string | null;
+  /** Spec #1070 — when the bill was last corrected: a reprint says "Corrected copy" with this day. Null when never. */
+  correctedAt: string | null;
 };
 
 /** One sale, with its customer: a PHI read, logged by the patient module. */
@@ -1115,6 +1120,8 @@ export async function getRetailSale(db: Db, actor: Actor, saleId: string): Promi
       grossPaise: invoice.invoice.grossPaise, discountPaise: invoice.invoice.discountPaise, discountReason: saleDiscountReason(invoice.lines),
       taxPaise: invoice.invoice.cgstPaise + invoice.invoice.sgstPaise, roundingPaise: invoice.invoice.roundingPaise, netPaise: invoice.invoice.netPayablePaise,
     },
+    remark: sale.billRemark,
+    correctedAt: (await lastCorrectionOf(db, [sale.invoiceId])).get(sale.invoiceId)?.at.toISOString() ?? null,
   };
 }
 

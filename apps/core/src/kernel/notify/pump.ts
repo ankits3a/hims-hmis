@@ -469,7 +469,8 @@ async function prepareRow(tx: Tx, row: NotificationRow, now: Date, adapters: Ada
     }
     to = encodePushAddresses(subs);
   } else {
-    to = patient !== null ? patient.phone : await userPhone(tx, row.userId);
+    // Spec #1070 — a number given for this one message wins over the record's; every other row reads contact truth.
+    to = row.audience === "patient" && row.toPhone !== null ? row.toPhone : patient !== null ? patient.phone : await userPhone(tx, row.userId);
   }
   if (to === null || to === "") {
     // D-34's designed path: a phoneless patient enters at the desk-flag rung DIRECTLY, with

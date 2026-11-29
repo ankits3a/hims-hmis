@@ -1485,6 +1485,11 @@ owner. Nobody approves a discount they asked for.
 `pharmacy`, `pharmacy_assistant`, `pharmacy_incharge`, `ot_nurse`, `recovery_nurse`, `radiographer` and
 `daycare_coordinator`. `pharmacy.trays.manage` (setting up a tray, naming its keepers, keeping its list) goes to
 `pharmacy_incharge`. Both are defaults the owner may change.
+**Spec #1070 corrects a posted pharmacy bill's non-money details without cancelling it.**
+`pharmacy.bills.correct` goes to `pharmacy` and `pharmacy_incharge`: the outside prescriber, the collected-by
+attendant, a printed remark and the phone of the bill's message, within 30 days and always with a reason. Money,
+lines, tax, tender and the patient never change, and the H1 register keeps its entry with the correction beside it.
+A prescriber on a bill with a Schedule H/H1 line is corrected only by the in-charge, who did not sell it.
 
 | Permission | pharmacy | pharmacy_assistant | pharmacy_incharge |
 |---|---|---|---|
@@ -1499,6 +1504,7 @@ owner. Nobody approves a discount they asked for.
 | `pharmacy.retail.sell` | ✓ | | |
 | `pharmacy.retail.manage` | | | ✓ |
 | `pharmacy.downtime.enter` | ✓ | | |
+| `pharmacy.bills.correct` | ✓ | | ✓ |
 | `pharmacy.reports.read` | | | ✓ |
 | `pharmacy.reports.margin` | | | ✓ |
 | `pharmacy.metrics.read` | | | ✓ |

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { fmtIst } from "../lib/format";
 import { todayIst } from "../lib/opd-api";
 import { fetchH1Register, pharmacyErrorText } from "../lib/pharmacy-api";
+import type { WireH1RegisterRow } from "../lib/pharmacy-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OfficeHead } from "./pharmacy-office/office-page";
@@ -25,6 +26,27 @@ function monthBounds(month: string): { from: string; to: string } {
 
 /** YYYY-MM-DD → DD-MM-YYYY, the way a register is written. */
 const dmy = (d: string): string => d.split("-").reverse().join("-");
+
+/** The prescriber as the cell prints it: name, registration number, the address of an outside one. */
+const prescriberText = (p: { prescriberName: string; prescriberRegNo: string | null; prescriberAddress?: string | null }): string =>
+  `${p.prescriberName}${p.prescriberRegNo !== null ? `, ${p.prescriberRegNo}` : ""}${p.prescriberAddress != null ? `, ${p.prescriberAddress}` : ""}`;
+
+/**
+ * Spec #1070 — a corrected prescriber is printed as a paper register is corrected: the entry as written struck
+ * through, the corrected one beside it, and "corrected on <date> by <name>". The entry itself is never rewritten.
+ */
+function PrescriberCell({ r }: { r: WireH1RegisterRow }): React.ReactElement {
+  const { t } = useTranslation();
+  const c = r.corrected ?? null;
+  if (c === null) return <>{prescriberText(r)}</>;
+  return (
+    <>
+      <s data-testid={`h1-prescriber-as-written-${String(r.entryNo)}`}>{prescriberText(r)}</s>
+      <span className="block" data-testid={`h1-prescriber-corrected-${String(r.entryNo)}`}>{prescriberText(c)}</span>
+      <span className="block text-muted-foreground">{t("pharmacyH1.corrected", { date: dmy(todayIst(new Date(c.on))), name: c.by })}</span>
+    </>
+  );
+}
 
 export function PharmacyH1Register(): React.ReactElement {
   const { t } = useTranslation();
@@ -63,7 +85,7 @@ export function PharmacyH1Register(): React.ReactElement {
                   {r.restricted && <span className="ml-1 text-amber-800">({t("pharmacyH1.sealed")})</span>}
                   {r.patientAddress !== null && <span className="text-muted-foreground">, {r.patientAddress}</span>}
                 </p>
-                <p><span className="text-muted-foreground">{t("pharmacyH1.prescriber")}: </span>{r.prescriberName}{r.prescriberRegNo !== null ? `, ${r.prescriberRegNo}` : ""}{r.prescriberAddress != null ? `, ${r.prescriberAddress}` : ""}</p>
+                <p><span className="text-muted-foreground">{t("pharmacyH1.prescriber")}: </span><PrescriberCell r={r} /></p>
                 {r.pharmacistRegNo !== null && <p><span className="text-muted-foreground">{t("pharmacyH1.pharmacist")}: </span>{r.pharmacistRegNo}</p>}
               </li>
             ))}
@@ -87,7 +109,7 @@ export function PharmacyH1Register(): React.ReactElement {
                       {r.restricted && <span className="ml-1 text-amber-800">({t("pharmacyH1.sealed")})</span>}
                       {r.patientAddress !== null && <span className="block text-muted-foreground">{r.patientAddress}</span>}
                     </td>
-                    <td className="border px-2 py-1">{r.prescriberName}{r.prescriberRegNo !== null ? `, ${r.prescriberRegNo}` : ""}{r.prescriberAddress != null ? `, ${r.prescriberAddress}` : ""}</td>
+                    <td className="border px-2 py-1"><PrescriberCell r={r} /></td>
                     <td className="border px-2 py-1">{r.drugName}</td>
                     <td className="border px-2 py-1">{r.batchNo}</td>
                     <td className="border px-2 py-1">{r.qtyBase} {r.unit}</td>

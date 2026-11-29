@@ -26,6 +26,13 @@ Source: `apps/core/src/modules/pharmacy/`
   - `PHARMACY_APPROVAL_TYPES: (ApprovalTypeSpec & { closureSlaMinutes: number })[]`
   - `RESTRICTED_ANTIMICROBIAL_APPROVAL_TYPE`
   - `registerPharmacyApprovalTypes(db: Db, activator: Actor): Promise<{ registered: string[]; already: string[] }>`
+- `bill-correction.ts`
+  - `BILLS_CORRECT`
+  - `BILL_REMARK_MAX`
+  - `CORRECTION_WINDOW_DAYS`
+  - `billForCorrection(db: Db, actor: Actor, invoiceNo: string, now: Date): Promise<BillForCorrection>`
+  - `correctBill(db: Db, actor: Actor, invoiceId: string, input: unknown, now: Date): Promise<BillCorrectionResult>`
+  - types: `BillCorrectionInput`, `BillCorrectionResult`, `BillCorrectionView`, `BillForCorrection`
 - `bill.ts`
   - `billDispense(db: Db, actor: Actor, dispenseId: string, input: BillInput, now: Date): Promise<DispenseView>`
   - `previewDispenseBill(db: Db, actor: Actor, dispenseId: string, now: Date, opts: { tender?: TenderKind; discount?: DiscountAsk } = {}): Promi…`
@@ -140,7 +147,7 @@ Source: `apps/core/src/modules/pharmacy/`
   - `pharmacyManifest: ModuleManifest`
 - `messages.ts`
   - `PHARMACY_MESSAGES_CONSUMER`
-  - `enqueueBillMessage(tx: Tx, input: { patientId: string; invoiceId: string; occurredAt: Date; sourceEventId: string | null }): Promise<{ id: …`
+  - `enqueueBillMessage(tx: Tx, input: { patientId: string; invoiceId: string; occurredAt: Date; sourceEventId: string | null; toPhone?: string …`
   - `handlePharmacyMessageEvent(tx: Tx, e: Pick<DispatchedEvent, "eventId" | "name" | "payload" | "occurredAt">): Promise<{ id: string | null; s…`
   - `messagesOffice(db: Db, provider: ProviderState, now: Date): Promise<MessagesOffice>`
   - `namableDrugs(lines: readonly RefillLine[]): string[]`
@@ -259,13 +266,14 @@ Source: `apps/core/src/modules/pharmacy/`
 
 ## Tables (`kernel/db/schema/pharmacy.ts`)
 
-`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`
+`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_bill_corrections`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`
 
 Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`, `patients`, `resources`, `tariff`
 
 ## HTTP routes
 
 - `pharmacy-adr.controller.ts` — `/pharmacy/adr`
+- `pharmacy-bills.controller.ts` — `/pharmacy/bills`
 - `pharmacy-cold-chain.controller.ts` — `/pharmacy/cold-chain`
 - `pharmacy-controlled.controller.ts` — `/pharmacy/controlled`
 - `pharmacy-counter.controller.ts` — `/pharmacy/authorisations`, `/pharmacy/discount-requests`, `/pharmacy/dispenses`, `/pharmacy/find`, `/pharmacy/leakage`, `/pharmacy/paper-rx`, `/pharmacy/patients`, `/pharmacy/queue`, `/pharmacy/registers`, `/pharmacy/reorder`, `/pharmacy/settings`, `/pharmacy/short-book`, `/pharmacy/steward-requests`, `/pharmacy/summary`

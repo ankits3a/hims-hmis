@@ -178,6 +178,13 @@ export const pharmacyManifest: ModuleManifest = {
      * biggest first; and the 08:00 IST phone notification of yesterday's. The owner alone.
      */
     "pharmacy.exceptions.view",
+    /**
+     * Spec #1070 — correct a posted bill's non-money details without cancelling it (`POST /pharmacy/bills/:invoiceId/
+     * corrections`): an outside prescriber, the collector, a printed remark, the phone of the bill's message. Within
+     * 30 days, always with a reason. A prescriber on a Schedule H/H1 bill needs the in-charge, who did not sell it.
+     * Held by `pharmacy` and `pharmacy_incharge`.
+     */
+    "pharmacy.bills.correct",
   ],
   /** T3 — D10: the Rx is at the counter before the patient is. Handler, worker install and census landed in the same commit. */
   subscriptions: [
