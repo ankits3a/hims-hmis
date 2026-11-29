@@ -124,6 +124,11 @@ const SITES: { file: string; expr: string }[] = [
   // #618 / #884 — the CRK formulary's signing date and its 12-month review due date are IST calendar
   // days (`crk-formulary.ts` istDate/dueOn; the controller imports istDate). The mwl shape.
   { file: "src/modules/formulary/crk-formulary.ts", expr: "IST_UTC_OFFSET_MINUTES * 60_000" },
+  // stage-all (staging only) — the October trains' two copies, read off the failing run: the canteen's
+  // business day and month (CN-1 #977) and the inpatient bed-day midnight (IPD E2.1 #725). Their lanes
+  // owe this declaration on main.
+  { file: "src/modules/canteen/money.ts", expr: "330 * 60_000" },
+  { file: "src/modules/ipd/bed-days.ts", expr: "330 * 60_000" },
 ];
 
 /** A product of number literals, with `IST_UTC_OFFSET_MINUTES` resolved. No eval, no Function. */
