@@ -147,6 +147,14 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   `unusedCreditPaise` (`vendorCredits`). Office report `GET /pharmacy/office/reports/purchase-analysis` (margin right)
   lists the amber lines with extra rupees. Web: `apps/web/src/screens/pharmacy-office/price-check-note.tsx` under the
   grid row and on `apps/web/src/screens/materials-grn.tsx`.
+- Daily cycle count (#1066): `cycle-count.ts` `cycleCountToday` hands each pharmacy person N items a day
+  (`pharmacy_settings.cycle_count_items`, default 10, 0-30; first desk read of the IST day; no item they had in the
+  last two days), blind (`cycleCountSheet`, `submitCycleCount`); routes `/pharmacy/cycle-counts`. Materials owns the
+  counts: `materials/cycle-counts.ts` `openCycleCount`, `settleCycleCount`, `missCycleCounts` (a `cycle` kind on
+  `stock_counts`, outside `stock_counts_one_counting_uq`); a mismatch gets a second person's blind recount, then the
+  existing MS adjustment approval (`fileCountAdjustment`, now per-line store). `materials/count-pool.ts`
+  `eligibleCounters`, `storeKeepers`. Missed items are swept when the list or tracker is read (no job). Tracker
+  `cycleCountTracker`; a posted cycle adjustment is an Exceptions row linking to it.
 - Estimated cost (0093): a blank opening rate costs `estimatedPackCostPaise` = MRP / (1 + GST) x 0.80, flagged
   `estimated_cost` on the GRN line and the batch; `materials/reports.ts` `stockValuationAt` reports known and
   estimated value apart. An explicit 0 stays zero cost.
