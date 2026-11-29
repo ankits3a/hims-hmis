@@ -16,6 +16,7 @@ import { heldByAnother, holdOf, initialsOf, ticketLabel, whoLabel } from "./mode
 import { BillRail, heldUntil, holdEnded, rupees } from "./bill";
 import type { AppliedDiscount as SheetDiscount } from "./discount";
 import { noteDraftSaved, say, useDeskLog, useDraftNotice } from "./log";
+import { CycleCountOverlay, CyclePill, useCycleToday } from "./cycle-count";
 import { Dossier, QueueList, QueueOverlay } from "./rails";
 import { DonePaper } from "./paper";
 import { SlipSheet } from "./slip";
@@ -91,7 +92,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
   const [inHandId, setInHandId] = useState<string | null>(ticketId);
   useEffect(() => { setInHandId(ticketId); }, [ticketId]);
   const [candidates, setCandidates] = useState<WirePatientSummary[] | null>(null);
-  const [overlay, setOverlay] = useState<"queue" | "slip" | "short" | "paper" | "register" | "ipcharge" | null>(null);
+  const [overlay, setOverlay] = useState<"queue" | "slip" | "short" | "paper" | "register" | "ipcharge" | "cycle" | null>(null);
   /* 2026-09-30 (owner) — nobody found for a typed name or number: register them here, then the paper sheet. */
   const [registerFrom, setRegisterFrom] = useState<string | null>(null);
   /* 2026-09-30 — the patient found with no e-prescription today: the desk offers the paper-prescription door. */
@@ -145,6 +146,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
   }, []);
 
   const queue = useQuery({ queryKey: ["pharmacy", "queue"], queryFn: fetchQueue, refetchInterval: 10_000 });
+  const cycleDay = useCycleToday();
   const summary = useQuery({ queryKey: ["pharmacy", "summary"], queryFn: () => fetchCounterSummary(), refetchInterval: 60_000 });
   /* PARITY P1 — "your day" is this pharmacist's shift: their hand-overs, their money by tender, their drawer. */
   const shift = useQuery({ queryKey: ["pharmacy", "summary", "mine"], queryFn: fetchMyShift, refetchInterval: 60_000, retry: false });
@@ -575,6 +577,8 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
       {t("pharmacyDesk.inLineChip", { count: rows.length })} <span className="kb">Q</span>
     </button>
   );
+  // #1066 — the day's blind count: "Count 3 of 10". Opens a sheet; never stands in the way of a ticket.
+  const cycleEl = <CyclePill day={cycleDay.data} onOpen={() => setOverlay("cycle")} />;
   const commandEl = palette === null ? null : (
     <button className="pill" style={{ height: 24, borderColor: "var(--ink)" }} onClick={() => palette.open()}>
       {t("pharmacyDesk.command")} <span className="kb">F8</span>
@@ -632,6 +636,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
                   <div className="d1-menu-scrim" onClick={() => setMenuOpen(false)} />
                   <div className="d1-menu box" data-testid="desk-menu" onClick={() => setMenuOpen(false)}>
                     {crumbEl}
+                    {cycleEl}
                     {quickEl}
                     {registeredEl}
                     {drawerEl}
@@ -656,6 +661,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
             {ipChargeEl}
             <div style={{ flexGrow: 1 }} />
             {clockEl}
+            {cycleEl}
             {waitingEl}
             {commandEl}
           </div>
@@ -808,6 +814,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
       {overlay === "slip" && inHand !== null ? <SlipSheet dispense={inHand} onClose={() => setOverlay(null)} /> : null}
       {overlay === "ipcharge" ? <IpChargeSheet onClose={() => setOverlay(null)} /> : null}
       {overlay === "short" ? <ShortBookSheet prefill={inHand === null ? null : focusedDrug} dispenseId={inHandId} onClose={() => setOverlay(null)} /> : null}
+      {overlay === "cycle" ? <CycleCountOverlay onClose={() => setOverlay(null)} /> : null}
       {overlay === "queue" ? (
         <QueueOverlay rows={rows} me={me} now={now} onOpen={(id, who, mine) => void openInTab(id, who, mine)} onResume={(id) => { setOverlay(null); hold(id); }} onClose={() => setOverlay(null)} />
       ) : null}

@@ -26,6 +26,7 @@ import { DeskSettingsView } from "./desk-settings";
 import { PayView } from "./pay";
 import { ReportsView } from "./reports";
 import { ClaimsView } from "./claims";
+import { CycleCountView } from "./cycle-count";
 import { ExceptionsView } from "./exceptions";
 import { ReturnsView } from "./returns";
 import { ExpiringView } from "./expiring";
@@ -140,6 +141,7 @@ function pageBody(key: string, seed: { n: number; pay?: PayOpen; returns?: Retur
     // 2026-09-29 — the shelf entered on screen, row by row (the CSV upload folded inside it).
     case "opening": return <StockEntryView />;
     case "counts": return <MaterialsCounts />;
+    case "cycle": return <CycleCountView />;
     case "transfers": return <MaterialsTransfers />;
     // A5 — the ledger's document opens where the office keeps it: a return's or write-off's sheet, else its page.
     case "ledger": return <StockLedgerPage onOpen={(l) => go(
