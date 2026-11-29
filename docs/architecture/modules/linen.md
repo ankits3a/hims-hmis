@@ -11,19 +11,45 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/linen/`
 · Notes: [MAP.md](../../../apps/core/src/modules/linen/MAP.md)
 
-- **Depends on modules:** `tasks`
-- **Used by modules:** —
+- **Depends on modules:** `aerb`, `ipd`, `maintenance`, `materials`, `ot`, `tasks`
+- **Used by modules:** `housekeeping`
 - **Kernel used:** `approvals`, `auth`, `db`, `modules`, `resources`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
+- `clock.ts`
+  - `dueSlots(now: Date): { kind: LinenRoundKind; at: Date }[]`
+  - `runLinenClock(db: Db, now: Date = new Date()): Promise<{ holdsReleased: number; roundsRaised: number }>`
 - `errors.ts`
   - `class LinenError`
   - `linenHttpStatus(code: LinenRefusalCode): number`
+- `floor.ts`
+  - `openRound(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenRoundCard>`
+  - `recentRounds(exec: Exec, limit = 30): Promise<LinenRoundCard[]>`
+  - `sealBag(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ id: string; tag: string }>`
+  - `sealedBags(exec: Exec): Promise<LinenSealedBag[]>`
+  - `signDelivery(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenRoundCard>`
+  - `signPickup(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenRoundCard>`
+  - `signerOf(exec: Exec, sig: Signature): Promise<string>`
+  - `soiledRoomView(exec: Exec): Promise<LinenSoiledRoomView>`
+  - `wardBeds(exec: Exec): Promise<{ bedId: string; bedName: string; wardId: string }[]>`
+  - `weighBag(exec: Exec, _actor: Actor, raw: unknown): Promise<LinenBagCard>`
+- `gate.ts`
+  - `bedReadyGate(t: Tx, actor: Actor, bedId: string, now: Date): Promise<{ ready: boolean; short: Record<string, number> }>`
+  - `bedsWaitingForLinen(exec: Exec): Promise<LinenBedWait[]>`
+  - `releaseLinenWaits(t: Tx, actor: Actor, wardId: string, now: Date): Promise<number>`
+  - `rushDemand(exec: Exec, now: Date): Promise<LinenRushDemand>`
+  - `shelfShort(t: Exec, wardId: string, now: Date, waiting: number): Promise<Record<string, number>>`
+- `holds.ts`
+  - `activeHolds(exec: Exec): Promise<LinenHoldCard[]>`
+  - `placeHold(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<HoldRow>`
+  - `releaseHold(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<HoldRow>`
+  - `wardOfBed(exec: Exec, bedId: string): Promise<{ bedId: string; bedName: string; wardId: string } | null>`
 - `intents.ts`
   - `approveCondemn(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<CondemnRow>`
   - `borrowBetweenWards(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenActResult>`
   - `formatBatchNo(now: Date, serial: number): string`
+  - `issueToWardIn(t: Tx, actor: Actor, wardId: string, lines: readonly Line[], now: Date, extra: Partial<MovementInsert> = {}): Promise<void>`
   - `receiveFromLaundry(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenActResult>`
   - `recordInfected(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<LinenActResult>`
   - `recordSoiled(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<LinenActResult>`
@@ -34,6 +60,7 @@ Source: `apps/core/src/modules/linen/`
   - `sendToLaundry(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenActResult>`
   - `setParLevel(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ wardId: string; itemCode: string; par: number | null }>`
   - `topUpWard(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenActResult>`
+  - `upToPar(t: Tx, wardId: string, given: readonly Line[] | undefined, now: Date): Promise<Line[]>`
   - types: `BatchRow`, `CondemnRow`, `MovementRow`
 - `kinds.ts`
   - `LINEN_CHANGE_TASK`
@@ -43,10 +70,38 @@ Source: `apps/core/src/modules/linen/`
 - `linen.module.ts`
   - `class LinenModule`
 - `manifest.ts`
+  - `LINEN_BILL_APPROVE`
+  - `LINEN_CSSD_RECEIVE`
   - `LINEN_HANDLE`
+  - `LINEN_HOLD_RELEASE`
   - `LINEN_MANAGE`
+  - `LINEN_PLANT`
+  - `LINEN_QC`
+  - `LINEN_RECOVERY_APPROVE`
+  - `LINEN_UNIFORM`
+  - `LINEN_VENDOR`
   - `LINEN_VIEW`
   - `linenManifest: ModuleManifest`
+- `pieces.ts`
+  - `pieceList(exec: Exec, limit = 200): Promise<{ tag: string; itemCode: string; active: boolean; condemnedAt: string | null }[]>`
+  - `registerPiece(exec: Exec, actor: Actor, raw: unknown): Promise<PieceRow>`
+- `plant.ts`
+  - `addMachine(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<MachineRow>`
+  - `finishCycle(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<CycleRow>`
+  - `handToCssd(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ batchId: string; movements: number }>`
+  - `markMachineDown(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<MachineRow>`
+  - `markMachineUp(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<MachineRow>`
+  - `mendReturn(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ movements: number }>`
+  - `mendingPool(exec: Exec): Promise<Record<string, number>>`
+  - `plantView(exec: Exec, now: Date): Promise<LinenPlantView>`
+  - `recordQc(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ batchId: string; movements: number; condemnRequests: number }>`
+  - `releaseBatch(exec: Exec, _actor: Actor, raw: unknown, nowIn?: Date): Promise<BatchRow>`
+  - `routeToVendor(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<BatchRow>`
+  - `startCycle(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<CycleRow>`
+- `plantcost.ts`
+  - `chemicalUse(exec: Exec, month: string): Promise<LinenChemicalUse>`
+  - `fileLicence(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ id: string }>`
+  - `licenceCalendar(exec: Exec, now: Date): Promise<LinenLicenceRow[]>`
 - `reads.ts`
   - `bookBalances(exec: Exec, at: Date, wardId?: string): Promise<Map<string, Map<string, { onHand: number; countedAt: Date | null }>>>`
   - `condemnPending(exec: Exec, limit = 20): Promise<LinenCondemnCard[]>`
@@ -56,20 +111,54 @@ Source: `apps/core/src/modules/linen/`
   - `linenItemList(exec: Exec): Promise<LinenItem[]>`
   - `rollingWeek(now: Date): { from: Date; to: Date }`
   - `seedLinenItems(exec: Exec): Promise<void>`
-  - `soiledPool(exec: Exec): Promise<{ general: Record<string, number>; infected: Record<string, number> }>`
+  - `soiledPool(exec: Exec, opts: { loose?: boolean } = {}): Promise<{ general: Record<string, number>; infected: Record<string, number> }>`
   - `wardShapes(exec: Exec, wardId?: string): Promise<WardShape[]>`
   - `wardStates(exec: Exec, now: Date, wardId?: string): Promise<LinenWardState[]>`
   - `weeklyVariance(exec: Exec, from: Date, to: Date): Promise<LinenVarianceRow[]>`
   - types: `WardShape`
+- `setup.ts`
+  - `linenSetupView(exec: Exec, now: Date): Promise<LinenSetupView>`
+- `uniforms.ts`
+  - `exchangeUniform(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ holding: number }>`
+  - `issueUniform(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ holding: number }>`
+  - `returnUniform(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ holding: number }>`
+  - `setUniformRole(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ roleKey: string; entitled: boolean }>`
+  - `uniformDues(exec: Exec, now: Date): Promise<LinenUniformDue[]>`
+  - `uniformHoldings(exec: Exec): Promise<LinenUniformHolding[]>`
+  - `uniformRoles(exec: Exec): Promise<string[]>`
+- `vendor.ts`
+  - `addLinenVendor(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<VendorRow>`
+  - `approveBillExcess(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<LinenBillCard>`
+  - `approveRecovery(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<RecoveryRow>`
+  - `challanCards(exec: Exec, now: Date, where: { open?: boolean; vendorId?: string; limit?: number } = {}): Promise<LinenChallanCard[]>`
+  - `challanFor(exec: Exec, batchId: string): Promise<ChallanRow | null>`
+  - `checkVendorBill(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<LinenBillCard>`
+  - `istDayOf(at: Date): string`
+  - `istMonthOf(at: Date): string`
+  - `istMonthStart(at: Date): Date`
+  - `istMonthWindow(month: string): { start: Date; end: Date }`
+  - `raiseRecovery(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<RecoveryRow>`
+  - `recentBills(exec: Exec, limit = 20): Promise<LinenBillCard[]>`
+  - `recentRecoveries(exec: Exec, limit = 20): Promise<{ id: string; vendorName: string; month: string; state: string; proposedPaise: number; ap…`
+  - `recordChallanReturn(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ challanId: string; lines: LinenChallanLine[]; condemnR…`
+  - `refuseBillExcess(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<LinenBillCard>`
+  - `rejectRecovery(exec: Exec, actor: Actor, raw: unknown, now?: Date): Promise<RecoveryRow>`
+  - `replacementCosts(exec: Exec, codes: readonly string[]): Promise<Map<string, { unitPaise: number; priced: boolean; source: "grn" | "item_mas…`
+  - `setLinenItemCost(exec: Exec, _actor: Actor, raw: unknown): Promise<{ itemCode: string }>`
+  - `setVendorRate(exec: Exec, actor: Actor, raw: unknown, nowIn?: Date): Promise<{ id: string }>`
+  - `updateLinenVendor(exec: Exec, _actor: Actor, raw: unknown): Promise<VendorRow>`
+  - `vendorCards(exec: Exec): Promise<LinenVendorCard[]>`
+  - `vendorLaundryLive(exec: Exec): Promise<boolean>`
+  - `vendorMonthReport(exec: Exec, vendorId: string, month: string, now: Date): Promise<LinenVendorMonthReport>`
 
 ## Tables (`kernel/db/schema/linen.ts`)
 
-`linen_condemn_requests`, `linen_items`, `linen_laundry_batches`, `linen_movements`, `linen_par_levels`, `linen_variances`, `linen_ward_counts`
+`linen_bags`, `linen_bed_waits`, `linen_challan_returns`, `linen_challans`, `linen_condemn_requests`, `linen_cycle_batches`, `linen_holds`, `linen_items`, `linen_laundry_batches`, `linen_licences`, `linen_machines`, `linen_movements`, `linen_par_levels`, `linen_pieces`, `linen_qc_results`, `linen_recoveries`, `linen_rounds`, `linen_uniform_moves`, `linen_uniform_roles`, `linen_variances`, `linen_vendor_bills`, `linen_vendor_rates`, `linen_vendors`, `linen_ward_counts`, `linen_wash_cycles`
 
-Foreign keys into: `resources`
+Foreign keys into: `materials`, `resources`
 
 ## HTTP routes
 
-- `linen.controller.ts` — `/linen/board`, `/linen/borrow`, `/linen/condemn`, `/linen/handler`, `/linen/laundry`, `/linen/variance`, `/linen/wards`
+- `linen.controller.ts` — `/linen/bags`, `/linen/beds-waiting`, `/linen/bills`, `/linen/board`, `/linen/borrow`, `/linen/challans`, `/linen/condemn`, `/linen/cycles`, `/linen/floor`, `/linen/handler`, `/linen/holds`, `/linen/items`, `/linen/laundry`, `/linen/licences`, `/linen/machines`, `/linen/mending`, `/linen/pieces`, `/linen/plant`, `/linen/recoveries`, `/linen/rounds`, `/linen/setup`, `/linen/uniforms`, `/linen/variance`, `/linen/vendor-desk`, `/linen/vendors`, `/linen/wards`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/linen`

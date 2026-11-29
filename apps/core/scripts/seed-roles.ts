@@ -806,6 +806,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // CN-1 CANTEEN (#977, decision 0088) — finance's canteen acts: staff meal rules and cards, the till variance, the
       // caterer's rent, the deduction list, and deciding family meals. README "Canteen" prose.
       "canteen.finance", "canteen.view",
+      // LD-2 (#979, decision 0092) — finance approves, edits or rejects a laundry vendor's recovery (never its own); README "Vendor laundry" prose.
+      "linen.recovery.approve",
       // ER lane 6 (#813) — the ER bill desk. README "Emergency bill" prose.
       "er.bill",
       // IPD ADMISSION E1.2 (#719) — the TPA desk sits in billing: the manual authorisation record.
@@ -945,6 +947,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // STORES S6a (#1116, decision 8; ruling 0101 Q6) — releases a payment hold above ₹50,000, or when the materials
       // head is barred; the paying switches are the owner's by role (asked in the intent).
       "stores.holds.release",
+      // LD-2 (#979, decision 0092) — the owner approves, edits or rejects a laundry vendor's recovery; README "Vendor laundry" prose.
+      "linen.recovery.approve",
       // IPD BEDS E1.1 (#718, decision 0072) — the capacity board; README "IPD beds" prose.
       "ipd.beds.view",
       // IPD CHARGES E2.1 (#725, decision 0072) — the interim bill; README "IPD running bill" prose. Never a doctor (0058).
@@ -1482,6 +1486,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "materials_head",
     permissions: [
+      // LD-2 (#979, decision 0092) — stores approves a laundry vendor bill's excess over the accepted pieces; README "Vendor laundry" prose.
+      "linen.bill.approve",
       // All eleven. The person accountable for what the hospital owns holds every string the module
       // declares — including `materials.recall.manage`, which is the narrowest grant in the phase:
       // DD14's freeze is one action that stops every location's stock of a batch at once, and the
@@ -1645,6 +1651,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "orders.read",
       // IPD DISCHARGE E3.2 (#730) — sees the discharge desk and confirms its own department's charges; README "IPD discharge" prose.
       "ipd.discharge.view", "ipd.discharge.confirm",
+      // LD-1 (#978, decision 0087) — the OT nurse in-charge signs for washed theatre sets at CSSD; README "Laundry" prose.
+      "linen.cssd_receive",
     ],
   },
   {
@@ -2071,6 +2079,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "aerb.doses.read",
       // 18-S RS11 — the incident register, read (writing it is `aerb.registers.manage`).
       "aerb.incidents.read",
+      // LD-1 (#978) — releases a radioactive patient's linen hold (also checked against the AERB appointment).
+      "linen.hold.release",
     ],
   },
   {
@@ -2359,8 +2369,10 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   // board, par levels and condemn approvals. DECIDED by the standard Indian corporate-hospital split.
   // E1.6 TRANSPORT (#723) — porters are support staff (one cadre with ward attendants): their transport card details.
   // E4.4 DIET (#736) — the ward's food-service attendant takes the meal-delivery task and taps a tray delivered or refused.
+  // LD-1 (#978, decision 0087) — the laundry's washermen are support staff: they run the machines (`linen.plant`).
+  // LD-2 (#979) — and they exchange staff uniforms at the laundry counter (`linen.uniform`).
   // STORES S2b (#1112, decision 7) — the porter's `stores.carry` (merged here from the Stores row).
-  { roleKey: "support_staff", permissions: ["tasks.work", "bmw.handle", "linen.handle", "transport.work", "diet.serve", "stores.carry"] },
+  { roleKey: "support_staff", permissions: ["tasks.work", "bmw.handle", "linen.handle", "linen.plant", "linen.uniform", "transport.work", "diet.serve", "stores.carry"] },
   /**
    * E1.4 HOUSEKEEPING (issue #721, decision 0072) — the services supervisor IS the housekeeping supervisor: the
    * housekeeping board, and the check of a TERMINAL clean (isolation, infection, death), which NABH infection
@@ -2370,7 +2382,14 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
     roleKey: "services_supervisor",
     permissions: [
       "tasks.view", "tasks.work", "tasks.supervise", "bmw.view", "bmw.handle", "bmw.manage", "linen.view", "linen.handle", "linen.manage",
+      // LD-1 (#978, decision 0087) — the linen supervisor runs the plant and its quality check.
+      "linen.plant", "linen.qc",
+      // LD-2 (#979, decisions 0087 and 0092) — and the vendor desk (challans, returns, reports, bills, tags, licences) and uniforms.
+      "linen.vendor", "linen.uniform",
       "housekeeping.view", "housekeeping.verify_terminal",
+      // HK-1 (#973, decision 0086) — the housekeeping supervisor sets up areas and staff, publishes the rota and
+      // confirms cleans and rounds.
+      "housekeeping.setup.manage", "housekeeping.rota.manage", "housekeeping.confirm",
       // E1.5 MAINTENANCE (issue #722) — the maintenance board; raise; cancel a ticket raised in error or re-dispatch
       // one whose task was cancelled. Told when an item is flagged for replacement. NOT the confirmation: that is
       // the nurse's (`ipd.beds.clean` or `maintenance.confirm`).
@@ -2378,6 +2397,14 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // E1.6 TRANSPORT (#723) — the services supervisor runs the transport board too.
       "transport.manage",
     ],
+  },
+  /**
+   * HK-1 (#973, decision 0086) — no infection-control role existed, so one is minted, by the standard NABH split: the
+   * infection control nurse/officer checks terminal cleans beside the housekeeping supervisor and reads the boards.
+   */
+  {
+    roleKey: "infection_control",
+    permissions: ["tasks.view", "housekeeping.view", "housekeeping.verify_terminal", "housekeeping.confirm"],
   },
   /**
    * E1.5 MAINTENANCE (issue #722, decision 0072) — no engineering role existed, so one is minted, by the standard
@@ -2433,6 +2460,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // ICU IC-1 (#984) — the ICU bedside: link devices, chart and sign hours, acknowledge alarms, bundles, the family log.
       // README "ICU core" prose.
       "icu.view", "icu.care",
+      // LD-1 (#978) — seals linen bags at the bed and places linen holds; README "Laundry" prose.
+      "linen.handle",
     ],
   },
   {
@@ -2457,6 +2486,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "ipd.ward_stock.use", "ipd.ward.quality",
       // ICU IC-1 (#984) — as the ward nurse (the station rung falls back to the supervisor). README "ICU core" prose.
       "icu.view", "icu.care",
+      // LD-1 (#978) — as the ward nurse, and as the nurse in-charge releases an MLC linen hold to the police.
+      "linen.handle", "linen.hold.release",
     ],
   },
   {
@@ -2805,6 +2836,8 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   // STORES S5a (#1115) — the buyer of the non-drug store.
   purchase_officer: "Purchase Officer (the Stores buying desk: requests, quotes and suppliers; approves nothing)",
   services_supervisor: "Services Supervisor (task board: assigns, cancels and verifies service tasks)",
+  // HK-1 (#973).
+  infection_control: "Infection Control (checks terminal cleans; reads the housekeeping boards)",
   // E4.4 DIET (#736).
   dietician: "Dietician (diet orders, NPO, consults, meal rounds and the kitchen lists)",
   kitchen_staff: "Kitchen Staff (builds, prints and dispatches the meal lists)",

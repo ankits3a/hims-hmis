@@ -30,6 +30,9 @@ flowchart LR
   documents[documents] --> patients[patients]
   emergency[emergency] --> patients[patients]
   emergency[emergency] --> resources[resources]
+  housekeeping[housekeeping] --> auth[auth]
+  housekeeping[housekeeping] --> resources[resources]
+  housekeeping[housekeeping] --> tasks[tasks]
   icu[icu] --> auth[auth]
   icu[icu] --> ipd[ipd]
   icu[icu] --> ops[ops]
@@ -59,6 +62,7 @@ flowchart LR
   lab[lab] --> patients[patients]
   lab[lab] --> resources[resources]
   lab[lab] --> tariff[tariff]
+  linen[linen] --> materials[materials]
   linen[linen] --> resources[resources]
   maintenance[maintenance] --> ipd[ipd]
   maintenance[maintenance] --> resources[resources]
@@ -141,6 +145,7 @@ flowchart LR
 | `eventIdempotency.ts` | kernel | `event_idempotency` |
 | `events.ts` | kernel | `events` |
 | `formulary.ts` | module formulary | `formulary_crk_entries`, `formulary_crk_signatures`, `formulary_drug_disease`, `formulary_generic_substances`, `formulary_generics`, `formulary_interactions`, `formulary_mapping_proposals`, `formulary_medicine_salts`, `formulary_medicines`, `formulary_monographs`, `formulary_reference_labels`, `formulary_reference_names`, `formulary_renal_doses`, `formulary_salts`, `formulary_staging`, `formulary_substances` |
+| `housekeeping.ts` | module housekeeping | `hk_areas`, `hk_checklists`, `hk_contractors`, `hk_door_requests`, `hk_rota_places`, `hk_rotas`, `hk_rounds`, `hk_staff`, `hk_work` |
 | `icu.ts` | module icu | `icu_alarm_events`, `icu_alarm_limits`, `icu_alarms`, `icu_bundles`, `icu_chart_hours`, `icu_chart_values`, `icu_device_links`, `icu_family_updates`, `icu_feed_batches`, `icu_feed_gaps`, `icu_gateway_codes`, `icu_gateways`, `icu_lines`, `icu_numerics`, `icu_numerics_minute`, `icu_request_events`, `icu_requests`, `icu_slots`, `icu_visit_slots` |
 | `ipd-copilot.ts` | kernel | `ipd_copilot_drafts` |
 | `ipd-emar.ts` | kernel | `ipd_emar_acts`, `ipd_emar_allergy_flags`, `ipd_emar_doses`, `ipd_emar_infusion_events`, `ipd_emar_issues`, `ipd_emar_label_uses`, `ipd_emar_labels`, `ipd_emar_narcotic_register`, `ipd_emar_returns`, `ipd_emar_second_checks`, `ipd_emar_verbal_orders`, `ipd_emar_verifications`, `ipd_narcotic_count_resolutions`, `ipd_narcotic_counts` |
@@ -150,7 +155,7 @@ flowchart LR
 | `ipd-ward.ts` | kernel | `ipd_nurse_assignments`, `ipd_patient_acuity`, `ipd_ward_ratio_breaches`, `ipd_ward_shift_maps`, `ipd_ward_shift_staff` |
 | `ipd.ts` | module ipd | `ipd_admission_conditions`, `ipd_admission_deposits`, `ipd_admissions`, `ipd_attendant_message_consents`, `ipd_bands`, `ipd_bed_blocks`, `ipd_bed_proposals`, `ipd_bed_reservations`, `ipd_bed_stays`, `ipd_charge_exceptions`, `ipd_charge_lines`, `ipd_class_changes`, `ipd_daily_totals`, `ipd_deposit_alerts`, `ipd_discharge_confirmations`, `ipd_discharge_summaries`, `ipd_discharges`, `ipd_family_callbacks`, `ipd_family_links`, `ipd_family_otps`, `ipd_family_sessions`, `ipd_final_bills`, `ipd_gate_passes`, `ipd_intake_output`, `ipd_mortuary_register`, `ipd_nursing_alerts`, `ipd_nursing_assessments`, `ipd_nursing_notes`, `ipd_payer_auths`, `ipd_payer_claims`, `ipd_payer_non_payables`, `ipd_payer_split_snapshots`, `ipd_shift_handovers`, `ipd_stay_exits`, `ipd_transfers`, `ipd_unit_transfers`, `ipd_vitals` |
 | `lab.ts` | module lab | `lab_analytes`, `lab_booking_settings`, `lab_bookings`, `lab_catalogue_imports`, `lab_critical_calls`, `lab_instrument_codes`, `lab_instruments`, `lab_items`, `lab_orderable_analytes`, `lab_orderables`, `lab_parked_results`, `lab_plate_maps`, `lab_plate_wells`, `lab_quick_reports`, `lab_reference_ranges`, `lab_reflex_rules`, `lab_report_deliveries`, `lab_reports`, `lab_results`, `lab_run_sheet_positions`, `lab_run_sheets`, `lab_sla_breaches`, `lab_slip_ignored_codes`, `lab_slip_scans`, `lab_specimen_items`, `lab_specimens`, `lab_transmissions` |
-| `linen.ts` | module linen | `linen_condemn_requests`, `linen_items`, `linen_laundry_batches`, `linen_movements`, `linen_par_levels`, `linen_variances`, `linen_ward_counts` |
+| `linen.ts` | module linen | `linen_bags`, `linen_bed_waits`, `linen_challan_returns`, `linen_challans`, `linen_condemn_requests`, `linen_cycle_batches`, `linen_holds`, `linen_items`, `linen_laundry_batches`, `linen_licences`, `linen_machines`, `linen_movements`, `linen_par_levels`, `linen_pieces`, `linen_qc_results`, `linen_recoveries`, `linen_rounds`, `linen_uniform_moves`, `linen_uniform_roles`, `linen_variances`, `linen_vendor_bills`, `linen_vendor_rates`, `linen_vendors`, `linen_ward_counts`, `linen_wash_cycles` |
 | `maintenance.ts` | module maintenance | `maintenance_ticket_events`, `maintenance_tickets` |
 | `materials.ts` | module materials | `consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_categories`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors` |
 | `membership.ts` | module membership | `coupon_definitions`, `coupon_redemptions`, `covered_members`, `entitlement_counters`, `entitlement_movements`, `holder_book_imports`, `import_quarantine`, `lapsed_restore_checks`, `membership_instances`, `membership_plans`, `patient_match_queue` |

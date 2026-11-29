@@ -99,6 +99,8 @@ flowchart LR
   emergency --> tariff
   emergency --> tasks
   housekeeping --> ipd
+  housekeeping --> linen
+  housekeeping --> roster
   housekeeping --> tasks
   icu --> ipd
   icu --> radiology
@@ -118,6 +120,11 @@ flowchart LR
   lab --> patients
   lab --> roster
   lab --> tariff
+  linen --> aerb
+  linen --> ipd
+  linen --> maintenance
+  linen --> materials
+  linen --> ot
   linen --> tasks
   maintenance --> ipd
   maintenance --> tasks
@@ -174,7 +181,7 @@ flowchart LR
 | module | depends on | used by |
 |---|---|---|
 | [abdm](modules/abdm.md) | lab, opd, patients, radiology | — |
-| [aerb](modules/aerb.md) | patients | radiology |
+| [aerb](modules/aerb.md) | patients | linen, radiology |
 | [attendance](modules/attendance.md) | — | — |
 | [billing](modules/billing.md) | membership, opd, patients, tariff | emergency, ipd, lab, opd, ordering, ot, partners, passes, pharmacy, radiology |
 | [bmw](modules/bmw.md) | tasks | — |
@@ -184,24 +191,24 @@ flowchart LR
 | [doctor-desk](modules/doctor-desk.md) | ipd, lab, opd, patients, radiology, roster | — |
 | [emergency](modules/emergency.md) | billing, formulary, ipd, lab, materials, ordering, patients, roster, tariff, tasks | — |
 | [formulary](modules/formulary.md) | — | cds, emergency, ipd, materials, opd, pharmacy |
-| [housekeeping](modules/housekeeping.md) | ipd, tasks | — |
+| [housekeeping](modules/housekeeping.md) | ipd, linen, roster, tasks | — |
 | [icu](modules/icu.md) | ipd, radiology | — |
-| [ipd](modules/ipd.md) | billing, formulary, lab, materials, opd, ordering, ot, patients, pharmacy, roster, tariff | canteen, diet, doctor-desk, emergency, housekeeping, icu, maintenance, passes, transport |
+| [ipd](modules/ipd.md) | billing, formulary, lab, materials, opd, ordering, ot, patients, pharmacy, roster, tariff | canteen, diet, doctor-desk, emergency, housekeeping, icu, linen, maintenance, passes, transport |
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, emergency, ipd, ordering, radiology |
-| [linen](modules/linen.md) | tasks | — |
-| [maintenance](modules/maintenance.md) | ipd, tasks | — |
-| [materials](modules/materials.md) | formulary | emergency, ipd, opd, ot, pharmacy, stores |
+| [linen](modules/linen.md) | aerb, ipd, maintenance, materials, ot, tasks | housekeeping |
+| [maintenance](modules/maintenance.md) | ipd, tasks | linen |
+| [materials](modules/materials.md) | formulary | emergency, ipd, linen, opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
 | [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, doctor-desk, ipd, lab, ordering, pharmacy, radiology |
 | [ordering](modules/ordering.md) | billing, lab, opd, radiology | emergency, ipd |
-| [ot](modules/ot.md) | billing, materials, patients, roster, tariff | diet, ipd, radiology |
+| [ot](modules/ot.md) | billing, materials, patients, roster, tariff | diet, ipd, linen, radiology |
 | [partners](modules/partners.md) | billing, membership, patients, tariff | — |
 | [passes](modules/passes.md) | billing, ipd, patients | — |
 | [patients](modules/patients.md) | — | abdm, aerb, billing, canteen, doctor-desk, emergency, ipd, lab, membership, opd, ot, partners, passes, pharmacy, radiology, transport |
 | [pcpndt](modules/pcpndt.md) | — | radiology |
 | [pharmacy](modules/pharmacy.md) | billing, formulary, materials, membership, opd, patients, tariff | ipd |
 | [radiology](modules/radiology.md) | aerb, billing, lab, opd, ot, patients, pcpndt, roster, tariff | abdm, doctor-desk, icu, ordering |
-| [roster](modules/roster.md) | — | canteen, doctor-desk, emergency, ipd, lab, opd, ot, radiology, tasks |
+| [roster](modules/roster.md) | — | canteen, doctor-desk, emergency, housekeeping, ipd, lab, opd, ot, radiology, tasks |
 | [stores](modules/stores.md) | materials | — |
 | [tariff](modules/tariff.md) | — | billing, canteen, emergency, ipd, lab, membership, ot, partners, pharmacy, radiology |
 | [tasks](modules/tasks.md) | roster | bmw, diet, emergency, housekeeping, linen, maintenance, transport |
@@ -213,16 +220,16 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 
 | subsystem | used by modules | depends on kernel | serves HTTP |
 |---|---|---|---|
-| `alerts` | attendance, bmw, diet, doctor-desk, emergency, icu, ipd, lab, maintenance, opd, pharmacy, radiology, roster, stores, tasks, transport | approvals, auth, db, events, modules, notify, ops, realtime, reminders, tokens, workflow | yes |
+| `alerts` | attendance, bmw, diet, doctor-desk, emergency, housekeeping, icu, ipd, lab, maintenance, opd, pharmacy, radiology, roster, stores, tasks, transport | approvals, auth, db, events, modules, notify, ops, realtime, reminders, tokens, workflow | yes |
 | `approvals` | abdm, aerb, attendance, billing, bmw, canteen, diet, doctor-desk, emergency, formulary, icu, ipd, lab, linen, materials, membership, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, auth, db, events, modules, phi, tokens, workflow | yes |
 | `auth` | abdm, aerb, attendance, billing, bmw, canteen, diet, doctor-desk, emergency, formulary, housekeeping, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | config, crypto, db, events, modules, printing, push, ratelimit, tokens | yes |
-| `config` | abdm, attendance, billing, canteen, emergency, formulary, ipd, lab, membership, opd, ot, partners, patients, pharmacy, radiology, stores | modules | — |
+| `config` | abdm, attendance, billing, canteen, emergency, formulary, housekeeping, ipd, lab, membership, opd, ot, partners, patients, pharmacy, radiology, stores | modules | — |
 | `consent` | ot, radiology | — | — |
 | `copilot` | billing, doctor-desk, emergency, formulary, ipd, lab, opd, pharmacy, radiology, roster, stores | alerts, approvals, auth, config, db, desk, events, inference, modules, ratelimit, reminders, search, tokens, workflow | yes |
-| `crypto` | abdm, billing, canteen, ipd, opd, patients | — | — |
+| `crypto` | abdm, billing, canteen, housekeeping, ipd, opd, patients | — | — |
 | `db` | abdm, aerb, attendance, billing, bmw, canteen, cds, diet, doctor-desk, emergency, formulary, housekeeping, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | — | — |
 | `desk` | attendance, billing, diet, doctor-desk, emergency, ipd, lab, membership, opd, partners, patients, pharmacy, radiology, roster, stores | approvals, auth, db, events, modules, reminders, report, tokens, workflow | yes |
-| `documents` | lab, patients, pharmacy, stores | — | — |
+| `documents` | housekeeping, lab, patients, pharmacy, stores | — | — |
 | `episodes` | billing, emergency, ipd, lab, materials, opd, ot, pharmacy, radiology, stores | db | — |
 | `events` | abdm, aerb, attendance, billing, diet, doctor-desk, emergency, formulary, housekeeping, icu, ipd, lab, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | db, worker | — |
 | `inference` | formulary, ipd, lab, opd, stores | auth, config, db, ratelimit, search, tokens | yes |
@@ -243,6 +250,6 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `search` | billing, formulary, membership, opd, patients, tariff | auth, config, db, events, modules, tokens | yes |
 | `tokens` | abdm, aerb, attendance, billing, bmw, canteen, diet, doctor-desk, emergency, formulary, housekeeping, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | — | — |
 | `worker` | — | alerts, approvals, auth, config, copilot, db, desk, documents, events, modules, notify, obligations, ops, orders, push, reminders, resources, retention, tokens, workflow | — |
-| `workflow` | attendance, billing, bmw, canteen, emergency, ipd, lab, maintenance, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff, tasks, transport | auth, db, events, modules, tokens | yes |
+| `workflow` | attendance, billing, bmw, canteen, emergency, housekeeping, ipd, lab, maintenance, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff, tasks, transport | auth, db, events, modules, tokens | yes |
 
 Kernel HTTP routes: [kernel-routes.md](kernel-routes.md). Database: [schema.md](schema.md). Web screens: [web.md](web.md).

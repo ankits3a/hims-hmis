@@ -1844,11 +1844,35 @@ laundry out and in, borrowing, a condemn request); `services_supervisor` holds `
 `linen.manage`; `admin` holds `linen.view` and `linen.manage` for par levels and condemn approvals and never
 handles linen.
 
+**Laundry floor (LD-1, issue #978, decision 0087, built 2026-10-26, awaiting owner review).** Pickups signed by the
+runner and the ward, infected linen in sealed bags counted by tag, the in-house plant's machines and wash cycles, quality
+check, theatre sets to CSSD, linen holds, and a bed that is ready only when it is made. Four permissions join linen.
+`support_staff` holds `linen.plant` (the washermen run the machines); `services_supervisor` holds `linen.plant` and
+`linen.qc`; `ot_incharge` holds `linen.cssd_receive` (signs for theatre sets at CSSD); `ward_nurse` and
+`nursing_supervisor` hold `linen.handle` (seal bags, place holds), and `nursing_supervisor` and
+`radiation_safety_officer` hold `linen.hold.release` (an MLC hold to the police; a radioactive hold, by the appointed RSO).
+
+**Vendor laundry (LD-2, issue #979, decisions 0087 and 0092, built 2026-10-27, awaiting owner review).** Vendor
+batches leave on an outward challan and come back against it piece by piece; a monthly vendor report, a recovery at
+replacement cost only when the vendor is below par, the vendor bill checked against accepted pieces, staff uniforms and
+the leavers' no-dues list, piece tags, chemical per kg washed, and the plant's licences. Four permissions join linen.
+`services_supervisor` holds `linen.vendor` (the vendor desk: challans, dock returns, the monthly report, raising a
+recovery, the bill check, piece tags, plant licences) and `linen.uniform`; `support_staff` holds `linen.uniform`; `owner`
+and `billing_manager` hold `linen.recovery.approve` (never their own recovery); `materials_head` holds
+`linen.bill.approve` (a bill's excess over the accepted pieces).
+
 **Housekeeping (E1.4, issue #721, decision 0072, built 2026-10-12, awaiting owner review).** Every bed released
 into cleaning raises exactly one cleaning task on the task engine; the bed is free only when the clean is checked.
 `housekeeping.view` (services_supervisor, duty_manager) opens the housekeeping board at `/housekeeping`;
-`housekeeping.verify_terminal` is held by `services_supervisor` alone — a terminal clean (isolation bed, infection,
-death) is checked by the housekeeping supervisor. A routine clean may also be checked by a holder of `ipd.beds.clean`.
+`housekeeping.verify_terminal` is held by `services_supervisor` and `infection_control` — a terminal clean (isolation
+bed, infection, death) is checked by the housekeeping supervisor or infection control. A routine clean may also be
+checked by a holder of `ipd.beds.clean`.
+
+**Housekeeping rounds (HK-1, issue #973, decision 0086).** Areas with a class and a door QR, scheduled rounds, a shift
+rota, checklists with a scan and a photo as proof, Pass or Fail with a reason, and requests from the door QR without a
+login. `services_supervisor` holds `housekeeping.setup.manage`, `housekeeping.rota.manage` and `housekeeping.confirm`;
+the new role `infection_control` holds `housekeeping.confirm`, `housekeeping.verify_terminal`, `housekeeping.view` and
+`tasks.view`.
 
 **Maintenance (E1.5, issue #722, decision 0072, built 2026-10-13, awaiting owner review).** Repair tickets for beds,
 rooms, oxygen points and fixtures, worked on the task engine. A bed with a repair ticket stays blocked until the ticket

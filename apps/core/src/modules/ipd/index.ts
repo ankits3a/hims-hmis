@@ -302,3 +302,5 @@ export {
   unitCensus,
 } from "./unit-reads";
 export type { LatestVitals, SourcedChange, UnitAdmission, UnitBed, UnitBedFlag, UnitCensus, UnitEws } from "./unit-reads";
+// LD-1 (#978) — what the laundry needs from IPD, by bed: planned discharges (rush demand) and MLC beds (hold suggestion).
+export { mlcOccupiedBeds, plannedDischargeBeds } from "./linen-seam";

@@ -52,6 +52,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/doctor-desk/report` | `apps/web/src/screens/doctor-desk-report` |
 | `/doctor-desk/round/$admissionId` | `apps/web/src/screens/doctor-desk-round` |
 | `/doctor-desk/unit` | `apps/web/src/screens/doctor-desk-unit` |
+| `/door` | `apps/web/src/screens/door-request` |
 | `/er/bill` | `apps/web/src/screens/er-bill` |
 | `/er/board` | `apps/web/src/screens/er-board` |
 | `/er/codes` | `apps/web/src/screens/er-codes` |
@@ -63,6 +64,8 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/family` | `apps/web/src/screens/ipd-family` |
 | `/formulary/admin` | `(redirect)` |
 | `/housekeeping` | `apps/web/src/screens/housekeeping-board` |
+| `/housekeeping/rota` | `apps/web/src/screens/hk-rota` |
+| `/housekeeping/setup` | `apps/web/src/screens/hk-setup` |
 | `/icu` | `apps/web/src/screens/icu-station` |
 | `/icu/bed/$admissionId` | `apps/web/src/screens/icu-bed` |
 | `/icu/chart/$admissionId` | `apps/web/src/screens/icu-chart` |
@@ -103,6 +106,12 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/lab/verify` | `apps/web/src/screens/lab-verify` |
 | `/linen` | `apps/web/src/screens/linen-board` |
 | `/linen/handle` | `apps/web/src/screens/linen-handle` |
+| `/linen/plant` | `apps/web/src/screens/linen-plant` |
+| `/linen/rounds` | `apps/web/src/screens/linen-rounds` |
+| `/linen/setup` | `apps/web/src/screens/linen-setup` |
+| `/linen/store` | `apps/web/src/screens/linen-store` |
+| `/linen/uniforms` | `apps/web/src/screens/linen-uniforms` |
+| `/linen/vendor` | `apps/web/src/screens/linen-vendor` |
 | `/login` | `apps/web/src/screens/login` |
 | `/maintenance` | `apps/web/src/screens/maintenance-board` |
 | `/materials/counts` | `(redirect)` |
