@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PaperScreen } from "../components/paper-screen";
 import { useAuth } from "../lib/auth";
+import { dateLocale } from "../lib/date-locale";
 import {
   challanReturnApi, checkBillApi, decideBillApi, decideRecoveryApi, fetchLinenFloor, fetchVendorDesk, linenRefusal, newTapKey,
   raiseRecoveryApi, rupees, sendToVendorApi,
@@ -99,7 +100,7 @@ export function LinenVendor(): React.ReactElement {
 
 type Say = { onDone: (ok: boolean, text: string) => void; refused: (e: unknown) => string };
 
-const when = (iso: string): string => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+const when = (iso: string): string => new Intl.DateTimeFormat(dateLocale(undefined, "en-GB"), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 /** One challan out; Return opens the dock count per item (accepted starts at what is out). */
 function ChallanRow({ c, onDone, refused }: { c: LinenChallanCard } & Say): React.ReactElement {

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PaperScreen } from "../components/paper-screen";
 import { useAuth } from "../lib/auth";
+import { dateLocale } from "../lib/date-locale";
 import { fetchLinenBoard, fetchLinenLaundry, linenRefusal, newTapKey, releaseHoldApi, topUpToParApi } from "../lib/linen-api";
 import type { LinenHoldCard, LinenWardState } from "@hmis/contracts";
 import "./linen.css";
@@ -56,7 +57,7 @@ export function LinenStore(): React.ReactElement {
     (waiting.get(b.wardId) ?? 0) - (waiting.get(a.wardId) ?? 0) || b.shortPieces - a.shortPieces || a.wardName.localeCompare(b.wardName));
   const inPlant = new Set((laundry.data?.plant.queue ?? []).map((q) => q.batchId));
   const atVendor = (board.data?.inTransit ?? []).filter((b) => !inPlant.has(b.id));
-  const fmt = (iso: string): string => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  const fmt = (iso: string): string => new Intl.DateTimeFormat(dateLocale(undefined, "en-GB"), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
   return (
     <PaperScreen testId="linen-store" style={{ height: "var(--pp-h)" }}>
@@ -144,7 +145,7 @@ export function HoldRow({ h }: { h: LinenHoldCard }): React.ReactElement {
     onError: (e) => setErr(t(`linen.refusal.${linenRefusal(e) ?? "failed"}`, { defaultValue: t("linen.refusal.failed") })),
   });
   const mayRelease = can("linen.hold.release") && h.kind !== "chemo";
-  const ends = h.releaseAfter === null ? "" : new Intl.DateTimeFormat("en-GB", {
+  const ends = h.releaseAfter === null ? "" : new Intl.DateTimeFormat(dateLocale(undefined, "en-GB"), {
     timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(new Date(h.releaseAfter));
   const filled = police.name.trim().length >= 2 && police.rank.trim().length >= 2 && police.station.trim().length >= 2;
