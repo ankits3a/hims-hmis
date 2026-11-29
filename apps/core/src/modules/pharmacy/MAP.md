@@ -165,7 +165,7 @@ module has no view of either. Decision 0012: ward issue, ward returns, IP bill a
 plus a count; the token is the visit's last `opd_queue_entries` token if the visit is today's, else the P-number's last
 4 digits. No names, UHIDs, phones or medicines (`@hmis/contracts` `pickupBoardSchema` is strict). Route
 `GET /pharmacy/display` (`pharmacy-display.controller.ts`) for the `display` role (`pharmacy.display.read`); screen
-`apps/web/src/screens/pharmacy-display.tsx`, a kiosk path in `lib/auth.tsx` `DISPLAY_PATHS`. Tickets open from an
+`apps/web/src/screens/pharmacy-display.tsx`, a kiosk path in `apps/web/src/lib/auth.tsx` `DISPLAY_PATHS`. Tickets open from an
 earlier day are not shown.
 
 ## 5. Invariants (do not break)
