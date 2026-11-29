@@ -30,6 +30,7 @@ import { ipdManifest } from "../../modules/ipd";
 import { bmwManifest } from "../../modules/bmw";
 import { linenManifest } from "../../modules/linen";
 import { housekeepingManifest } from "../../modules/housekeeping";
+import { canteenManifest } from "../../modules/canteen";
 import { maintenanceManifest } from "../../modules/maintenance";
 import { passesManifest } from "../../modules/passes";
 import { transportManifest } from "../../modules/transport";
@@ -239,4 +240,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // ICU IC-1 (#984, decision 0090) — appended. Five permissions, five menu entries, no subscription: API only (the ICU
   // clock `sweepIcuAlarms` is registered in `kernel/worker/jobs.ts` and needs no manifest in the worker; the bmw shape).
   icuManifest,
+  // CN-1 CANTEEN (issue #977, decision 0088) — appended. Four permissions, three menu entries, no subscription: API only
+  // (the worker's minute job cancels unconfirmed bed orders and installs nothing).
+  canteenManifest,
 ];

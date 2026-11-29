@@ -42,6 +42,7 @@ import { TasksModule } from "./modules/tasks";
 import { BmwModule } from "./modules/bmw";
 import { LinenModule } from "./modules/linen";
 import { HousekeepingModule } from "./modules/housekeeping";
+import { CanteenModule } from "./modules/canteen";
 import { MaintenanceModule } from "./modules/maintenance";
 import { PassesModule } from "./modules/passes";
 import { TransportModule } from "./modules/transport";
@@ -65,7 +66,7 @@ type DbBundle = { db: Db; pool: Pool };
 const DB_BUNDLE = Symbol("DB_BUNDLE");
 
 /**
- * Decision 0085 — the Nest modules of the ten dark modules (`kernel/modules/switch.ts`), each beside its switch key. One
+ * Decision 0085 — the Nest modules of the twelve dark modules (`kernel/modules/switch.ts`), each beside its switch key. One
  * that `HMIS_MODULES_ON` does not name is left out of `imports` below: none of its routes is mounted. Their manifests
  * stay in `ALL_MANIFESTS` (permissions exist either way); every collector reads `registry.live()`.
  */
@@ -81,6 +82,7 @@ const DARK_MODULES: readonly (readonly [DarkModuleKey, Type<unknown>])[] = [
   ["diet", DietModule], // E4.4 (#736) — diet orders, NPO, the kitchen board and meal lists, the ward diet sheet, dietician consults
   ["emergency", EmergencyModule], // ER lane 1 (#808) — the ER desk, the tracking board and the arrival intents
   ["icu", IcuModule], // ICU IC-1 (#984) — requests, device links, the gateway feed, the station, the hourly chart, alarms, bundles
+  ["canteen", CanteenModule], // CN-1 (#977) — the till, the menu and price lists, staff meal cards, the bed QR page, family meals, caterer rent
 ];
 
 @Global()

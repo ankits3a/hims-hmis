@@ -166,3 +166,7 @@ export * from "./emergency";
 // ICU IC-1 (#984, decision 0090) — ICU requests, device links, the gateway feed (numbers partitioned daily, 72 h), the
 // hourly chart, alarms and limits, bundles, visits and the family's daily update. Nothing reads it but `modules/icu`.
 export * from "./icu";
+// CN-1 CANTEEN (issue #977, decision 0088) — outlets, tills and sessions, the menu and price lists, staff meal rules and
+// cards, bed QRs, sales and their lines, charity grants and caterer rent invoices. Nothing reads or writes them but
+// `modules/canteen`.
+export * from "./canteen";

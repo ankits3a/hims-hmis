@@ -4,7 +4,7 @@ import { loadEnv } from "../config";
 /**
  * ═══ DECISION 0085 — THE MODULE SWITCH: THE IPD/ER STACK SHIPS TO MAIN DARK ═══
  *
- * The inpatient and emergency stack (#742–#894) lands on main before the hospital switches it on. These ten modules
+ * The inpatient and emergency stack (#742–#894) lands on main before the hospital switches it on. These twelve modules
  * are DARK unless `HMIS_MODULES_ON` names them (a comma list; empty by default, which is production). A dark module:
  *
  *   · answers no route — its Nest module is not imported (`liveModules`, `app.module.ts` / `worker.module.ts`);
@@ -17,18 +17,20 @@ import { loadEnv } from "../config";
  * `syncPermissions` and the seed-roles counts walk) keeps every manifest, so turning a module on is an env change and
  * a restart, never a migration or a re-seed.
  *
- * Any module key not in this list is always on: the switch can hide only these ten.
+ * Any module key not in this list is always on: the switch can hide only these twelve (ten from the IPD/ER train, plus `icu` and `canteen`).
  */
 export const DARK_MODULE_KEYS = [
   "tasks", "ipd", "bmw", "linen", "housekeeping", "maintenance", "passes", "transport", "diet", "emergency",
   // ICU IC-1 (#984) — the ICU core rides the IPD train dark (decision 0090 builds on 0085).
   "icu",
+  // CN-1 (#977, decision 0088) — the canteen ships dark too: it charges the IPD bill and reads the diet's NPO.
+  "canteen",
 ] as const;
 export type DarkModuleKey = (typeof DARK_MODULE_KEYS)[number];
 
 const DARK = new Set<string>(DARK_MODULE_KEYS);
 
-/** `HMIS_MODULES_ON` — comma list of dark module keys, spaces ignored; a key outside the ten is a boot error. */
+/** `HMIS_MODULES_ON` — comma list of dark module keys, spaces ignored; a key outside the twelve is a boot error. */
 export const modulesOnSchema = z
   .string()
   .default("")
@@ -42,7 +44,7 @@ export function modulesOn(env: NodeJS.ProcessEnv = process.env): ReadonlySet<Dar
   return modulesOnSchema.parse(env.HMIS_MODULES_ON);
 }
 
-/** True for every module outside the ten; for one of the ten, true only when `HMIS_MODULES_ON` names it. */
+/** True for every module outside the twelve; for one of the twelve, true only when `HMIS_MODULES_ON` names it. */
 export function isModuleOn(key: string, env: NodeJS.ProcessEnv = process.env): boolean {
   return !DARK.has(key) || modulesOn(env).has(key as DarkModuleKey);
 }

@@ -2045,6 +2045,13 @@
       "when": 1793023463622,
       "tag": "0292_dd_ward_unit_stamp",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1793029064116,
+      "tag": "0293_canteen",
+      "breakpoints": true
     }
   ]
 }

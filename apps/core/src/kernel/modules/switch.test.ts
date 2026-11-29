@@ -13,7 +13,7 @@ import type { ModuleManifest } from "./manifest";
 
 /**
  * DECISION 0085 / A1 — a module switched off changes nothing anyone can see or receive. A FAKE dark manifest (key
- * `ipd`, one of the ten) carries one of everything a manifest can put in front of a person — a menu entry, a Now card,
+ * `ipd`, one of the twelve) carries one of everything a manifest can put in front of a person — a menu entry, a Now card,
  * a search provider, an order kind, a copilot tool and intent — plus a subscription, and every collector is asked
  * about it with the switch off (production) and on. Its permission must survive either way: tables and permissions
  * exist whatever the switch says.
@@ -49,7 +49,7 @@ function registryWith(on: Parameters<typeof switchOf>[0]): ModuleRegistry {
 }
 
 describe("decision 0085 — HMIS_MODULES_ON", () => {
-  it("is empty by default (production): all ten off; it names keys, ignores spaces, and refuses a key it does not know", () => {
+  it("is empty by default (production): all twelve off; it names keys, ignores spaces, and refuses a key it does not know", () => {
     expect([...modulesOn({})]).toEqual([]);
     expect([...modulesOn({ HMIS_MODULES_ON: "" })]).toEqual([]);
     expect([...modulesOn({ HMIS_MODULES_ON: " ipd , emergency," })].sort()).toEqual(["emergency", "ipd"]);
@@ -57,7 +57,7 @@ describe("decision 0085 — HMIS_MODULES_ON", () => {
     for (const key of DARK_MODULE_KEYS) expect(isModuleOn(key, {})).toBe(false);
     expect(isModuleOn("ipd", { HMIS_MODULES_ON: "ipd" })).toBe(true);
     expect(isModuleOn("diet", { HMIS_MODULES_ON: "ipd" })).toBe(false);
-    // The switch can hide only the ten: every other module is on whatever it says.
+    // The switch can hide only the twelve: every other module is on whatever it says.
     expect(isModuleOn("billing", {})).toBe(true);
     expect(isModuleOn("opd", { HMIS_MODULES_ON: "ipd" })).toBe(true);
   });
@@ -121,12 +121,12 @@ describe("decision 0085 / A1 — a module switched off shows nothing and consume
     expect(body).toHaveBeenCalledTimes(1);
   });
 
-  it("production's registry: no manifest of the ten is live with the switch unset", () => {
+  it("production's registry: no manifest of the twelve is live with the switch unset", () => {
     const r = new ModuleRegistry(switchOf([]));
     for (const m of ALL_MANIFESTS) r.install(m);
     const dark = new Set<string>(DARK_MODULE_KEYS);
     expect(r.live().filter((m) => dark.has(m.key))).toEqual([]);
-    // …and nothing outside the ten is hidden by it.
+    // …and nothing outside the twelve is hidden by it.
     expect(r.live().length).toBe(ALL_MANIFESTS.filter((m) => !dark.has(m.key)).length);
   });
 });
