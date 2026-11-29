@@ -1,6 +1,6 @@
 ---
 issue: 1068
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Pickup board for the waiting area: being prepared, ready, by token (#1068)
@@ -44,3 +44,29 @@ TV boards whose wire shape carries no patient field. Source: P1 item 7 of the ph
 ## Out of scope
 
 SMS or WhatsApp "ready" messages (need an approved DLT template); a public link for patients; the walk-in counter; IPD.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Read** `apps/core/src/modules/pharmacy/display.ts` `pickupBoard(db, now)`; route `GET /pharmacy/display`
+  (`pharmacy-display.controller.ts`, `pharmacy.display.read`, hospital scope), which parses its own answer through the
+  strict wire `@hmis/contracts` `pickupBoardSchema` before it leaves. No migration, no PHI access row (the OPD board's rule).
+- **Today** means the IST day of the read: a ticket is under Being prepared if it was claimed today, under Ready if it
+  was picked today. A ticket left open from an earlier day is the desk's to close and is not on the board. Each column
+  is one query with `limit 24` and one count; the "+N more" is the count less the 24.
+- **The token** is the visit's last `opd_queue_entries` token (as `handover.ts` reads it) when the visit's service date is
+  today; otherwise `P` and the last four digits of the P-number (`source: "dispense_no"`). The balance mark is
+  `balance_of` set; the screen shows it in Ready only.
+- **Voice** speaks a token on the poll where it first appears in Ready ("Number 14, ..." / "नंबर 14, ..."); the first
+  answer after Start is not spoken; a token that leaves Ready and returns is spoken again. A token beyond the 24 shown is
+  spoken when it comes into view.
+- **Offline**: any failed poll (no retry) shows "Board offline · बोर्ड बंद" and "Last update · अंतिम अपडेट HH:MM" (the last
+  good answer) and greys the tokens.
+- **Screen** `apps/web/src/screens/pharmacy-display.tsx`, route `/pharmacy/display` (full viewport, no shell), nav
+  "Pickup board" for `pharmacy.display.read`; the idle sign-out exempts it like the OPD and imaging boards
+  (`lib/auth.tsx` `DISPLAY_PATHS`). Digits about 80 px at 1366 px while a column holds up to 8 tokens, stepping down so 24
+  fit one 1366 x 768 screen.
+- **Who reads it**: `display` gains `pharmacy.display.read` (`scripts/seed-roles.ts`, README prose, seed-roles pins).
+  Every other pharmacy route refuses the TV; `GET /pharmacy/office/needs`, authenticated-only by design, answers it
+  with no sides.
