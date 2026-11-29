@@ -3405,6 +3405,8 @@
     "reason_chronic_non_supply": "Chronic non-supply"
   },
   "materialsErrors": {
+    "item_pending_approval": "This is a new item waiting for approval — it is not ordered until the in-charge or the materials head approves it.",
+    "item_not_pending": "This item is not waiting for approval any more.",
     "unknown_item": "No such item",
     "unknown_vendor": "No such vendor",
     "unknown_store": "No such store",
@@ -8902,6 +8904,11 @@
     "scanned": "scanned {{n}}/{{of}} picks"
   },
   "pharmacyErrors": {
+    "item_pending_approval": "This is a new item waiting for approval — it can be received, but not sold, dispensed or ordered until the in-charge or the materials head approves it.",
+    "item_approval_own_request": "You added this item — somebody else approves it.",
+    "item_approval_incomplete": "Set the GST slab, HSN, pack, MRP and schedule before approving.",
+    "item_has_stock": "Stock of this item is received — approve it, or merge it into the item it duplicates.",
+    "item_not_pending": "This item is not waiting for approval any more.",
     "substitution_needs_prescriber": "A Schedule H or H1 brand swap needs the prescribing doctor's agreement. Ask the doctor from the line's ⋯, or give the brand written; on an outside doctor's paper, give the brand written or have the doctor change the prescription.",
     "no_balance_owed": "Nothing is owed on this ticket now: nothing was given short, its balance is already open, or 30 days have passed since it was first handed over.",
     "permission_denied": "You are not allowed to do that",
@@ -13040,6 +13047,16 @@
           "pri": "Open approvals",
           "who": "The antimicrobial steward"
         },
+        "new_items_waiting": {
+          "title_one": "{{count}} new item waits for approval — {{items}}",
+          "title_other": "{{count}} new items wait for approval — {{items}}",
+          "sub": "Oldest {{hours}} h · not sold or ordered until approved",
+          "act": "Review",
+          "head": "Approve the new items",
+          "why": "A new brand is not sold, dispensed or ordered until somebody other than the person who added it checks its slab, HSN, pack, MRP and schedule.",
+          "pri": "Open new items",
+          "who": "Pharmacy in-charge or materials head"
+        },
         "tray_deficient": {
           "title": "{{tray}} — {{no}} found the tray deficient; not restocked",
           "sub": "{{location}} · an emergency tray short or expiring is not ready for the next patient",
@@ -14210,6 +14227,93 @@
         "closing": "Closing",
         "ledgerClosing": "Ledger"
       }
+    },
+    "newItems": {
+      "title": "New items",
+      "none": "No new items waiting.",
+      "approveTicked_one": "Approve {{count}}",
+      "approveTicked_other": "Approve {{count}}",
+      "approved_one": "{{count}} item approved",
+      "approved_other": "{{count}} items approved",
+      "tick": "Approve {{name}}",
+      "ageMin": "{{n}} min",
+      "ageHours": "{{n}} h",
+      "ageDays": "{{n}} d",
+      "stockWaiting": "Stock waiting: {{qty}} {{uom}}",
+      "own": "You added this — another person approves",
+      "source": {
+        "new_drug_sheet": "New drug",
+        "price_list": "Price list",
+        "invoice_grid": "Invoice"
+      },
+      "missing": {
+        "gst_slab": "No GST slab",
+        "hsn": "No HSN",
+        "counter_pack": "No pack",
+        "mrp": "No MRP",
+        "schedule": "No schedule"
+      },
+      "stillMissing": "Still needed",
+      "sheetTitle": "New item · {{name}}",
+      "field": {
+        "name": "Name",
+        "slab": "GST slab",
+        "hsn": "HSN",
+        "pack": "Pack ({{base}} per {{uom}})",
+        "mrp": "MRP ₹ per pack",
+        "schedule": "Schedule"
+      },
+      "save": "Save changes",
+      "saved": "Changes saved",
+      "approve": "Approve",
+      "useExisting": "Use existing item",
+      "useThis": "Use this",
+      "noTwins": "No similar item found.",
+      "replaced": "Retired — the existing item is used",
+      "reject": "Reject",
+      "reason": "Reason",
+      "rejected": "Rejected",
+      "rejectHasStock": "Stock is received: approve it, or merge it."
+    },
+    "quality": {
+      "title": "Data checks",
+      "store": "Store",
+      "check": {
+        "no_gst_slab": "No GST slab",
+        "no_hsn": "No HSN",
+        "no_counter_pack": "No counter pack",
+        "no_schedule": "Schedule not set",
+        "ndps_storage_mismatch": "NDPS ≠ storage",
+        "no_mrp": "No MRP",
+        "no_shelf_location": "No shelf place",
+        "no_min_max": "No min/max",
+        "near_duplicates": "Near-duplicates"
+      },
+      "field": {
+        "slab": "GST slab",
+        "hsn": "HSN",
+        "schedule": "Schedule",
+        "shelf": "Shelf",
+        "min": "Min",
+        "reorder": "Reorder",
+        "max": "Max"
+      },
+      "slab": {
+        "0": "Nil",
+        "500": "5%",
+        "1200": "12%",
+        "1800": "18%"
+      },
+      "save": "Save",
+      "storageTo": {
+        "narcotic": "Store in the cabinet",
+        "ambient": "Store as ambient"
+      },
+      "ndpsFact": "NDPS: {{ndps}} · storage: {{storage}}",
+      "onHand": "On hand here: {{qty}} {{uom}}",
+      "editItem": "Edit item",
+      "pending": "Waiting for approval",
+      "nothing": "Nothing to fix."
     },
     "items": {
       "count": {

@@ -45,7 +45,8 @@ export const OFFICE_PAGES: readonly OfficePage[] = [
   { side: "items", key: "formulary", perms: ["formulary.manage"], was: "/formulary/admin" },
   // OWNER 2026-10-02 — the pharmacy writes a drug monograph and a physician reviews it: both reach this page.
   { side: "items", key: "monographs", perms: ["formulary.manage", "formulary.monograph.review"], was: null },
-  { side: "items", key: "duplicates", perms: ["materials.items.merge"], was: null },
+  // #1069 — the same page carries the new-item queue and the data-quality chips (the in-charge's and the materials head's).
+  { side: "items", key: "duplicates", perms: ["materials.items.merge", "pharmacy.items.approve"], was: null },
   { side: "items", key: "labels", perms: ["pharmacy.sale_items.manage"], was: null },
   { side: "law", key: "h1", perms: ["pharmacy.register.read"], was: "/pharmacy/registers/h1" },
   { side: "law", key: "controlled", perms: ["pharmacy.ndps.custody", "pharmacy.licences.manage", "pharmacy.register.read"], was: null },

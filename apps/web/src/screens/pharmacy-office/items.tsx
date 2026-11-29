@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../../lib/auth";
 import { fetchItems, materialsErrorText } from "../../lib/materials-api";
 import { PAIR_RULES, executeMerge, fetchMerge, fetchMergePreview, fetchOfficeItems, raiseMerge } from "../../lib/item-merge-api";
 import { Button } from "@/components/ui/button";
+import { CatalogueQualityView } from "./catalogue-quality";
+import { NewItemsQueue } from "./new-items";
 import { Sheet } from "./sheet";
 import type { WireDuplicate, WireMergeSide, WireMergeSummary } from "../../lib/item-merge-api";
 
@@ -23,6 +26,10 @@ import type { WireDuplicate, WireMergeSide, WireMergeSummary } from "../../lib/i
  *     The sheet says a merge is not undone.
  *
  * Keys (the legend via `useScreenKeys`, set by the office): ↑/↓ move, ⏎ open, N pick two items yourself.
+ *
+ * #1069 — above the merges, for the pharmacy in-charge and the materials head (`pharmacy.items.approve`): the NEW
+ * ITEMS queue (`new-items.tsx`, a new drug waits for a second look) and the data-quality chips
+ * (`catalogue-quality.tsx`). The merge half shows only to a holder of `materials.items.merge`, whose list it is.
  */
 type Open =
   | { kind: "pair"; survivorId: string; mergedId: string; source: "agent" | "manual" }
@@ -33,7 +40,10 @@ const rowCls = "flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left tex
 
 export function ItemsView(): React.ReactElement {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ["pharmacy", "office", "items"], queryFn: fetchOfficeItems });
+  const { can } = useAuth();
+  const canMerge = can("materials.items.merge");
+  const canApprove = can("pharmacy.items.approve");
+  const q = useQuery({ queryKey: ["pharmacy", "office", "items"], queryFn: fetchOfficeItems, enabled: canMerge });
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -75,6 +85,12 @@ export function ItemsView(): React.ReactElement {
 
   return (
     <div className="space-y-5 focus:outline-none" tabIndex={-1} onKeyDown={onKey} data-testid="items-view">
+      {canApprove && (
+        <>
+          <NewItemsQueue onOpenMerge={(p) => setOpen({ kind: "pair", survivorId: p.survivorId, mergedId: p.mergedId, source: "manual" })} />
+          <CatalogueQualityView onOpenMerge={(p) => setOpen({ kind: "pair", survivorId: p.survivorId, mergedId: p.mergedId, source: "agent" })} />
+        </>
+      )}
       {q.error !== null && <p role="alert" className="text-sm text-red-600">{materialsErrorText(q.error, t)}</p>}
       {notice !== null && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {d !== undefined && (
