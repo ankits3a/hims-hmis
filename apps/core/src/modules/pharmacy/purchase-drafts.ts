@@ -119,6 +119,8 @@ export async function planPurchaseDrafts(db: Db, now: Date = new Date()): Promis
   for (const [itemId, n] of need) {
     const item = items.get(itemId);
     if (item === undefined || !item.active) continue;
+    // #1069 — a new item waiting for approval is received, never ordered: it stays off every draft until approved.
+    if (item.approvalState === "pending") continue;
     const bought = last.get(itemId);
     const contract = contracts.get(itemId)?.[0];
     const largest = [...(packs.get(itemId) ?? [])].sort((a, b) => b.toBaseMultiplier - a.toBaseMultiplier)[0];

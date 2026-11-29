@@ -25,6 +25,7 @@ import type { Refusals } from "./refusals";
 import { getDispense, getDispenseRow, linesOf } from "./queue";
 import { searchShelfAt } from "./retail";
 import { getSaleItem } from "./sale-items";
+import { refusePendingItem } from "./item-approval";
 import { shelfByMedicine, shelfItemsByMedicine } from "./shelf";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -361,6 +362,8 @@ export async function verifyDispense(
     if (item === undefined || sale === undefined || !sale.active) {
       throw new PharmacyError("unknown_sale_item", `line ${String(line.lineIdx + 1)} (${rxLine.drug}) is not a stocked sale item — substitute or decline it`, { lineIdx: line.lineIdx });
     }
+    // #1069 — the line's item is what is dispensed: a new item waiting for approval is not, until approved.
+    refusePendingItem(item, `line ${String(line.lineIdx + 1)} (${rxLine.drug}): dispensing it`, { lineIdx: line.lineIdx });
     const med = medicines.get(dispensedMedicineId);
     const scheduleFlag = med?.scheduleFlag ?? null;
     const ndpsClass = ndps.get(dispensedMedicineId) ?? null;

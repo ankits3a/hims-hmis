@@ -52,6 +52,8 @@ const newDrugBody = z.object({
   hsnCode: z.string().trim().regex(/^\d{4,8}$/), gstRateBps: z.number().int().min(0).max(2800),
   schedule: z.enum(["H", "H1", "X", "OTC"]).nullable(), mrpPerPackPaise: z.number().int().min(1).max(100_000_000),
   storage: z.enum(["ambient", "cold_2_8"]), manufacturer: z.string().trim().max(200).nullable().optional(),
+  // #1069 — the stock grid's sheet, or the same sheet in invoice mode; the import names itself.
+  source: z.enum(["new_drug_sheet", "invoice_grid"]).optional(),
 });
 
 type RowView = {

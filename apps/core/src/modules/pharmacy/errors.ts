@@ -271,6 +271,17 @@ export const PHARMACY_ERROR_CODES = [
   "substitution_needs_prescriber",
   /** Spec #1046 D6 — no balance is owed on this ticket: nothing was picked short, it is already open, or 30 days have passed. */
   "no_balance_owed",
+  // ── #1069 — catalogue hygiene: a new drug waits for a second look (`item-approval.ts`) ──
+  /** A new item still waiting for approval is sold, dispensed or added to a ticket: it may be received, nothing more. */
+  "item_pending_approval",
+  /** The person who added a new item approves, corrects, rejects or replaces it: somebody else decides. */
+  "item_approval_own_request",
+  /** Approval asked while the GST slab, HSN, counter pack, MRP or schedule is not set; `detail.items` names what is missing. */
+  "item_approval_incomplete",
+  /** A new item with stock received is rejected or retired: approve it, or merge it on the merge sheet (`detail.mergeSheet`). */
+  "item_has_stock",
+  /** A decision on an item that is not waiting for approval (already decided, retired or merged). */
+  "item_not_pending",
 ] as const;
 
 export type PharmacyErrorCode = (typeof PHARMACY_ERROR_CODES)[number];
@@ -426,6 +437,11 @@ const STATUS: Record<PharmacyErrorCode, number> = {
   paper_rx_controlled: 409,
   substitution_needs_prescriber: 409,
   no_balance_owed: 409,
+  item_pending_approval: 409,
+  item_approval_own_request: 409,
+  item_approval_incomplete: 409,
+  item_has_stock: 409,
+  item_not_pending: 409,
 };
 
 export function pharmacyHttpStatus(code: PharmacyErrorCode): number {

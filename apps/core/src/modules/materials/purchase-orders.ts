@@ -18,7 +18,7 @@ import {
   purchaseOrderApproved, purchaseOrderCancelled, purchaseOrderDrafted, purchaseOrderReceived, purchaseOrderRejected,
   purchaseOrderSent, purchaseOrderSubmitted, purchaseOrderUpdated, stockLevelSet,
 } from "./events";
-import { assertNotMerged, withMergedAliases } from "./items";
+import { assertNotMerged, refusePendingItems, withMergedAliases } from "./items";
 import { assertVendorPurchasable, supplierVendorsOnly } from "./vendors";
 import { contractRatesFor } from "./vendor-rates";
 import { requireStore } from "./stores";
@@ -232,6 +232,8 @@ async function resolveLines(tx: Tx, lines: readonly PoLineInput[]): Promise<Reso
   const packs = await tx.select().from(itemUoms).where(inArray(itemUoms.itemId, ids));
   // PHARMACY P6 — an item merged into another is never ordered: the refusal names the survivor.
   await assertNotMerged(tx, found.filter((i) => i.mergedIntoItemId !== null).map((i) => i.id), "ordering it");
+  // #1069 — a new item waiting for approval is received, not ordered: every order door (a draft, an edit, the agent's) comes here.
+  refusePendingItems(found, "ordering it");
   return lines.map((l) => {
     const item = byId.get(l.itemId);
     if (item === undefined) throw new MaterialsError("unknown_item", `item ${l.itemId} not found`, { itemId: l.itemId });

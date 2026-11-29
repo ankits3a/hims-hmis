@@ -11,6 +11,7 @@ import { CUSTODY_PERMISSION, LICENCES_PERMISSION } from "./controlled";
 import { controlledToday } from "./controlled-office";
 import { PharmacyError } from "./errors";
 import { officePay, officeReturns, officeToday } from "./office";
+import { ITEMS_APPROVE_PERMISSION, newItemsWaiting } from "./item-approval";
 import { isTrialRegistration, listPharmacists } from "./pharmacists";
 import { retailLicenceState } from "./retail";
 import { TRAYS_CHECK_PERMISSION, TRAYS_MANAGE_PERMISSION, traysToday } from "./trays";
@@ -42,7 +43,8 @@ import type { Db } from "../../kernel/db/client";
  *                              challan `OPENING/…`); `coldChainToday` (stage D3 — a fridge excursion still open,
  *                              red; a fridge whose 09:00 or 17:00 IST reading was missed today, amber); `traysToday`
  *                              (stage D4 — a deficient emergency tray not restocked, red; its daily check missed after
- *                              10:00 IST, its monthly full check missed after the 7th, tray stock inside 30 days, amber)
+ *                              10:00 IST, its monthly full check missed after the 7th, tray stock inside 30 days, amber);
+ *                              new drug items waiting for approval past 24 h (#1069, one row, tier 3)
  *   LAW    `retailLicenceState` (Form 20/21 missing, lapsed or inside 30 days) and `controlledToday` (the
  *                              cabinet's licences, check and acts); `adrAwaitingPvpi` (stage D1 — an ADR not yet
  *                              sent to PvPI, red once a serious one is past PvPI's 15 days);
@@ -98,7 +100,8 @@ export type NeedFact = { k: string; raw?: true; v: string | number; as: "text" |
 export type NeedRef = {
   kind:
     | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan"
-    | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray";
+    | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray"
+    | "newItems";
   id: string | null;
 };
 
@@ -158,6 +161,11 @@ export type NeedInputs = {
    * monthly full check missed; read under `pharmacy.trays.check` or `.manage`.
    */
   trays: TraysToday | null;
+  /**
+   * #1069 — new drug items waiting for approval longer than `NEW_ITEM_NEEDS_HOURS` (24 h), oldest first; read under
+   * `pharmacy.items.approve`, the in-charge's and the materials head's grant to decide them.
+   */
+  newItems?: { itemId: string; code: string; name: string; askedAt: string }[] | null;
 };
 
 const DAY = 86_400_000;
@@ -484,13 +492,24 @@ export function buildNeeds(input: NeedInputs, now: Date): OfficeNeeds {
     }
   }
 
+  // ── STOCK: new drug items waiting for approval past 24 h (#1069) — one row, the decision is this person's ──
+  const waiting = input.newItems ?? [];
+  if (waiting.length > 0) {
+    const oldest = waiting[0]!;
+    const waited = minutesSince(oldest.askedAt, now);
+    push({ id: "stock:new-items", source: "STOCK", kind: "new_items_waiting",
+      params: { count: waiting.length, items: waiting.slice(0, 3).map((w) => w.name).join(" · "), hours: Math.floor(waited / 60) },
+      clock: { code: "waited", n: waited, tone: "gd" }, ref: { kind: "newItems", id: null }, tier: 3, key: -waited,
+      facts: waiting.slice(0, FACT_BILLS).map((w) => ({ k: w.name, raw: true as const, v: w.code, as: "text" as const })) });
+  }
+
   out.sort((a, b) => a.tier - b.tier || a.key - b.key || a.id.localeCompare(b.id));
   const sides = NEED_SOURCES.filter((s) => {
     switch (s) {
       case "BUY": return input.buy !== null;
       case "PAY": return input.pay !== null;
       case "RETURN": return input.returns !== null;
-      case "STOCK": return input.returns !== null || input.grns !== null || input.cold !== null || input.trays !== null;
+      case "STOCK": return input.returns !== null || input.grns !== null || input.cold !== null || input.trays !== null || (input.newItems ?? null) !== null;
       case "LAW": return input.retail !== null || input.cabinet !== null || input.adr !== null || input.incidents !== null || input.steward !== null;
       case "PEOPLE": return input.pharmacists !== null;
     }
@@ -541,10 +560,13 @@ async function grnsAtQc(db: Db): Promise<GrnAtQc[]> {
 
 /** `GET /pharmacy/office/needs` — every side this person may read, federated and ranked. */
 export async function officeNeeds(db: Db, actor: Actor, now: Date = new Date()): Promise<OfficeNeeds> {
-  const empty: NeedInputs = { buy: null, pay: null, returns: null, grns: null, retail: null, cabinet: null, pharmacists: null, adr: null, incidents: null, cold: null, steward: null, trays: null };
+  const empty: NeedInputs = {
+    buy: null, pay: null, returns: null, grns: null, retail: null, cabinet: null, pharmacists: null, adr: null, incidents: null, cold: null, steward: null, trays: null,
+    newItems: null,
+  };
   if (actor.type !== "user") return buildNeeds(empty, now);
   const id = actor.id;
-  const [buy, pay, returns, grns, retail, cabinet, pharmacists, adr, incidents, cold, steward, trays] = await Promise.all([
+  const [buy, pay, returns, grns, retail, cabinet, pharmacists, adr, incidents, cold, steward, trays, newItems] = await Promise.all([
     side(db, id, ["materials.po.raise"], () => officeToday(db, actor, now)),
     side(db, id, ["materials.bills.manage"], () => officePay(db, actor, now)),
     side(db, id, ["materials.returns.manage"], () => officeReturns(db, actor, now)),
@@ -557,6 +579,7 @@ export async function officeNeeds(db: Db, actor: Actor, now: Date = new Date()):
     side(db, id, [COLDCHAIN_RECORD_PERMISSION, COLDCHAIN_MANAGE_PERMISSION], () => coldChainToday(db, actor, now)),
     side(db, id, [LICENCES_PERMISSION], () => stewardToday(db, now)),
     side(db, id, [TRAYS_CHECK_PERMISSION, TRAYS_MANAGE_PERMISSION], () => traysToday(db, actor, now)),
+    side(db, id, [ITEMS_APPROVE_PERMISSION], () => newItemsWaiting(db, now)),
   ]);
-  return buildNeeds({ buy, pay, returns, grns, retail, cabinet, pharmacists, adr, incidents, cold, steward, trays }, now);
+  return buildNeeds({ buy, pay, returns, grns, retail, cabinet, pharmacists, adr, incidents, cold, steward, trays, newItems }, now);
 }

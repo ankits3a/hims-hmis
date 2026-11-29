@@ -214,6 +214,9 @@ export type {
 
 // ── PHARMACY P6 (hygiene) — item merge: the stock and the open work move to the survivor, the history stays ──
 export { assertNotMerged, batchLineage, survivorsOf, withMergedAliases } from "./items";
+// ── #1069 — catalogue hygiene: a new drug waits for a second look ──
+export { ITEM_APPROVAL_SOURCES, decideItemApproval, refusePendingItems, regulationsInForce } from "./items";
+export type { ItemApprovalSource } from "./items";
 export { itemFactsThroughMerge } from "./reports";
 export {
   executeItemMerge, findDuplicateItems, getItemMerge, itemMergePreview, listItemMerges, raiseItemMerge, settleItemMerges,

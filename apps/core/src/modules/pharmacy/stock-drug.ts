@@ -14,6 +14,7 @@ import { gstCategoryFor } from "./price";
 import { registerSaleItem } from "./sale-items";
 import { shelfLocationsFor } from "./shelf-locations";
 import type { PackType } from "./opening-stock";
+import type { ItemApprovalSource } from "../materials";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
@@ -130,6 +131,11 @@ export type NewStockDrug = {
   storage: "ambient" | "cold_2_8";
   /** Walk 2026-11-13 — the maker as the strip prints it; the bill's Mfr. column reads `items.manufacturer`. Blank stays blank. */
   manufacturer?: string | null;
+  /**
+   * #1069 — the door the new drug came in by; it is PENDING until somebody else approves it (`item-approval.ts`). The
+   * stock grid's + New drug is `new_drug_sheet`, the same sheet in invoice mode `invoice_grid`, the import `price_list`.
+   */
+  source?: ItemApprovalSource;
 };
 
 /** "DOLO650" from "Dolo 650" — letters and digits, upper case, at most 24. */
@@ -140,13 +146,16 @@ function codeStem(name: string): string {
 /**
  * A NEW DRUG, ready to receive stock: item + pack unit + MRP + sale registration (+ schedule), all or nothing.
  *
+ * #1069 — the item starts PENDING: it may be received and shelved, but nothing sells, dispenses or orders it until the
+ * pharmacy in-charge or the materials head (never the person who asked) approves it (`item-approval.ts`).
+ *
  * The route is gated on `materials.items.manage` (creating an item is the item master's act). Registering it
  * for sale is `pharmacy.sale_items.manage` and changing the medicine's schedule is `formulary.manage`; both are
  * asked here, before anything is written, and a person without one is told which — never lent it.
  */
 export async function createStockDrug(
   db: Db, actor: Actor, input: NewStockDrug, now: Date = new Date(),
-): Promise<{ itemId: string; code: string; name: string; uom: string; packSize: number; gstRateBps: number }> {
+): Promise<{ itemId: string; code: string; name: string; uom: string; packSize: number; gstRateBps: number; pendingApproval: true }> {
   const lacking: string[] = [];
   if (!(await hasPermission(db, actor.id, "pharmacy.sale_items.manage", "hospital"))) lacking.push("pharmacy.sale_items.manage");
   const med = (await medicinesByIds(db, [input.medicineId])).get(input.medicineId);
@@ -167,7 +176,8 @@ export async function createStockDrug(
   const name = form === "" || norm(withStrength).endsWith(norm(form)) ? withStrength : `${withStrength} ${form}`;
 
   // The same name twice is two piles of one drug. Refused, with the one that exists named.
-  const same = (await listItems(db, { class: "drug", search: brand })).find((i) => norm(i.name) === norm(name));
+  // #1069 — a new item the approver turned away (`rejected`) is not a pile of the drug: the brand may be added again, put right.
+  const same = (await listItems(db, { class: "drug", search: brand })).find((i) => norm(i.name) === norm(name) && i.approvalState !== "rejected");
   if (same !== undefined) {
     throw new MaterialsError("duplicate_code", `"${same.name}" is already in the item master (${same.code}) — pick it from the search`, { itemId: same.id, code: same.code });
   }
@@ -184,10 +194,11 @@ export async function createStockDrug(
       hsnCode: input.hsnCode, gstRateBps: input.gstRateBps, storageClass: input.storage,
       manufacturer: (input.manufacturer ?? "").trim() === "" ? null : input.manufacturer!.trim(),
       uoms: input.packSize > 1 ? [{ uom: packUom, toBaseMultiplier: input.packSize, isPurchaseUom: true, isIssueUom: true }] : [],
+      pendingApproval: { source: input.source ?? "new_drug_sheet", at: now },
     });
     await setPriceRegulation(tx, actor, itemId, { mrpDefaultPaise: input.mrpPerPackPaise, mrpUom: packUom, effectiveFrom: now });
     await registerSaleItem(tx, actor, itemId);
     if (scheduleChanges) await updateMedicine(tx, actor, med.id, { scheduleFlag: input.schedule });
-    return { itemId, code, name, uom: packUom, packSize: input.packSize, gstRateBps: input.gstRateBps };
+    return { itemId, code, name, uom: packUom, packSize: input.packSize, gstRateBps: input.gstRateBps, pendingApproval: true as const };
   });
 }

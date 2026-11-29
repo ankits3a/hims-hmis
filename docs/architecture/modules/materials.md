@@ -142,16 +142,20 @@ Source: `apps/core/src/modules/materials/`
   - `similarNames(p: string, q: string): boolean`
   - types: `DuplicateSuggestion`, `DuplicateWhy`, `ItemMergeHooks`, `ItemMergeStatus`, `ItemMergeSummary`, `ItemMergeView`, `MergeItemSide`, `MergePreview`, `MergeRefusal`, `MergeRule`, `MergeStockLine`, `MergeTally`
 - `items.ts`
+  - `ITEM_APPROVAL_SOURCES`
   - `addBarcode(tx: Tx, actor: Actor, itemId: string, input: { code: string; packUom: string; vendorId?: string | null }, opts: { skipEvent?: bo…`
   - `addItemUom(tx: Tx, actor: Actor, itemId: string, input: { uom: string; toBaseMultiplier: number; isPurchaseUom?: boolean; isIssueUom?: bool…`
   - `assertNotMerged(db: Db | Tx, itemIds: readonly string[], doing: string): Promise<void>`
   - `batchLineage(db: Db | Tx, batchId: string): Promise<string[]>`
+  - `decideItemApproval(tx: Tx, actor: Actor, itemId: string, decision: { state: "approved" | "rejected"; note?: string | null; replacedBy?: str…`
   - `effectiveRegulation(db: Db | Tx, itemId: string, at: Date): Promise<PriceRegulationRow | undefined>`
   - `getItem(db: Db | Tx, itemId: string): Promise<ItemWithUoms | undefined>`
   - `itemUomRows(db: Db | Tx, itemId: string): Promise<UomRow[]>`
   - `itemsByIds(db: Db | Tx, itemIds: string[]): Promise<Map<string, ItemRow>>`
   - `listItems(db: Db | Tx, filter: { class?: string; active?: boolean; search?: string } = {}): Promise<ItemRow[]>`
+  - `refusePendingItems(rows: readonly Pick<ItemRow, "id" | "code" | "name" | "approvalState">[], doing: string): void`
   - `registerItem(tx: Tx, actor: Actor, input: RegisterItemInput): Promise<{ itemId: string }>`
+  - `regulationsInForce(db: Db | Tx, itemIds: readonly string[], at: Date): Promise<Map<string, PriceRegulationRow>>`
   - `replaceItemUom(tx: Tx, actor: Actor, itemId: string, input: { fromUom: string; uom: string; toBaseMultiplier: number }, now: Date = new Dat…`
   - `resolveBarcode(db: Db | Tx, code: string): Promise<{ itemId: string; packUom: string } | undefined>`
   - `setIssueUom(tx: Tx, actor: Actor, itemId: string, input: { uom: string; isIssueUom: boolean }): Promise<void>`
@@ -160,7 +164,7 @@ Source: `apps/core/src/modules/materials/`
   - `uomsByItems(db: Db | Tx, itemIds: readonly string[]): Promise<Map<string, { uom: string; toBaseMultiplier: number; isIssueUom: boolean }[]>>`
   - `updateItem(tx: Tx, actor: Actor, itemId: string, patch: { name?: string; class?: string; formularyMedicineId?: string | null; hsnCode?: str…`
   - `withMergedAliases(db: Db | Tx, itemIds: readonly string[]): Promise<{ ids: string[]; standsFor: Map<string, string> }>`
-  - types: `ItemBarcodeRow`, `ItemRow`, `ItemUomRow`, `ItemWithUoms`, `PriceRegulationRow`, `RegisterItemInput`
+  - types: `ItemApprovalSource`, `ItemBarcodeRow`, `ItemRow`, `ItemUomRow`, `ItemWithUoms`, `PriceRegulationRow`, `RegisterItemInput`
 - `kinds.ts`
   - `MATERIALS_RESOURCE_KINDS: readonly ResourceKindDecl[]`
 - `ledger.ts`

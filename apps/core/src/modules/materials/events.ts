@@ -576,3 +576,14 @@ export const grnPriceAboveReference = defineEvent("grn.price_above_reference", M
   unitCostPaise: paise, refPaisePerBase: z.number().nonnegative(), refKind: z.enum(["last_receipt", "contract"]),
   riseBps: z.number().int(), reasonCode: z.enum(["mrp_revised", "scheme_changed", "urgent_buy", "other"]), reasonText: z.string().nullable(),
 }));
+
+// ═══ #1069 — catalogue hygiene: a new drug waits for a second look ═══
+
+/**
+ * A pending item approved (it may now be sold, dispensed and ordered) or turned away (`rejected`: never active
+ * again), by somebody other than the person who asked (`items.ts` `decideItemApproval`). `note` is why it was turned
+ * away; `replacedBy` the item it was a duplicate of, when "use the existing item" retired it.
+ */
+export const itemApprovalDecided = defineEvent("item.approval_decided", MODULE, z.object({
+  itemId: id, decision: z.enum(["approved", "rejected"]), note: z.string().nullable(), replacedBy: id.nullable(),
+}));

@@ -12,6 +12,10 @@ import { officeNeeds } from "./office-needs";
 import { draftPurchaseOrders, orderFromRates, planPurchaseDrafts, vendorRateSheet } from "./purchase-drafts";
 import { officeExecuteMerge, officeGetMerge, officeItems, officeMergePreview, officeRaiseMerge } from "./item-merge";
 import type { OfficeItems } from "./item-merge";
+import { approveNewItems, correctNewItem, newItemsQueue, rejectNewItem, useExistingItem } from "./item-approval";
+import type { NewItemCorrection, NewItemRow } from "./item-approval";
+import { catalogueQuality } from "./catalogue-quality";
+import type { CatalogueQuality } from "./catalogue-quality";
 import type { OfficeNeeds } from "./office-needs";
 import type { ItemMergeView, MergePreview } from "../materials";
 import type { OfficePay, OfficeRecall, OfficeReturns, OfficeToday } from "./office";
@@ -37,6 +41,17 @@ const assignBody = z.object({
 const draftReturnsBody = z.object({ vendorIds: z.array(idSchema).max(200).optional() });
 
 const mergePairQuery = z.object({ survivorItemId: idSchema, mergedItemId: idSchema });
+// #1069 — the new-item queue's acts and the data-quality counts.
+const approveBody = z.object({ itemIds: z.array(idSchema).min(1).max(200) });
+const correctBody = z.object({
+  name: z.string().trim().min(2).max(200).optional(), medicineId: idSchema.optional(),
+  pack: z.object({ uom: z.string().trim().min(1).max(40), multiplier: z.number().int().min(2).max(1000) }).optional(),
+  mrpPerPackPaise: z.number().int().min(1).max(100_000_000).optional(), gstRateBps: z.number().int().min(0).max(2800).optional(),
+  hsnCode: z.string().trim().regex(/^\d{4,8}$/).optional(), schedule: z.enum(["H", "H1", "X", "OTC"]).optional(),
+});
+const rejectBody = z.object({ reason: z.string().trim().min(3).max(500) });
+const useExistingBody = z.object({ existingItemId: idSchema });
+const qualityQuery = z.object({ storeId: idSchema.optional() });
 const raiseMergeBody = mergePairQuery.extend({ reason: z.string().trim().min(3).max(500), source: z.enum(["agent", "manual"]).optional() });
 
 function officeHttp(e: unknown): never {
@@ -191,6 +206,73 @@ export class PharmacyOfficeController {
   async items(@CurrentActor() actor: Actor): Promise<OfficeItems> {
     try {
       return await officeItems(this.db, actor);
+    } catch (e) { officeHttp(e); }
+  }
+
+  // ═══ #1069 — catalogue hygiene: the new items waiting for approval, and what the item master is missing ═══
+
+  /** The queue at the top of the items view: every new item waiting, oldest first, with its stock waiting and what it lacks. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Get("new-items")
+  async newItems(@CurrentActor() actor: Actor): Promise<{ rows: NewItemRow[] }> {
+    try {
+      return await newItemsQueue(this.db, actor, new Date());
+    } catch (e) { officeHttp(e); }
+  }
+
+  /** Approve one or several green items, all or nothing; never one the reader asked for. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Post("new-items/approve")
+  async approveItems(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ approved: string[] }> {
+    const b = parsed(approveBody, body);
+    try {
+      return await approveNewItems(this.db, actor, b.itemIds, new Date());
+    } catch (e) { officeHttp(e); }
+  }
+
+  /** Put a pending item right before approving it: name, medicine, pack, MRP, slab, HSN, schedule. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Post("new-items/:id/correct")
+  async correctItem(@CurrentActor() actor: Actor, @Param("id") itemId: string, @Body() body: unknown): Promise<{ row: NewItemRow | null }> {
+    const b = parsed(correctBody, body);
+    const patch: NewItemCorrection = {
+      ...(b.name === undefined ? {} : { name: b.name }), ...(b.medicineId === undefined ? {} : { medicineId: b.medicineId }),
+      ...(b.pack === undefined ? {} : { pack: b.pack }), ...(b.mrpPerPackPaise === undefined ? {} : { mrpPerPackPaise: b.mrpPerPackPaise }),
+      ...(b.gstRateBps === undefined ? {} : { gstRateBps: b.gstRateBps }), ...(b.hsnCode === undefined ? {} : { hsnCode: b.hsnCode }),
+      ...(b.schedule === undefined ? {} : { schedule: b.schedule }),
+    };
+    try {
+      return { row: await correctNewItem(this.db, actor, itemId, patch, new Date()) };
+    } catch (e) { officeHttp(e); }
+  }
+
+  /** Turn a new item away, with the reason — only while nothing of it is received. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Post("new-items/:id/reject")
+  async rejectItem(@CurrentActor() actor: Actor, @Param("id") itemId: string, @Body() body: unknown): Promise<{ itemId: string }> {
+    const b = parsed(rejectBody, body);
+    try {
+      return await rejectNewItem(this.db, actor, itemId, b.reason, new Date());
+    } catch (e) { officeHttp(e); }
+  }
+
+  /** "This is that item": retired in favour of an existing one when nothing is received; else the merge sheet. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Post("new-items/:id/use-existing")
+  async useExisting(@CurrentActor() actor: Actor, @Param("id") itemId: string, @Body() body: unknown): Promise<{ itemId: string; existingItemId: string }> {
+    const b = parsed(useExistingBody, body);
+    try {
+      return await useExistingItem(this.db, actor, itemId, b.existingItemId, new Date());
+    } catch (e) { officeHttp(e); }
+  }
+
+  /** The data-quality chips at a store (the OPD counter's by default) and the rows behind each. */
+  @RequirePermission("pharmacy.items.approve", "hospital")
+  @Get("item-quality")
+  async itemQuality(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<CatalogueQuality> {
+    const q = parsed(qualityQuery, query);
+    try {
+      return await catalogueQuality(this.db, actor, q.storeId === undefined ? {} : { storeId: q.storeId }, new Date());
     } catch (e) { officeHttp(e); }
   }
 

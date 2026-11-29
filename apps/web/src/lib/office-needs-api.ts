@@ -19,7 +19,8 @@ export type WireNeedFact = { k: string; raw?: true; v: string | number; as: "tex
 export type WireNeedRef = {
   kind:
     | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan"
-    | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray";
+    | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray"
+    | "newItems";
   id: string | null;
 };
 
@@ -61,4 +62,6 @@ export const NEEDS_GRANTS = [
   "pharmacy.trays.check", "pharmacy.trays.manage",
   // Stage D5 — the antimicrobial steward's LAW rows (nobody appointed; an approval waiting past 4 h) are read
   // under `pharmacy.licences.manage`, already listed above.
+  // #1069 — new drug items waiting for approval past 24 h (one STOCK row).
+  "pharmacy.items.approve",
 ] as const;

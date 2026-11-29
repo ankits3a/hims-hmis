@@ -109,6 +109,8 @@ export function routeOf(row: WireNeedRow, which: "pri" | "sec"): Go | null {
     // Stage D5 — the steward is appointed at users and roles; an ask waiting is decided in Approvals.
     case "steward_not_appointed": return pri ? { to: "route", path: "/admin/users" } : null;
     case "steward_approval_waiting": return pri ? { to: "route", path: "/approvals" } : null;
+    // #1069 — new drug items waiting for approval: the queue tops the items view.
+    case "new_items_waiting": return pri ? { to: "view", view: "items", page: "duplicates" } : null;
     default:
       if (row.kind.startsWith("retail_licence_")) return pri ? { to: "route", path: "/pharmacy/retail-licence" } : null;
       if (row.kind.startsWith("cabinet_")) return pri ? { to: "view", view: "law", page: "controlled" } : null;

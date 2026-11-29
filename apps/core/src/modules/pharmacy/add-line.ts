@@ -19,6 +19,7 @@ import { getDispense, getDispenseRow, linesOf } from "./queue";
 import { authorisedKeysFor } from "./authorisation-reads";
 import { refusalsOf, refusalsOn } from "./refusals";
 import { getSaleItem } from "./sale-items";
+import { refusePendingItem } from "./item-approval";
 import { quickDeskOn } from "./settings";
 import { assertNoRefusals } from "./verify";
 import type { Actor } from "@hmis/contracts";
@@ -96,6 +97,8 @@ export async function addDispenseLine(
   if (item === undefined || item.formularyMedicineId === null) throw new PharmacyError("not_found", `item ${input.itemId} is not a stocked medicine`);
   const sale = await getSaleItem(db, item.id);
   if (sale === undefined || !sale.active) throw new PharmacyError("unknown_sale_item", `${item.name} is not on sale at this counter`);
+  // #1069 — a new item waiting for approval is not added to a ticket.
+  refusePendingItem(item, "adding it to a ticket");
   const medicineId = item.formularyMedicineId;
   const medicine = (await medicinesByIds(db, [medicineId])).get(medicineId);
   if (medicine === undefined) throw new PharmacyError("not_found", `item ${input.itemId} is not a stocked medicine`);

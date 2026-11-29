@@ -40,8 +40,10 @@ export type NewDrugInput = {
   storage: "ambient" | "cold_2_8";
   /** The maker, as the strip prints it (the bill's Mfr. column); blank stays blank. */
   manufacturer?: string | null;
+  /** #1069 — the door it came in by: the grid's sheet, or the same sheet in invoice mode. The item waits for approval. */
+  source?: "new_drug_sheet" | "invoice_grid";
 };
-export type NewDrugResult = { itemId: string; code: string; name: string; uom: string; packSize: number; gstRateBps: number };
+export type NewDrugResult = { itemId: string; code: string; name: string; uom: string; packSize: number; gstRateBps: number; pendingApproval?: boolean };
 
 export const searchStockItems = async (search: string): Promise<WireStockItem[]> =>
   (await api<{ items: WireStockItem[] }>("GET", `/pharmacy/opening-stock/items?search=${encodeURIComponent(search)}`)).items;
