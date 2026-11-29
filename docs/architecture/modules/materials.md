@@ -369,9 +369,9 @@ Source: `apps/core/src/modules/materials/`
   - `returnWindowDays(vendor: { expiryReturnDays: number | null } | null): number`
   - `returnableUntil(expiryDate: string, windowDays: number): string`
   - `supplierKindOf(vendor: { code: string } | null): SupplierKind`
-  - `topUpAgentReturns(db: Db, actor: Actor, now: Date, input: { lines: readonly AgentReturnLine[]; hospitalStateCode?: string | null }): Promis…`
+  - `topUpAgentReturns(db: Db, actor: Actor, now: Date, input: { lines: readonly AgentReturnLine[]; hospitalStateCode?: string | null; note?: st…`
   - `updateSupplierReturn(db: Db, actor: Actor, returnId: string, patch: { lines?: ReturnLineInput[]; note?: string | null; interState?: boolean…`
-  - types: `AgentReturnLine`, `AgentReturnsResult`, `CreditInput`, `DestroyCandidate`, `ExpiryCandidate`, `ExpiryPreset`, `ExpiryReport`, `ExpiryReportRow`, `ExpirySupplierRow`, `ReturnFilter`, `ReturnInput`, `ReturnLineInput`, `ReturnLineReason`, `ReturnLineView`, `ReturnPlan`, `ReturnPlanGroup`, `ReturnPlanLine`, `ReturnSource`, `ReturnStatus`, `ReturnSummary`, `ReturnVerdict`, `ReturnView`, `StandaloneCreditInput`, `StandaloneCreditKind`, `StandaloneCreditView`, `SupplierKind`
+  - types: `AgentReturnLine`, `AgentReturnsResult`, `CreditInput`, `DestroyCandidate`, `DraftReturnsResult`, `ExpiryCandidate`, `ExpiryPreset`, `ExpiryReport`, `ExpiryReportRow`, `ExpirySupplierRow`, `ReturnFilter`, `ReturnInput`, `ReturnLineInput`, `ReturnLineReason`, `ReturnLineView`, `ReturnPlan`, `ReturnPlanGroup`, `ReturnPlanLine`, `ReturnSource`, `ReturnStatus`, `ReturnSummary`, `ReturnVerdict`, `ReturnView`, `StandaloneCreditInput`, `StandaloneCreditKind`, `StandaloneCreditView`, `SupplierKind`
 - `transfers.ts`
   - `getTransfer(db: Db | Tx, transferId: string): Promise<TransferWithLines | undefined>`
   - `inTransitByLine(db: Db | Tx, transferId: string, siteId?: string): Promise<Map<string, number>>`

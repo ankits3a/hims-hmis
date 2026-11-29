@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
+import { newId } from "@hmis/contracts";
 import { setupTestDb, truncateAll } from "../../../test/helpers/db";
 import { ensureRole, mkUser } from "../../../test/helpers/opd";
 import { approveRequest, rejectRequest } from "../../kernel/approvals/decisions";
 import { grantPermissionToRole, syncPermissions } from "../../kernel/auth/permissions";
 import { SodViolationError, seedSodPairs } from "../../kernel/auth/sod";
 import { withTx } from "../../kernel/db/client";
-import { events, stockBalances, stockBatches, stockLedger, supplierPaymentRunLines } from "../../kernel/db/schema";
+import { events, items, stockBalances, stockBatches, stockLedger, supplierPaymentRunLines, supplierReturnLines, supplierReturns } from "../../kernel/db/schema";
 import { ModuleRegistry } from "../../kernel/modules/loader";
 import { ALL_MANIFESTS } from "../../kernel/modules/manifests";
 import { registerMaterialsApprovalTypes } from "./approval-types";
@@ -207,7 +208,8 @@ describe("returns to the supplier, credit notes, write-offs and recalls (parity 
     expect(plan.toDestroy.map((d) => [d.batchNo, d.why])).toEqual([["OPEN-1", "no_supplier"]]);
     // Past the window, the vendor's stock moves to the destroy list too.
     expect((await planSupplierReturns(db, PAST)).toDestroy.map((d) => d.why).sort()).toEqual(["no_supplier", "past_window", "past_window"]);
-    const made = await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    const { drafts: made, extended } = await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    expect(extended).toEqual([]);
     expect(made.map((r) => [r.vendorCode, r.status, r.source, r.interState, r.returnNo.slice(0, 3)])).toEqual([
       ["ACME", "draft", "agent", false, "MRT"], ["DELHI", "draft", "agent", true, "MRT"],
     ]);
@@ -219,6 +221,71 @@ describe("returns to the supplier, credit notes, write-offs and recalls (parity 
     expect([again.groups.length, again.alreadyHeld]).toEqual([0, 2]);
     await expect(draftSupplierReturns(db, pharmacist.actor, EXPIRED)).rejects.toMatchObject({ code: "return_invalid" });
     expect((await db.select().from(events).where(eq(events.name, "supplier_return.drafted"))).length).toBe(2);
+  });
+
+  // #1074 — "Make the drafts" goes the weekly expiry run's way: one open agent draft per vendor, NDPS left out.
+  const vendorReturns = async (v: string) => db.select().from(supplierReturns).where(eq(supplierReturns.vendorId, v));
+  const qtysOn = async (returnId: string): Promise<number[]> =>
+    (await db.select({ qty: supplierReturnLines.qtyBase }).from(supplierReturnLines).where(eq(supplierReturnLines.returnId, returnId))).map((l) => l.qty).sort((a, b) => a - b);
+
+  it("#1074: a second press adds new stock to the vendor's open agent draft, never a second draft; with nothing new it changes nothing", async () => {
+    await received(vendor, 10, { batchNo: "ACME-1" });
+    await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    // Stock of the same vendor that is due arrives after the first press.
+    await received(vendor, 4, { batchNo: "ACME-2" });
+    await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    const mine = await vendorReturns(vendor);
+    expect(mine.map((r) => [r.status, r.source])).toEqual([["draft", "agent"]]);
+    expect(await qtysOn(mine[0]!.id)).toEqual([40, 100]);
+    expect([mine[0]!.taxablePaise, mine[0]!.cgstPaise, mine[0]!.sgstPaise]).toEqual([35_000, 2_100, 2_100]);
+    // A third press with nothing new: refused, nothing written.
+    await expect(draftSupplierReturns(db, pharmacist.actor, EXPIRED)).rejects.toMatchObject({ code: "return_invalid" });
+    expect((await vendorReturns(vendor)).map((r) => r.id)).toEqual([mine[0]!.id]);
+    expect(await qtysOn(mine[0]!.id)).toEqual([40, 100]);
+  });
+
+  it("#1074: a batch on the open agent draft stays as the draft says — the plan does not offer the rest again, and a press adds nothing", async () => {
+    const { batchId } = await received(vendor, 10, { batchNo: "ACME-1" });
+    await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    const [open] = await vendorReturns(vendor);
+    // A person keeps 60 tablets back to sell before they expire.
+    await updateSupplierReturn(db, pharmacist.actor, open!.id, { lines: [{ batchId, storeResourceId: store, qtyBase: 40, reason: "expired" }] }, EXPIRED);
+    const plan = await planSupplierReturns(db, EXPIRED);
+    expect([plan.groups.length, plan.alreadyHeld]).toEqual([0, 1]);
+    await expect(draftSupplierReturns(db, pharmacist.actor, EXPIRED)).rejects.toMatchObject({ code: "return_invalid" });
+    expect((await vendorReturns(vendor)).map((r) => r.id)).toEqual([open!.id]);
+    expect(await qtysOn(open!.id)).toEqual([40]);
+  });
+
+  it("#1074: an NDPS batch is never drafted — the cabinet's, or a narcotic-class item's wherever it sits", async () => {
+    const { resourceId: cabinet } = await withTx(db, (tx) => createStore(tx, head.actor, { code: "PHARM-NDPS", name: "Narcotics cabinet", attributes: { controlled: true } }));
+    const { itemId: morphine } = await withTx(db, (tx) => registerItem(tx, head.actor, {
+      code: "MORPH10", name: "Morphine 10 mg tablet", class: "consumable", baseUom: "tablet", batchTracked: true, gstRateBps: 1200, hsnCode: "30049099",
+      storageClass: "narcotic", uoms: [{ uom: "strip", toBaseMultiplier: 10, isPurchaseUom: true }],
+    }));
+    /** 30 tablets of a batch from ACME, expiring with the others, on `into`'s shelf. */
+    const shelved = async (into: string, itemId: string, batchNo: string, custody?: { witnessId: string }): Promise<string> => {
+      const batchId = newId();
+      await db.insert(stockBatches).values({
+        id: batchId, itemId, batchNo, expiryDate: EXPIRY, mrpPaise: 3_500, mrpUom: "strip", landedCostPaise: 250, ownership: "owned", vendorId: vendor, createdBy: head.id,
+      });
+      await withTx(db, (tx) => postMovement(tx, head.actor, {
+        resourceId: into, batchId, qtyDelta: 30, reason: "grn", refType: "test", refId: batchId, occurredAt: at(30), ...(custody === undefined ? {} : { custody }),
+      }));
+      return batchId;
+    };
+    const locked = await shelved(cabinet, morphine, "MO-1", { witnessId: pharmacist.id });
+    // An item classified narcotic after its stock reached the OPD shelf.
+    const tramadol = await anItem("TRAMA", 1200);
+    const slipped = await shelved(store, tramadol, "TR-1");
+    await db.update(items).set({ storageClass: "narcotic" }).where(eq(items.id, tramadol));
+    const { batchId: ordinary } = await received(vendor, 10, { batchNo: "ACME-EXP" });
+
+    expect((await planSupplierReturns(db, EXPIRED)).groups.flatMap((g) => g.lines.map((l) => l.batchId))).toEqual([ordinary]);
+    await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    const drafted = (await db.select({ batchId: supplierReturnLines.batchId }).from(supplierReturnLines)).map((l) => l.batchId);
+    expect(drafted).toEqual([ordinary]);
+    expect(drafted.filter((b) => b === locked || b === slipped)).toEqual([]);
   });
 
   // ─────────────────────────────── the edges ───────────────────────────────

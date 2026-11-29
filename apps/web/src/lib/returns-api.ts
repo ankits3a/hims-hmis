@@ -120,8 +120,13 @@ export type WireOfficeReturns = {
 // ── the office ──
 export const fetchOfficeReturns = (): Promise<WireOfficeReturns> => api("GET", "/pharmacy/office/returns");
 export const fetchReturnPlan = (): Promise<WireReturnPlan> => api("GET", "/materials/supplier-returns/plan");
-export const draftReturns = async (vendorIds?: string[]): Promise<WireReturn[]> =>
-  (await api<{ drafts: WireReturn[] }>("POST", "/pharmacy/office/returns/draft", vendorIds === undefined ? {} : { vendorIds })).drafts;
+/**
+ * #1074 — a press of "Make the drafts": the drafts made or added to (one open agent draft per vendor), which of them
+ * were the vendor's open draft, and the vendors whose open draft no longer fits the stock (nothing written for them).
+ */
+export type WireDraftedReturns = { drafts: WireReturn[]; extended: string[]; skipped: { vendorId: string; code: string; message: string }[] };
+export const draftReturns = (vendorIds?: string[]): Promise<WireDraftedReturns> =>
+  api("POST", "/pharmacy/office/returns/draft", vendorIds === undefined ? {} : { vendorIds });
 export const fetchDebitNote = (id: string): Promise<WireRenderedDocument> => api("GET", `/pharmacy/office/returns/${id}/debit-note`);
 export const fetchManifest = (id: string): Promise<WireRenderedDocument> => api("GET", `/pharmacy/office/write-offs/${id}/manifest`);
 

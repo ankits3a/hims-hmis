@@ -177,7 +177,7 @@ describe("the office returns (parity P4)", () => {
     const calls = mock({
       "GET /pharmacy/office/returns": office(),
       "GET /materials/supplier-returns/plan": plan,
-      "POST /pharmacy/office/returns/draft": { drafts: [ret()] },
+      "POST /pharmacy/office/returns/draft": { drafts: [ret()], extended: [], skipped: [] },
       "GET /materials/supplier-returns/ret-1": { return: ret() },
     }, HEAD);
     renderWithRouter(<ReturnsView />);
@@ -192,6 +192,31 @@ describe("the office returns (parity P4)", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Make 1 draft" }));
     await waitFor(() => expect(calls.find((c) => c.path === "/pharmacy/office/returns/draft")?.body).toEqual({ vendorIds: ["v-acme"] }));
     expect(await screen.findByTestId("return-sheet")).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent("Drafted 1 return — the head approves it.");
+  });
+
+  it("#1074: a press adds to the vendor's open draft and says so; a vendor whose open draft no longer fits is named", async () => {
+    mock({
+      "GET /pharmacy/office/returns": office(),
+      "GET /materials/supplier-returns/plan": plan,
+      "POST /pharmacy/office/returns/draft": {
+        drafts: [ret()], extended: ["ret-1"],
+        skipped: [{ vendorId: "v-del", code: "insufficient_stock", message: "OPD pharmacy can return 0 of batch PN-9; the line asks 60" }],
+      },
+      "GET /materials/supplier-returns/ret-1": { return: ret() },
+    }, HEAD);
+    renderWithRouter(<ReturnsView />);
+    const view = await screen.findByTestId("returns-view");
+    await screen.findByTestId("returns-agent");
+    view.focus();
+    await userEvent.keyboard("d");
+    const sheet = await screen.findByTestId("return-plan-sheet");
+    await within(sheet).findByTestId("return-plan-ACME");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Make 2 drafts" }));
+    expect(await screen.findByTestId("return-sheet")).toBeTruthy();
+    const said = screen.getByRole("status");
+    expect(said).toHaveTextContent("Added to 1 open draft. Not added: Delhi Pharma — open draft needs a fix.");
+    expect(said).not.toHaveTextContent("Drafted");
   });
 
   it("the head approves a return the pharmacist drafted (A); its drafter is not offered the approval", async () => {
