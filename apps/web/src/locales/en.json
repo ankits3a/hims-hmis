@@ -8904,6 +8904,9 @@
   "pharmacyErrors": {
     "substitution_needs_prescriber": "A Schedule H or H1 brand swap needs the prescribing doctor's agreement. Ask the doctor from the line's ⋯, or give the brand written; on an outside doctor's paper, give the brand written or have the doctor change the prescription.",
     "no_balance_owed": "Nothing is owed on this ticket now: nothing was given short, its balance is already open, or 30 days have passed since it was first handed over.",
+    "unknown_upi_qr": "No such UPI QR — show a new one for the bill.",
+    "upi_qr_void": "This UPI QR was voided — the bill or the mode changed. Show a new QR.",
+    "upi_qr_lapsed": "UPI not confirmed in 15 minutes — the QR lapsed. Check the UPI app, then show a new QR or change the mode.",
     "permission_denied": "You are not allowed to do that",
     "unknown_item": "No such item",
     "not_a_drug": "Only a medicine can be sold at the counter",
@@ -9217,7 +9220,8 @@
       "moneyMine": "money you took",
       "returnsRefunds": "returns · refunds",
       "drawerHolds": "drawer should hold",
-      "drawerFloat": "drawer float"
+      "drawerFloat": "drawer float",
+      "upiToCheck": "UPI to check"
     },
     "keys": {
       "a": "add a medicine",
@@ -9534,6 +9538,20 @@
       "free": "Free — ₹0 (समाज सेवा छूट). Take no money.",
       "freeTake": "Complete free bill",
       "creditBill": "Bill {{amount}} on the owner's credit"
+    },
+    "upi": {
+      "show": "UPI QR",
+      "scan": "scan to pay",
+      "qrLabel": "UPI QR for {{amount}}",
+      "waiting": "Waiting till {{time}}",
+      "received": "Received {{amount}}",
+      "changeMode": "Change mode",
+      "lapsed": "UPI not confirmed",
+      "none": {
+        "free": "Free — no QR",
+        "zero_payable": "Nothing left for UPI",
+        "no_upi_id": "No UPI id set"
+      }
     },
     "handover": {
       "collectedByWay": "collected by…",

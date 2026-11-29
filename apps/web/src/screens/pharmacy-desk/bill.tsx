@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { askDispenseDiscount, fetchClosing, fetchPatientRail, previewBill } from "../../lib/pharmacy-api";
+import { askDispenseDiscount, fetchClosing, fetchPatientRail, pharmacyErrorText, previewBill, showDispenseUpiQr, voidUpiQr } from "../../lib/pharmacy-api";
+import { QrRows } from "../../components/qr-rows";
 import { billQtyText, quoteAmountPaise } from "../../lib/pharmacy-bill";
 import { OwnerCreditAsk } from "../owner-credit-ask";
 import { DiscountSheet, DiscountWait, discountLabel, useDiscountApproval } from "./discount";
 import type { AppliedDiscount } from "./discount";
-import type { Tender, TenderPayable, WireDispense, WirePricedDraft } from "../../lib/pharmacy-api";
+import type { Tender, TenderPayable, UpiQrBill, WireDispense, WirePricedDraft, WireUpiQr } from "../../lib/pharmacy-api";
 
 /**
  * ═══ PD-6 — THE BILL IS THE RIGHT RAIL AND BUILDS LIVE (PD-D5) ═══
@@ -114,10 +115,19 @@ export function railQty(status: string, line: { lineIdx: number; qtyBase: number
   return live[line.lineIdx] ?? null;
 }
 
+/** Spec #1073 — the time a UPI QR stops waiting, as the counter's clock reads it. */
+const istTime = (iso: string): string =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+
 export function BillRail({
   dispense, preview, liveQty = null, previewError, drawerOpen, busy, error, now, onTake, onCredit, onDraft, onOpenDrawer,
-  discount = null, onDiscount = null, paper = null,
+  discount = null, onDiscount = null, paper = null, onUpiReceived = null,
 }: {
+  /**
+   * Spec #1073 — "Received" on a UPI QR the server drew for this bill: the desk bills it (`POST …/upi-qr/:qrId/received`)
+   * with the bill as the rail holds it. Absent, no QR is offered.
+   */
+  onUpiReceived?: ((qr: WireUpiQr, body: UpiQrBill & { refText: string }) => Promise<string | null> | void) | null;
   /** Spec #1055 D4 — once paid, the bill's paper (printed / print again) is said here, where the bill is, until hand-over. */
   paper?: React.ReactNode;
   dispense: WireDispense;
@@ -180,6 +190,69 @@ export function BillRail({
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  /*
+    ═══ SPEC #1073 — A UPI QR FOR THE EXACT BILL, PENDING UNTIL "RECEIVED" ═══
+    The server prices the bill as the rail holds it and draws the square (UPI alone to the paisa; a split's rest after the
+    cash, 0019). While it waits the money keys are the QR's: "Received ₹X" with the UPI reference, or "Change mode". Any
+    change to the bill — the discount, the credit, the split's cash — voids it on the server, and so does a new mode.
+  */
+  const [upiQr, setUpiQr] = useState<{ qr: WireUpiQr; sig: string } | null>(null);
+  const [upiNote, setUpiNote] = useState<string | null>(null);
+  const [upiBusy, setUpiBusy] = useState(false);
+  const splitCash = mode === "split" ? toPaise(cash) : null;
+  const upiBill: UpiQrBill | null = rest === null || rest <= 0 ? null
+    : mode === "upi" ? { ...(creditUse > 0 ? { useCreditPaise: creditUse } : {}) }
+      : mode === "split" && splitCash !== null && splitCash > 0 && splitCash < rest ? { cashPaise: splitCash, ...(creditUse > 0 ? { useCreditPaise: creditUse } : {}) }
+        : null;
+  const discountWire = discount === null ? {} : { discount: { kind: discount.kind, value: discount.value, reason: discount.reason, ...(discount.approvalId === null ? {} : { approvalId: discount.approvalId }) } };
+  const upiSig = JSON.stringify([mode, upiBill, discount?.kind ?? null, discount?.value ?? null, rest]);
+  const upiOffered = onUpiReceived !== null && preview?.upiQr === true && collected && !free && drawerOpen === true && discountReady && !coveredByCredit;
+  const upiLapsed = upiQr !== null && Date.parse(upiQr.qr.expiresAt) <= now.getTime();
+  const waitingId = upiQr?.qr.id ?? null;
+  const dropUpi = useCallback((reason: "mode_changed" | "bill_changed", note: string | null = null): void => {
+    if (waitingId !== null) void voidUpiQr(waitingId, reason).catch(() => undefined);
+    setUpiQr(null);
+    setUpiNote(note);
+  }, [waitingId]);
+  /* The bill changed under a waiting QR (the discount, the credit, the split's cash, the payable): it is voided. */
+  useEffect(() => {
+    if (upiQr !== null && collected && upiQr.sig !== upiSig) dropUpi("bill_changed");
+  }, [collected, dropUpi, upiQr, upiSig]);
+  /* Paid (by this QR or another way) or no longer picked: the server has settled or voided it; the rail lets it go. */
+  useEffect(() => {
+    if (!collected && upiQr !== null) setUpiQr(null);
+  }, [collected, upiQr]);
+  /* Fifteen minutes with no "Received": the server lapses it; the rail says so and offers the keys again. */
+  useEffect(() => {
+    if (upiLapsed) { setUpiQr(null); setUpiNote(t("pharmacyDesk.upi.lapsed")); }
+  }, [t, upiLapsed]);
+  const showUpi = async (): Promise<void> => {
+    if (upiBill === null) return;
+    setUpiBusy(true); setUpiNote(null);
+    try {
+      const answer = await showDispenseUpiQr(dispense.id, { ...upiBill, ...discountWire });
+      if (answer.qr === null) setUpiNote(t(`pharmacyDesk.upi.none.${answer.reason}`));
+      else setUpiQr({ qr: answer.qr, sig: upiSig });
+    } catch (e) {
+      setUpiNote(pharmacyErrorText(e, t));
+    } finally {
+      setUpiBusy(false);
+    }
+  };
+  /* "Received": the desk bills it. A QR the server says stopped waiting (voided, lapsed) leaves the column with it. */
+  const upiConfirm = async (qr: WireUpiQr): Promise<void> => {
+    const code = await onUpiReceived?.(qr, { refText: ref.trim(), ...(upiBill ?? {}), ...discountWire });
+    if (code === "upi_qr_void" || code === "upi_qr_lapsed" || code === "unknown_upi_qr") {
+      setUpiQr(null);
+      setUpiNote(code === "upi_qr_lapsed" ? t("pharmacyDesk.upi.lapsed") : null);
+    }
+  };
+  const chooseMode = (m: TenderMode): void => {
+    if (m === mode) return;
+    if (upiQr !== null) dropUpi("mode_changed");
+    setMode(m);
+  };
+
   /* GAP A3b — credit, only on the owner's yes (owner ruling 2026-09-28). Closed unless opened. */
   const [creditOpen, setCreditOpen] = useState(false);
   const [creditReason, setCreditReason] = useState("");
@@ -191,6 +264,7 @@ export function BillRail({
     setCash(null); setUpi(""); setRef(""); setMode("cash"); setUseCredit(true);
     setCreditOpen(false); setCreditReason(""); setCreditApproval(null);
     setMenuOpen(false); setSheetOpen(false);
+    setUpiQr(null); setUpiNote(null);
   }, [dispense.id]);
 
   /* PD-D6 — `1-4` choose the tender, `Ctrl+⏎` takes it; guarded exactly as the buttons are. */
@@ -199,16 +273,16 @@ export function BillRail({
       if (!collected || (!free && drawerOpen !== true)) return;
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        if (canTake) onTake(plan.tenders, plan.changePaise, creditUse);
+        if (canTake && upiQr === null) onTake(plan.tenders, plan.changePaise, creditUse);
         return;
       }
       if (typingIn(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       const picked = MODES[Number(e.key) - 1];
-      if (picked !== undefined && /^[1-4]$/.test(e.key)) { e.preventDefault(); setMode(picked); }
+      if (picked !== undefined && /^[1-4]$/.test(e.key)) { e.preventDefault(); chooseMode(picked); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canTake, collected, creditUse, drawerOpen, free, onTake, plan]);
+  });
 
   /* The same read the left rail made — one query key, so this costs no second request. */
   const rail = useQuery({
@@ -391,7 +465,7 @@ export function BillRail({
                     role="radio"
                     aria-checked={mode === m}
                     disabled={drawerOpen !== true}
-                    onClick={() => setMode(m)}
+                    onClick={() => chooseMode(m)}
                     style={{
                       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 48, borderRadius: 6,
                       border: `1px solid ${mode === m ? "var(--green)" : "var(--line)"}`,
@@ -412,7 +486,9 @@ export function BillRail({
                   {mode === "split" ? (
                     <label style={{ flexGrow: 1 }}>
                       <span className="tag">{t("pharmacyDesk.bill.upiPart")}</span>
-                      <input className="in mo" inputMode="decimal" value={upi} onChange={(e) => setUpi(e.target.value)} style={{ height: 36, marginTop: 4, textAlign: "right" }} />
+                      {upiQr !== null
+                        ? <div className="mo" data-testid="desk-upi-part" style={{ height: 36, minWidth: 96, marginTop: 4, display: "flex", alignItems: "center", justifyContent: "flex-end", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>{rupees(upiQr.qr.amountPaise)}</div>
+                        : <input className="in mo" inputMode="decimal" value={upi} onChange={(e) => setUpi(e.target.value)} style={{ height: 36, marginTop: 4, textAlign: "right" }} />}
                     </label>
                   ) : (
                     <div style={{ flexGrow: 1 }}>
@@ -425,16 +501,49 @@ export function BillRail({
                   )}
                 </div>
               ) : null}
+              {upiQr !== null ? (
+                <div data-testid="desk-upi-qr" style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10 }}>
+                  <QrRows rows={upiQr.qr.qr} size={124} label={t("pharmacyDesk.upi.qrLabel", { amount: rupees(upiQr.qr.amountPaise) })} testId="desk-upi-qr-code" />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="tag">{t("pharmacyDesk.upi.scan")}</div>
+                    <div className="mo" data-testid="desk-upi-qr-amount" style={{ fontSize: 19, fontWeight: 600, marginTop: 4 }}>{rupees(upiQr.qr.amountPaise)}</div>
+                    <div className="mo" style={{ fontSize: 10, color: "var(--dim)", wordBreak: "break-all", marginTop: 2 }}>{upiQr.qr.vpa}</div>
+                    <div data-testid="desk-upi-wait" style={{ fontSize: 11, color: "var(--gold)", marginTop: 4 }}>{t("pharmacyDesk.upi.waiting", { time: istTime(upiQr.qr.expiresAt) })}</div>
+                  </div>
+                </div>
+              ) : null}
               {mode === "cash" ? null : (
                 <label style={{ display: "block", marginTop: 10 }}>
                   <span className="tag">{mode === "card" ? t("pharmacyDesk.bill.cardRef") : t("pharmacyDesk.bill.upiRef")}</span>
                   <input className="in mo" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={mode === "card" ? t("pharmacyDesk.bill.cardRefHint") : t("pharmacyDesk.bill.upiRefHint")} style={{ height: 36, marginTop: 4 }} />
                 </label>
               )}
-              <button className="pri" data-testid="desk-take" style={{ width: "100%", marginTop: 10, height: 46 }} disabled={!canTake} onClick={() => { if (plan !== null) onTake(plan.tenders, plan.changePaise, creditUse); }}>
-                {coveredByCredit ? t("pharmacyDesk.bill.settleFromCredit") : rest === null ? t("pharmacyDesk.bill.received") : t("pharmacyDesk.bill.receivedAmount", { amount: rupees(rest) })}{" "}
-                <span className="kb" style={{ borderColor: "rgba(255,255,255,.35)", background: "rgba(255,255,255,.12)", color: "#d6ece1" }}>Ctrl ⏎</span>
-              </button>
+              {upiQr !== null ? (
+                <>
+                  <button
+                    className="pri" data-testid="desk-upi-received" style={{ width: "100%", marginTop: 10, height: 46 }} disabled={busy || ref.trim() === ""}
+                    onClick={() => { void upiConfirm(upiQr.qr); }}
+                  >
+                    {t("pharmacyDesk.upi.received", { amount: rupees(upiQr.qr.amountPaise) })}
+                  </button>
+                  <button type="button" className="sec" data-testid="desk-upi-void" style={{ width: "100%", marginTop: 8 }} onClick={() => { dropUpi("mode_changed"); setMode("cash"); }}>
+                    {t("pharmacyDesk.upi.changeMode")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {upiOffered && (mode === "upi" || mode === "split") ? (
+                    <button type="button" className="sec" data-testid="desk-upi-qr-show" style={{ width: "100%", marginTop: 10, height: 36 }} disabled={upiBill === null || upiBusy || busy} onClick={() => { void showUpi(); }}>
+                      {t("pharmacyDesk.upi.show")}
+                    </button>
+                  ) : null}
+                  <button className="pri" data-testid="desk-take" style={{ width: "100%", marginTop: 10, height: 46 }} disabled={!canTake} onClick={() => { if (plan !== null) onTake(plan.tenders, plan.changePaise, creditUse); }}>
+                    {coveredByCredit ? t("pharmacyDesk.bill.settleFromCredit") : rest === null ? t("pharmacyDesk.bill.received") : t("pharmacyDesk.bill.receivedAmount", { amount: rupees(rest) })}{" "}
+                    <span className="kb" style={{ borderColor: "rgba(255,255,255,.35)", background: "rgba(255,255,255,.12)", color: "#d6ece1" }}>Ctrl ⏎</span>
+                  </button>
+                </>
+              )}
+              {upiNote !== null && upiQr === null ? <p role="status" data-testid="desk-upi-note" style={{ margin: "7px 0 0 0", fontSize: 11.5, color: "var(--gold)", lineHeight: "16px" }}>{upiNote}</p> : null}
             </>
           )}
           {/* GAP A3b — owner ruling 2026-09-28: nobody but the owner gives credit. The drawer is not needed: no money moves. */}

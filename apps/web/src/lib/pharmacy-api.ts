@@ -402,6 +402,8 @@ export type WirePricedDraft = {
   /** Owner ruling 2026-10-02 — pharmacy credit this patient holds (absent from an older server). */
   creditAvailablePaise?: number;
   discount?: WireDiscountQuote | null;
+  /** Spec #1073 — a UPI QR can be drawn for this bill (a UPI id is set, the bill is not free). Absent from an older server. */
+  upiQr?: boolean;
 };
 export async function previewBill(id: string, discount?: DiscountAsk | null): Promise<WirePricedDraft> {
   const q = discount == null ? "" : qs({ discountKind: discount.kind, discountValue: String(discount.value), discountReason: discount.reason });
@@ -413,6 +415,29 @@ export type BillDiscount = DiscountAsk & { approvalId?: string };
 /** GAP A3b — `credit`: the whole bill on the OWNER's granted `billing_credit_owner` approval (tenders empty). */
 export async function billDispense(id: string, input: { tenders: Tender[]; free?: true; changeGivenPaise?: number; credit?: { reason: string; approvalId: string }; discount?: BillDiscount; /** Owner ruling 2026-10-02 — pharmacy credit kept at a return, spent first. */ useCreditPaise?: number }, idempotencyKey: string): Promise<WireDispense> {
   return api<WireDispense>("POST", `/pharmacy/dispenses/${id}/bill`, input, idempotencyKey);
+}
+/**
+ * Spec #1073 — a UPI QR for the exact bill, drawn by the server (`rows`: '1' a dark module), pending until the cashier
+ * taps "Received" with the UPI reference. `amountPaise` is what the QR asks for; a split's cash part rides beside it.
+ */
+export type WireUpiQr = {
+  id: string; kind: "dispense" | "walk_in"; dispenseId: string | null; label: string;
+  status: "pending" | "confirmed" | "voided" | "lapsed";
+  amountPaise: number; cashPaise: number; vpa: string; payeeName: string; uri: string; qr: string[];
+  raisedAt: string; expiresAt: string; closeReason: string | null;
+};
+export type WireUpiQrAnswer = { qr: WireUpiQr; reason: null } | { qr: null; reason: "free" | "zero_payable" | "no_upi_id" };
+/** The bill as the desk holds it: a split's cash part, pharmacy credit spent first, the discount. */
+export type UpiQrBill = { cashPaise?: number; useCreditPaise?: number; discount?: BillDiscount };
+export async function showDispenseUpiQr(id: string, bill: UpiQrBill): Promise<WireUpiQrAnswer> {
+  return api<WireUpiQrAnswer>("POST", `/pharmacy/dispenses/${id}/upi-qr`, bill);
+}
+export async function confirmDispenseUpi(id: string, qrId: string, body: UpiQrBill & { refText: string }, idempotencyKey: string): Promise<WireDispense> {
+  return api<WireDispense>("POST", `/pharmacy/dispenses/${id}/upi-qr/${qrId}/received`, body, idempotencyKey);
+}
+/** "Change mode", or the bill changed on the screen: the QR stops waiting. */
+export async function voidUpiQr(qrId: string, reason: "mode_changed" | "bill_changed"): Promise<WireUpiQr> {
+  return api<WireUpiQr>("POST", `/pharmacy/upi-qrs/${qrId}/void`, { reason });
 }
 export type DiscountAskResult = { approvalId: string; tier: DiscountTier; amountPaise: number };
 /** OWNER RULING 2026-09-30 — ask the in-charge (or the owner) for a discount above 10% on this dispense. */
@@ -627,6 +652,8 @@ export type WireRetailPreview = {
   /** Owner ruling 2026-10-02 — pharmacy credit this patient holds (absent from an older server). */
   creditAvailablePaise?: number;
   discount?: WireDiscountQuote | null;
+  /** Spec #1073 — as on the desk's preview. */
+  upiQr?: boolean;
   checks: {
     allergies: { lineIdx: number; substance: string }[];
     interactions: { lineIdx: number; severity: string; note: string }[];
@@ -714,6 +741,16 @@ export async function askRetailDiscount(body: { draftId: string; patientId?: str
 }
 export async function sellRetail(body: RetailSaleBody, idempotencyKey: string): Promise<WireRetailSale> {
   return api<WireRetailSale>("POST", "/pharmacy/retail/sales", body, idempotencyKey);
+}
+/** Spec #1073 D5 — the walk-in cart's UPI QR: the cart `draftId` is held on the shelf while it waits (15 minutes). */
+export async function showRetailUpiQr(body: { draftId: string; patientId?: string; lines: RetailLine[]; cashPaise?: number; discount?: BillDiscount }): Promise<WireUpiQrAnswer> {
+  return api<WireUpiQrAnswer>("POST", "/pharmacy/retail/upi-qr", body);
+}
+/** "Received" on the walk-in QR: the sale as it would be sent, without its tenders — the QR's amount (and the split's cash) pays it. */
+export async function confirmRetailUpi(
+  qrId: string, body: Omit<RetailSaleBody, "tenders" | "changeGivenPaise"> & { refText: string; cashPaise?: number }, idempotencyKey: string,
+): Promise<WireRetailSale> {
+  return api<WireRetailSale>("POST", `/pharmacy/retail/upi-qr/${qrId}/received`, body, idempotencyKey);
 }
 /**
  * OWNER RULINGS 0014 / 0017 — the day's walk-in list leaves `netPaise` OFF for a seller whose drawer is still uncounted
@@ -830,6 +867,8 @@ export type WireMyShift = {
   receipts: number; returns: number; refunds: number;
   /** `expectedCashPaise` is absent before the count unless the reader supervises drawers (blind count, owner ruling 2026-09-28). */
   drawer: { status: string; openingFloatPaise: number; expectedCashPaise?: number } | null;
+  /** Spec #1073 D7 — today's UPI QRs I showed that were voided or lapsed: check the UPI app for each. Absent from an older server. */
+  upiNotConfirmed?: { id: string; label: string; status: "voided" | "lapsed"; raisedAt: string }[];
 };
 export async function fetchMyShift(): Promise<WireMyShift> {
   return api<WireMyShift>("GET", "/pharmacy/summary/mine");
