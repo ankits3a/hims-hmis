@@ -6,7 +6,7 @@ import { seedSodPairs } from "../../kernel/auth/sod";
 import { withTx } from "../../kernel/db/client";
 import { registerMaterialsApprovalTypes } from "./approval-types";
 import { captureGrn, postGrn, runGateQc } from "./grn";
-import { createPaymentRun, draftPaymentRun, planPaymentRun, submitPaymentRun } from "./payments";
+import { cancelPaymentRun, createPaymentRun, draftPaymentRun, planPaymentRun, submitPaymentRun } from "./payments";
 import { contractValuePaise, dropRateClaim, getRateClaim, judgeClaimLine, listRateClaims, sendRateClaim } from "./rate-claims";
 import { cancelStandaloneCredit, recordStandaloneCredit } from "./supplier-returns";
 import { acceptSupplierBill, billDraftFromGrn, cancelSupplierBill, createSupplierBill, getSupplierBill, matchSupplierBill, vendorCredits } from "./supplier-bills";
@@ -200,7 +200,6 @@ describe("supplier rate claims against the database (#1072)", () => {
     await sendRateClaim(db, fx.incharge.actor, c!.id);
     await expect(submitPaymentRun(db, head.actor, run.id, later())).rejects.toMatchObject({ code: "run_invalid", detail: { claimPaise: 22_400 } });
     // That run withdrawn, a fresh draft pays the bill less the claim.
-    const { cancelPaymentRun } = await import("./payments");
     await cancelPaymentRun(db, head.actor, run.id, "redraft at the contract rate", later());
     const next = await draftPaymentRun(db, head.actor, later());
     expect(next.vendors.find((v) => v.vendorId === a)!.lines.map((l) => l.payPaise)).toEqual([bill.totalPaise - 22_400]);

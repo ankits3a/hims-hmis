@@ -25,6 +25,7 @@ import { StoreSettingsView } from "./store-settings";
 import { DeskSettingsView } from "./desk-settings";
 import { PayView } from "./pay";
 import { ReportsView } from "./reports";
+import { ClaimsView } from "./claims";
 import { ExceptionsView } from "./exceptions";
 import { ReturnsView } from "./returns";
 import { Sheet } from "./sheet";
@@ -131,6 +132,7 @@ function pageBody(key: string, seed: { n: number; pay?: PayOpen; returns?: Retur
     case "rates": return <VendorRatesView />;
     case "bills": return <PayView key={`pay-${String(seed.n)}`} {...(seed.pay === undefined ? {} : { initialOpen: seed.pay })} />;
     case "returns": return <ReturnsView key={`ret-${String(seed.n)}`} {...(seed.returns === undefined ? {} : { initialOpen: seed.returns })} />;
+    case "claims": return <ClaimsView />;
     case "grn": return <MaterialsGrn />;
     // 2026-09-29 — the shelf entered on screen, row by row (the CSV upload folded inside it).
     case "opening": return <StockEntryView />;

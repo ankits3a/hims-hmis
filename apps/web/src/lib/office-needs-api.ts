@@ -18,7 +18,7 @@ export type WireNeedFact = { k: string; raw?: true; v: string | number; as: "tex
 
 export type WireNeedRef = {
   kind:
-    | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan"
+    | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan" | "rateClaim"
     | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray";
   id: string | null;
 };
