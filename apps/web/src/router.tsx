@@ -1358,11 +1358,13 @@ const pharmacyReorderRoute = createRoute({
 const pharmacyOfficeRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/pharmacy/office",
-  validateSearch: (search: Record<string, unknown>): { view?: string; page?: string; day?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { view?: string; page?: string; day?: string; month?: string } => ({
     ...(typeof search.view === "string" ? { view: search.view } : {}),
     ...(typeof search.page === "string" ? { page: search.page } : {}),
     // #1065 — the Exceptions page's IST day (the 08:00 digest's bell row opens it).
     ...(typeof search.day === "string" ? { day: search.day } : {}),
+    // #1066 — the cycle count tracker's month (YYYY-MM).
+    ...(typeof search.month === "string" ? { month: search.month } : {}),
   }),
   component: PharmacyOffice,
 });
