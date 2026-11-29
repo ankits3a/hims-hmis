@@ -100,7 +100,8 @@ describe("the office pays (parity P3)", () => {
   it("the office switches to Pay; the cards count, and MSME past its limit is called out", async () => {
     mock({ "GET /pharmacy/office/today": { awaitingYou: [], drafts: [], waiting: [], toReceive: [], overdue: [], shortages: [], plan: { orders: 0, lines: 0, unassigned: 0, unmatched: 0, alreadyDrafted: 0 } }, "GET /pharmacy/office/pay": officePay() }, HEAD);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-pay"));
+    await userEvent.click(await screen.findByTestId("office-more"));
+    await userEvent.click(screen.getByTestId("office-entry-bills"));
     expect(await screen.findByTestId("pay-count-held")).toHaveTextContent("1");
     expect(screen.getByTestId("pay-count-overdue")).toHaveTextContent("1");
     expect(screen.getByTestId("pay-msme-overdue")).toHaveTextContent("1 MSME bill past the 45-day limit");
