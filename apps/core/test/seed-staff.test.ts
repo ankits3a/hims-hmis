@@ -133,7 +133,7 @@ function row(
 }
 
 describe("seed:staff — the census, stated before anything is compared (§2.49)", () => {
-  it("KNOWN_ROLE_KEYS is the fifty-two keys some seed script in this tree can create", () => {
+  it("KNOWN_ROLE_KEYS is the sixty-four keys some seed script in this tree can create", () => {
     expect(KNOWN_ROLE_KEYS).toEqual([
       "accounts_officer", // STORES S4a (#1114) — the accounts seat (S5 and S6 use the same key and title)
       "admin",
@@ -156,9 +156,11 @@ describe("seed:staff — the census, stated before anything is compared (§2.49)
       "daycare_coordinator",
       "department_head",
       "department_store_incharge",
+      "dietician", // DIET E4.4 (#736) — by derivation from ROLE_MODEL
       "display",
       "doctor",
       "duty_manager",
+      "er_nurse", // ER lane 1 (#808) — the casualty nurse, by derivation from ROLE_MODEL
       "front_office",
       "front_office_supervisor",
       // PLAN 17 T2 / DD16, 2026-08-29 — the LAB's four, arriving by the same DERIVATION as the six
@@ -178,6 +180,7 @@ describe("seed:staff — the census, stated before anything is compared (§2.49)
       // This file is not in 17-E T2's Files list either, and it is the TENTH census site the task
       // moved — found by CI on the shard that runs it, not locally, because the phase ran
       // `seed-roles.test.ts` and this is `seed-staff`'s own separate census.
+      "kitchen_staff", // DIET E4.4 (#736) — by derivation from ROLE_MODEL
       "lab_bridge",
       "lab_reception",
       "lab_technician",
@@ -187,13 +190,15 @@ describe("seed:staff — the census, stated before anything is compared (§2.49)
       // The consequence is real and not bookkeeping: `seed:staff` refuses a roster naming a key
       // outside this list, so until it carried these two, a roster hiring the hospital's first
       // storekeeper would have been rejected as a typo.
+      "maintenance_staff", // E1.5 MAINTENANCE (issue #722) — the engineering technicians, by derivation from ROLE_MODEL
       "materials_head",
       "medical_superintendent",
       "membership_admin",
       "modality_bridge", // PLAN 18b T1 — the machine account that pulls the modality worklist
       "mrd_officer",
       "nurse",
-      "nursing_supervisor", // STORES S2a (#1112) — a keeper of the night store (the IPD train's key and title)
+      "nursing_superintendent", // IPD NURSING E4.1 (#733) — the head of nursing, by derivation from ROLE_MODEL
+      "nursing_supervisor", // IPD NURSING E4.1 (#733) — the shift in-charge, by derivation from ROLE_MODEL
       "opd_admin",
       "opd_scribe", // FD-30 — the OPD-door transcription seat (owner ruling 2026-09-12)
       "opd_slip_desk", // CONSULTED ON PAPER — the slip desk (owner ruling 2026-10-06, B)
@@ -242,7 +247,8 @@ describe("seed:staff — the census, stated before anything is compared (§2.49)
       // 18-S RS8b — the resident, by the same derivation (ROLE_MODEL).
       "radiology_resident",
       "recovery_nurse",
-      "security_guard", // STORES S2c (#1119) — the guard at the gate (the IPD train's key and title)
+      "security_guard", // PASSES E1.3 (#720) — by derivation from ROLE_MODEL
+      "services_supervisor", // E0.1 TASK ENGINE (issue #713) — the task board: assigns, cancels, verifies
       // OWNER RULING 2026-08-29 (Plan 07c T9 / DD14) — `staff_auditor` joins by DERIVATION: this
       // list is `ROLE_MODEL ∪ GRANTED_BY_OTHER_SEEDS ∪ OPD_ROLE_KEYS`, sorted, so a new model role
       // arrives here for free and this census is where it announces itself. It is the FIFTH place a
@@ -250,20 +256,22 @@ describe("seed:staff — the census, stated before anything is compared (§2.49)
       "staff_auditor",
       "storekeeper",
       "stores_auditor", // STORES S2a (#1112) — the internal auditor's seat: the Stores audit pack only
-      "support_staff", // STORES S2b (#1112) — the porter (the IPD train's key and title)
+      "support_staff", // STORES S2b (#1112) — the porter (the IPD train's key and title); E0.1 TASK ENGINE (#713)
       "surgeon",
       // Group A, 2026-08-26 — three roles for permissions that had guarded live routes with no
       // holder at all. This list is DERIVED (ROLE_MODEL ∪ GRANTED_BY_OTHER_SEEDS ∪ OPD_ROLE_KEYS),
       // so it grew on its own; what is pinned here is that somebody noticed.
       "tariff_editor",
       "vitals_desk",
+      "waiting_display", // ER lane 9 review (#894) — the ER waiting-area TV, by derivation from ROLE_MODEL
+      "ward_nurse", // IPD NURSING E4.1 (#733) — the staff nurse on a ward, by derivation from ROLE_MODEL
     ]);
     // Derived from the three shipped constants rather than re-listed: a fourth copy of "the role
     // keys" is exactly the drift D2 exists to close (§2.54).
     for (const r of ROLE_MODEL) expect(KNOWN_ROLE_KEYS).toContain(r.roleKey);
     for (const g of GRANTED_BY_OTHER_SEEDS) expect(KNOWN_ROLE_KEYS).toContain(g.roleKey);
     for (const o of OPD_ROLE_KEYS) expect(KNOWN_ROLE_KEYS).toContain(o.key);
-    expect(KNOWN_ROLE_KEYS).toHaveLength(56); // STORES S5a (#1115): 55 -> 56 with `purchase_officer`; STORES S4a (#1114): 54 -> 55 with `accounts_officer`; STORES S2c (#1119): 53 -> 54 with `security_guard`; STORES S2b (#1112): 52 -> 53 with `support_staff`; STORES S2a (#1112): 50 -> 52 with `nursing_supervisor` and `stores_auditor`; STORES S1 (#1111, decision 0099): 48 -> 50 with `department_head` and `department_store_incharge`; CRK FORMULARY (#618, decision 0053): 47 -> 48 with `pharmacology_reviewer`; COPILOT LEDGER E0.1: 46 -> 47 with `quality_manager`; STAFF ATTENDANCE (owner 2026-10-09): 45 -> 46 with `attendance_committee`; CONSULTED ON PAPER (owner 2026-10-06): 44 -> 45 with `opd_slip_desk`; MERGE RS8b+RS5 2026-09-29: 43 -> 44 — 18-S RS8b `radiology_resident` joins 18-S RS5 `radiology_nurse`; 18-S RS5 — 42 -> 43 with `radiology_nurse`; D5 — 41 -> 42 with `antimicrobial_steward`; P17 — 40 -> 41 with `pharmacy_incharge`; FD-30 — 39 -> 40 with `opd_scribe` (owner ruling 2026-09-12); 17-E T2 — 38 -> 39 with `lab_bridge`; 18c T1 — 37 -> 38 with `radiation_safety_officer`; 16c T1 — 36 -> 37 with `pharmacy_assistant`; 18b T1 — 35 -> 36 with `modality_bridge`; PLAN 18a T2 — 31 -> 35 with radiology's four
+    expect(KNOWN_ROLE_KEYS).toHaveLength(64); // stage-all: main 56 + the IPD/ER train's 11 - 3 shared (nursing_supervisor, security_guard, support_staff) = 64 // STORES S5a (#1115): 55 -> 56 with `purchase_officer`; STORES S4a (#1114): 54 -> 55 with `accounts_officer`; STORES S2c (#1119): 53 -> 54 with `security_guard`; STORES S2b (#1112): 52 -> 53 with `support_staff`; STORES S2a (#1112): 50 -> 52 with `nursing_supervisor` and `stores_auditor`; STORES S1 (#1111, decision 0099): 48 -> 50 with `department_head` and `department_store_incharge`; CRK FORMULARY (#618, decision 0053): 47 -> 48 with `pharmacology_reviewer`; COPILOT LEDGER E0.1: 46 -> 47 with `quality_manager`; STAFF ATTENDANCE (owner 2026-10-09): 45 -> 46 with `attendance_committee`; CONSULTED ON PAPER (owner 2026-10-06): 44 -> 45 with `opd_slip_desk`; MERGE RS8b+RS5 2026-09-29: 43 -> 44 — 18-S RS8b `radiology_resident` joins 18-S RS5 `radiology_nurse`; 18-S RS5 — 42 -> 43 with `radiology_nurse`; D5 — 41 -> 42 with `antimicrobial_steward`; P17 — 40 -> 41 with `pharmacy_incharge`; FD-30 — 39 -> 40 with `opd_scribe` (owner ruling 2026-09-12); 17-E T2 — 38 -> 39 with `lab_bridge`; 18c T1 — 37 -> 38 with `radiation_safety_officer`; 16c T1 — 36 -> 37 with `pharmacy_assistant`; 18b T1 — 35 -> 36 with `modality_bridge`; PLAN 18a T2 — 31 -> 35 with radiology's four
   });
 
   it("the vocabulary is WIDER than what seed:roles creates, which is what makes two refusals distinct", () => {

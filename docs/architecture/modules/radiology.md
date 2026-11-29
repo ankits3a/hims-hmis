@@ -304,7 +304,7 @@ Source: `apps/core/src/modules/radiology/`
   - `NO_SHOW_REBOOK_DAYS`
   - `authorisationOf(study: AuthorisationStudyFacts, encounter: AuthorisationEncounterFacts, imagingFree = false): ImagingAuthorisation | null`
   - `carryNoShowInvoice(tx: Tx, study: { id: string; patientId: string; serviceId: string }, placedAt: Date): Promise<{ fromStudyId: string; inv…`
-  - `encounterPayer(exec: Db | Tx, encounterNo: string): Promise<{ intendedPayer: string }>`
+  - `encounterPayer(exec: Db | Tx, encounterNo: string): Promise<{ intendedPayer: string; liveAdmission?: boolean }>`
   - `hasBillDecision(exec: Db | Tx, studyId: string, kind: ImagingBillDecisionKind): Promise<boolean>`
   - `imagingFreeAt(exec: Db | Tx, orderedAt: Date): Promise<boolean>`
   - `linkInvoiceLine(tx: Tx, studyId: string, invoiceLineId: string): Promise<{ studyId: string; invoiceLineId: string }>`

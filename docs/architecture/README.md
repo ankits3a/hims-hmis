@@ -34,16 +34,24 @@ flowchart LR
   aerb[aerb]
   attendance[attendance]
   billing[billing]
+  bmw[bmw]
   cds[cds]
+  diet[diet]
   doctor_desk[doctor-desk]
+  emergency[emergency]
   formulary[formulary]
+  housekeeping[housekeeping]
+  ipd[ipd]
   lab[lab]
+  linen[linen]
+  maintenance[maintenance]
   materials[materials]
   membership[membership]
   opd[opd]
   ordering[ordering]
   ot[ot]
   partners[partners]
+  passes[passes]
   patients[patients]
   pcpndt[pcpndt]
   pharmacy[pharmacy]
@@ -51,6 +59,8 @@ flowchart LR
   roster[roster]
   stores[stores]
   tariff[tariff]
+  tasks[tasks]
+  transport[transport]
   abdm --> lab
   abdm --> opd
   abdm --> patients
@@ -60,17 +70,47 @@ flowchart LR
   billing --> opd
   billing --> patients
   billing --> tariff
+  bmw --> tasks
   cds --> formulary
+  diet --> ipd
+  diet --> ot
+  diet --> tasks
   doctor_desk --> lab
   doctor_desk --> opd
   doctor_desk --> patients
   doctor_desk --> radiology
   doctor_desk --> roster
+  emergency --> billing
+  emergency --> formulary
+  emergency --> ipd
+  emergency --> lab
+  emergency --> materials
+  emergency --> ordering
+  emergency --> patients
+  emergency --> roster
+  emergency --> tariff
+  emergency --> tasks
+  housekeeping --> ipd
+  housekeeping --> tasks
+  ipd --> billing
+  ipd --> formulary
+  ipd --> lab
+  ipd --> materials
+  ipd --> opd
+  ipd --> ordering
+  ipd --> ot
+  ipd --> patients
+  ipd --> pharmacy
+  ipd --> roster
+  ipd --> tariff
   lab --> billing
   lab --> opd
   lab --> patients
   lab --> roster
   lab --> tariff
+  linen --> tasks
+  maintenance --> ipd
+  maintenance --> tasks
   materials --> formulary
   membership --> patients
   membership --> tariff
@@ -93,6 +133,9 @@ flowchart LR
   partners --> membership
   partners --> patients
   partners --> tariff
+  passes --> billing
+  passes --> ipd
+  passes --> patients
   pharmacy --> billing
   pharmacy --> formulary
   pharmacy --> materials
@@ -110,6 +153,10 @@ flowchart LR
   radiology --> roster
   radiology --> tariff
   stores --> materials
+  tasks --> roster
+  transport --> ipd
+  transport --> patients
+  transport --> tasks
 ```
 
 ## Modules
@@ -119,24 +166,34 @@ flowchart LR
 | [abdm](modules/abdm.md) | lab, opd, patients, radiology | — |
 | [aerb](modules/aerb.md) | patients | radiology |
 | [attendance](modules/attendance.md) | — | — |
-| [billing](modules/billing.md) | membership, opd, patients, tariff | lab, opd, ordering, ot, partners, pharmacy, radiology |
+| [billing](modules/billing.md) | membership, opd, patients, tariff | emergency, ipd, lab, opd, ordering, ot, partners, passes, pharmacy, radiology |
+| [bmw](modules/bmw.md) | tasks | — |
 | [cds](modules/cds.md) | formulary | opd |
+| [diet](modules/diet.md) | ipd, ot, tasks | — |
 | [doctor-desk](modules/doctor-desk.md) | lab, opd, patients, radiology, roster | — |
-| [formulary](modules/formulary.md) | — | cds, materials, opd, pharmacy |
-| [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, ordering, radiology |
-| [materials](modules/materials.md) | formulary | opd, ot, pharmacy, stores |
+| [emergency](modules/emergency.md) | billing, formulary, ipd, lab, materials, ordering, patients, roster, tariff, tasks | — |
+| [formulary](modules/formulary.md) | — | cds, emergency, ipd, materials, opd, pharmacy |
+| [housekeeping](modules/housekeeping.md) | ipd, tasks | — |
+| [ipd](modules/ipd.md) | billing, formulary, lab, materials, opd, ordering, ot, patients, pharmacy, roster, tariff | diet, emergency, housekeeping, maintenance, passes, transport |
+| [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, emergency, ipd, ordering, radiology |
+| [linen](modules/linen.md) | tasks | — |
+| [maintenance](modules/maintenance.md) | ipd, tasks | — |
+| [materials](modules/materials.md) | formulary | emergency, ipd, opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
-| [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, doctor-desk, lab, ordering, pharmacy, radiology |
-| [ordering](modules/ordering.md) | billing, lab, opd, radiology | — |
-| [ot](modules/ot.md) | billing, materials, patients, roster, tariff | radiology |
+| [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, doctor-desk, ipd, lab, ordering, pharmacy, radiology |
+| [ordering](modules/ordering.md) | billing, lab, opd, radiology | emergency, ipd |
+| [ot](modules/ot.md) | billing, materials, patients, roster, tariff | diet, ipd, radiology |
 | [partners](modules/partners.md) | billing, membership, patients, tariff | — |
-| [patients](modules/patients.md) | — | abdm, aerb, billing, doctor-desk, lab, membership, opd, ot, partners, pharmacy, radiology |
+| [passes](modules/passes.md) | billing, ipd, patients | — |
+| [patients](modules/patients.md) | — | abdm, aerb, billing, doctor-desk, emergency, ipd, lab, membership, opd, ot, partners, passes, pharmacy, radiology, transport |
 | [pcpndt](modules/pcpndt.md) | — | radiology |
-| [pharmacy](modules/pharmacy.md) | billing, formulary, materials, membership, opd, patients, tariff | — |
+| [pharmacy](modules/pharmacy.md) | billing, formulary, materials, membership, opd, patients, tariff | ipd |
 | [radiology](modules/radiology.md) | aerb, billing, lab, opd, ot, patients, pcpndt, roster, tariff | abdm, doctor-desk, ordering |
-| [roster](modules/roster.md) | — | doctor-desk, lab, opd, ot, radiology |
+| [roster](modules/roster.md) | — | doctor-desk, emergency, ipd, lab, opd, ot, radiology, tasks |
 | [stores](modules/stores.md) | materials | — |
-| [tariff](modules/tariff.md) | — | billing, lab, membership, ot, partners, pharmacy, radiology |
+| [tariff](modules/tariff.md) | — | billing, emergency, ipd, lab, membership, ot, partners, pharmacy, radiology |
+| [tasks](modules/tasks.md) | roster | bmw, diet, emergency, housekeeping, linen, maintenance, transport |
+| [transport](modules/transport.md) | ipd, patients, tasks | — |
 
 ## Kernel subsystems
 
@@ -144,36 +201,36 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 
 | subsystem | used by modules | depends on kernel | serves HTTP |
 |---|---|---|---|
-| `alerts` | attendance, doctor-desk, lab, opd, pharmacy, radiology, roster, stores | approvals, auth, db, events, modules, notify, ops, realtime, reminders, tokens, workflow | yes |
-| `approvals` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, auth, db, events, modules, phi, tokens, workflow | yes |
-| `auth` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | config, crypto, db, events, modules, printing, push, ratelimit, tokens | yes |
-| `config` | abdm, attendance, billing, formulary, lab, membership, opd, ot, partners, patients, pharmacy, radiology, stores | — | — |
+| `alerts` | attendance, bmw, diet, doctor-desk, emergency, ipd, lab, maintenance, opd, pharmacy, radiology, roster, stores, tasks, transport | approvals, auth, db, events, modules, notify, ops, realtime, reminders, tokens, workflow | yes |
+| `approvals` | abdm, aerb, attendance, billing, bmw, diet, doctor-desk, emergency, formulary, ipd, lab, linen, materials, membership, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, auth, db, events, modules, phi, tokens, workflow | yes |
+| `auth` | abdm, aerb, attendance, billing, bmw, diet, doctor-desk, emergency, formulary, housekeeping, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | config, crypto, db, events, modules, printing, push, ratelimit, tokens | yes |
+| `config` | abdm, attendance, billing, emergency, formulary, ipd, lab, membership, opd, ot, partners, patients, pharmacy, radiology, stores | modules | — |
 | `consent` | ot, radiology | — | — |
-| `copilot` | billing, doctor-desk, formulary, lab, opd, pharmacy, radiology, roster, stores | alerts, approvals, auth, config, db, desk, events, inference, modules, ratelimit, reminders, search, tokens, workflow | yes |
-| `crypto` | abdm, billing, opd, patients | — | — |
-| `db` | abdm, aerb, attendance, billing, cds, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | — | — |
-| `desk` | attendance, billing, doctor-desk, lab, membership, opd, partners, patients, pharmacy, radiology, roster, stores | approvals, auth, db, events, modules, reminders, report, tokens, workflow | yes |
+| `copilot` | billing, doctor-desk, emergency, formulary, ipd, lab, opd, pharmacy, radiology, roster, stores | alerts, approvals, auth, config, db, desk, events, inference, modules, ratelimit, reminders, search, tokens, workflow | yes |
+| `crypto` | abdm, billing, ipd, opd, patients | — | — |
+| `db` | abdm, aerb, attendance, billing, bmw, cds, diet, doctor-desk, emergency, formulary, housekeeping, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | — | — |
+| `desk` | attendance, billing, diet, doctor-desk, emergency, ipd, lab, membership, opd, partners, patients, pharmacy, radiology, roster, stores | approvals, auth, db, events, modules, reminders, report, tokens, workflow | yes |
 | `documents` | lab, patients, pharmacy, stores | — | — |
-| `episodes` | billing, lab, materials, opd, ot, pharmacy, radiology, stores | db | — |
-| `events` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | db, worker | — |
-| `inference` | formulary, lab, opd, stores | auth, config, db, ratelimit, search, tokens | yes |
-| `modules` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, approvals, auth, copilot, desk, ops, orders, resources, search, workflow | — |
-| `notify` | abdm, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
+| `episodes` | billing, emergency, ipd, lab, materials, opd, ot, pharmacy, radiology, stores | db | — |
+| `events` | abdm, aerb, attendance, billing, diet, doctor-desk, emergency, formulary, housekeeping, ipd, lab, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | db, worker | — |
+| `inference` | formulary, ipd, lab, opd, stores | auth, config, db, ratelimit, search, tokens | yes |
+| `modules` | abdm, aerb, attendance, billing, bmw, diet, doctor-desk, emergency, formulary, housekeeping, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | alerts, approvals, auth, config, copilot, desk, ops, orders, resources, search, workflow | — |
+| `notify` | abdm, ipd, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
 | `obligations` | — | alerts, db, events, modules, workflow | — |
 | `ops` | lab, pharmacy | auth, config, crypto, db, events, modules, tokens | yes |
-| `orders` | lab, ordering, pharmacy, radiology | auth, db, episodes, events, modules, phi | — |
+| `orders` | emergency, ipd, lab, ordering, pharmacy, radiology | auth, db, episodes, events, modules, phi | — |
 | `phi` | abdm, aerb, billing, doctor-desk, lab, opd, patients, pcpndt, pharmacy, radiology | db | — |
-| `printing` | billing, lab, opd, pharmacy, roster, stores | auth, crypto, db, events, phi, tokens | yes |
+| `printing` | billing, bmw, emergency, ipd, lab, opd, pharmacy, roster, stores | auth, crypto, db, events, phi, tokens | yes |
 | `push` | — | alerts, db, events, modules | — |
 | `ratelimit` | — | — | — |
-| `realtime` | lab, opd, radiology | auth, db, tokens | — |
+| `realtime` | emergency, ipd, lab, opd, radiology | auth, db, tokens | — |
 | `reminders` | — | alerts, auth, copilot, db, tokens | yes |
-| `report` | billing, lab, opd, pharmacy, radiology | db | — |
-| `resources` | aerb, lab, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
+| `report` | billing, bmw, lab, opd, pharmacy, radiology | db | — |
+| `resources` | aerb, housekeeping, ipd, lab, linen, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
 | `search` | billing, formulary, membership, opd, patients, tariff | auth, config, db, events, modules, tokens | yes |
-| `tokens` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | — | — |
+| `tokens` | abdm, aerb, attendance, billing, bmw, diet, doctor-desk, emergency, formulary, housekeeping, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | — | — |
 | `worker` | — | alerts, approvals, auth, config, copilot, db, desk, documents, events, modules, notify, obligations, ops, orders, push, reminders, resources, retention, tokens, workflow | — |
-| `workflow` | attendance, billing, lab, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff | auth, db, events, modules, tokens | yes |
+| `workflow` | attendance, billing, bmw, emergency, ipd, lab, maintenance, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff, tasks, transport | auth, db, events, modules, tokens | yes |
 
 Kernel HTTP routes: [kernel-routes.md](kernel-routes.md). Database: [schema.md](schema.md). Web screens: [web.md](web.md).

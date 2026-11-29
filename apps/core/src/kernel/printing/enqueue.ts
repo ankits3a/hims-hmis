@@ -119,7 +119,13 @@ export type PrintDocument =
    * nothing: the buyer prints it or attaches it from the hospital's purchase mailbox. Renderer `modules/stores/rfq-print.ts`.
    * Params: the RFQ id and the supplier id.
    */
-  | "stores_rfq";
+  | "stores_rfq"
+  /**
+   * E1.7 BIO-MEDICAL WASTE (issue #724) — the 75 × 50 mm sticker on every waste bag: category, place, date and time,
+   * weight line and the bag's bar code (BMW Rules 2016, Schedule IV label). Producer and renderer both in
+   * `modules/bmw/label.ts` (the renderer registered by the bmw module); params are the bag id only.
+   */
+  | "bmw_bag_label";
 
 /**
  * LOGICAL destinations, never CUPS queue names.
@@ -149,7 +155,12 @@ export type PrintDestination =
    */
   | "duty_board_a4"
   /** STORES S2b (#1112) — the central store's own A4 printer at the issue counter (the voucher and its label). */
-  | "stores_a4";
+  | "stores_a4"
+  /**
+   * E1.7 BIO-MEDICAL WASTE — the waste-bag label printer (75 × 50 mm roll). One logical destination today, as for
+   * the duty board: per-ward label printers have no master data yet, and the relay owns which queue it maps to.
+   */
+  | "bmw_label";
 
 /**
  * WHERE EACH DOCUMENT GOES, from the owner's rulings and `PrinterChoice.dc.html`.
@@ -188,6 +199,8 @@ export const DESTINATION_OF: Record<PrintDocument, PrintDestination> = {
   stores_asset_label: "stores_a4",
   // STORES S5b — DECIDED: the store's A4 (the purchase office sits with the central store); the relay maps it.
   stores_rfq: "stores_a4",
+  // E1.7 — a waste bag's sticker never goes to a patient-facing desk's printer.
+  bmw_bag_label: "bmw_label",
 };
 
 /**
