@@ -147,6 +147,16 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   `unusedCreditPaise` (`vendorCredits`). Office report `GET /pharmacy/office/reports/purchase-analysis` (margin right)
   lists the amber lines with extra rupees. Web: `apps/web/src/screens/pharmacy-office/price-check-note.tsx` under the
   grid row and on `apps/web/src/screens/materials-grn.tsx`.
+- New-item approval (#1069): an item made by the new-drug sheet, price-list import or invoice grid starts pending
+  (`materials/items.ts` `registerItem` `pendingApproval`, column `items.approval_state`; items before the migration are
+  approved). It may be received and shelved but not sold, dispensed, added or ordered: `item-approval.ts`
+  `refusePendingItem` (`item_pending_approval`) gates `retail.ts` `planLines`, `verify.ts`, `add-line.ts` and
+  `materials/purchase-orders.ts` `resolveLines`; `auto-match.ts`, `purchase-drafts.ts` and `doctor-stock.ts` skip it and
+  `shelf.ts` ranks it last. Pick and bill rely on verify. The queue (`newItemsQueue`, `approveNewItems`,
+  `correctNewItem`, `rejectNewItem`, `useExistingItem`) needs `pharmacy.items.approve` (in-charge, materials head),
+  never the asker; decided via `decideItemApproval` (event `item.approval_decided`); waiting over 24 h is needs row
+  `new_items_waiting`. Data-quality chips: `catalogue-quality.ts` `catalogueQuality`, `QUALITY_CHECKS`; a row's fix
+  shows only to holders of that field's own right.
 - Estimated cost (0093): a blank opening rate costs `estimatedPackCostPaise` = MRP / (1 + GST) x 0.80, flagged
   `estimated_cost` on the GRN line and the batch; `materials/reports.ts` `stockValuationAt` reports known and
   estimated value apart. An explicit 0 stays zero cost.
