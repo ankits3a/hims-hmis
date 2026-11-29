@@ -221,6 +221,15 @@ export const PRICE_CHECK_THRESHOLD_BPS = 200;
 /** #1061 — a difference of this many paise per base unit or less is the floor of a per-unit cost, never a rise. */
 export const PRICE_CHECK_ROUNDING_PAISE = 1;
 
+/**
+ * #1072, ruling 0103 Q2 — a supplier rate claim is drafted when a matched bill's pharmacy lines cost this much or more
+ * (before GST) above the supplier's own contract; a line counts when it is more than `PRICE_CHECK_ROUNDING_PAISE` a
+ * base unit above it. The owner's number; changing it is a new ruling.
+ */
+export const RATE_CLAIM_MIN_EXCESS_PAISE = 5_000;
+/** #1072 — a claim sent this many days ago with no credit note joins the office's needs list. */
+export const RATE_CLAIM_UNANSWERED_DAYS = 30;
+
 // ═══ PHARMACY PARITY P3 — PAYING SUPPLIERS (plan `docs/superpowers/plans/2026-09-24-pharmacy-healthray-parity.md`) ═══
 //
 // The owner has not ruled on the match tolerance or the payment limits. Each value below is a

@@ -156,6 +156,13 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   Short-book closing rules: consumer `short-book-close.ts` on `purchase_order.sent` / `.cancelled`, `grn.received`,
   `supplier_return.dispatched` (on order -> received -> closed; a non-expiry return within 7 days reopens). Both read
   materials tables directly, as `office.ts` does.
+- Rate claims (#1072, ruling 0103): `materials/rate-claims.ts` `judgeRateClaim` (called from `matchSupplierBill`) drafts
+  one claim per bill when its excess over the supplier's own contract (rate, discount, scheme 10+1;
+  `vendor_item_rates.discount_bps`, `scheme_buy`, `scheme_free`) totals at least Rs 50 before GST. Once sent, the payment
+  run pays the contract rate (`claimHoldsByBill`, read by `planPaymentRun` / `resolveLines`; a run drafted before the
+  send is refused at submit). The supplier's credit note closes it through `recordStandaloneCredit` with `claimId`
+  (`supplier_credit_notes.settled_bill_paise`, so `vendorCredits` never deducts twice). Office page `claims` (returns
+  side, `materials.returns.manage`); Exceptions kind `rate_claim`; needs row `rate_claim_unanswered`.
 - Estimated cost (0093): a blank opening rate costs `estimatedPackCostPaise` = MRP / (1 + GST) x 0.80, flagged
   `estimated_cost` on the GRN line and the batch; `materials/reports.ts` `stockValuationAt` reports known and
   estimated value apart. An explicit 0 stays zero cost.

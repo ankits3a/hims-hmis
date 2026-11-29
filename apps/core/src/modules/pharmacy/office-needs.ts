@@ -37,7 +37,7 @@ import type { Db } from "../../kernel/db/client";
  *   PAY    `officePay`       — bills held for match, overdue and due-this-week payables (MSME first), runs
  *                              awaiting the owner's authorisation
  *   RETURN `officeReturns`   — credit notes awaited on dispatched returns, write-offs awaiting approval or
- *                              ready to post, open recalls
+ *                              ready to post, open recalls, rate claims sent 30 days ago with no credit note (#1072)
  *   STOCK  `officeReturns`'s expiry list; materials' GRNs at `gate_qc` (the opening-stock sheet's included,
  *                              challan `OPENING/…`); `coldChainToday` (stage D3 — a fridge excursion still open,
  *                              red; a fridge whose 09:00 or 17:00 IST reading was missed today, amber); `traysToday`
@@ -97,7 +97,7 @@ export type NeedFact = { k: string; raw?: true; v: string | number; as: "text" |
 
 export type NeedRef = {
   kind:
-    | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan"
+    | "po" | "purchasePlan" | "grnDesk" | "bill" | "run" | "payRun" | "return" | "writeoff" | "recall" | "returnPlan" | "rateClaim"
     | "grn" | "retailLicence" | "cabinet" | "pharmacist" | "adr" | "incident" | "coldUnit" | "coldExcursion" | "steward" | "tray";
   id: string | null;
 };
@@ -378,6 +378,14 @@ export function buildNeeds(input: NeedInputs, now: Date): OfficeNeeds {
         clock: { code: "days_ago", n: ago, tone: ago > 30 ? "gd" : "no" }, ref: { kind: "return", id: r.id }, tier: 5, key: -ago,
         facts: [{ k: "debitNote", v: r.totalPaise, as: "money" }, ...(r.dispatchedAt === null ? [] : [{ k: "dispatched", v: r.dispatchedAt.slice(0, 10), as: "date" as const }]),
           { k: "lines", v: r.lineCount, as: "count" }] });
+    }
+    // #1072 — a rate claim sent 30 days ago or more that the supplier has not credited: chase it, or drop it.
+    for (const c of ret.claimsUnanswered ?? []) {
+      const ago = daysSince(c.sentAt, now);
+      push({ id: `return:claim:${c.id}`, source: "RETURN", kind: "rate_claim_unanswered", params: { vendor: c.vendorName, bill: c.billNo, total: c.totalPaise, days: ago },
+        clock: { code: "days_ago", n: ago, tone: "gd" }, ref: { kind: "rateClaim", id: c.id }, tier: 5, key: -ago,
+        facts: [{ k: "vendorBill", v: c.vendorBillNo, as: "text" }, { k: "claim", v: c.totalPaise, as: "money" },
+          ...(c.sentAt === null ? [] : [{ k: "sent", v: c.sentAt.slice(0, 10), as: "date" as const }])] });
     }
     for (const w of ret.writeOffsToPost) {
       push({ id: `return:wo:${w.id}`, source: "RETURN", kind: "writeoff_post", params: { no: w.writeOffNo, store: w.storeName, value: w.totalValuePaise },

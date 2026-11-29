@@ -26,6 +26,10 @@ import type { Db, Tx } from "../../kernel/db/client";
  *     first. The purchase drafts and the order sheet read this.
  *
  * Every rate is EX-GST per pack, like a purchase-order line's `rate_paise`: what it prefills is what it is.
+ *
+ * #1072 — a rate may also carry the trade discount the vendor promised (`discountBps` off the rate) and a scheme (buy
+ * `schemeBuy`, get `schemeFree` free: 10 + 1). A supplier bill above that is a rate claim (`rate-claims.ts`). The price
+ * check (#1061) still reads the rate alone.
  */
 
 const VENDORS_MANAGE = "materials.vendors.manage";
@@ -44,6 +48,11 @@ export type VendorRateInput = {
   gstRateBps?: number;
   mrpPaise?: number | null;
   validTo?: string | null;
+  /** #1072 — the promised trade discount off `ratePaise`, in basis points (1000 = 10%). Default none. */
+  discountBps?: number;
+  /** #1072 — the scheme: buy `schemeBuy`, get `schemeFree` free. Both or neither. */
+  schemeBuy?: number | null;
+  schemeFree?: number | null;
 };
 export type VendorRateResult =
   | { itemId: string; ok: true; rateId: string; changed: boolean }
@@ -53,11 +62,15 @@ export type VendorRateView = {
   id: string; vendorId: string; itemId: string; itemCode: string; itemName: string; baseUom: string;
   uom: string; multiplier: number; ratePaise: number; gstRateBps: number; mrpPaise: number | null;
   validFrom: string; validTo: string | null; source: string | null; createdAt: string;
+  /** #1072 — the contract's trade discount and scheme (null when none). */
+  discountBps: number; schemeBuy: number | null; schemeFree: number | null;
 };
 
 export type ContractRate = {
   rateId: string; vendorId: string; vendorName: string; uom: string; multiplier: number;
   ratePaise: number; gstRateBps: number; mrpPaise: number | null; validTo: string | null;
+  /** #1072 — the contract's trade discount and scheme (null when none). */
+  discountBps: number; schemeBuy: number | null; schemeFree: number | null;
 };
 
 const isIsoDate = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
@@ -99,6 +112,14 @@ export async function setVendorRates(
     if (!Number.isSafeInteger(r.ratePaise) || r.ratePaise < 0) { fail("po_invalid", `the rate for ${item.name} is not a sum of money`); continue; }
     if (r.mrpPaise !== undefined && r.mrpPaise !== null && (!Number.isSafeInteger(r.mrpPaise) || r.mrpPaise <= 0)) { fail("po_invalid", `the MRP for ${item.name} is not a sum of money`); continue; }
     if (r.validTo !== undefined && r.validTo !== null && (!isIsoDate(r.validTo) || r.validTo < validFrom)) { fail("po_invalid", `valid to for ${item.name} is before valid from`); continue; }
+    const discountBps = r.discountBps ?? 0;
+    if (!Number.isSafeInteger(discountBps) || discountBps < 0 || discountBps >= 10_000) { fail("po_invalid", `the discount for ${item.name} is between 0% and 99.99%`); continue; }
+    const schemeBuy = r.schemeBuy ?? null;
+    const schemeFree = r.schemeFree ?? null;
+    if ((schemeBuy === null) !== (schemeFree === null)
+      || (schemeBuy !== null && (!Number.isSafeInteger(schemeBuy) || schemeBuy < 1 || schemeBuy > 10_000 || !Number.isSafeInteger(schemeFree) || schemeFree! < 1 || schemeFree! > 10_000))) {
+      fail("po_invalid", `the scheme for ${item.name} is buy so many, get so many free (both whole numbers)`); continue;
+    }
     const mine = [...(packs.get(r.itemId) ?? [])].sort((a, b) => b.toBaseMultiplier - a.toBaseMultiplier);
     const pack = r.uom !== undefined ? mine.find((p) => p.uom.toLowerCase() === r.uom!.toLowerCase())
       : r.packSize !== undefined ? mine.find((p) => p.toBaseMultiplier === r.packSize)
@@ -117,7 +138,8 @@ export async function setVendorRates(
         .where(and(eq(vendorItemRates.vendorId, vendorId), eq(vendorItemRates.itemId, r.itemId), isNull(vendorItemRates.endedAt)))
         .for("update"))[0];
       if (open !== undefined && open.uom === pack.uom && open.ratePaise === r.ratePaise && open.gstRateBps === gstRateBps
-        && open.mrpPaise === mrpPaise && open.validTo === validTo) {
+        && open.mrpPaise === mrpPaise && open.validTo === validTo
+        && open.discountBps === discountBps && open.schemeBuy === schemeBuy && open.schemeFree === schemeFree) {
         return { rateId: open.id, changed: false };
       }
       if (open !== undefined) {
@@ -126,7 +148,7 @@ export async function setVendorRates(
       const id = newId();
       await tx.insert(vendorItemRates).values({
         id, vendorId, itemId: r.itemId, uom: pack.uom, multiplier: pack.toBaseMultiplier, ratePaise: r.ratePaise,
-        gstRateBps, mrpPaise, validFrom, validTo, source, createdBy: actor.id, createdAt: now,
+        gstRateBps, mrpPaise, validFrom, validTo, source, discountBps, schemeBuy, schemeFree, createdBy: actor.id, createdAt: now,
       });
       return { rateId: id, changed: true };
     });
@@ -163,6 +185,7 @@ export async function vendorRates(db: Db, actor: Actor, vendorId: string): Promi
     id: r.id, vendorId: r.vendorId, itemId: r.itemId, itemCode: code, itemName: name, baseUom,
     uom: r.uom, multiplier: r.multiplier, ratePaise: r.ratePaise, gstRateBps: r.gstRateBps, mrpPaise: r.mrpPaise,
     validFrom: r.validFrom, validTo: r.validTo, source: r.source, createdAt: r.createdAt.toISOString(),
+    discountBps: r.discountBps, schemeBuy: r.schemeBuy, schemeFree: r.schemeFree,
   }));
 }
 
@@ -188,6 +211,7 @@ export async function contractRatesFor(db: Db | Tx, itemIds: readonly string[], 
     out.set(r.itemId, [...(out.get(r.itemId) ?? []), {
       rateId: r.id, vendorId: r.vendorId, vendorName: trade ?? legal, uom: r.uom, multiplier: r.multiplier,
       ratePaise: r.ratePaise, gstRateBps: r.gstRateBps, mrpPaise: r.mrpPaise, validTo: r.validTo,
+      discountBps: r.discountBps, schemeBuy: r.schemeBuy, schemeFree: r.schemeFree,
     }]);
   }
   return out;

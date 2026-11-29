@@ -9,7 +9,7 @@ import { raiseNotice } from "../../kernel/alerts/notices";
 import { withTx } from "../../kernel/db/client";
 import { usersHoldingRoleAtScope } from "../../kernel/workflow/roles";
 import { creditNotesBetween, invoiceHeadsByIds } from "../billing";
-import { consumptionRowsAt, findStoreByCode, getBatch, itemsByIds, purchaseAnalysisReport } from "../materials";
+import { consumptionRowsAt, findStoreByCode, getBatch, itemsByIds, purchaseAnalysisReport, rateClaimGapsBetween } from "../materials";
 import { DISCOUNT_INCHARGE_APPROVAL_TYPE, DISCOUNT_OWNER_APPROVAL_TYPE, discountDraftOf } from "./discount";
 import { RETAIL_REF_TYPE, istDateOf, istInstantOf, isIsoDate } from "./config";
 import { PharmacyError } from "./errors";
@@ -35,6 +35,7 @@ import type { Db } from "../../kernel/db/client";
  *   cash              a pharmacy cashier's blind count that came out short or over (the cashier never sees it)
  *   purchase_price    a GRN line captured above the last paid price or the contract, with its reason (#1061)
  *   supplier_credit   a supplier's credit note accepted below our debit note
+ *   rate_claim        a supplier's credit note that day left a rate claim (#1072) part-credited: the gap, once per claim
  *   downtime          a paper (downtime) sale entered that day
  *
  * Each row: the kind, the rupees (paise, a magnitude — biggest first), who, when, what (codes and numbers;
@@ -50,7 +51,7 @@ import type { Db } from "../../kernel/db/client";
  */
 export const EXCEPTIONS_VIEW = "pharmacy.exceptions.view";
 export const EXCEPTION_KINDS = [
-  "refund", "discount", "stock_adjustment", "write_off", "mrp_revision", "leakage", "cash", "purchase_price", "supplier_credit", "downtime",
+  "refund", "discount", "stock_adjustment", "write_off", "mrp_revision", "leakage", "cash", "purchase_price", "supplier_credit", "rate_claim", "downtime",
 ] as const;
 export type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
 
@@ -100,6 +101,8 @@ const LINK = {
   counts: { link: "/pharmacy/office?view=stock&page=counts", linkNeeds: ["materials.counts.perform"] },
   returns: { link: "/pharmacy/office?view=returns&page=returns", linkNeeds: ["materials.returns.manage", "materials.writeoffs.manage", "materials.recall.manage"] },
   bills: { link: "/pharmacy/office?view=pay&page=bills", linkNeeds: ["materials.bills.manage"] },
+  /** #1072 — the rate claims are a page of Returns (`pages.ts` key `claims`). */
+  claims: { link: "/pharmacy/office?view=returns&page=claims", linkNeeds: ["materials.returns.manage"] },
   downtime: { link: "/pharmacy/office?view=stock&page=downtime", linkNeeds: ["pharmacy.downtime.enter"] },
   leakage: { link: "/pharmacy/leakage", linkNeeds: ["billing.reports.read"] },
   drawers: { link: "/billing/office", linkNeeds: ["billing.reports.read"] },
@@ -129,6 +132,7 @@ export async function pharmacyExceptionsOn(db: Db, day: string): Promise<Pharmac
     ...(await cash(db, start, end)),
     ...(await purchases(db, day)),
     ...(await supplierCredits(db, start, end)),
+    ...(await rateClaims(db, start, end)),
     ...(await downtime(db, start, end)),
   ];
   const names = await userNames(db, drafts.map((d) => d.whoId));
@@ -449,6 +453,20 @@ async function supplierCredits(db: Db, start: Date, end: Date): Promise<Draft[]>
     id: `credit:${r.id}`, kind: "supplier_credit" as const, paise: r.difference, whoId: r.recordedBy, at: r.recordedAt.toISOString(),
     what: `${r.vendor}: credit ${r.no} ${inr(r.difference)} below debit note ${r.debitNoteNo ?? ""}${r.reason === null ? "" : ` · ${r.reason}`}`,
     ref: r.debitNoteNo ?? r.no, ...LINK.bills,
+  }));
+}
+
+/**
+ * #1072 — a rate claim the day's credit notes left part-credited: the gap the supplier has not credited, one row per
+ * claim (however many notes it got that day). The note itself is a `rate_difference` credit with no debit note, so it
+ * is never also a `supplier_credit` row: the money is counted once.
+ */
+async function rateClaims(db: Db, start: Date, end: Date): Promise<Draft[]> {
+  const gaps = await rateClaimGapsBetween(db, start, end);
+  return gaps.map((g) => ({
+    id: `claim:${g.claimId}`, kind: "rate_claim" as const, paise: g.gapPaise, whoId: g.recordedBy, at: g.recordedAt.toISOString(),
+    what: `${g.vendorName}: rate claim on bill ${g.billNo} ${inr(g.totalPaise)}, credited ${inr(g.creditedPaise)} · ${inr(g.gapPaise)} short`,
+    ref: g.billNo, ...LINK.claims,
   }));
 }
 

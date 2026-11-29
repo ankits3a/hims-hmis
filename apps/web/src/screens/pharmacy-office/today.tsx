@@ -92,6 +92,8 @@ export function routeOf(row: WireNeedRow, which: "pri" | "sec"): Go | null {
     case "bill_held": return pri ? { to: "view", view: "pay", open: { kind: "bill", billId: id } } : { to: "view", view: "pay", open: { kind: "payables" } };
     case "recall_open": return pri ? { to: "view", view: "returns", open: { kind: "recall", id } } : null;
     case "credit_awaited": return pri ? { to: "view", view: "returns", open: { kind: "return", id } } : { to: "view", view: "returns" };
+    // #1072 — a rate claim sent a month ago and not credited: the claims are a page of Returns.
+    case "rate_claim_unanswered": return pri ? { to: "view", view: "returns", page: "claims" } : null;
     case "writeoff_post": return pri ? { to: "view", view: "returns", open: { kind: "writeoff", id } } : null;
     case "writeoff_approval": return pri ? { to: "view", view: "returns", open: { kind: "writeoff", id } } : { to: "route", path: "/approvals" };
     case "expiry": case "expiry_expired":

@@ -347,7 +347,12 @@ export type MaterialsErrorCode =
   | "mrp_revision_unapproved"
   // ── #1061 — the purchase price check ──
   /** A paid line is more than 2% above the item's last paid receipt or the supplier's contract rate, and no reason was given (`price-check.ts`). */
-  | "price_reason_required";
+  | "price_reason_required"
+  // ── #1072 — the supplier rate claim (`rate-claims.ts`) ──
+  /** No such rate claim. */
+  | "unknown_rate_claim"
+  /** The claim is not in the state this act needs (send a draft, credit a sent one, drop one not yet credited). */
+  | "claim_wrong_status";
 
 /**
  * 404 for a thing that is not there, 409 for a state conflict the caller can act on.
@@ -365,7 +370,7 @@ const NOT_FOUND_CODES = new Set<MaterialsErrorCode>([
   "unknown_document", "unknown_count", "unknown_adjustment", "unknown_purchase_order",
   "unknown_supplier_bill", "unknown_payment_run",
   "unknown_supplier_return", "unknown_write_off", "unknown_recall", "unknown_item_merge",
-  "unknown_indent",
+  "unknown_indent", "unknown_rate_claim",
 ]);
 
 export function materialsHttpStatus(code: MaterialsErrorCode): number {

@@ -6,7 +6,7 @@ import { nextEpisodeNo } from "../../kernel/episodes/series";
 import { withTx } from "../../kernel/db/client";
 import {
   grnLines, grns, itemUoms, items, purchaseOrderLines, purchaseOrders, supplierBillLines, supplierBills, supplierCreditNotes,
-  supplierPaymentRunLines, supplierPaymentRuns, supplierPayments, supplierReturns, users, vendors,
+  supplierPaymentRunLines, supplierPaymentRuns, supplierPayments, supplierRateClaims, supplierReturns, users, vendors,
 } from "../../kernel/db/schema";
 import {
   BILL_MATCH_TOLERANCE_BPS, BILL_MATCH_TOLERANCE_MIN_PAISE, DEFAULT_SUPPLIER_TERMS_DAYS, MSME_MAX_PAYMENT_DAYS, OPENING_STOCK_SOURCE,
@@ -15,6 +15,7 @@ import { MaterialsError } from "./errors";
 import { supplierBillAccepted, supplierBillCancelled, supplierBillDrafted, supplierBillMatched, supplierBillUpdated } from "./events";
 import { istDay } from "./grn";
 import { lineGstPaise, netRatePaise } from "./purchase-orders";
+import { dropClaimOfCancelledBill, judgeRateClaim } from "./rate-claims";
 import { supplierVendorsOnly } from "./vendors";
 import type { Actor } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
@@ -134,6 +135,8 @@ export type BillView = BillSummary & {
   irn?: string; tdsPaise?: number;
   /** Recorded payments against this bill; `creditPaise` is the vendor credit set off on the same voucher (P4). */
   payments: { paymentId: string; paymentNo: string; runNo: string; mode: string; reference: string | null; paidOn: string; paidPaise: number; creditPaise: number }[];
+  /** #1072 — present only when the bill has a rate claim: its state, what it claims and what is credited. */
+  rateClaim?: { id: string; status: string; totalPaise: number; creditedPaise: number };
 };
 
 // ═══════════════════════════════════ small pure pieces ═══════════════════════════════════
@@ -849,6 +852,8 @@ export async function matchSupplierBill(db: Db, actor: Actor, billId: string, no
         ],
       },
     }));
+    // #1072 — the bill's pharmacy lines against this supplier's contract on the bill date: one claim per bill.
+    await judgeRateClaim(tx, actor, billId, now);
   });
   return (await readSupplierBill(db, billId))!;
 }
@@ -958,6 +963,8 @@ export async function cancelSupplierBill(db: Db, actor: Actor, billId: string, r
     await appendEvent(tx, supplierBillCancelled.make({
       occurredAt: now, actor, correlationId: billId, payload: { ...header(b), reason: why.slice(0, MAX_TEXT), fromStatus: b.status },
     }));
+    // #1072 — a draft or unanswered claim goes with its bill.
+    await dropClaimOfCancelledBill(tx, actor, billId, now);
   });
   return (await readSupplierBill(db, billId))!;
 }
@@ -1096,6 +1103,8 @@ async function readSupplierBill(db: Db, billId: string): Promise<BillView | unde
     .innerJoin(supplierPaymentRuns, eq(supplierPaymentRuns.id, supplierPaymentRunLines.runId))
     .where(eq(supplierPaymentRunLines.billId, billId)).orderBy(asc(supplierPayments.paidOn), asc(supplierPayments.paymentNo));
   const names = await namesOf(db, [row.b.createdBy, row.b.acceptedBy, row.b.differenceAcceptedBy, row.b.cancelledBy]);
+  const [claim] = await db.select({ id: supplierRateClaims.id, status: supplierRateClaims.status, totalPaise: supplierRateClaims.totalPaise, creditedPaise: supplierRateClaims.creditedPaise })
+    .from(supplierRateClaims).where(eq(supplierRateClaims.billId, billId));
   return {
     ...summaryOf(row.b, row.vendor), note: row.b.note, poNo: row.poNo, cancelReason: row.b.cancelReason,
     differenceAcceptedBy: row.b.differenceAcceptedBy, names,
@@ -1124,6 +1133,7 @@ async function readSupplierBill(db: Db, billId: string): Promise<BillView | unde
     payments: payments.map(({ p, runNo, paid, credit }) => ({
       paymentId: p.id, paymentNo: p.paymentNo, runNo, mode: p.mode, reference: p.reference, paidOn: p.paidOn, paidPaise: paid, creditPaise: credit,
     })),
+    ...(claim === undefined ? {} : { rateClaim: claim }),
   };
 }
 
@@ -1225,7 +1235,8 @@ export type VendorCredit = {
 export async function vendorCredits(db: Db | Tx, vendorIds?: readonly string[], exceptRunId?: string): Promise<Map<string, VendorCredit>> {
   const only = vendorIds === undefined ? [] : [...new Set(vendorIds)];
   if (vendorIds !== undefined && only.length === 0) return new Map();
-  const accepted = await db.select({ vendorId: supplierCreditNotes.vendorId, paise: sql<string>`sum(${supplierCreditNotes.amountPaise})` })
+  // #1072 — the part of a rate-claim credit note that settled the claim's own bill at once is not credit to spend again.
+  const accepted = await db.select({ vendorId: supplierCreditNotes.vendorId, paise: sql<string>`sum(${supplierCreditNotes.amountPaise} - ${supplierCreditNotes.settledBillPaise})` })
     .from(supplierCreditNotes)
     .where(and(eq(supplierCreditNotes.status, "accepted"), ...(vendorIds === undefined ? [] : [inArray(supplierCreditNotes.vendorId, only)])))
     .groupBy(supplierCreditNotes.vendorId);

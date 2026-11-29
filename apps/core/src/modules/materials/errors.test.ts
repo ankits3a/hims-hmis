@@ -242,13 +242,15 @@ describe("the materials error union (Plan 14 CLOSE, M8)", () => {
       // A5: the stock ledger statement's own `materials.stock.read` check — the same meaning.
       // OWNER RULING 2026-09-30: only a person changes a stores setting (`settings.ts`) — the same meaning.
       // #635: a vendor's rate contract set or ended without `materials.vendors.manage` — the same meaning.
-      permission_denied: ["adjustments.ts", "counts.ts", "indents.ts", "item-merge.ts", "payments.ts", "purchase-orders.ts", "recalls.ts", "settings.ts", "stock-ledger-view.ts", "supplier-bills.ts", "supplier-returns.ts", "vendor-rates.ts", "write-offs.ts"],
+      // #1072: a rate claim read without a returns or paying grant, or sent or dropped without `materials.returns.manage` — the same meaning.
+      permission_denied: ["adjustments.ts", "counts.ts", "indents.ts", "item-merge.ts", "payments.ts", "purchase-orders.ts", "rate-claims.ts", "recalls.ts", "settings.ts", "stock-ledger-view.ts", "supplier-bills.ts", "supplier-returns.ts", "vendor-rates.ts", "write-offs.ts"],
       // "say why": a count closed, an order, a bill or a run cancelled, a bill's difference accepted —
       // every one is a free-text reason the act refuses to take empty. One meaning, one remedy.
       // Parity P4: a return cancelled or closed, a credit note cancelled, a recall raised — the same.
       // PHARMACY GAP A6b: an indent rejected or cancelled — the same.
       // #1047: a captured GRN cancelled — the same.
-      reason_required: ["counts.ts", "grn.ts", "indents.ts", "payments.ts", "purchase-orders.ts", "recalls.ts", "supplier-bills.ts", "supplier-returns.ts"],
+      // #1072: a rate claim dropped — the same (a reason code, and words for "other").
+      reason_required: ["counts.ts", "grn.ts", "indents.ts", "payments.ts", "purchase-orders.ts", "rate-claims.ts", "recalls.ts", "supplier-bills.ts", "supplier-returns.ts"],
       // "no such vendor": the master's own 404, reached from a bill, a payment and a ledger.
       // Parity P4: the vendor a return is drafted to — the same master's 404.
       // #635: the vendor a rate contract is quoted by — the same master's 404.

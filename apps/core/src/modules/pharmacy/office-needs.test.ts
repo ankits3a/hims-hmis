@@ -131,6 +131,23 @@ describe("buildNeeds — the office's one ranked list (gap-closure B2)", () => {
     expect(byKind["law:cabinet:schedule_x"]).toMatchObject({ kind: "cabinet_licence_renewal", params: { licence: "schedule_x", days: 40 } });
   });
 
+  it("#1072: a rate claim sent 30 days ago with no credit note is a Returns row to chase, beside the credit notes awaited", () => {
+    const claim = {
+      id: "rc1", billId: "b1", billNo: "MSB2608280004", vendorBillNo: "INV/26-27/0042", billDate: "2026-08-27", billStatus: "accepted", billTotalPaise: 470_400,
+      vendorId: "v", vendorCode: "CIP", vendorName: "Cipla", vendorGstin: null, status: "sent", interState: false, excessPaise: 20_000, gstPaise: 2_400,
+      totalPaise: 22_400, creditedPaise: 0, openPaise: 22_400, sentAt: "2026-08-28T05:00:00.000Z", sentBy: "u", droppedAt: null, droppedBy: null,
+      dropReasonCode: null, dropReason: null, createdAt: "2026-08-27T05:00:00.000Z",
+    } as const;
+    const rows = buildNeeds({ ...ALL, returns: { ...RETURNS, claimsUnanswered: [claim] } }, NOW).rows;
+    const row = rows.find((r) => r.id === "return:claim:rc1");
+    expect(row).toMatchObject({
+      source: "RETURN", kind: "rate_claim_unanswered", params: { vendor: "Cipla", bill: "MSB2608280004", total: 22_400, days: 31 },
+      clock: { code: "days_ago", n: 31, tone: "gd" }, ref: { kind: "rateClaim", id: "rc1" }, tier: 5,
+    });
+    // Without the read (an older office build), the side is unchanged.
+    expect(buildNeeds(ALL, NOW).rows.some((r) => r.kind === "rate_claim_unanswered")).toBe(false);
+  });
+
   it("ranks law lapses and money deadlines first, then what waits on this person, then the rest", () => {
     const ids = buildNeeds(ALL, NOW).rows.map((r) => r.id);
     expect(ids.slice(0, 5)).toEqual(["law:retail", "law:cabinet:schedule_x", "pay:msme", "buy:po:po-1", "pay:run:r1"]);

@@ -556,6 +556,15 @@ export const vendorItemRates = pgTable(
     validTo: date("valid_to"),
     /** Where the rate came from: "Aptus quotation 2026-10-04", "price-list import". */
     source: text("source"),
+    /**
+     * #1072 — the contract's promised trade discount on `rate_paise` (basis points; 1000 = 10%) and its scheme, buy
+     * `scheme_buy` get `scheme_free` free (10 + 1). Defaulted / null, so every rate recorded before is unchanged. The
+     * effective contract cost per base unit = rate × (1 − discount) × buy ÷ (buy + free) ÷ multiplier
+     * (`materials/rate-claims.ts`); the price check (#1061) still reads `rate_paise` alone.
+     */
+    discountBps: integer("discount_bps").notNull().default(0),
+    schemeBuy: integer("scheme_buy"),
+    schemeFree: integer("scheme_free"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     endedBy: text("ended_by"),
@@ -563,6 +572,7 @@ export const vendorItemRates = pgTable(
   },
   (t) => [
     uniqueIndex("vendor_item_rates_open_ux").on(t.vendorId, t.itemId).where(sql`${t.endedAt} is null`),
+    check("vendor_item_rates_terms_ck", sql`${t.discountBps} between 0 and 9999 and (${t.schemeBuy} is null) = (${t.schemeFree} is null) and (${t.schemeBuy} is null or (${t.schemeBuy} > 0 and ${t.schemeFree} > 0))`),
     index("vendor_item_rates_item_idx").on(t.itemId),
     check("vendor_item_rates_money_ck", sql`${t.ratePaise} >= 0 and ${t.gstRateBps} >= 0 and ${t.multiplier} > 0 and (${t.mrpPaise} is null or ${t.mrpPaise} > 0)`),
     check("vendor_item_rates_period_ck", sql`${t.validTo} is null or ${t.validTo} >= ${t.validFrom}`),
@@ -1782,9 +1792,18 @@ export const supplierCreditNotes = pgTable(
     cancelledBy: text("cancelled_by"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    /**
+     * #1072 — the rate claim this `rate_difference` note answers, and the part of it that settled the claim's own bill
+     * at once (the payment run had already withheld the claim from that bill). Only the rest (`amount −
+     * settled_bill_paise`) joins the vendor's credit a run sets off (`vendorCredits`), so a claim is set off once.
+     */
+    claimId: text("claim_id").references((): AnyPgColumn => supplierRateClaims.id),
+    settledBillPaise: bigint("settled_bill_paise", { mode: "number" }).notNull().default(0),
   },
   (t) => [
     uniqueIndex("supplier_credit_notes_credit_no_ux").on(t.creditNo),
+    index("supplier_credit_notes_claim_idx").on(t.claimId),
+    check("supplier_credit_notes_claim_ck", sql`(${t.claimId} is null or ${t.kind} = 'rate_difference') and ${t.settledBillPaise} >= 0 and ${t.settledBillPaise} <= ${t.amountPaise} and (${t.settledBillPaise} = 0 or ${t.claimId} is not null)`),
     uniqueIndex("supplier_credit_notes_live_return_ux").on(t.returnId).where(sql`${t.status} = 'accepted'`),
     index("supplier_credit_notes_vendor_idx").on(t.vendorId, t.status),
     check("supplier_credit_notes_status_ck", sql`${t.status} in ('accepted', 'cancelled')`),
@@ -1793,6 +1812,84 @@ export const supplierCreditNotes = pgTable(
     check("supplier_credit_notes_cancelled_ck", sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null) and (${t.cancelledAt} is null) = (${t.cancelReason} is null)`),
     check("supplier_credit_notes_kind_ck", sql`${t.kind} in ('return', 'rate_difference', 'scheme', 'breakage', 'other') and (${t.kind} = 'return') = (${t.returnId} is not null)`),
     check("supplier_credit_notes_parts_ck", sql`(${t.taxablePaise} is null) = (${t.gstPaise} is null) and (${t.taxablePaise} is null) = (${t.interState} is null) and (${t.taxablePaise} is null or (${t.taxablePaise} >= 0 and ${t.gstPaise} >= 0 and ${t.amountPaise} = ${t.taxablePaise} + ${t.gstPaise}))`),
+  ],
+);
+
+/**
+ * #1072 — A SUPPLIER RATE CLAIM (spec docs/specs/1072-supplier-rate-claim.md, ruling 0103): one per supplier bill,
+ * drafted when the bill is matched and its pharmacy lines cost more than this supplier's own contract by ₹50 or more.
+ *
+ *   draft ─send→ sent ─credit note for part→ part_credited ─the rest→ credited      draft / sent / part_credited ─drop→ dropped
+ *
+ *   - `excess_paise` is the price difference before GST, `gst_paise` the GST on it at each line's rate,
+ *     `total_paise` what the supplier owes back; `credited_paise` the credit notes recorded against it.
+ *   - While sent (or part-credited), the payment run withholds what is still open from the bill (`payments.ts`).
+ *   - A draft is re-judged in place when its bill is matched again; any other status is left alone.
+ */
+export const supplierRateClaims = pgTable(
+  "supplier_rate_claims",
+  {
+    id: text("id").primaryKey(),
+    billId: text("bill_id").notNull().references(() => supplierBills.id),
+    vendorId: text("vendor_id").notNull().references(() => vendors.id),
+    status: text("status").notNull(),
+    interState: boolean("inter_state").notNull().default(false),
+    excessPaise: bigint("excess_paise", { mode: "number" }).notNull(),
+    gstPaise: bigint("gst_paise", { mode: "number" }).notNull(),
+    totalPaise: bigint("total_paise", { mode: "number" }).notNull(),
+    creditedPaise: bigint("credited_paise", { mode: "number" }).notNull().default(0),
+    sentBy: text("sent_by"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    droppedBy: text("dropped_by"),
+    droppedAt: timestamp("dropped_at", { withTimezone: true }),
+    dropReasonCode: text("drop_reason_code"),
+    dropReason: text("drop_reason"),
+    ...auditColumns,
+  },
+  (t) => [
+    uniqueIndex("supplier_rate_claims_bill_ux").on(t.billId),
+    index("supplier_rate_claims_vendor_idx").on(t.vendorId, t.status),
+    index("supplier_rate_claims_status_sent_idx").on(t.status, t.sentAt),
+    check("supplier_rate_claims_status_ck", sql`${t.status} in ('draft', 'sent', 'part_credited', 'credited', 'dropped')`),
+    check("supplier_rate_claims_money_ck", sql`${t.excessPaise} > 0 and ${t.gstPaise} >= 0 and ${t.totalPaise} = ${t.excessPaise} + ${t.gstPaise} and ${t.creditedPaise} >= 0 and ${t.creditedPaise} <= ${t.totalPaise}`),
+    check("supplier_rate_claims_sent_ck", sql`(${t.sentAt} is null) = (${t.sentBy} is null) and (${t.status} not in ('sent', 'part_credited', 'credited') or ${t.sentAt} is not null)`),
+    check("supplier_rate_claims_dropped_ck", sql`(${t.status} = 'dropped') = (${t.droppedAt} is not null) and (${t.droppedAt} is null) = (${t.droppedBy} is null) and (${t.droppedAt} is null) = (${t.dropReasonCode} is null)`),
+  ],
+);
+
+/**
+ * One line of a rate claim: one billed pharmacy line against the contract rate in force on the bill date. `base_qty`
+ * is the base units received for it (paid plus free goods of the item on the same GRN); `contract_paise` what they
+ * cost at the contract (half up to the paisa); `excess_paise = billed_paise − contract_paise`. No foreign key to the
+ * bill line: a match re-writes the bill's lines (the claim names its GRN and item instead).
+ */
+export const supplierRateClaimLines = pgTable(
+  "supplier_rate_claim_lines",
+  {
+    id: text("id").primaryKey(),
+    claimId: text("claim_id").notNull().references(() => supplierRateClaims.id),
+    grnId: text("grn_id").notNull().references(() => grns.id),
+    itemId: text("item_id").notNull().references(() => items.id),
+    rateId: text("rate_id").notNull().references(() => vendorItemRates.id),
+    uom: text("uom").notNull(),
+    multiplier: integer("multiplier").notNull(),
+    qtyPacks: integer("qty_packs").notNull(),
+    freeBase: integer("free_base").notNull().default(0),
+    baseQty: integer("base_qty").notNull(),
+    billedPaise: bigint("billed_paise", { mode: "number" }).notNull(),
+    contractRatePaise: bigint("contract_rate_paise", { mode: "number" }).notNull(),
+    contractMultiplier: integer("contract_multiplier").notNull(),
+    contractDiscountBps: integer("contract_discount_bps").notNull().default(0),
+    schemeBuy: integer("scheme_buy"),
+    schemeFree: integer("scheme_free"),
+    contractPaise: bigint("contract_paise", { mode: "number" }).notNull(),
+    excessPaise: bigint("excess_paise", { mode: "number" }).notNull(),
+    gstRateBps: integer("gst_rate_bps").notNull(),
+    gstPaise: bigint("gst_paise", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    index("supplier_rate_claim_lines_claim_idx").on(t.claimId),
+    check("supplier_rate_claim_lines_money_ck", sql`${t.excessPaise} > 0 and ${t.excessPaise} = ${t.billedPaise} - ${t.contractPaise} and ${t.gstPaise} >= 0 and ${t.baseQty} > 0 and ${t.freeBase} >= 0`),
   ],
 );
 

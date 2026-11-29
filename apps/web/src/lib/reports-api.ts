@@ -276,7 +276,7 @@ export type WirePurchaseAnalysis = {
 export const fetchPurchaseAnalysis = (r: RangeInput): Promise<WirePurchaseAnalysis> => api("GET", `${BASE}/purchase-analysis${query(r)}`);
 /** #1065 (ruling 0097) — a day's pharmacy exceptions, biggest first, with totals by kind (`modules/pharmacy/exceptions.ts`). The owner's. */
 export const EXCEPTION_KINDS = [
-  "refund", "discount", "stock_adjustment", "write_off", "mrp_revision", "leakage", "cash", "purchase_price", "supplier_credit", "downtime",
+  "refund", "discount", "stock_adjustment", "write_off", "mrp_revision", "leakage", "cash", "purchase_price", "supplier_credit", "rate_claim", "downtime",
 ] as const;
 export type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
 export type WireExceptionRow = {

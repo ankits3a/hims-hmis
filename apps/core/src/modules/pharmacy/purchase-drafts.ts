@@ -251,6 +251,8 @@ export async function orderFromRates(
     note: `Ordered at ${v?.tradeName ?? v?.legalName ?? "the vendor"}'s contracted rates.`,
     lines: priced.map(({ l, c }) => ({
       itemId: l.itemId, uom: c!.uom, qtyPacks: l.qtyPacks, freePacks: l.freePacks ?? 0, ratePaise: c!.ratePaise, gstRateBps: c!.gstRateBps, mrpPaise: c!.mrpPaise,
+      // #1072 — the contract's promised trade discount rides the order, so the PO is at the contract's net rate.
+      ...(c!.discountBps > 0 ? { discountBps: c!.discountBps } : {}),
     })),
   }, { source: "manual", now });
 }

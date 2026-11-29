@@ -23,6 +23,8 @@ import {
 import { createStore, listStores } from "./stores";
 import { endVendorRate, setVendorRates, vendorRates } from "./vendor-rates";
 import { PRICE_REASON_CODES } from "./price-check";
+import { RATE_CLAIM_DROP_REASONS, RATE_CLAIM_STATUSES, dropRateClaim, getRateClaim, listRateClaims, sendRateClaim } from "./rate-claims";
+import type { RateClaimSummary, RateClaimView } from "./rate-claims";
 import type { VendorRateResult, VendorRateView } from "./vendor-rates";
 import { loadMaterialsSettings, updateMaterialsSettings } from "./settings";
 import type { MaterialsSettings } from "./settings";
@@ -514,6 +516,9 @@ export class MaterialsController {
         itemId: z.string().min(1).max(64), uom: z.string().trim().min(1).max(40).optional(), packSize: z.number().int().min(1).max(100_000).optional(),
         ratePaise: z.number().int().min(0).max(100_000_000), gstRateBps: z.number().int().min(0).max(2800).optional(),
         mrpPaise: z.number().int().min(1).max(100_000_000).nullable().optional(), validTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+        // #1072 — the promised trade discount and scheme (buy N, get M free).
+        discountBps: z.number().int().min(0).max(9_999).optional(),
+        schemeBuy: z.number().int().min(1).max(10_000).nullable().optional(), schemeFree: z.number().int().min(1).max(10_000).nullable().optional(),
       })).min(1).max(1000),
     }), body);
     try {
@@ -1016,6 +1021,8 @@ export class MaterialsController {
     const b = parsed(z.object({
       vendorId: id, kind: z.enum(STANDALONE_CREDIT_KINDS), vendorCreditNoteNo: z.string().min(1).max(64), creditNoteDate: dateStr,
       taxablePaise: paise, gstPaise: paise, interState: z.boolean().optional(), note: z.string().max(500).nullish(),
+      // #1072 — the rate claim this rate-difference note answers.
+      claimId: id.nullish(),
     }), body);
     try {
       return await recordStandaloneCredit(this.db, actor, { ...b, note: b.note ?? null });
@@ -1028,6 +1035,52 @@ export class MaterialsController {
     const q = parsed(z.object({ vendorId: id.optional() }), query);
     try {
       return { credits: await listStandaloneCredits(this.db, actor, q.vendorId === undefined ? {} : { vendorId: q.vendorId }) };
+    } catch (e) { toHttp(e); }
+  }
+
+  /**
+   * #1072 — supplier rate claims: one per bill, drafted at the match when the bill is ₹50 or more above the supplier's
+   * own contract. Read by whoever reads returns or pays (the act checks); sent and dropped under the returns right.
+   */
+  @RequirePermission("materials.stock.read", "hospital")
+  @Get("rate-claims")
+  async rateClaims(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<{ claims: RateClaimSummary[] }> {
+    const q = parsed(z.object({
+      billId: id.optional(), vendorId: id.optional(), status: z.union([z.enum(RATE_CLAIM_STATUSES as [string, ...string[]]), z.array(z.enum(RATE_CLAIM_STATUSES as [string, ...string[]]))]).optional(),
+    }), query);
+    const statuses = (q.status === undefined ? [] : Array.isArray(q.status) ? q.status : [q.status]) as RateClaimSummary["status"][];
+    try {
+      return {
+        claims: await listRateClaims(this.db, actor, {
+          ...(q.billId === undefined ? {} : { billId: q.billId }), ...(q.vendorId === undefined ? {} : { vendorId: q.vendorId }),
+          ...(statuses.length === 0 ? {} : { statuses }),
+        }),
+      };
+    } catch (e) { toHttp(e); }
+  }
+
+  @RequirePermission("materials.stock.read", "hospital")
+  @Get("rate-claims/:id")
+  async rateClaim(@CurrentActor() actor: Actor, @Param("id") claimId: string): Promise<{ claim: RateClaimView }> {
+    try {
+      return { claim: await getRateClaim(this.db, actor, claimId) };
+    } catch (e) { toHttp(e); }
+  }
+
+  @RequirePermission("materials.returns.manage", "hospital")
+  @Post("rate-claims/:id/send")
+  async sendClaim(@CurrentActor() actor: Actor, @Param("id") claimId: string): Promise<{ claim: RateClaimView }> {
+    try {
+      return { claim: await sendRateClaim(this.db, actor, claimId) };
+    } catch (e) { toHttp(e); }
+  }
+
+  @RequirePermission("materials.returns.manage", "hospital")
+  @Post("rate-claims/:id/drop")
+  async dropClaim(@CurrentActor() actor: Actor, @Param("id") claimId: string, @Body() body: unknown): Promise<{ claim: RateClaimView }> {
+    const b = parsed(z.object({ code: z.enum(RATE_CLAIM_DROP_REASONS), text: z.string().max(500).nullish() }), body);
+    try {
+      return { claim: await dropRateClaim(this.db, actor, claimId, { code: b.code, text: b.text ?? null }) };
     } catch (e) { toHttp(e); }
   }
 
