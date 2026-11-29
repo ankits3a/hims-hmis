@@ -1,6 +1,6 @@
 ---
 issue: 1073
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — UPI QR for the exact bill amount, pending until the cashier confirms (#1073)
@@ -53,3 +53,32 @@ payment company. Source: study gap "digital payment tied to the bill", P1.
 ## Out of scope
 
 A payment gateway or bank API; confirming from a soundbox or SMS automatically; card terminals; a QR printed on bills.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Code.** `apps/core/src/modules/pharmacy/upi-qr.ts` (show, received, void, read, the shift list, the drawer guard) and
+  `upi-qr-store.ts` (the row writes the bill paths make inside their own transactions); table `pharmacy_upi_qrs`,
+  migration `0251_pharmacy_upi_qr` (renumbered at merge). Routes: `POST /pharmacy/dispenses/:id/upi-qr`,
+  `POST /pharmacy/dispenses/:id/upi-qr/:qrId/received`, `POST /pharmacy/retail/upi-qr`,
+  `POST /pharmacy/retail/upi-qr/:qrId/received`, `GET /pharmacy/upi-qrs/:qrId`, `POST /pharmacy/upi-qrs/:qrId/void`.
+- **The note.** `Pharmacy <P-number>` at the desk; a walk-in hold is `W-<n>`, a number of its own (`seq`).
+- **Pending at the desk.** Drawing the QR renews the ticket's held strips to at least the QR's expiry; the pick sweep
+  spares a ticket whose QR still waits, up to that expiry only. Each sweep tick first lapses QRs past 15 minutes and
+  puts a walk-in hold back on the shelf.
+- **Received.** The bill is priced again: another payable, line, discount (kind and value), pharmacy credit or cash
+  part voids the QR and answers `upi_qr_void`; past 15 minutes it answers `upi_qr_lapsed`. Without a reference billing
+  still answers `tender_ref_required`, and the QR keeps waiting. A retried "Received" answers the same bill.
+- **Voided for you.** Billing the ticket another way (`billed_otherwise`), declining or adding a line
+  (`bill_changed`), cancelling it (`ticket_cancelled`), or selling the walk-in cart another way (`sold_otherwise`)
+  voids its waiting QR; the screens void it on a new mode or a changed bill.
+- **Before the QR is shown.** The desk needs the slip confirmed (FD-31) and any discount covered; the walk-in counter
+  judges the licence, stock, a fridge hold, a restricted antimicrobial, the named customer's allergies and severe
+  interactions, and the discount's approval, before any batch is held.
+- **Drawer.** Billing gained a seam, `registerDrawerCloseGuard`; `beginClose` refuses `drawer_close_held`, naming the
+  bills still waiting. The pharmacy registers its guard at boot.
+- **Shift.** `GET /pharmacy/summary/mine` carries `upiNotConfirmed` (name, voided or lapsed, time; no amounts, 0014);
+  the desk's idle rail shows "UPI to check" with the names.
+- **No QR.** Both previews carry `upiQr` (a UPI id is set and the bill is not free); the screens offer the key only
+  then. Asked anyway, the server answers `reason: free | zero_payable | no_upi_id` and records nothing.
