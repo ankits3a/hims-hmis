@@ -1,6 +1,6 @@
 ---
 issue: 1071
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Dispense turnaround: time at each step of the counter, by day and person (#1071)
@@ -44,3 +44,32 @@ see whether patients wait for the check, the shelf or the payment. Source: P1 it
 ## Out of scope
 
 Walk-in sales (one step, no stamps between); targets or alerts on time; IPD issues.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Read:** `apps/core/src/modules/pharmacy/counter-times.ts` `counterTimes`, route
+  `GET /pharmacy/office/reports/counter-times` (`pharmacy-reports.controller.ts`), on `pharmacy.reports.read` with
+  `alsoAdmits: ["pharmacy.dispense.read"]`. No migration: `pharmacy_dispenses` stamps plus `invoices.issued_by`.
+- **Steps** are `wait`, `verify`, `pick`, `bill`, `handOver`, `counter`. A ticket's day and hour are the IST day and hour
+  it reached the queue (`created_at`). The bill step's person is the invoice's issuer; the counter step's is who handed
+  over; the waiting step's is who claimed.
+- **Left out:** the 8-hour cap is per step (`STEP_CAP_MINUTES`, exactly 8 hours stays in); the ticket's other steps stay
+  in. `leftOut.overEightHours` counts tickets with such a step; `leftOut.cancelled` counts every cancelled ticket of the
+  range, balance ones included. Balance tickets appear only in `balance`.
+- **Range:** today, this week (the default), this month or custom; at most 92 days (`METRICS_MAX_DAYS`), else
+  `invalid_range`. No financial year.
+- **Who sees what:** `view: "office"` (`pharmacy.reports.read`) gets the range, days, hours, balance, left out and the
+  slowest list; `view: "own"` (`pharmacy.dispense.read` only) gets `mine` and `average` and nothing else. Person rows:
+  a holder of `staff.reports.read` (the owner) sees every person; a supervisor by `teamOf` (0042; the in-charge's team is
+  the pharmacy roles) sees their own people and themselves; anybody else gets none. Floors are 0079's constants
+  (`PACE_OWN_FLOOR`; `PACE_GROUP_PEOPLE_FLOOR` and `PACE_GROUP_ITEMS_FLOOR`), applied per step; the average carries no n.
+- **Slowest 20:** normal tickets by counter time within the cap, each with P-number, the visit's OPD token, IST day,
+  arrival time and step minutes. No person, no patient.
+- **Screens:** the office report is listed last (key V for the owner), so the twenty existing reports keep their keys.
+  A counter-only pharmacist now gets the office's Reports side holding Counter times alone (`pages.ts`). The Hospital
+  numbers pharmacy tab shows the six step medians from `pharmacyMetrics().counterTimes` (`metrics.ts`).
+- **Tests:** `apps/core/src/modules/pharmacy/acceptance/dispense-turnaround-1071.test.ts` (D1–D6),
+  `apps/web/src/screens/acceptance/pharmacy-counter-times-1071.test.tsx` (D4–D6, screen),
+  `apps/core/src/modules/pharmacy/counter-times.test.ts`.
