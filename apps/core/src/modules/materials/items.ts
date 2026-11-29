@@ -6,7 +6,7 @@ import {
 } from "../../kernel/db/schema";
 import { medicineExists } from "../formulary";
 import { MaterialsError } from "./errors";
-import { itemRegistered, itemUomReplaced, itemUpdated } from "./events";
+import { itemApprovalDecided, itemRegistered, itemUomReplaced, itemUpdated } from "./events";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import type { UomRow } from "./uom";
 import type { Actor } from "@hmis/contracts";
@@ -94,6 +94,55 @@ export async function assertNotMerged(db: Db | Tx, itemIds: readonly string[], d
   if (wanted.length === 0) return;
   const rows = await db.select().from(items).where(and(inArray(items.id, wanted), sql`${items.mergedIntoItemId} is not null`));
   await refuseMerged(db, rows, doing);
+}
+
+// ═══════════════════ #1069 — A NEW DRUG WAITS FOR A SECOND LOOK ═══════════════════
+//
+// The pharmacy's new-drug sheet, its price-list import and its invoice grid make an item `pending`
+// (`registerItem` `pendingApproval`). It may be received and shelved — the goods are here — but nothing
+// sells, dispenses, adds to a ticket or orders it until somebody other than the person who asked approves
+// it (`decideItemApproval`, called by the pharmacy's approval act). The ordering door is this module's:
+// `purchase-orders.ts` refuses a pending item through `refusePendingItems`.
+
+export const ITEM_APPROVAL_SOURCES = ["new_drug_sheet", "price_list", "invoice_grid"] as const;
+export type ItemApprovalSource = (typeof ITEM_APPROVAL_SOURCES)[number];
+
+/** `item_pending_approval` for the first pending item among `rows`, naming it and what was refused. */
+export function refusePendingItems(rows: readonly Pick<ItemRow, "id" | "code" | "name" | "approvalState">[], doing: string): void {
+  const pending = rows.find((r) => r.approvalState === "pending");
+  if (pending === undefined) return;
+  throw new MaterialsError(
+    "item_pending_approval",
+    `${pending.name} (${pending.code}) is a new item waiting for approval — ${doing} waits until the pharmacy in-charge or the materials head approves it`,
+    { itemId: pending.id, itemCode: pending.code, itemName: pending.name },
+  );
+}
+
+/**
+ * Writes the decision on a PENDING item: approved, or turned away (`rejected`, made inactive in the same write). The
+ * four-eyes rule and the completeness rule are the caller's (the pharmacy's approval act holds the right and the
+ * data); this refuses only an item that is not pending, under a row lock so two approvers cannot both decide it.
+ */
+export async function decideItemApproval(
+  tx: Tx, actor: Actor, itemId: string, decision: { state: "approved" | "rejected"; note?: string | null; replacedBy?: string | null }, now: Date,
+): Promise<ItemRow> {
+  const [row] = await tx.select().from(items).where(eq(items.id, itemId)).for("update");
+  if (row === undefined) throw new MaterialsError("unknown_item", `item ${itemId} not found`);
+  if (row.approvalState !== "pending") {
+    throw new MaterialsError("item_not_pending", `${row.name} (${row.code}) is not waiting for approval — it is ${row.approvalState}`, {
+      itemId, approvalState: row.approvalState,
+    });
+  }
+  const note = decision.note?.trim() ?? null;
+  const [out] = await tx.update(items).set({
+    approvalState: decision.state, approvalDecidedBy: actor.id, approvalDecidedAt: now, approvalNote: note === "" ? null : note,
+    ...(decision.state === "rejected" ? { active: false } : {}),
+    updatedBy: actor.id, updatedAt: now,
+  }).where(eq(items.id, itemId)).returning();
+  await appendEvent(tx, itemApprovalDecided.make({
+    payload: { itemId, decision: decision.state, note: note === "" ? null : note, replacedBy: decision.replacedBy ?? null }, actor, correlationId: itemId, occurredAt: now,
+  }));
+  return out!;
 }
 
 // ═══════════════════ PHARMACY P6 — READING THROUGH A MERGE ═══════════════════
@@ -222,6 +271,11 @@ export type RegisterItemInput = {
   /** Additional units BEYOND the base. The base row is created by this function, never passed in. */
   uoms?: { uom: string; toBaseMultiplier: number; isPurchaseUom?: boolean; isIssueUom?: boolean }[];
   barcodes?: { code: string; packUom: string; vendorId?: string | null }[];
+  /**
+   * #1069 — a new drug that waits for a second look (`items.approval_state = 'pending'`): the door it came in by and
+   * when. The actor is who asked. Absent, the item is approved as every item always was.
+   */
+  pendingApproval?: { source: ItemApprovalSource; at: Date };
 };
 
 /**
@@ -260,6 +314,9 @@ export async function registerItem(
       mfgLicenceNo: input.mfgLicenceNo ?? null, pharmacopoeia: input.pharmacopoeia ?? null,
       lasaNote: input.lasaNote ?? null, storageMaxC: input.storageMaxC ?? null, leadTimeDays: input.leadTimeDays ?? null,
       lasa: input.lasa ?? false, highAlert: input.highAlert ?? false,
+      ...(input.pendingApproval === undefined ? {} : {
+        approvalState: "pending", approvalSource: input.pendingApproval.source, approvalAskedBy: actor.id, approvalAskedAt: input.pendingApproval.at,
+      }),
       createdBy: actor.id, updatedBy: actor.id,
     });
   } catch (e) {
@@ -666,6 +723,21 @@ export async function effectiveRegulation(
     .orderBy(desc(itemPriceRegulations.effectiveFrom), desc(itemPriceRegulations.seq))
     .limit(1);
   return rows[0];
+}
+
+/**
+ * #1069 — the price regulation in force at `at` for many items at once (`effectiveRegulation`, one query): the latest
+ * row effective on or before `at`, ties broken by `seq`. An item with none is absent from the map.
+ */
+export async function regulationsInForce(db: Db | Tx, itemIds: readonly string[], at: Date): Promise<Map<string, PriceRegulationRow>> {
+  const wanted = [...new Set(itemIds)].filter((x) => x !== "");
+  const out = new Map<string, PriceRegulationRow>();
+  if (wanted.length === 0) return out;
+  const rows = await db.select().from(itemPriceRegulations)
+    .where(and(inArray(itemPriceRegulations.itemId, wanted), lte(itemPriceRegulations.effectiveFrom, at)))
+    .orderBy(asc(itemPriceRegulations.itemId), desc(itemPriceRegulations.effectiveFrom), desc(itemPriceRegulations.seq));
+  for (const r of rows) if (!out.has(r.itemId)) out.set(r.itemId, r);
+  return out;
 }
 
 /** The item plus its units and barcodes, or `undefined`. */

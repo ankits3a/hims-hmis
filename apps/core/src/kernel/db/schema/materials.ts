@@ -290,10 +290,34 @@ export const items = pgTable(
      * by biomedical; null for everything else, pharmacy included.
      */
     regulatedBy: text("regulated_by"),
+    /**
+     * CATALOGUE HYGIENE (#1069) — a NEW drug waits for a second look. An item made by the pharmacy's new-drug sheet,
+     * the price-list import or the invoice grid starts `pending`: it may be received and shelved, but it is not sold,
+     * dispensed, added to a ticket or ordered until the pharmacy in-charge or the materials head (never the person who
+     * asked) approves it. `rejected` is a new item turned away (a duplicate of one that exists, or a brand not bought),
+     * and is never active again. Every row made before the column, and every item made any other way, is `approved`:
+     * the default says so. `approval_source` is the door it came in by; asked by/at is who made it; decided by/at is
+     * who approved or turned it away, and `approval_note` why it was turned away.
+     */
+    approvalState: text("approval_state").notNull().default("approved"),
+    approvalSource: text("approval_source"),
+    approvalAskedBy: text("approval_asked_by"),
+    approvalAskedAt: timestamp("approval_asked_at", { withTimezone: true }),
+    approvalDecidedBy: text("approval_decided_by"),
+    approvalDecidedAt: timestamp("approval_decided_at", { withTimezone: true }),
+    approvalNote: text("approval_note"),
     ...auditColumns,
   },
   (t) => [
     index("items_category_idx").on(t.categoryId),
+    index("items_approval_state_idx").on(t.approvalState),
+    check("items_approval_state_ck", sql`${t.approvalState} in ('approved', 'pending', 'rejected')`),
+    check("items_approval_source_ck", sql`${t.approvalSource} is null or ${t.approvalSource} in ('new_drug_sheet', 'price_list', 'invoice_grid')`),
+    /** A pending item names who asked and when; a decided one names who decided and when, both or neither. */
+    check("items_approval_asked_ck", sql`${t.approvalState} <> 'pending' or (${t.approvalAskedBy} is not null and ${t.approvalAskedAt} is not null)`),
+    check("items_approval_decided_ck", sql`(${t.approvalDecidedBy} is null) = (${t.approvalDecidedAt} is null)`),
+    /** A turned-away item is never live again. */
+    check("items_approval_rejected_ck", sql`${t.approvalState} <> 'rejected' or not ${t.active}`),
     check("items_track_mode_ck", sql`${t.trackMode} is null or ${t.trackMode} in ('expensed', 'shelf', 'durable', 'tagged')`),
     check("items_regulated_by_ck", sql`${t.regulatedBy} is null or ${t.regulatedBy} in ('radiation', 'ultrasound')`),
     /** A code is read off a label and case is not identity — the `formulary_salts_name_lower_ux` precedent. */

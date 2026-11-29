@@ -331,7 +331,7 @@ export async function importPriceList(db: Db, actor: Actor, rows: readonly Impor
       const made = await createStockDrug(db, actor, {
         brandName: r.variant ? `${brandName} ${r.variant}` : brandName, strength: med?.strengthLabel ?? "", medicineId, form: med?.form ?? "",
         packType: r.packType, packSize: r.packSize, hsnCode: r.hsnCode, gstRateBps: r.gstRateBps,
-        schedule: null, mrpPerPackPaise: r.mrpPerPackPaise, storage: r.storage, manufacturer: r.manufacturer ?? null,
+        schedule: null, mrpPerPackPaise: r.mrpPerPackPaise, storage: r.storage, manufacturer: r.manufacturer ?? null, source: "price_list",
       }, now);
       out.push({ line: r.line, ok: true, itemId: made.itemId, code: made.code, name: made.name });
     } catch (e) {

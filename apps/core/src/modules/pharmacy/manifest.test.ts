@@ -37,6 +37,7 @@ describe("the pharmacy manifest claims the medication order kind (16c T1)", () =
     expect(pharmacyManifest.permissions).toEqual([
       "pharmacy.dispense.place", "pharmacy.dispense.read", "pharmacy.dispense.scheduled", "pharmacy.sale_items.manage",
       "pharmacy.sale_items.discount", // owner 2026-10-02: the in-charge sets an item's standing discount to the patient
+      "pharmacy.items.approve", // #1069: the in-charge or the materials head approves a new drug item
       "pharmacy.pharmacists.manage", "pharmacy.register.read", "pharmacy.register.read_sealed",
       "pharmacy.retail.sell", "pharmacy.retail.manage", "pharmacy.downtime.enter",
       // Parity P5 — the office's reports, and the margin behind its own grant.

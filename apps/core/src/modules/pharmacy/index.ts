@@ -146,3 +146,12 @@ export {
   runRefillReminders, supplyDays,
 } from "./messages";
 export type { BillMessageState, MessagesOffice, PatientMessagesView, RefillLine, RefillRunResult } from "./messages";
+
+// ── #1069 — catalogue hygiene: a new drug waits for a second look; the items view's data-quality counts ──
+export {
+  ITEMS_APPROVE_PERMISSION, NEW_ITEM_NEEDS_HOURS, approveNewItems, correctNewItem, newItemsQueue, newItemsWaiting, refusePendingItem,
+  rejectNewItem, useExistingItem,
+} from "./item-approval";
+export type { NewItemCorrection, NewItemMissing, NewItemRow } from "./item-approval";
+export { QUALITY_CHECKS, catalogueQuality } from "./catalogue-quality";
+export type { CatalogueQuality, QualityCheck, QualityCheckKey, QualityItem } from "./catalogue-quality";

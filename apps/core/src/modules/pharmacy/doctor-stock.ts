@@ -43,12 +43,13 @@ export async function stockForDoctor(db: Db, medicineIds: readonly string[], now
   const out: DoctorStock[] = [];
   for (const medicineId of ids) {
     const entry = shelf.get(medicineId);
-    const qty = entry === undefined ? 0 : (available.get(entry.item.id) ?? 0);
+    // #1069 — stock of a new item waiting for approval cannot leave the counter yet: the doctor sees none of it.
+    const qty = entry === undefined || entry.item.approvalState === "pending" ? 0 : (available.get(entry.item.id) ?? 0);
     const row: DoctorStock = { medicineId, available: qty, unit: entry?.item.baseUom ?? null, alternatives: [] };
     if (qty === 0) {
       const candidates = (await equivalentMedicines(db, medicineId, { among: [...shelf.keys()] }))
         .filter((m) => m.scheduleFlag === null || !(REFUSED_FLAGS as readonly string[]).includes(m.scheduleFlag));
-      const entries = candidates.map((m) => ({ m, e: shelf.get(m.id)! }));
+      const entries = candidates.map((m) => ({ m, e: shelf.get(m.id)! })).filter((x) => x.e.item.approvalState !== "pending");
       const qtys = await availableQtyByItem(db, store.id, entries.map((x) => x.e.item.id), now);
       row.alternatives = entries
         .map(({ m, e }) => ({ medicineId: m.id, brandName: m.brandName, strengthLabel: m.strengthLabel, available: qtys.get(e.item.id) ?? 0, unit: e.item.baseUom }))

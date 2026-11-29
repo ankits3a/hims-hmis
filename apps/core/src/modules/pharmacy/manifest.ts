@@ -56,6 +56,11 @@ export const pharmacyManifest: ModuleManifest = {
     // OWNER 2026-10-02 — setting an item's standing discount to the patient (0 to 25%): the in-charge's, not the counter's.
     "pharmacy.sale_items.discount",
     /**
+     * #1069 — approve, correct, reject or replace a NEW drug item before it is sold, dispensed or ordered, and read the
+     * items view's data-quality counts. The pharmacy in-charge and the materials head; never the person who asked.
+     */
+    "pharmacy.items.approve",
+    /**
      * P2 — file and end a pharmacist's state council registration (Pharmacy Act 1948 §42). Never
      * one's own: the act refuses `self_registration` whatever this grant says.
      */
