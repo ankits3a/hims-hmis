@@ -1,6 +1,6 @@
 ---
 issue: 1067
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Suggested min/max each week with preview, and short-book closing rules (#1067)
@@ -51,3 +51,38 @@ ordered, received or dismissed, and "ordered" closes it before the goods arrive.
 ## Out of scope
 
 Drafting POs on a schedule; vendor ranking; seasonality; the purchase pack on the PO; IPD and ward stores.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Files.** `apps/core/src/modules/pharmacy/levels.ts` (the run, the preview, Accept and Reject),
+  `short-book-close.ts` (the closing consumer), the cover rule moved to `packages/contracts/src/cover-rule.ts` and
+  re-exported by `stores/planner-math.ts` (one copy for both modules, no import between them). Web:
+  `apps/web/src/screens/pharmacy-reorder.tsx` (the "Suggested levels" section and the short book's marks).
+- **Routes** (all `materials.po.raise`): `GET /pharmacy/reorder/levels`, `POST /pharmacy/reorder/levels/run`,
+  `POST /pharmacy/reorder/levels/accept` `{ids}`, `POST /pharmacy/reorder/levels/:id/reject` `{reason}`. Refusal
+  `level_suggestion_closed` for a row already decided or replaced by a newer run.
+- **Migration** `0252_min_max_short_book` (stacked on #1064's 0251; renumbered at merge): `pharmacy_level_runs`,
+  `pharmacy_level_suggestions` (every input of each figure kept on the row), and on `pharmacy_short_book`
+  `purchase_order_id`, `on_order_at`, `received_base`, `reopened_from`, source `reopen`.
+- **The weekly run.** Worker job `runLevelSuggestions`, daily at 06:00 IST; it runs when no weekly run exists since
+  the latest Monday 06:00 IST, so a missed Monday is caught up the next morning. Only active sale items are checked.
+- **Use and sales.** Sales are the ledger's `consume` rows at that store (counter sales and patient issues); a sale is
+  one document (`ref_type` + `ref_id`). A day is in stock when it opened with stock or any of its rows left stock.
+  Window: the 90 whole IST days before today.
+- **Lead time** from history: the median of the item's last 3 POs, each from sent (else approved, else drafted) to the
+  first posted receipt against it, at least 1 day.
+- **Rounding.** Each figure up to the counter pack (`counterPackOf`); max kept at least one pack above the reorder
+  level. When the expiry cap leaves no room above the reorder level, no suggestion: "Expiry too near, set by hand".
+- **₹ impact.** An item with no level today counts as holding 0 at a midpoint. The cost is the last paid receipt per
+  base unit, else the newest batch's landed cost; with neither, the row shows no ₹ and adds nothing to the total.
+- **Preview.** Shows the latest run's open suggestions that differ from the level now; "Set by hand" lists too-few-
+  sales and expiry-near items that sold at least once or carry a level. A hidden (recently rejected) row is still
+  written, status `hidden`. A rejection older than 28 days no longer hides.
+- **Short book.** Closing is the worker consumer `pharmacy.short_book` on `purchase_order.sent`,
+  `purchase_order.cancelled`, `grn.received` (posted) and `supplier_return.dispatched`. What is wanted = the larger of
+  the noted quantity and the asked quantity; with neither, the first receipt closes the row. Any posted GRN at that
+  store counts. A return reopens for any reason but `expired` / `near_expiry` (materials has no "wrong goods" reason;
+  wrong goods go back as `damaged`); when an entry for the item is already open, that one stands.
+
