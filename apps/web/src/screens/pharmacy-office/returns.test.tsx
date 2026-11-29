@@ -117,8 +117,8 @@ describe("the office returns (parity P4)", () => {
       "GET /pharmacy/office/returns": office({ creditPaise: 11_200 }),
     }, HEAD);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-returns"));
-    // #1063 — Returns has two pages now (the expiry action list beside it), so the side opens its menu first.
+    await userEvent.click(await screen.findByTestId("office-more"));
+    // #1063 — Returns has two pages now (the expiry action list beside it); #1142 — both are under More.
     await userEvent.click(within(await screen.findByTestId("office-drop-returns")).getByTestId("office-entry-returns"));
     expect(await screen.findByTestId("returns-count-expired")).toHaveTextContent("2");
     expect(screen.getByTestId("returns-count-expired")).toHaveTextContent("₹125.00");

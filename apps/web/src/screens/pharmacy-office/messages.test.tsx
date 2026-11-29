@@ -86,8 +86,11 @@ describe("the office's Messages side (P6 patient messages)", () => {
     renderWithRouter(<PharmacyOffice />);
     await waitFor(() => expect(calls.some((c) => c.path === "/auth/me")).toBe(true));
     expect(screen.queryByTestId("office-view-messages")).toBeNull();
-    // B2 — Messages sits under the header's Law, which this grant does not open either.
-    expect(screen.queryByTestId("office-view-law")).toBeNull();
+    // B2 — Messages sits under Law, which this grant does not open either (#1142: Law is a group under More).
+    await userEvent.click(await screen.findByTestId("office-more"));
+    expect(screen.getByTestId("office-more-panel")).toBeInTheDocument();
+    expect(screen.queryByTestId("office-group-law")).toBeNull();
+    expect(screen.queryByTestId("office-entry-messages")).toBeNull();
     expect(calls.some((c) => c.path === "/pharmacy/office/messages")).toBe(false);
   });
 });

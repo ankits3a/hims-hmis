@@ -90,6 +90,18 @@ export const OFFICE_REDIRECTS: Readonly<Record<string, { view: OfficeView; page:
  */
 export const OFFICE_GRANTS: readonly string[] = [...new Set([...NEEDS_GRANTS, ...OFFICE_PAGES.flatMap((p) => p.perms)])];
 
+/**
+ * #1142 (owner 2026-11-29: "the pharmacy back office is flooded with so many screens") — the four pages a
+ * pharmacist opens every day sit in the header beside Today, in this order; every page, these four included,
+ * is under More. Each still shows only to a holder of its grant (`OFFICE_PAGES`).
+ */
+export const EVERYDAY_PAGES: readonly { side: OfficeView; key: string }[] = [
+  { side: "stock", key: "opening" },
+  { side: "items", key: "master" },
+  { side: "buy", key: "reorder" },
+  { side: "law", key: "h1" },
+];
+
 /** The board's key for each side that has a menu (Menu artboard). Today has none. */
 export const SIDE_KEYS: Readonly<Partial<Record<OfficeView, string>>> = {
   buy: "B", pay: "Y", returns: "R", stock: "S", items: "I", law: "L", reports: "P",
