@@ -196,7 +196,14 @@ module has no view of either. Decision 0012: ward issue, ward returns, IP bill a
   NDPS class instead, so both must be classified before stock goes in.
 - An item with no GST slab sells as exempt (`gstCategoryFor(null)`); only standup row `pharmacy_gst_slab_set` notices.
 - `listQueue` has no limit; untouched tickets stay `QUEUED_CARRY_DAYS` (3) and every desk polls it.
-- The desk's split is cash + UPI only; the walk-in counter takes cash + UPI (#1046); UPI has no pending state.
+- The desk's split is cash + UPI only; the walk-in counter takes cash + UPI (#1046). UPI QR (#1073, ruling 0103):
+  `upi-qr.ts` `showDispenseUpiQr` / `showRetailUpiQr` draw `upi://pay` for the exact UPI payable (the part after cash in
+  a split) to the tele-call UPI id (`billing/upi.ts` `upiPayUri`), stored in `pharmacy_upi_qrs` (`upi-qr-store.ts`);
+  `confirmDispenseUpi` / `confirmRetailUpi` bill with one UPI tender and still need the reference. Waiting at most
+  `UPI_QR_MINUTES` (15): `sweepExpiredPicks` lapses QRs first and spares a picked ticket only until its QR runs out.
+  Any bill change, a decline or added line, a cancel, or `sellRetail` with the cart's `draftId` voids the waiting QR.
+  The drawer cannot close while a QR waits (`billing/close-guards.ts` `registerDrawerCloseGuard`, refusal
+  `drawer_close_held`); the desk's idle rail lists voided and lapsed QRs (`upiNotConfirmedToday`) without amounts (0014).
 - `GET /pharmacy/retail/sales` omits `netPaise` for a caller who is collections-blind (`collectionsBlind`, as
   `summary.ts` `counterSummaryFor` does; #1048). Amounts still reach a seller through the sale detail, the list's
   Print bill and the downtime list.
