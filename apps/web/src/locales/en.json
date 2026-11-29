@@ -13290,6 +13290,9 @@
       "creditWaiting": "Vendor credit not yet set off: {{amount}} — the next payment run uses it.",
       "made_one": "Drafted {{count}} return — the head approves it.",
       "made_other": "Drafted {{count}} returns — the head approves each.",
+      "addedTo_one": "Added to {{count}} open draft.",
+      "addedTo_other": "Added to {{count}} open drafts.",
+      "notChanged": "Not added: {{vendors}} — open draft needs a fix.",
       "count": {
         "expired": "Expired",
         "d30": "Expiring in 30 days",
@@ -13356,7 +13359,7 @@
       },
       "plan": {
         "title": "The agent's returns",
-        "intro": "One return per vendor: expired stock inside the vendor's return window, stock within 90 days of expiry, and recalled batches, at the GRN's cost. Untick a vendor to leave it out.",
+        "intro": "One return per vendor (its open draft, if any): expired stock inside the vendor's return window, stock within 90 days of expiry, and recalled batches, at the GRN's cost. NDPS stays with the register. Untick a vendor to leave it out.",
         "include": "Draft a return to {{vendor}}",
         "destroy_one": "{{count}} batch cannot go back",
         "destroy_other": "{{count}} batches cannot go back",
