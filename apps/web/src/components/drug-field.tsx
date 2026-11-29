@@ -85,15 +85,15 @@ export function detailOf(h: { name: string; salts: string[]; strength: string | 
  * ═══ #1142 — THE OPD SHELF'S WORD ON EACH ROW ═══
  *
  * A prescribing search lists what the OPD pharmacy can sell first, and each row carries one word: In stock,
- * Low stock, Out of stock, Not stocked. Green for what the pharmacy can hand over, amber for low, plain for
- * the rest — the word carries the meaning, the colour only helps the eye. After the pick, the line keeps its
+ * Low stock, Out of stock, Not stocked. The paper-pine pill tones: green (`on`) for what the pharmacy can hand
+ * over, gold (`gd`) for low, plain for the rest — the word carries the meaning, the colour only helps the eye. After the pick, the line keeps its
  * own count and the "Use / Keep" card (consult v2), exactly as before.
  */
-const SHELF_LOOK: Record<NonNullable<WireMedicineHit["shelf"]>, React.CSSProperties> = {
-  in_stock: { background: "rgba(14,107,78,.08)", border: "1px solid rgba(14,107,78,.28)", color: "#0e6b4e" },
-  low: { background: "rgba(221,143,28,.12)", border: "1px solid rgba(221,143,28,.5)", color: "#8a5a10" },
-  out: { background: "none", border: "1px solid var(--line)", color: "var(--muted, #5b6b66)" },
-  not_stocked: { background: "none", border: "1px dashed var(--line)", color: "var(--faint)" },
+const SHELF_LOOK: Record<NonNullable<WireMedicineHit["shelf"]>, { tone: string; style?: React.CSSProperties }> = {
+  in_stock: { tone: "pill on" },
+  low: { tone: "pill gd" },
+  out: { tone: "pill" },
+  not_stocked: { tone: "pill", style: { borderStyle: "dashed", fontWeight: 500 } },
 };
 
 /**
@@ -303,7 +303,7 @@ export function DrugField({
                 <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, flexShrink: 0 }}>
                   {/* #1142 — what the OPD pharmacy can do with it, in a word; never a count or a price. */}
                   {h.shelf !== undefined && (
-                    <span className="pill" data-testid={`${inputId}-shelf-${h.id}`} title={t("drugField.shelfTitle")} style={{ flexShrink: 0, ...SHELF_LOOK[h.shelf] }}>
+                    <span className={SHELF_LOOK[h.shelf].tone} data-testid={`${inputId}-shelf-${h.id}`} title={t("drugField.shelfTitle")} style={{ flexShrink: 0, ...SHELF_LOOK[h.shelf].style }}>
                       {t(`drugField.shelf.${h.shelf}`)}
                     </span>
                   )}
