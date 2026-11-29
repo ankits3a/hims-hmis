@@ -550,6 +550,8 @@ export type WireH1RegisterRow = {
   prescriberAddress?: string | null; source?: "counter" | "walk_in";
   drugName: string;
   batchNo: string; qtyBase: number; unit: string; pharmacistRegNo: string | null;
+  /** Spec #1070 — the prescriber as a bill correction made it read, when and by whom. Absent from an older server. */
+  corrected?: { prescriberName: string; prescriberRegNo: string | null; prescriberAddress: string | null; on: string; by: string } | null;
 };
 export type WireH1Register = { period: { from: string; to: string }; rows: WireH1RegisterRow[] };
 export async function fetchH1Register(from: string, to: string): Promise<WireH1Register> {
@@ -672,6 +674,9 @@ export type WireRetailSale = {
   billRows?: WireBillRow[] | null;
   /** OWNER RULINGS 2026-09-30 — MRP total, discount and why, GST inside, rounding, collected. Absent from an older server. */
   money?: { grossPaise: number; discountPaise: number; discountReason: string | null; taxPaise: number; roundingPaise: number; netPaise: number } | null;
+  /** Spec #1070 — the remark a correction printed on the bill, and when it was last corrected. Absent from an older server. */
+  remark?: string | null;
+  correctedAt?: string | null;
 };
 export type WireRetailSaleRow = {
   id: string; soldAt: string; soldBy: string; invoiceId: string; invoiceNo: string; netPaise: number;
@@ -731,6 +736,38 @@ export async function fetchRetailSale(id: string): Promise<WireRetailSale> {
 export async function fetchRetailSaleByBill(no: string): Promise<WireRetailSale> {
   return api<WireRetailSale>("GET", `/pharmacy/retail/bill${qs({ no })}`);
 }
+// ── Spec #1070 — a posted bill's non-money details, corrected without cancelling it ──
+export type WireBillCorrection = {
+  id: string; actId: string; field: string; oldValue: string | null; newValue: string | null;
+  reason: string; correctedBy: string; correctedByName: string; correctedAt: string;
+};
+export type WireBillForCorrection = {
+  invoiceId: string; invoiceNo: string; issuedAt: string; windowClosesAt: string; open: boolean;
+  kind: "walk_in" | "downtime" | "counter"; saleId: string | null; dispenseId: string | null; dispenseNo: string | null;
+  patient: { id: string; uhid: string; name: string }; scheduled: boolean; soldByNames: string[];
+  prescriberEditable: "outside" | "paper" | null;
+  prescriber: { name: string; regNo: string | null; address: string | null; rxDate: string | null; doctorId: string | null } | null;
+  prescriberNeedsInCharge: boolean; documentId: string | null;
+  collector: { name: string; relation: string } | null; remark: string | null; phone: string | null;
+  corrections: WireBillCorrection[];
+};
+export type BillCorrectionBody = {
+  reason: string;
+  prescriber?: { name?: string; regNo?: string; address?: string; rxDate?: string; doctorId?: string };
+  collector?: { name?: string; relation?: string };
+  remark?: string;
+  phone?: string;
+};
+/** Either counter's bill, by its number, as the correction sheet shows it. */
+export async function fetchBillForCorrection(no: string): Promise<WireBillForCorrection> {
+  return api<WireBillForCorrection>("GET", `/pharmacy/bills/correction${qs({ no })}`);
+}
+export async function correctPharmacyBill(
+  invoiceId: string, body: BillCorrectionBody,
+): Promise<{ actId: string; corrections: WireBillCorrection[]; message: { id: string | null; skipped: string | null } | null }> {
+  return api("POST", `/pharmacy/bills/${encodeURIComponent(invoiceId)}/corrections`, body);
+}
+
 /** P19b — a sealed pack of a walk-in sale (or a paper dispense) comes back. */
 export async function acceptRetailReturn(
   saleId: string,

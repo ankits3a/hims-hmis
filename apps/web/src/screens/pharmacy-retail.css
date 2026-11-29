@@ -81,7 +81,7 @@
 .d1 .rt-list { width: 352px; flex-shrink: 0; border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
 .d1 .rt-listhead { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 8px; }
 .d1 .rt-closelist { display: none; }
-.d1 .rt-listact { padding: 0 18px 12px; border-bottom: 1px solid var(--line); }
+.d1 .rt-listact { padding: 0 18px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
 .d1 .rt-listact .sec { width: 100%; }
 .d1 .rt-sales { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex-grow: 1; }
 .d1 .rt-sale { padding: 11px 18px; border-bottom: 1px solid var(--line2); display: flex; flex-direction: column; gap: 3px; }
@@ -166,4 +166,15 @@
   .d1 .rt-grid2 { grid-template-columns: minmax(0, 1fr); }
   .d1 .rt-span2 { grid-column: auto; }
   .d1 .rt-money { width: 100%; }
+}
+
+/* Spec #1070 — the bill correction sheet: the filed prescription beside the form; one column on a phone. */
+.d1 .bc-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+.d1 .bc-photo { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.d1 .bc-photo img { width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: var(--paper, #fff); }
+.d1 .bc-history { margin: 0; padding-left: 18px; font-size: 12px; line-height: 18px; }
+.d1 .bc-pill { align-self: flex-start; height: auto; padding: 2px 8px; }
+@media (max-width: 640px) {
+  .d1 .bc-split { grid-template-columns: minmax(0, 1fr); }
+  .d1 .bc-photo img { max-height: 200px; }
 }

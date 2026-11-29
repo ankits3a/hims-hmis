@@ -155,6 +155,22 @@ describe("runNotifyPump — the send path (Plan 10 T4: D2/D3/D4/D6/D7)", () => {
   });
 
   /**
+   * SPEC #1070 — the one row that carries its own number: a pharmacy bill whose phone was corrected at the counter.
+   * It goes to that number, not the record's; the deceased and STOP checks above it still read the patient.
+   */
+  it("sends a row carrying toPhone to that number, and every other row to the record's (spec #1070)", async () => {
+    const given = await withTx(db, (tx) => enqueueNotification(tx, {
+      templateKey: "patient_welcome", params: WELCOME_PARAMS, dedupeKey: "t1070:given", occurredAt: NOON, patientId: PATIENT_A, toPhone: "9822012345",
+    }));
+    await enqueueWelcome();
+    await runNotifyPump(db, { now: NOON, adapters: adapterSet() });
+    expect(calls.map((c) => [c.notificationId === given!.id ? "given" : "record", c.to]).sort()).toEqual([["given", "9822012345"], ["record", PHONE_A]]);
+    await expect(withTx(db, (tx) => enqueueNotification(tx, {
+      templateKey: "patient_welcome", params: WELCOME_PARAMS, dedupeKey: "t1070:bad", occurredAt: NOON, patientId: PATIENT_A, toPhone: "98220",
+    }))).rejects.toThrow(/toPhone must be ten digits/);
+  });
+
+  /**
    * ASSERTION BOOK N4 — THE CLAIM PRECEDES THE ADAPTER CALL (D2). The fake adapter reads the
    * row's own status out of the database at the moment it is invoked. A WhatsApp message cannot
    * be un-sent, so this ordering is the whole reason the gateway claims first and the dispatcher

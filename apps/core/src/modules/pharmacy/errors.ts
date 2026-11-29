@@ -271,6 +271,17 @@ export const PHARMACY_ERROR_CODES = [
   "substitution_needs_prescriber",
   /** Spec #1046 D6 — no balance is owed on this ticket: nothing was picked short, it is already open, or 30 days have passed. */
   "no_balance_owed",
+  // ── spec #1070: a posted bill's non-money details corrected without cancelling it (`bill-correction.ts`) ──
+  /** Money, lines, batches, tax, tender, discount, the patient, the invoice or the pharmacist: still a cancel or a return. */
+  "correction_not_allowed",
+  /** More than 30 days since the bill. */
+  "correction_window_closed",
+  /** The prescriber on a bill with a Schedule H/H1 line is corrected by the pharmacy in-charge, who did not sell it. */
+  "correction_needs_incharge",
+  /** The bill already reads what was asked, or has no such detail (no outside prescription, no attendant). */
+  "nothing_to_correct",
+  /** A value the bill cannot carry: a remark over 120 characters, a phone that is not ten digits, a date in the future. */
+  "invalid_correction",
 ] as const;
 
 export type PharmacyErrorCode = (typeof PHARMACY_ERROR_CODES)[number];
@@ -426,6 +437,11 @@ const STATUS: Record<PharmacyErrorCode, number> = {
   paper_rx_controlled: 409,
   substitution_needs_prescriber: 409,
   no_balance_owed: 409,
+  correction_not_allowed: 400,
+  correction_window_closed: 409,
+  correction_needs_incharge: 403,
+  nothing_to_correct: 409,
+  invalid_correction: 400,
 };
 
 export function pharmacyHttpStatus(code: PharmacyErrorCode): number {

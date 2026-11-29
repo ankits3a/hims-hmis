@@ -1,10 +1,12 @@
 import { and, asc, gte, inArray, lt } from "drizzle-orm";
 import { hasPermission } from "../../kernel/auth/permissions";
 import { istDayWindow } from "../../kernel/approvals/cumulative";
-import { patients, pharmacyRegH1 } from "../../kernel/db/schema";
+import { patients, pharmacyDispenseLines, pharmacyRegH1, pharmacyRetailSaleLines } from "../../kernel/db/schema";
 import { recordPhiAccess } from "../../kernel/phi/audit";
 import { displayName, resolvePatientId } from "../patients";
+import { prescriberCorrections } from "./bill-correction";
 import { isIsoDate } from "./config";
+import { userNames } from "./queue";
 import { PharmacyError } from "./errors";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -28,6 +30,10 @@ import type { Db } from "../../kernel/db/client";
  *     medical superintendent and the owner (P17), and every such read is logged as sealed.
  *   - **Every patient shown is one `phi_access_log` row** (surface `pharmacy.h1_register`, sealed
  *     where the patient is), filed under the surviving id if the patient was merged.
+ *   - **A corrected prescriber stands beside the entry as written** (spec #1070). The row refuses UPDATE by
+ *     trigger, so a bill correction (`bill-correction.ts`) is read from its own appended rows: `corrected` carries
+ *     the prescriber as it now reads, when and by whom — a struck-through paper entry with the new one beside it.
+ *     A line added at the counter keeps its own prescriber and is not overlaid.
  */
 export type H1RegisterRow = {
   entryNo: number;
@@ -47,6 +53,8 @@ export type H1RegisterRow = {
   qtyBase: number;
   unit: string;
   pharmacistRegNo: string | null;
+  /** Spec #1070 — the prescriber as a bill correction made it read, and when and by whom; null when never corrected. */
+  corrected: { prescriberName: string; prescriberRegNo: string | null; prescriberAddress: string | null; on: string; by: string } | null;
 };
 
 export type H1Register = { period: { from: string; to: string }; rows: H1RegisterRow[] };
@@ -80,6 +88,31 @@ export async function h1Register(db: Db, actor: Actor, period: { from: string; t
   const canSeeConfidential = await hasPermission(db, actor.id, "pharmacy.register.read_sealed", "hospital")
     || await hasPermission(db, actor.id, "patients.confidential.read", "hospital");
 
+  // Spec #1070 — the bill each entry came from, and that bill's prescriber corrections.
+  const retailIds = rows.map((r) => r.retailLineId).filter((x): x is string => x !== null);
+  const counterIds = rows.map((r) => r.dispenseLineId).filter((x): x is string => x !== null);
+  const saleOf = new Map((retailIds.length === 0 ? [] : await db.select({ id: pharmacyRetailSaleLines.id, saleId: pharmacyRetailSaleLines.saleId })
+    .from(pharmacyRetailSaleLines).where(inArray(pharmacyRetailSaleLines.id, retailIds))).map((l) => [l.id, l.saleId] as const));
+  const ticketOf = new Map((counterIds.length === 0 ? [] : await db.select({ id: pharmacyDispenseLines.id, dispenseId: pharmacyDispenseLines.dispenseId, addedReason: pharmacyDispenseLines.addedReason })
+    .from(pharmacyDispenseLines).where(inArray(pharmacyDispenseLines.id, counterIds))).map((l) => [l.id, l] as const));
+  const corrections = await prescriberCorrections(db, {
+    saleIds: [...saleOf.values()],
+    dispenseIds: [...ticketOf.values()].filter((l) => l.addedReason === null).map((l) => l.dispenseId),
+  });
+  const correctors = await userNames(db, [...corrections.values()].map((c) => c.by));
+  const correctedOf = (r: (typeof rows)[number]): H1RegisterRow["corrected"] => {
+    const line = r.dispenseLineId === null ? null : ticketOf.get(r.dispenseLineId);
+    const bill = r.retailLineId !== null ? saleOf.get(r.retailLineId) : line?.addedReason === null ? line.dispenseId : undefined;
+    const c = bill === undefined ? undefined : corrections.get(bill);
+    if (c === undefined) return null;
+    return {
+      prescriberName: c.touched.has("prescriber_name") ? c.name ?? r.prescriberName : r.prescriberName,
+      prescriberRegNo: c.touched.has("prescriber_reg_no") ? c.regNo : r.prescriberRegNo,
+      prescriberAddress: c.touched.has("prescriber_address") ? c.address : r.prescriberAddress,
+      on: c.at.toISOString(), by: correctors.get(c.by) ?? c.by,
+    };
+  };
+
   const out = rows.map((r): H1RegisterRow => {
     const p = person.get(r.patientId);
     const withheld = p !== undefined && p.isConfidential && !canSeeConfidential;
@@ -99,6 +132,7 @@ export async function h1Register(db: Db, actor: Actor, period: { from: string; t
       qtyBase: r.qtyBase,
       unit: r.unit,
       pharmacistRegNo: r.pharmacistRegNo,
+      corrected: correctedOf(r),
     };
   });
 

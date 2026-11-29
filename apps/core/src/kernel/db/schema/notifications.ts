@@ -53,6 +53,13 @@ export const notifications = pgTable(
     // `NOTIFY_CHANNELS` in `notify/adapters.ts`; this comment is updated in the same commit.
     sentChannel: text("sent_channel"), // 'whatsapp' | 'sms' | 'web_push' — which adapter accepted it (D11)
     sentTemplateVersion: integer("sent_template_version"), // the template version that actually rendered (D8)
+    /**
+     * Spec #1070 — THE ONE EXCEPTION TO D4: a number given FOR THIS MESSAGE. A pharmacy bill whose phone was corrected
+     * is sent once to the number the patient gave at the counter, without touching the patient's record (which is
+     * the registration desk's). Null on every other row, and then the pump reads contact truth exactly as D4 says.
+     * Patient audience only; a deceased, merged-away or STOPped patient is still suppressed before it is read.
+     */
+    toPhone: text("to_phone"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

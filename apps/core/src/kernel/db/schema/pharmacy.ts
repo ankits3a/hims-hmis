@@ -140,6 +140,11 @@ export const pharmacyDispenses = pgTable(
      * outside `pharmacy_dispenses_live_rx_ux`, so it does not collide with the handed-over source.
      */
     balanceOf: text("balance_of").references((): AnyPgColumn => pharmacyDispenses.id),
+    /**
+     * Spec #1070 — a remark printed on the bill, set only by a correction after the bill (`bill-correction.ts`), at most
+     * 120 characters. The correction row keeps what it was before.
+     */
+    billRemark: text("bill_remark"),
     cancelledBy: text("cancelled_by"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
@@ -163,6 +168,7 @@ export const pharmacyDispenses = pgTable(
       sql`${t.status} not in ('verified', 'picked', 'billed', 'handed_over') or (${t.orderId} is not null and ${t.dispenseNo} is not null and ${t.storeResourceId} is not null)`,
     ),
     check("pharmacy_dispenses_identity_ck", sql`${t.identityConfirmedVia} is null or ${t.identityConfirmedVia} in ('token', 'phone_last4', 'collected_by')`),
+    check("pharmacy_dispenses_bill_remark_ck", sql`${t.billRemark} is null or (btrim(${t.billRemark}) <> '' and char_length(${t.billRemark}) <= 120)`),
     check(
       "pharmacy_dispenses_collected_ck",
       sql`(${t.collectedBy} is null and ${t.collectorName} is null and ${t.collectorRelation} is null)
@@ -428,10 +434,13 @@ export const pharmacyRetailSales = pgTable(
     downtimeKitId: text("downtime_kit_id"),
     downtimeSerial: integer("downtime_serial"),
     downtimeDesk: text("downtime_desk"),
+    /** Spec #1070 — the bill's remark, set only by a correction (`bill-correction.ts`); at most 120 characters, printed. */
+    billRemark: text("bill_remark"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("pharmacy_retail_sales_invoice_ux").on(t.invoiceId),
+    check("pharmacy_retail_sales_bill_remark_ck", sql`${t.billRemark} is null or (btrim(${t.billRemark}) <> '' and char_length(${t.billRemark}) <= 120)`),
     uniqueIndex("pharmacy_retail_sales_sheet_ux").on(t.downtimeKitId, t.downtimeSerial).where(sql`${t.downtimeKitId} is not null`),
     check("pharmacy_retail_sales_channel_ck", sql`${t.channel} in ('walk_in', 'downtime')`),
     check("pharmacy_retail_sales_licence_ck", sql`${t.channel} <> 'walk_in' or ${t.licenceId} is not null`),
@@ -1294,5 +1303,53 @@ export const pharmacyCreditMoves = pgTable(
     check("pharmacy_credit_moves_kept_ck", sql`${t.kind} <> 'kept' or ${t.creditNoteId} is not null`),
     index("pharmacy_credit_moves_patient_idx").on(t.patientId),
     index("pharmacy_credit_moves_invoice_idx").on(t.invoiceId),
+  ],
+);
+
+/**
+ * ═══ SPEC #1070 — A POSTED BILL'S NON-MONEY DETAILS, CORRECTED WITHOUT CANCELLING IT ═══
+ *
+ * One row per field a correction changed: the bill (`invoice_id`, and the dispense or walk-in sale it is the bill of),
+ * the field, what it read before and what it reads now, the reason, who and when. `act_id` groups the rows one
+ * submission wrote. Money, lines, tax, tender and the patient are never fields here (`bill-correction.ts` refuses them).
+ *
+ * The registers are not edited: `pharmacy_reg_h1` refuses UPDATE by trigger, so its reader shows a prescriber
+ * correction from these rows beside the entry as written. These rows refuse UPDATE and DELETE the same way
+ * (migration 0251): a wrong correction is corrected by a further one.
+ *
+ * `scheduled` — the bill carries a Schedule H/H1 line (a prescriber correction then needs the in-charge and is
+ * listed on the owner's Exceptions page). `notification_id` — the bill message a phone correction queued.
+ */
+export const BILL_CORRECTION_FIELDS = [
+  "prescriber_name", "prescriber_reg_no", "prescriber_address", "rx_date", "prescriber_doctor",
+  "collector_name", "collector_relation", "remark", "phone",
+] as const;
+export type BillCorrectionField = (typeof BILL_CORRECTION_FIELDS)[number];
+
+export const pharmacyBillCorrections = pgTable(
+  "pharmacy_bill_corrections",
+  {
+    seq: bigserial("seq", { mode: "number" }).notNull(),
+    id: text("id").primaryKey(),
+    actId: text("act_id").notNull(),
+    invoiceId: text("invoice_id").notNull().references(() => invoices.id),
+    dispenseId: text("dispense_id").references(() => pharmacyDispenses.id),
+    retailSaleId: text("retail_sale_id").references(() => pharmacyRetailSales.id),
+    field: text("field").$type<BillCorrectionField>().notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    reason: text("reason").notNull(),
+    scheduled: boolean("scheduled").notNull(),
+    correctedBy: text("corrected_by").notNull().references(() => users.id),
+    correctedAt: timestamp("corrected_at", { withTimezone: true }).notNull(),
+    notificationId: text("notification_id"),
+  },
+  (t) => [
+    index("pharmacy_bill_corrections_invoice_idx").on(t.invoiceId, t.seq),
+    index("pharmacy_bill_corrections_at_idx").on(t.correctedAt),
+    check("pharmacy_bill_corrections_one_bill_ck", sql`(${t.dispenseId} is null) <> (${t.retailSaleId} is null)`),
+    check("pharmacy_bill_corrections_field_ck", sql`${t.field} in ('prescriber_name', 'prescriber_reg_no', 'prescriber_address', 'rx_date', 'prescriber_doctor', 'collector_name', 'collector_relation', 'remark', 'phone')`),
+    check("pharmacy_bill_corrections_reason_ck", sql`btrim(${t.reason}) <> ''`),
+    check("pharmacy_bill_corrections_changed_ck", sql`${t.oldValue} is distinct from ${t.newValue}`),
   ],
 );

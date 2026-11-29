@@ -8904,6 +8904,11 @@
   "pharmacyErrors": {
     "substitution_needs_prescriber": "A Schedule H or H1 brand swap needs the prescribing doctor's agreement. Ask the doctor from the line's ⋯, or give the brand written; on an outside doctor's paper, give the brand written or have the doctor change the prescription.",
     "no_balance_owed": "Nothing is owed on this ticket now: nothing was given short, its balance is already open, or 30 days have passed since it was first handed over.",
+    "correction_not_allowed": "That is money, a line or the patient: a correction does not change it. Cancel or return the bill instead.",
+    "correction_window_closed": "This bill is more than 30 days old. It can only be cancelled or returned now.",
+    "correction_needs_incharge": "The prescriber on a Schedule H/H1 bill is corrected by the pharmacy in-charge who did not sell it.",
+    "nothing_to_correct": "The bill already reads that, or has no such detail to correct.",
+    "invalid_correction": "That value cannot go on the bill: check the remark (120 characters at most), the phone (ten digits) or the date.",
     "permission_denied": "You are not allowed to do that",
     "unknown_item": "No such item",
     "not_a_drug": "Only a medicine can be sold at the counter",
@@ -11132,7 +11137,8 @@
     "qty": "Quantity",
     "pharmacist": "Pharmacist (reg. no.)",
     "sealed": "sealed record",
-    "sealedNote": "A sealed patient's name and address are withheld from this login. The unredacted copy for an inspector is printed by the pharmacist in charge, the medical superintendent or the owner."
+    "sealedNote": "A sealed patient's name and address are withheld from this login. The unredacted copy for an inspector is printed by the pharmacist in charge, the medical superintendent or the owner.",
+    "corrected": "corrected on {{date}} by {{name}}"
   },
   "pharmacyBill": {
     "added": "added at the counter by {{name}} · {{reason}}",
@@ -11151,7 +11157,42 @@
     "packsLoose": "{{packs}} {{pack}} + {{loose}} {{unit}}",
     "packsOnly": "{{packs}} {{pack}}",
     "unitsOnly": "{{qty}} {{unit}}",
-    "packRate": "{{amount}}/{{pack}}"
+    "packRate": "{{amount}}/{{pack}}",
+    "correctedCopy": "Corrected copy / संशोधित प्रति · {{date}}",
+    "remark": "Remark: {{text}}"
+  },
+  "pharmacyCorrection": {
+    "title": "Correct a bill",
+    "intro": "Prescriber, collector, remark or phone. Never money: cancel or return for that.",
+    "open": "Correct a bill",
+    "billNo": "Bill no.",
+    "find": "Find",
+    "bill": "{{no}} · {{name}} · {{when}}",
+    "closed": "Over 30 days: cancel or return instead.",
+    "prescriber": "Prescriber",
+    "name": "Name",
+    "regNo": "Reg. no.",
+    "address": "Address",
+    "rxDate": "Rx date (dd/mm/yyyy)",
+    "doctor": "Hospital doctor (ID)",
+    "doctorSigned": "Signed by the doctor on screen: not corrected here.",
+    "noRx": "No prescription on this bill.",
+    "inChargeOnly": "H/H1 bill: the in-charge corrects the prescriber.",
+    "photo": "Filed prescription",
+    "collector": "Collected by",
+    "collectorName": "Attendant's name",
+    "relation": "Relation",
+    "remark": "Remark on the bill",
+    "remarkLeft_one": "{{count}} character left",
+    "remarkLeft_other": "{{count}} characters left",
+    "phone": "Phone for the bill message",
+    "reason": "Reason",
+    "submit": "Save correction",
+    "saved": "Corrected. Reprint the bill.",
+    "messageQueued": "Bill message queued to {{phone}}.",
+    "history": "Corrections",
+    "historyRow": "{{when}} · {{name}}: {{field}} {{from}} → {{to}}",
+    "field": {"prescriber_name": "prescriber", "prescriber_reg_no": "reg. no.", "prescriber_address": "address", "rx_date": "Rx date", "prescriber_doctor": "doctor", "collector_name": "collected by", "collector_relation": "relation", "remark": "remark", "phone": "phone"}
   },
   "materialsCounts": {
     "title": "Stock counts",
@@ -12472,7 +12513,8 @@
         "cash": "Cash short/over",
         "purchase_price": "Bought dearer",
         "supplier_credit": "Credit below debit",
-        "downtime": "Paper sales late"
+        "downtime": "Paper sales late",
+        "bill_correction": "Prescriber corrected"
       }
     },
     "today": {

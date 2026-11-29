@@ -50,6 +50,11 @@ export type EnqueueNotificationInput = {
    * decision would be discarded and re-derived from the template's first entry.
    */
   rung?: number;
+  /**
+   * Spec #1070 — a number given FOR THIS MESSAGE (a pharmacy bill whose phone was corrected at the counter). Patient
+   * audience only; when absent the pump reads the patient's phone at send time (D4), as for every other row.
+   */
+  toPhone?: string | null;
 };
 
 /** The system actor on every event this file appends. */
@@ -102,7 +107,13 @@ export async function enqueueNotification(
     if (userId !== null) {
       throw new Error(`enqueueNotification: template "${input.templateKey}" is patient-audience but a userId was given`);
     }
+    if ((input.toPhone ?? null) !== null && !/^\d{10}$/.test(input.toPhone!)) {
+      throw new Error(`enqueueNotification: toPhone must be ten digits, not "${input.toPhone!}"`);
+    }
   } else {
+    if ((input.toPhone ?? null) !== null) {
+      throw new Error(`enqueueNotification: template "${input.templateKey}" is ${template.audience}-audience; toPhone is for a patient's message`);
+    }
     if (userId === null) {
       throw new Error(`enqueueNotification: template "${input.templateKey}" is ${template.audience}-audience but no userId was given`);
     }
@@ -149,6 +160,7 @@ export async function enqueueNotification(
       expiresAt,
       scheduledFor: input.scheduledFor ?? null,
       ...(input.rung === undefined ? {} : { rung: input.rung }),
+      toPhone: input.toPhone ?? null,
     })
     // GC15 / N6: at-least-once is the dispatcher's contract and this is how the gateway absorbs
     // it. A redelivered event re-computes the same dedupe key, wins nothing, and returns null.

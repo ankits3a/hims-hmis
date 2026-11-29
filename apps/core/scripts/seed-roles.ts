@@ -551,6 +551,10 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // PHARMACY P9 — the Schedule H1 register, read and printed for an inspector. The pharmacist's:
       // it lists patients by name and what they were given.
       "pharmacy.register.read",
+      // SPEC #1070 — correct a posted bill's non-money details (an outside prescriber, the collector, a remark, the
+      // message's phone) within 30 days, with a reason. A prescriber on a Schedule H/H1 bill needs the in-charge,
+      // who did not sell it (asserted in `bill-correction.ts`). DECIDED in the approved spec.
+      "pharmacy.bills.correct",
       // 14c — a pharmacist may count the main store; the counter's own store is theirs and is refused.
       "materials.counts.perform",
       // PHARMACY PARITY P2 — the pharmacist (the in-charge holds `pharmacy` too) raises the counter's
@@ -1930,6 +1934,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "pharmacy.sale_items.discount",
       "pharmacy.register.read",
       "pharmacy.register.read_sealed",
+      // SPEC #1070 — the in-charge corrects a posted bill too, and alone may correct the prescriber on a Schedule
+      // H/H1 bill they did not sell (`bill-correction.ts`).
+      "pharmacy.bills.correct",
       // P19 — the pharmacist named on the Form 20/21 licence records it.
       "pharmacy.retail.manage",
       // PHARMACY PARITY P3 — the in-charge prepares the pharmacy's supplier payment run and records it

@@ -96,6 +96,9 @@ export type { LeakageMismatch, LeakageReport } from "./leakage";
 /** #1065 (ruling 0097) — the day's exceptions on the owner's page, and the 08:00 IST digest the worker sends. */
 export { EXCEPTIONS_VIEW, EXCEPTION_KINDS, officeExceptions, pharmacyExceptionsOn, sendPharmacyExceptionDigest } from "./exceptions";
 export type { ExceptionKind, PharmacyExceptionDay, PharmacyExceptionRow } from "./exceptions";
+/** Spec #1070 — a posted bill's non-money details corrected without cancelling it; the registers stay as written. */
+export { BILLS_CORRECT, BILL_REMARK_MAX, CORRECTION_WINDOW_DAYS, billForCorrection, correctBill } from "./bill-correction";
+export type { BillCorrectionInput, BillCorrectionResult, BillCorrectionView, BillForCorrection } from "./bill-correction";
 /** P16 — each drug's GST slab from the notification, and the sale category that follows it. */
 export {
   GST_NOTIFICATION, NIL_RATED_DRUGS, applyGstSlabPlan, gstSlabPlan, setItemGstSlab, suggestGstSlab, syncSaleItemCategory,

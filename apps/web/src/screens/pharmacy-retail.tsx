@@ -20,6 +20,7 @@ import { AgentDock } from "../components/agent-dock";
 import { useCopilot } from "../lib/use-copilot";
 import type { AgentLine } from "../components/agent-dock";
 import { PharmacyBillAnnex } from "../components/pharmacy-bill-annex";
+import { BillCorrectionSheet } from "./pharmacy-bill-correction";
 import { istClock, istDateLabel } from "./desk-one/model";
 import { rupees, signedRupees } from "./pharmacy-desk/bill";
 import { DiscountSheet, DiscountWait, discountLabel, useDiscountApproval } from "./pharmacy-desk/discount";
@@ -211,6 +212,31 @@ export function annexOf(sale: WireRetailSale): WireLabel {
     pharmacist: { name: sale.pharmacist?.name ?? sale.soldByName, council: null, registrationNo: sale.pharmacist?.registrationNo ?? sale.pharmacistRegNo },
     licence: sale.licence ?? null,
   };
+}
+
+/**
+ * The walk-in bill's paper below billing's invoice: the batch annex, the outside prescriber, and (spec #1070) the
+ * remark a correction set and "Corrected copy / संशोधित प्रति" with the day of the last correction.
+ */
+export function WalkInBillAnnex({ sale }: { sale: WireRetailSale }): React.ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1">
+      {sale.correctedAt != null && (
+        <p className="text-xs font-semibold" data-testid="bill-corrected">{t("pharmacyBill.correctedCopy", { date: dmy(todayIst(new Date(sale.correctedAt))) })}</p>
+      )}
+      <PharmacyBillAnnex label={annexOf(sale)} />
+      {sale.prescription !== null && (
+        <p className="text-xs" data-testid="bill-prescriber">
+          {t("pharmacyRetail.billPrescriber", {
+            name: sale.prescription.prescriberName, reg: sale.prescription.prescriberRegNo,
+            address: sale.prescription.prescriberAddress, date: dmy(sale.prescription.rxDate),
+          })}
+        </p>
+      )}
+      {sale.remark != null && <p className="text-xs" data-testid="bill-remark">{t("pharmacyBill.remark", { text: sale.remark })}</p>}
+    </div>
+  );
 }
 
 /**
@@ -434,6 +460,8 @@ export function PharmacyRetail(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [returning, setReturning] = useState(false);
+  /* Spec #1070 — the bill correction sheet, opened from the day's list beside the return. */
+  const [correcting, setCorrecting] = useState(false);
   /*
     OWNER RULING 2026-09-30 — the walk-in discount, from the bill's ⋯ sheet. `cartId` is the cart's own id: an
     ask above 10% is filed against it, and the sale is made under it, so one approval sells one cart once.
@@ -451,12 +479,13 @@ export function PharmacyRetail(): React.ReactElement {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
-      if (returning) setReturning(false);
+      if (correcting) setCorrecting(false);
+      else if (returning) setReturning(false);
       else if (listOpen) setListOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [listOpen, returning]);
+  }, [correcting, listOpen, returning]);
 
   const printSale = useQuery({ queryKey: ["pharmacy", "retail", "sale", printing], queryFn: () => fetchRetailSale(printing ?? ""), enabled: printing !== null });
   const printInvoice = useQuery({
@@ -616,19 +645,7 @@ export function PharmacyRetail(): React.ReactElement {
         <button type="button" className="no-print rounded border px-3 py-1 text-sm" onClick={() => setPrinting(null)}>{t("pharmacyRetail.backToCounter")}</button>
         {failed !== null && <p role="alert" className="text-sm text-red-700">{pharmacyErrorText(failed, t)}</p>}
         {printSale.data !== undefined && printInvoice.data !== undefined && (
-          <InvoicePrint data={printInvoice.data} rows={printSale.data.billRows ?? null} annex={(
-            <div className="space-y-1">
-              <PharmacyBillAnnex label={annexOf(printSale.data)} />
-              {printSale.data.prescription !== null && (
-                <p className="text-xs" data-testid="bill-prescriber">
-                  {t("pharmacyRetail.billPrescriber", {
-                    name: printSale.data.prescription.prescriberName, reg: printSale.data.prescription.prescriberRegNo,
-                    address: printSale.data.prescription.prescriberAddress, date: dmy(printSale.data.prescription.rxDate),
-                  })}
-                </p>
-              )}
-            </div>
-          )} />
+          <InvoicePrint data={printInvoice.data} rows={printSale.data.billRows ?? null} annex={<WalkInBillAnnex sale={printSale.data} />} />
         )}
       </div>
     );
@@ -1018,7 +1035,9 @@ export function PharmacyRetail(): React.ReactElement {
             </div>
             <p className="rt-note rt-pad" data-testid="retail-your-day">{yourDay}</p>
             <div className="rt-listact">
-              <button type="button" className="sec" onClick={() => setReturning(true)}>{t("pharmacyRetail.returnTitle")}</button>
+              {/* A sheet opened from the phone's list drawer closes the drawer, which would otherwise sit above it. */}
+              <button type="button" className="sec" onClick={() => { setListOpen(false); setReturning(true); }}>{t("pharmacyRetail.returnTitle")}</button>
+              <button type="button" className="sec" onClick={() => { setListOpen(false); setCorrecting(true); }}>{t("pharmacyCorrection.open")}</button>
             </div>
             <h2 className="sr-only">{t("pharmacyRetail.today")}</h2>
             {today.data !== undefined && rows.length === 0 && <p className="rt-note rt-pad">{t("pharmacyRetail.noneToday")}</p>}
@@ -1043,6 +1062,7 @@ export function PharmacyRetail(): React.ReactElement {
         </div>
       </div>
       {returning && <RetailReturn onClose={() => setReturning(false)} />}
+      {correcting && <BillCorrectionSheet onClose={() => setCorrecting(false)} />}
       {/* #638 — the copilot dock, as on the billing counter: the server's tools first, then what this screen knows. */}
       <AgentDock answer={copilot.answer} log={agentLog} onAsk={copilot.ask} placeholder={t("pharmacyRetail.agent.placeholder")} idle={t("pharmacyRetail.agent.idle")} />
     </div>
