@@ -545,6 +545,7 @@ export function StockEntryView(): React.ReactElement {
         <Sheet title={t("stockEntry.newDrugTitle")} testId="se-new-drug-sheet" onClose={() => setNewDrug(null)}>
           <NewDrugSheet
             initialName={newDrug.name}
+            {...(invoice ? { source: "invoice_grid" as const } : {})}
             onDone={(item) => { const key = newDrug.rowKey; setNewDrug(null); void qc.invalidateQueries({ queryKey: ["pharmacy", "stock-entry"] }); pick(key, item); }}
           />
         </Sheet>

@@ -723,6 +723,13 @@ const COLDCHAIN_README_PROSE =
   "`pharmacy.coldchain.record` (reading a fridge: current, min and max) goes to `pharmacy`, `pharmacy_assistant`\nand `storekeeper`. `pharmacy.coldchain.manage` (adding and editing fridges, closing an excursion by releasing\nor writing off each held batch) goes to `pharmacy_incharge` and `materials_head`.\nBoth are defaults the owner may change.";
 const COLDCHAIN_PAIRS: readonly string[] = ["materials_head/pharmacy.coldchain.manage", "storekeeper/pharmacy.coldchain.record"];
 /**
+ * #1069 (catalogue hygiene) — approving a new drug item, outside the pharmacy table: the materials head (no
+ * pharmacy-table column). The in-charge's tick IS in the table.
+ */
+const CATALOGUE_README_PROSE =
+  "`pharmacy.items.approve` (approving, correcting, rejecting or replacing a new drug item before it is sold, dispensed\nor ordered, and reading the items view's data checks) goes to `pharmacy_incharge` and `materials_head`, and never\ndecides an item the same person added.";
+const CATALOGUE_PAIRS: readonly string[] = ["materials_head/pharmacy.items.approve"];
+/**
  * PHARMACY STAGE D5 — the antimicrobial steward's three grants. A new role with no table of its own: the README
  * carries four permission tables and this role is a governance seat held beside a clinical one, so its grants are
  * prose, as the ADR and incident grants outside the pharmacy table are.
@@ -1772,6 +1779,7 @@ const NON_TABLE_PAIRS: readonly string[] = [
   ...ADR_PAIRS,
   ...INCIDENTS_PAIRS,
   ...COLDCHAIN_PAIRS,
+  ...CATALOGUE_PAIRS,
   ...STEWARD_PAIRS,
   ...DISCOUNT_PAIRS,
   ...TRAYS_PAIRS,
@@ -3102,6 +3110,7 @@ describe("seed:roles — README parity, cell for cell (V3)", () => {
     expect(readme).toContain(ADR_README_PROSE);
     expect(readme).toContain(INCIDENTS_README_PROSE);
     expect(readme).toContain(COLDCHAIN_README_PROSE);
+    expect(readme).toContain(CATALOGUE_README_PROSE);
     expect(readme).toContain(STEWARD_README_PROSE);
     expect(readme).toContain(DISCOUNT_README_PROSE);
     expect(readme).toContain(TRAYS_README_PROSE);

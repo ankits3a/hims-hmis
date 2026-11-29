@@ -40,6 +40,10 @@ Source: `apps/core/src/modules/pharmacy/`
   - `previewDispenseBill(db: Db, actor: Actor, dispenseId: string, now: Date, opts: { tender?: TenderKind; discount?: DiscountAsk } = {}): Promi…`
   - `priceBatchLine(db: Db, gstByCategory: GstCategoryMap, line: { itemId: string; batchId: string; qtyBase: number }, now: Date, free = false):…`
   - types: `BillInput`, `GstCategoryMap`, `PricedBatchLine`
+- `catalogue-quality.ts`
+  - `QUALITY_CHECKS`
+  - `catalogueQuality(db: Db, actor: Actor, opts: { storeId?: string }, now: Date): Promise<CatalogueQuality>`
+  - types: `CatalogueQuality`, `QualityCheck`, `QualityCheckKey`, `QualityItem`
 - `claim.ts`
   - `claimDispense(db: Db, actor: Actor, input: { dispenseId: string; door: CounterDoor }, now: Date): Promise<DispenseView>`
   - `findAtCounter(db: Db, cfg: AppConfig, actor: Actor, q: string, now: Date): Promise<FindResult>`
@@ -167,6 +171,17 @@ Source: `apps/core/src/modules/pharmacy/`
   - types: `HandoverInput`
 - `incidents.ts`
   - `recordIncident(db: Db, actor: Actor, input: RecordIncidentInput, now: Date = new Date()): Promise<{ incidentId: string; no: string }>`
+- `item-approval.ts`
+  - `ITEMS_APPROVE_PERMISSION`
+  - `NEW_ITEM_NEEDS_HOURS`
+  - `approveNewItems(db: Db, actor: Actor, itemIds: readonly string[], now: Date): Promise<{ approved: string[] }>`
+  - `correctNewItem(db: Db, actor: Actor, itemId: string, patch: NewItemCorrection, now: Date): Promise<NewItemRow | null>`
+  - `newItemsQueue(db: Db, actor: Actor, now: Date): Promise<{ rows: NewItemRow[] }>`
+  - `newItemsWaiting(db: Db, now: Date): Promise<{ itemId: string; code: string; name: string; askedAt: string }[]>`
+  - `refusePendingItem(item: Pick<ItemRow, "id" | "code" | "name" | "approvalState">, doing: string, detail: Record<string, unknown> = {}): void`
+  - `rejectNewItem(db: Db, actor: Actor, itemId: string, reason: string, now: Date): Promise<{ itemId: string }>`
+  - `useExistingItem(db: Db, actor: Actor, itemId: string, existingItemId: string, now: Date): Promise<{ itemId: string; existingItemId: string …`
+  - types: `NewItemCorrection`, `NewItemMissing`, `NewItemRow`
 - `label.ts`
   - `labelFor(db: Db, actor: Actor, dispenseId: string, now: Date = new Date()): Promise<LabelData>`
   - types: `LabelData`, `LabelLine`

@@ -24,7 +24,8 @@ export type ShelfEntry = { medicineId: string; item: ItemRow; serviceId: string 
  *   1. the most sellable stock summed over every store (on hand − reserved − frozen, each row
  *      floored at 0) — so the item the counter sells, quotes and shows is never the empty one
  *      while its twin holds the tablets;
- *   2. a tie (none anywhere, or equal) goes to the item whose code sorts first.
+ *   2. a tie (none anywhere, or equal) goes to the item whose code sorts first;
+ *   and before both, an approved item before one still waiting for approval (#1069).
  * It used to be "last by item code", an accident of `new Map(...)` over a code-ordered list: on
  * staging (2026-11-13) a second item registered on a medicine hid the first one's 380 tablets
  * behind its own 75. The stock is read ONLY for medicines with two or more items, in one grouped
@@ -57,8 +58,11 @@ export async function shelfItemsByMedicine(db: Db | Tx): Promise<Map<string, She
   }).from(stockBalances).where(anyOfText(stockBalances.itemId, ids)).groupBy(stockBalances.itemId);
   const sellable = new Map(rows.map((r) => [r.itemId, Number(r.qty)]));
   const byCode = (a: ShelfEntry, b: ShelfEntry): number => (a.item.code < b.item.code ? -1 : a.item.code > b.item.code ? 1 : 0);
+  // #1069 — a new item still waiting for approval is never a medicine's own item while an approved twin exists: it is
+  // on the shelf (the counter finds it and is told it waits), but the default choice is one the counter may sell.
+  const pending = (e: ShelfEntry): number => Number(e.item.approvalState === "pending");
   for (const entries of shared) {
-    entries.sort((a, b) => (sellable.get(b.item.id) ?? 0) - (sellable.get(a.item.id) ?? 0) || byCode(a, b));
+    entries.sort((a, b) => pending(a) - pending(b) || (sellable.get(b.item.id) ?? 0) - (sellable.get(a.item.id) ?? 0) || byCode(a, b));
   }
   return out;
 }

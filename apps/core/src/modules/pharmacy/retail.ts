@@ -38,6 +38,7 @@ import { lockWaitingQr, markUpiConfirmed, releaseUpiHold, voidWaitingQrs } from 
 import { parseGs1 } from "./gs1";
 import { registrationAt, registrationNoOf, requireRegisteredPharmacist } from "./pharmacists";
 import { resolveScan } from "./scan";
+import { refusePendingItem } from "./item-approval";
 import { shelfItemsByMedicine } from "./shelf";
 import type { ShelfEntry } from "./shelf";
 import type { Actor } from "@hmis/contracts";
@@ -413,6 +414,8 @@ async function planLines(db: Db, storeId: string, lines: readonly RetailLineInpu
         { lineIdx },
       );
     }
+    // #1069 — a new item waiting for approval is not sold here, nor entered from a paper sheet.
+    refusePendingItem(entry.item, `line ${n}: selling it`, { lineIdx });
     const scheduleFlag = medicine.scheduleFlag;
     if (refused(scheduleFlag)) {
       throw new PharmacyError(

@@ -1494,6 +1494,10 @@ owner. Nobody approves a discount they asked for.
 attendant, a printed remark and the phone of the bill's message, within 30 days and always with a reason. Money,
 lines, tax, tender and the patient never change, and the H1 register keeps its entry with the correction beside it.
 A prescriber on a bill with a Schedule H/H1 line is corrected only by the in-charge, who did not sell it.
+**Catalogue hygiene (#1069) holds a new drug item until somebody else approves it.**
+`pharmacy.items.approve` (approving, correcting, rejecting or replacing a new drug item before it is sold, dispensed
+or ordered, and reading the items view's data checks) goes to `pharmacy_incharge` and `materials_head`, and never
+decides an item the same person added. A default the owner may change.
 
 | Permission | pharmacy | pharmacy_assistant | pharmacy_incharge |
 |---|---|---|---|
@@ -1502,6 +1506,7 @@ A prescriber on a bill with a Schedule H/H1 line is corrected only by the in-cha
 | `pharmacy.dispense.scheduled` | ✓ | | |
 | `pharmacy.sale_items.manage` | ✓ | | |
 | `pharmacy.sale_items.discount` | | | ✓ |
+| `pharmacy.items.approve` | | | ✓ |
 | `pharmacy.pharmacists.manage` | ✓ | | |
 | `pharmacy.register.read` | ✓ | | ✓ |
 | `pharmacy.register.read_sealed` | | | ✓ |

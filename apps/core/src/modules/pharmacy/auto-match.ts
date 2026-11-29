@@ -241,6 +241,8 @@ export async function shelfIndex(db: Db): Promise<ShelfIndex> {
   for (const [medicineId, entry] of shelf) {
     const m = medicines.get(medicineId);
     if (m === undefined || !m.active) continue;
+    // #1069 — a line is never filled with a new item still waiting for approval: it is not dispensed until approved.
+    if (entry.item.approvalState === "pending") continue;
     if (m.scheduleFlag !== null && (REFUSED_FLAGS as readonly string[]).includes(m.scheduleFlag)) continue;
     const amounts = amountsOf(m, salts);
     if (amounts === null) continue;

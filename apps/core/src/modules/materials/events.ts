@@ -598,3 +598,14 @@ export const rateClaimDropped = defineEvent("rate_claim.dropped", MODULE, z.obje
 }));
 /** A draft claim withdrawn because its bill, matched again, no longer costs ₹50 above the contract. */
 export const rateClaimWithdrawn = defineEvent("rate_claim.withdrawn", MODULE, z.object({ ...claimHead }));
+
+// ═══ #1069 — catalogue hygiene: a new drug waits for a second look ═══
+
+/**
+ * A pending item approved (it may now be sold, dispensed and ordered) or turned away (`rejected`: never active
+ * again), by somebody other than the person who asked (`items.ts` `decideItemApproval`). `note` is why it was turned
+ * away; `replacedBy` the item it was a duplicate of, when "use the existing item" retired it.
+ */
+export const itemApprovalDecided = defineEvent("item.approval_decided", MODULE, z.object({
+  itemId: id, decision: z.enum(["approved", "rejected"]), note: z.string().nullable(), replacedBy: id.nullable(),
+}));

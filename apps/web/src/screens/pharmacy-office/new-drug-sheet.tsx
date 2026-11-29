@@ -26,7 +26,11 @@ const BASE_OF: Record<PackType, string> = {
 };
 const FORM_OF: Partial<Record<PackType, string>> = { tablet_strip: "tablet", capsule_strip: "capsule" };
 
-export function NewDrugSheet({ initialName, onDone }: { initialName: string; onDone: (item: WireStockItem) => void }): React.ReactElement {
+export function NewDrugSheet({ initialName, onDone, source }: {
+  initialName: string; onDone: (item: WireStockItem) => void;
+  /** #1069 — which door made it (the item waits for approval either way); the grid's own sheet when absent. */
+  source?: "new_drug_sheet" | "invoice_grid";
+}): React.ReactElement {
   const { t } = useTranslation();
   const [brand, setBrand] = useState(initialName);
   const [strength, setStrength] = useState("");
@@ -71,6 +75,7 @@ export function NewDrugSheet({ initialName, onDone }: { initialName: string; onD
       mrpPerPackPaise: mrpPaise, storage,
       // The maker, as the strip prints it — the bill's Mfr. column reads it (walk 2026-11-13). Blank stays blank.
       ...(manufacturer.trim() === "" ? {} : { manufacturer: manufacturer.trim() }),
+      ...(source === undefined ? {} : { source }),
     };
     try {
       const made = await createNewDrug(input);

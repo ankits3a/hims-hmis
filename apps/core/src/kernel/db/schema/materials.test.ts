@@ -54,6 +54,8 @@ const CENSUS: Record<string, string[]> = {
     "category_id", "patient_billable", "search_aliases", "track_mode",
     // STORES S4a (#1114, decision 18) — regulated equipment (radiation / ultrasound); null for everything else.
     "regulated_by",
+    // #1069 — a new drug waits for a second look; every existing row defaults to `approved`.
+    "approval_asked_at", "approval_asked_by", "approval_decided_at", "approval_decided_by", "approval_note", "approval_source", "approval_state",
   ].sort(),
   /** STORES S1 (#1111) — the two-level non-drug category tree (`modules/stores/items.ts` is its only writer). */
   // STORES S4a (#1114): `needs_calibration` and `tag_rule` (always / from_value / never), defaulted, so every row is unchanged.

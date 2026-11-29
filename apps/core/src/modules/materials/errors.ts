@@ -323,6 +323,11 @@ export type MaterialsErrorCode =
   | "item_merge_unapproved"
   /** A new use of an item that was merged into another — order, receive, level or edit the survivor instead. */
   | "item_merged"
+  // ── #1069 — catalogue hygiene: a new drug waits for a second look (`items.ts`) ──
+  /** A new item still waiting for the in-charge's or the materials head's approval is ordered: it is received, not ordered, until approved. */
+  | "item_pending_approval"
+  /** An approval decided twice, or on an item that never waited for one. */
+  | "item_not_pending"
   // ── GAP-CLOSURE A5 — the stock ledger statement ──
   /** The statement's range or filter out of shape: a date not YYYY-MM-DD, from after to, a batch of another item. */
   | "ledger_invalid"
