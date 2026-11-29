@@ -16,6 +16,11 @@ export type BillMismatch = "not_received" | "qty_over" | "qty_under" | "rate" | 
 export type WireBillLineInput = {
   grnId: string; itemId: string; uom?: string | null; qtyPacks: number; ratePaise?: number; gstRateBps: number;
   listRatePaise?: number | null; discountBps?: number; discountPaise?: number;
+  /**
+   * #1053 — the line's value before GST when packs × rate cannot say it to the paisa (a rate with GST taken out has no
+   * whole-paisa rate): within half a paisa a pack of packs × rate. The draft carries it only then; left out, it is packs × rate.
+   */
+  taxablePaise?: number;
 };
 
 export type WireBillDraft = {
