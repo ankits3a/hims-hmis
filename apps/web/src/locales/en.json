@@ -8873,11 +8873,14 @@
         "desk": "the desk",
         "agent": "agent draft",
         "reorder": "this list",
-        "counter": "patients asking"
+        "counter": "patients asking",
+        "reopen": "sent back"
       },
       "ordered": "Ordered",
       "received": "Received",
-      "dismissed": "Dismiss"
+      "dismissed": "Dismiss",
+      "onOrder": "On order · {{po}}",
+      "receivedOf": "{{got}} of {{of}} received"
     },
     "p2": {
       "office": "Pharmacy office →",
@@ -8889,6 +8892,40 @@
       "min": "Min for {{code}}",
       "reorder": "Reorder level for {{code}}",
       "max": "Max for {{code}}"
+    },
+    "sugg": {
+      "title": "Suggested levels",
+      "intro": "From the last 90 days of sales. Nothing changes until you accept.",
+      "lastRun_one": "Last run {{when}} · {{count}} item checked · next {{next}}",
+      "lastRun_other": "Last run {{when}} · {{count}} items checked · next {{next}}",
+      "never": "Not run yet · next {{next}}",
+      "runNow": "Run now",
+      "total": "Stock held at the midpoints: {{amount}}",
+      "none": "No changes to suggest this week.",
+      "now": "Now",
+      "suggested": "Suggested",
+      "use": "Use a day",
+      "lead": "Lead",
+      "cls": "Class",
+      "impact": "₹ impact",
+      "noLevel": "none",
+      "leadDays_one": "{{count}} day",
+      "leadDays_other": "{{count}} days",
+      "unclassed": "not classed",
+      "tick": "Tick {{name}}",
+      "accept": "Accept",
+      "acceptTicked": "Accept ticked ({{count}})",
+      "reject": "Reject",
+      "rejectWith": "Reject with reason",
+      "why": "Why not, for {{name}}",
+      "whyShort": "Why not?",
+      "perDay": "{{n}} {{uom}} a day",
+      "cancel": "Cancel",
+      "byHand": "Set by hand · {{count}}",
+      "tooFew": "Too few sales, set by hand",
+      "expiryNear": "Expiry too near, set by hand",
+      "sales_one": "{{count}} sale in 90 days",
+      "sales_other": "{{count}} sales in 90 days"
     }
   },
   "pharmacyDay": {
@@ -8991,6 +9028,7 @@
     "invalid_short_book_entry": "Name the drug that is short (two letters at least); a quantity, if given, is a whole number above zero.",
     "unknown_short_book_entry": "That short-book line is not there any more.",
     "short_book_resolved": "That shortage was already closed.",
+    "level_suggestion_closed": "That suggestion was already decided, or this week's run replaced it. Read the list again.",
     "nothing_to_print": "Nothing to print yet — the bill and labels print once the ticket is billed.",
     "gst_statement_unreadable": "This file cannot be read as a GSTR-2B. Download the JSON from the GST portal, or save the Excel's B2B sheet as CSV.",
     "tally_ledgers_unconfirmed": "Confirm the Tally ledger names first (Tally → Ledgers): the defaults are names, not your company's ledgers.",

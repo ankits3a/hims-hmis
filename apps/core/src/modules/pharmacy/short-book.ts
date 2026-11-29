@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { newId } from "@hmis/contracts";
 import { hasPermission } from "../../kernel/auth/permissions";
 import { appendEvent } from "../../kernel/events/append";
-import { pharmacyDemand, pharmacyShortBook, users } from "../../kernel/db/schema";
+import { pharmacyDemand, pharmacyShortBook, purchaseOrders, users } from "../../kernel/db/schema";
 import { withTx } from "../../kernel/db/client";
 import { medicinesByIds, resolveDrugTexts } from "../formulary";
 import { findStoreByCode, itemsByIds, listItems, survivorsOf } from "../materials";
@@ -31,18 +31,30 @@ import type { Db, Tx } from "../../kernel/db/client";
  * double the reorder list. The insert is `on conflict do nothing` and the read follows it, so the
  * race between them is settled by the index and not by a read-then-write.
  */
-export type ShortBookSource = "desk" | "agent" | "reorder" | "counter";
+export type ShortBookSource = "desk" | "agent" | "reorder" | "counter" | "reopen";
 export type ShortBookResolution = "ordered" | "received" | "dismissed";
 export type ShortBookEntry = typeof pharmacyShortBook.$inferSelect;
-/** `storeCode` — the counter's store the row is open at (#1064 follow-up: the reorder list shows both counters). */
-export type ShortBookView = ShortBookEntry & { notedByName: string | null; storeCode: string };
+/**
+ * `storeCode` — the counter's store the row is open at (#1064 follow-up: the reorder list shows both counters).
+ * Spec #1067: `poNo` of the PO the row is on order with; `stillWantedBase` what is wanted less what has been received
+ * (null when no quantity is known: the first receipt closes such a row).
+ */
+export type ShortBookView = ShortBookEntry & { notedByName: string | null; storeCode: string; poNo: string | null; stillWantedBase: number | null };
+
+/**
+ * Spec #1067 — what a row wants, in base units: the quantity a person noted or the sum patients asked for, whichever
+ * is larger; 0 when neither is known.
+ */
+export function wantedBaseOf(e: Pick<ShortBookEntry, "qtyWanted" | "askedQtyBase">): number {
+  return Math.max(e.qtyWanted ?? 0, e.askedQtyBase);
+}
 
 export type AddShortBookInput = {
   itemId?: string | null;
   drugName: string;
   qtyWanted?: number | null;
   /** A person's note; `counter` rows come only from `recordDemand`. */
-  source: Exclude<ShortBookSource, "counter">;
+  source: Exclude<ShortBookSource, "counter" | "reopen">;
   dispenseId?: string | null;
   /** The counter's store; the OPD counter's when absent. */
   storeCode?: string;
@@ -127,7 +139,18 @@ async function openRowsAt(db: Db | Tx, stores: readonly { id: string; code: stri
   const ids = [...new Set(rows.map((r) => r.notedBy))];
   const names = ids.length === 0 ? new Map<string, string>()
     : new Map((await db.select({ id: users.id, fullName: users.fullName }).from(users).where(inArray(users.id, ids))).map((u) => [u.id, u.fullName]));
-  return rows.map((r) => ({ ...r, notedByName: names.get(r.notedBy) ?? null, storeCode: codeOf.get(r.storeResourceId) ?? "" }));
+  // Spec #1067 — the PO a row is on order with, by its number (materials' order; read as office.ts reads it).
+  const poIds = [...new Set(rows.map((r) => r.purchaseOrderId).filter((x): x is string => x !== null))];
+  const poNos = poIds.length === 0 ? new Map<string, string>()
+    : new Map((await db.select({ id: purchaseOrders.id, poNo: purchaseOrders.poNo }).from(purchaseOrders).where(inArray(purchaseOrders.id, poIds))).map((p) => [p.id, p.poNo]));
+  return rows.map((r) => {
+    const wanted = wantedBaseOf(r);
+    return {
+      ...r, notedByName: names.get(r.notedBy) ?? null, storeCode: codeOf.get(r.storeResourceId) ?? "",
+      poNo: r.purchaseOrderId === null ? null : (poNos.get(r.purchaseOrderId) ?? null),
+      stillWantedBase: wanted === 0 ? null : Math.max(0, wanted - r.receivedBase),
+    };
+  });
 }
 
 export async function resolveShortBookEntry(

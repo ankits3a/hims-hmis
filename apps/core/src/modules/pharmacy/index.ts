@@ -80,6 +80,15 @@ export type { CancelBilledInput, CancelBilledResult } from "./refund";
 /** P4 — the reorder list (doc 16 §9 Replenishment, drafting tier). Read-only. */
 export { reorderAdvice } from "./replenishment";
 export type { ReorderAdvice, ReorderLine, ReorderStatus } from "./replenishment";
+// Spec #1067 — the week's suggested min / reorder / max (a preview a person accepts), and the short book closed by the
+// purchase itself (on order, received, open again), through the worker's dispatch.
+export {
+  LEVEL_STORE_CODES, PHARMACY_LEVELS_ACTOR, acceptLevelSuggestions, lastWeeklySlot, levelImpactPaise, levelSuggestions, nextWeeklySlot,
+  rejectLevelSuggestion, runLevelSuggestions, runWeeklyLevelSuggestionsIfDue, suggestLevels,
+} from "./levels";
+export type { LevelKind, LevelPreview, LevelRow, LevelRunSource, LevelRunSummary, LevelStatus } from "./levels";
+export { PHARMACY_SHORT_BOOK_CONSUMER, SHORT_BOOK_CLOSE_EVENTS, handleShortBookEvent, shortBookConsumer } from "./short-book-close";
+export { LEVEL_RUN_IST, LEVEL_RUN_WEEKDAY } from "./config";
 /** P6 — sales returns at the counter (doc 16 O-7). */
 export { acceptReturn } from "./returns";
 export type { ReturnInput, ReturnResult } from "./returns";

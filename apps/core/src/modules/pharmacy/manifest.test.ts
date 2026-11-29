@@ -64,6 +64,11 @@ describe("the pharmacy manifest claims the medication order kind (16c T1)", () =
       // P6 (patient messages) — the bill's message, from either counter.
       { event: "dispense.handed_over", consumer: "pharmacy.patient_messages" },
       { event: "retail.sold", consumer: "pharmacy.patient_messages" },
+      // Spec #1067 — the short book closed by the purchase itself.
+      { event: "purchase_order.sent", consumer: "pharmacy.short_book" },
+      { event: "purchase_order.cancelled", consumer: "pharmacy.short_book" },
+      { event: "grn.received", consumer: "pharmacy.short_book" },
+      { event: "supplier_return.dispatched", consumer: "pharmacy.short_book" },
     ]);
     const all = installed().allPermissions();
     for (const p of pharmacyManifest.permissions) expect(all).toContain(p);

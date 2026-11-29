@@ -37,6 +37,8 @@ Source: `apps/core/src/modules/pharmacy/`
 - `config.ts`
   - `CONTROLLED_STORE_CODE`
   - `DOWNTIME_BACKFILL_DAYS`
+  - `LEVEL_RUN_IST`
+  - `LEVEL_RUN_WEEKDAY`
   - `LICENCE_RENEWAL_NOTICE_DAYS`
   - `OPD_PHARMACY_STORE_CODE`
   - `PHARMACY_BILL_TEMPLATE`
@@ -129,6 +131,19 @@ Source: `apps/core/src/modules/pharmacy/`
 - `leakage.ts`
   - `pharmacyLeakage(db: Db, day: string, storeCode: string = OPD_PHARMACY_STORE_CODE): Promise<LeakageReport>`
   - types: `LeakageMismatch`, `LeakageReport`
+- `levels.ts`
+  - `LEVEL_STORE_CODES`
+  - `PHARMACY_LEVELS_ACTOR: Actor`
+  - `acceptLevelSuggestions(db: Db, actor: Actor, ids: readonly string[], now: Date): Promise<{ accepted: string[] }>`
+  - `lastWeeklySlot(now: Date): Date`
+  - `levelImpactPaise(current: StockLevel | null, suggested: StockLevel, costPerBasePaise: number): number`
+  - `levelSuggestions(db: Db, actor: Actor, now: Date): Promise<LevelPreview>`
+  - `nextWeeklySlot(now: Date): Date`
+  - `rejectLevelSuggestion(db: Db, actor: Actor, id: string, reason: string, now: Date): Promise<{ id: string; status: "rejected" }>`
+  - `runLevelSuggestions(db: Db, actor: Actor, now: Date, opts: { source: LevelRunSource }): Promise<LevelRunSummary>`
+  - `runWeeklyLevelSuggestionsIfDue(db: Db, now: Date): Promise<LevelRunSummary | null>`
+  - `suggestLevels(input: { usePerDay: number; leadDays: number; vedClass: string | null; abcClass: string | null; packBase: number; capBase: nu…`
+  - types: `LevelKind`, `LevelPreview`, `LevelRow`, `LevelRunSource`, `LevelRunSummary`, `LevelStatus`
 - `manifest.ts`
   - `pharmacyManifest: ModuleManifest`
 - `messages.ts`
@@ -233,6 +248,11 @@ Source: `apps/core/src/modules/pharmacy/`
 - `shelf-locations.ts`
   - `setShelfLocation(db: Db, actor: Actor, input: { storeResourceId: string; itemId: string; location: string }, now: Date): Promise<{ location…`
   - `shelfLocationsFor(db: Db | Tx, storeResourceId: string, itemIds: readonly string[]): Promise<Map<string, string>>`
+- `short-book-close.ts`
+  - `PHARMACY_SHORT_BOOK_CONSUMER`
+  - `SHORT_BOOK_CLOSE_EVENTS`
+  - `handleShortBookEvent(tx: Tx, e: Ev): Promise<{ handled: boolean; changed: number }>`
+  - `shortBookConsumer(db: Db): Handler`
 - `summary.ts`
   - `counterSummary(db: Db, day: string): Promise<CounterSummary>`
   - types: `CounterSummary`
@@ -252,7 +272,7 @@ Source: `apps/core/src/modules/pharmacy/`
 
 ## Tables (`kernel/db/schema/pharmacy.ts`)
 
-`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_demand`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`
+`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_demand`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_level_runs`, `pharmacy_level_suggestions`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`
 
 Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`, `patients`, `resources`, `tariff`
 

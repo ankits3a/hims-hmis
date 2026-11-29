@@ -544,6 +544,39 @@ export async function fetchReorderAdvice(): Promise<WireReorderAdvice> {
   return api<WireReorderAdvice>("GET", "/pharmacy/reorder");
 }
 
+// ── Spec #1067 — the week's suggested min / reorder / max, a preview a person accepts or rejects ──
+export type WireLevel = { minBase: number; reorderBase: number; maxBase: number };
+export type WireLevelRow = {
+  id: string; itemId: string; code: string; name: string; baseUom: string; storeResourceId: string; storeCode: string;
+  /** `too_few_sales` / `expiry_near` carry no suggestion: the person sets the level by hand. */
+  kind: "suggest" | "same" | "too_few_sales" | "expiry_near";
+  current: WireLevel | null; suggested: WireLevel | null;
+  usePerDay: number; sales: number; daysInStock: number;
+  leadDays: number; leadFrom: "item" | "history" | "default";
+  vedClass: "V" | "E" | "D"; abcClass: "A" | "B" | "C"; classed: boolean; safetyDays: number; coverDays: number;
+  packBase: number; packUom: string | null;
+  costPerBasePaise: number | null; impactPaise: number | null;
+};
+export type WireLevelPreview = {
+  lastRun: { id: string; at: string; source: "weekly" | "now"; itemsChecked: number } | null;
+  nextRunAt: string;
+  totalImpactPaise: number;
+  rows: WireLevelRow[];
+  setByHand: WireLevelRow[];
+};
+export async function fetchLevelSuggestions(): Promise<WireLevelPreview> {
+  return api<WireLevelPreview>("GET", "/pharmacy/reorder/levels");
+}
+export async function runLevelSuggestions(): Promise<{ runId: string; itemsChecked: number }> {
+  return api("POST", "/pharmacy/reorder/levels/run", {});
+}
+export async function acceptLevelSuggestions(ids: readonly string[]): Promise<{ accepted: string[] }> {
+  return api("POST", "/pharmacy/reorder/levels/accept", { ids });
+}
+export async function rejectLevelSuggestion(id: string, reason: string): Promise<{ id: string; status: "rejected" }> {
+  return api("POST", `/pharmacy/reorder/levels/${id}/reject`, { reason });
+}
+
 // ── P9 — the Schedule H1 register ──
 export type WireH1RegisterRow = {
   entryNo: number; dispensedAt: string; patientId: string; patientName: string; patientAddress: string | null;
@@ -809,8 +842,8 @@ export async function fetchDispensePaper(id: string, documents?: readonly Pharma
 
 export type WireShortBookEntry = {
   id: string; storeResourceId: string; itemId: string | null; drugName: string; qtyWanted: number | null;
-  /** `counter` — raised by patients asking (spec #1064), not noted by hand. */
-  source: "desk" | "agent" | "reorder" | "counter"; dispenseId: string | null; notedBy: string; notedAt: string;
+  /** `counter` — raised by patients asking (spec #1064), not noted by hand; `reopen` — goods sent back (spec #1067). */
+  source: "desk" | "agent" | "reorder" | "counter" | "reopen"; dispenseId: string | null; notedBy: string; notedAt: string;
   resolvedAt: string | null; resolvedBy: string | null; resolution: string | null;
   /** Spec #1064 — times asked for while open, and the quantity in all (base units). Absent from an older server. */
   askedCount?: number; askedQtyBase?: number;
@@ -818,6 +851,12 @@ export type WireShortBookEntry = {
   storeCode?: string;
   /** On the list read only. */
   notedByName?: string | null;
+  /**
+   * Spec #1067 — on order with a sent PO (its number on the list read); received so far, and what is still wanted
+   * (null when no quantity is known); the closed row a reopened one came from. Absent from an older server.
+   */
+  purchaseOrderId?: string | null; poNo?: string | null; onOrderAt?: string | null;
+  receivedBase?: number; stillWantedBase?: number | null; reopenedFrom?: string | null;
 };
 export async function fetchShortBook(): Promise<{ entries: WireShortBookEntry[] }> {
   return api<{ entries: WireShortBookEntry[] }>("GET", "/pharmacy/short-book");

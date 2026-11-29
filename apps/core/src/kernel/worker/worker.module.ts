@@ -36,7 +36,10 @@ import {
   radiologyManifest,
   RADIOLOGY_READY_ON_PAYMENT_CONSUMER, readyOnPaymentConsumer,
 } from "../../modules/radiology";
-import { PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER, pharmacyManifest, pharmacyMessagesConsumer, rxIssuedConsumer } from "../../modules/pharmacy";
+import {
+  PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER, PHARMACY_SHORT_BOOK_CONSUMER, pharmacyManifest, pharmacyMessagesConsumer, rxIssuedConsumer,
+  shortBookConsumer,
+} from "../../modules/pharmacy";
 import { ABDM_CARE_CONTEXT_CONSUMER, abdmManifest, careContextConsumer } from "../../modules/abdm";
 import { ORDERING_FREE_TESTS_CONSUMER, freeTestsConsumer, orderingManifest } from "../../modules/ordering";
 import { collectResourceKinds } from "../resources/kinds";
@@ -322,6 +325,10 @@ export function workerConsumers(db: Db, cfg: AppConfig | null = null): Record<st
     // `dispense.handed_over` and `retail.sold` -> `pharmacy.patient_messages` in the commit that adds this
     // line; one without the other is a boot error (amendment 6).
     [PHARMACY_MESSAGES_CONSUMER]: pharmacyMessagesConsumer(db),
+    // Spec #1067 — the short book closed by the purchase itself: `pharmacyManifest` declares `purchase_order.sent`,
+    // `purchase_order.cancelled`, `grn.received` and `supplier_return.dispatched` -> `pharmacy.short_book` in the commit
+    // that adds this line; one without the other is a boot error (amendment 6).
+    [PHARMACY_SHORT_BOOK_CONSUMER]: shortBookConsumer(db),
     // PLAN 15 T5 / DD9 — the scan's asynchronous half. `otManifest` declares
     // `material.consumed` -> `ot.implant_confirmed` in the commit that adds this line.
     [OT_IMPLANT_CONFIRMED_CONSUMER]: implantConfirmedConsumer(db),

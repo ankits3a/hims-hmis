@@ -147,6 +147,15 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   `unusedCreditPaise` (`vendorCredits`). Office report `GET /pharmacy/office/reports/purchase-analysis` (margin right)
   lists the amber lines with extra rupees. Web: `apps/web/src/screens/pharmacy-office/price-check-note.tsx` under the
   grid row and on `apps/web/src/screens/materials-grn.tsx`.
+- Suggested min/max (#1067, ruling 0103): `levels.ts` `runLevelSuggestions` (job daily 06:00 IST, acts once per
+  Monday-06:00 window, `runWeeklyLevelSuggestionsIfDue`), `suggestLevels` with the Stores 0101 cover rule
+  (`packages/contracts/src/cover-rule.ts`, re-exported by `stores/planner-math.ts`; stores' index is NOT imported: its
+  import-time materials hooks would load into every pharmacy test). Accept goes through `setStockLevel`
+  (`acceptLevelSuggestions`), reject `rejectLevelSuggestion`; routes `/pharmacy/reorder/levels{,/run,/accept,/:id/reject}`
+  on `materials.po.raise`. An item with a batch expiring within ~lead + safety + 30 days gets "set by hand".
+  Short-book closing rules: consumer `short-book-close.ts` on `purchase_order.sent` / `.cancelled`, `grn.received`,
+  `supplier_return.dispatched` (on order -> received -> closed; a non-expiry return within 7 days reopens). Both read
+  materials tables directly, as `office.ts` does.
 - Estimated cost (0093): a blank opening rate costs `estimatedPackCostPaise` = MRP / (1 + GST) x 0.80, flagged
   `estimated_cost` on the GRN line and the batch; `materials/reports.ts` `stockValuationAt` reports known and
   estimated value apart. An explicit 0 stays zero cost.

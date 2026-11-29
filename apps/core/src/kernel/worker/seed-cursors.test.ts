@@ -12,7 +12,7 @@ import { PARTNERS_ACCRUAL_CONSUMER } from "../../modules/partners";
 import { MATERIALS_CONSUMPTION_CONSUMER } from "../../modules/materials";
 import { OT_IMPLANT_CONFIRMED_CONSUMER, OT_PATIENT_MERGED_CONSUMER } from "../../modules/ot";
 import { RADIOLOGY_APPROVAL_GRANTED_CONSUMER, RADIOLOGY_ORDER_PLACED_CONSUMER, RADIOLOGY_READY_ON_PAYMENT_CONSUMER } from "../../modules/radiology";
-import { PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER } from "../../modules/pharmacy";
+import { PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER, PHARMACY_SHORT_BOOK_CONSUMER } from "../../modules/pharmacy";
 import { LAB_INTERFACE_CONSUMER } from "../../modules/lab";
 import { ABDM_CARE_CONTEXT_CONSUMER } from "../../modules/abdm";
 import { ORDERING_FREE_TESTS_CONSUMER } from "../../modules/ordering";
@@ -113,6 +113,12 @@ describe("seedCursors", () => {
          * would fill with thousands of rows the office then counts. Seeded at `max(seq)`, it begins today.
          */
         PHARMACY_MESSAGES_CONSUMER,
+        /**
+         * Spec #1067 — the short book closed by the purchase itself. Its unseeded cursor would walk every PO sent,
+         * cancelled and received and every supplier return since parity P2, marking long-closed shortages against
+         * POs settled months ago and adding old receipts to rows opened since. Seeded at `max(seq)`, it begins today.
+         */
+        PHARMACY_SHORT_BOOK_CONSUMER,
         /**
          * PLAN 17-E T7b — THE EIGHTH, and the first whose unseeded cursor would replay a backlog
          * that is genuinely OLD. `interface.down` / `interface.restored` have been raised by the
