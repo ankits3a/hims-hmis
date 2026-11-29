@@ -56,6 +56,25 @@ const DEEP_LINKS: Record<string, (refId: string) => { to: string; search: Record
   lab_critical_call: () => ({ to: "/my-day", search: {} }),
   // Rungs 1–3 (unit head, duty RMO, HOD) are not the ordering doctor: the Doctor Desk shows the unit's criticals.
   lab_critical_call_unit: () => ({ to: "/doctor-desk", search: {} }),
+  // Stores UX pass (walk finding 5/6) — a Stores ticket notice (Approved, On the way, Delivered, To approve) opens the
+  // ticket's timeline, whose header links the step this reader can act on.
+  store_indent: (refId) => ({ to: `/stores/tickets/${encodeURIComponent(refId)}`, search: {} }),
+  // STORES S5a (#1115) — "Purchase to approve", "Buy now", Approved: the request on the buying desk; a budget warning opens it too.
+  stores_purchase_request: (refId) => ({ to: "/stores/buy", search: { pr: refId } }),
+  // STORES S5b (#1115): "Award to sign" / "PO to approve" open the phone sheet.
+  stores_award: (refId) => ({ to: "/stores/buying", search: { award: refId } }),
+  stores_po: (refId) => ({ to: "/stores/buying", search: { po: refId } }),
+  // S5c (#1115): the owner's monthly over-budget notice names the month and opens the budgets tab on it.
+  stores_budget: (refId) => ({ to: "/stores/buy", search: /^\d{4}-\d{2}$/.test(refId) ? { tab: "budgets", month: refId } as Record<string, string> : {} }),
+  // S5c (#1115): a single-source or emergency purchase's certificate, approval or confirmation opens its phone sheet.
+  stores_exception: (refId) => ({ to: "/stores/buying", search: { exception: refId } }),
+  // S6a (#1116): "Holds to clear" opens the bill's hold cards; "Run to authorise" opens the owner's two-tap sheet.
+  stores_pay_hold: (refId) => ({ to: "/stores/pay", search: { bill: refId } }),
+  stores_pay_run: (refId) => ({ to: "/stores/pay", search: { run: refId } }),
+  // S6c (#1116): "Service to confirm" opens the department's services; "MSME bill due soon" the Due tab; "Flags to review" the flags.
+  stores_ses: () => ({ to: "/stores/services", search: {} }),
+  stores_pay_due: () => ({ to: "/stores/pay", search: { tab: "due" } }),
+  stores_audit_flags: () => ({ to: "/stores/pay", search: { flags: "1" } }),
 };
 
 function deepLinkFor(a: WireAlert, can: (permission: string) => boolean): { to: string; search: Record<string, string> } | null {

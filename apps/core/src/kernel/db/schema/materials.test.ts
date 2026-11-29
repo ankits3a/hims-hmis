@@ -50,7 +50,14 @@ const CENSUS: Record<string, string[]> = {
     "formulary_medicine_id", "gst_rate_bps", "high_alert", "hsn_code", "id", "lasa", "lasa_note", "lead_time_days", "manufacturer",
     "marketed_by", "merged_at", "merged_into_item_id", "mfg_licence_no", "name", "pharmacopoeia", "serial_tracked",
     "shelf_life_days", "storage_class", "storage_max_c", "updated_at", "updated_by", "ved_class",
-  ],
+    // STORES S1 (#1111) — the non-drug Stores columns; nullable or defaulted, so every pharmacy row is unchanged.
+    "category_id", "patient_billable", "search_aliases", "track_mode",
+    // STORES S4a (#1114, decision 18) — regulated equipment (radiation / ultrasound); null for everything else.
+    "regulated_by",
+  ].sort(),
+  /** STORES S1 (#1111) — the two-level non-drug category tree (`modules/stores/items.ts` is its only writer). */
+  // STORES S4a (#1114): `needs_calibration` and `tag_rule` (always / from_value / never), defaulted, so every row is unchanged.
+  item_categories: ["active", "code", "created_at", "created_by", "id", "name", "name_hi", "needs_calibration", "parent_id", "tag_rule", "updated_at", "updated_by"],
   /** PHARMACY P6 (hygiene) — one row per governed "merge item B into item A" (`modules/materials/item-merge.ts`). */
   item_merges: [
     "approval_id", "id", "merged_at", "merged_by", "merged_item_id", "moved", "reason", "refused_at", "requested_at", "requested_by",
@@ -64,7 +71,9 @@ const CENSUS: Record<string, string[]> = {
   ],
   vendors: [
     "bank", "blacklist_reason", "blacklist_until", "class_flags", "code", "created_at", "created_by",
-    "expiry_return_days", "first_payment_allowed_at", "gstin", "gstin_verified_at", "id", "legal_name", "msme_class",
+    // STORES S5a (#1115): three nullable supplier fields for KYC levels and e-invoicing.
+    "einvoice_applicable", "expiry_return_days", "first_payment_allowed_at", "gst_unregistered_reason", "gstin",
+    "gstin_verified_at", "id", "legal_name", "msme_activity", "msme_class",
     "msme_udyam_no", "pan", "payment_terms_days", "status", "trade_name", "updated_at", "updated_by",
   ],
   vendor_documents: [
@@ -112,11 +121,13 @@ const CENSUS: Record<string, string[]> = {
     "batch_id", "discrepancy_reason", "id", "qty_issued", "qty_received", "transfer_id",
   ],
   /** PHARMACY GAP A6b — a sub-store's indent, answered by a transfer (`modules/materials/indents.ts`). */
+  // STORES S2a (#1112) — the write-once approval and review stamps (nullable or defaulted false: a pharmacy indent carries none).
   store_indents: [
-    "cancel_reason", "decided_at", "decided_by", "from_resource_id", "id", "indent_no", "note", "reject_reason",
-    "requested_at", "requested_by", "status", "to_resource_id", "transfer_id",
+    "approval_at", "approval_by", "approval_decision", "approval_for_hod", "approval_reason", "approval_required",
+    "cancel_reason", "decided_at", "decided_by", "from_resource_id", "id", "indent_no", "issue_before_approval", "note", "reject_reason",
+    "requested_at", "requested_by", "review_decision", "review_note", "reviewed_at", "reviewed_by", "status", "to_resource_id", "transfer_id",
   ],
-  store_indent_lines: ["id", "indent_id", "item_id", "line_idx", "qty_base", "qty_issued"],
+  store_indent_lines: ["id", "indent_id", "item_id", "line_idx", "qty_approved", "qty_base", "qty_issued"], // STORES S2a: + qty_approved
   /** OWNER RULING 2026-09-30 — the stores' settings, one row; the two-person GRN rule is its first (`modules/materials/settings.ts`). */
   materials_settings: ["grn_qc_needs_second_person", "id", "updated_at", "updated_by"],
   grns: [
@@ -135,7 +146,7 @@ const CENSUS: Record<string, string[]> = {
     "id", "item_id", "max_base", "min_base", "reorder_base", "store_resource_id", "updated_at", "updated_by",
   ],
   purchase_orders: [
-    "approval_id", "approval_tier", "approved_at", "approved_by", "cancel_reason", "cancelled_at", "cancelled_by",
+    "approval_id", "approval_tier", "approved_at", "approved_by", "award_id", "cancel_reason", "cancelled_at", "cancelled_by",
     "created_at", "created_by", "expected_date", "gst_paise", "id", "note", "po_no", "rejection_note", "sent_at",
     "sent_by", "source", "status", "store_resource_id", "submitted_at", "submitted_by", "subtotal_paise", "terms",
     "total_paise", "updated_at", "updated_by", "vendor_id",
@@ -145,26 +156,30 @@ const CENSUS: Record<string, string[]> = {
     "purchase_order_id", "qty_packs", "rate_paise", "received_base", "uom",
   ],
   // PHARMACY PARITY P3 — the supplier's bill and its lines, the payment run, its lines and the payment.
+  // STORES S6b (#1116, decisions 4–5) — `irn` (the e-invoice number as printed) and `tds_paise` (deducted at booking), both nullable.
   supplier_bills: [
     "acceptance_date", "accepted_at", "accepted_by", "bill_date", "bill_no", "cancel_reason", "cancelled_at",
     "cancelled_by", "cgst_paise", "created_at", "created_by", "difference_accepted_by", "difference_reason",
-    "due_date", "expected_total_paise", "fy", "held_reason", "id", "igst_paise", "inter_state", "matched_at", "msme",
-    "note", "paid_paise", "purchase_order_id", "round_off_paise", "sgst_paise", "status", "taxable_paise",
+    "due_date", "expected_total_paise", "fy", "held_reason", "id", "igst_paise", "inter_state", "irn", "matched_at", "msme",
+    "note", "paid_paise", "purchase_order_id", "round_off_paise", "sgst_paise", "status", "taxable_paise", "tds_paise",
     "terms_days", "total_paise", "updated_at", "updated_by", "vendor_bill_key", "vendor_bill_no", "vendor_id",
   ],
   // #637 — the vendor's trade discount on the line: list rate, percent, amount off per pack.
+  // STORES S6a (#1116, decision 3) — `ses_id`, a service line's entry sheet (`grn_id` now nullable; exactly one is set).
+  // STORES S6b (#1116, decisions 4–5) — the GST credit mark, reverse charge and the TDS booked (nature, table row, reason), all nullable.
   supplier_bill_lines: [
     "bill_id", "cgst_paise", "discount_bps", "discount_paise", "expected_base", "expected_gst_rate_bps", "expected_rate_paise",
-    "expected_taxable_paise", "grn_id", "gst_rate_bps", "id", "igst_paise", "item_id", "list_rate_paise", "mismatch", "multiplier",
-    "qty_packs", "rate_paise", "sgst_paise", "taxable_paise", "uom",
+    "expected_taxable_paise", "grn_id", "gst_credit", "gst_rate_bps", "id", "igst_paise", "item_id", "list_rate_paise", "mismatch", "multiplier",
+    "qty_packs", "rate_paise", "reverse_charge", "ses_id", "sgst_paise", "taxable_paise", "tds_nature", "tds_paise", "tds_reason", "tds_ref", "uom",
   ],
   supplier_payment_runs: [
     "approval_id", "authorised_at", "authorised_by", "cancel_reason", "cancelled_at", "cancelled_by", "completed_at",
     "created_at", "created_by", "id", "note", "rejection_note", "run_no", "source", "status", "submitted_at",
     "total_paise", "updated_at", "updated_by",
   ],
+  // STORES S6a (#1116, decision 9) — `reference_checked`: recorded after the cut-over, its reference's shape and reuse checked.
   supplier_payments: [
-    "amount_paise", "id", "mode", "paid_on", "payment_no", "recorded_at", "recorded_by", "reference", "run_id",
+    "amount_paise", "id", "mode", "paid_on", "payment_no", "recorded_at", "recorded_by", "reference", "reference_checked", "run_id",
     "vendor_id",
   ],
   supplier_payment_run_lines: [
@@ -237,8 +252,8 @@ describe("the materials tables (Plan 14 T1)", () => {
    * each, and the prose count followed the bullets rather than the tables. Recorded here as a
    * number rather than only in CLOSE, so the next phase that reads this family counts what exists.
    */
-  it("there are exactly THIRTY-FIVE of them — the plan's prose said fifteen (F2); parity P2 added three, P3 five, P4 six, P6's item merge one, A6b's indent two, the 2026-09-30 settings row one, the 2026-10-04 vendor rate contract one", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(35);
+  it("there are exactly THIRTY-FIVE of them — the plan's prose said fifteen (F2); parity P2 added three, P3 five, P4 six, P6's item merge one, A6b's indent two, the 2026-09-30 settings row one, the 2026-10-04 vendor rate contract one, Stores S1 (#1111) the category tree one", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(36);
   });
 
   // ───────────────────── the five semantic CHECKs, read out BY NAME ─────────────────────
@@ -483,9 +498,9 @@ describe("the materials tables (Plan 14 T1)", () => {
       select count(*)::int as "n" from pg_constraint c join pg_class t on t.oid = c.conrelid
       where t.relname = 'items' and c.contype = 'f'
     `)).rows as { n: number }[];
-    // Exactly TWO foreign keys on `items`: `formulary_medicine_id`, and (PHARMACY P6, item merge) the
-    // self-reference `merged_into_item_id`. Neither is `base_uom`.
-    expect(rows[0]?.n).toBe(2);
+    // Exactly THREE foreign keys on `items`: `formulary_medicine_id`, (PHARMACY P6, item merge) the
+    // self-reference `merged_into_item_id`, and (STORES S1 #1111) `category_id`. None is `base_uom`.
+    expect(rows[0]?.n).toBe(3);
   });
 
   /**

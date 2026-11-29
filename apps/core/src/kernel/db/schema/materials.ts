@@ -168,6 +168,43 @@ export const LEDGER_REASON_VALUES = ["grn", "issue", "receive", "consume", "retu
  * `shelf_life_days` is nullable and its absence is a FACT: a stationery item has no shelf life, and
  * DD8 rule 5's `min(6 months, 75% of shelf_life)` falls back to the six-month bound when it is null.
  */
+/**
+ * STORES S1 (#1111, decision 0099) — THE NON-DRUG CATEGORY TREE. Two levels: a top category (parent
+ * null) and its sub-categories. Every Stores item names one (`items.category_id`); pharmacy items name
+ * none, so the column is nullable and every pharmacy row is unchanged. The depth rule (a sub-category
+ * never has children) lives in `modules/stores/items.ts`, which is the only writer.
+ */
+export const itemCategories = pgTable(
+  "item_categories",
+  {
+    id: text("id").primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    nameHi: text("name_hi"),
+    parentId: text("parent_id").references((): AnyPgColumn => itemCategories.id),
+    active: boolean("active").notNull().default(true),
+    /**
+     * STORES S4 (#1114, ruling 0099 Q3) — what gets a QR tag. `always` (medical equipment: every unit, at any
+     * value), `from_value` (IT, furniture: a GRN line at ₹5,000 or more per unit before GST is tagged, the rest
+     * counted), `never`. A sub-category inherits its top category's rule when its own is weaker
+     * (`stores/asset-rules.ts`). Pharmacy reads neither column.
+     */
+    tagRule: text("tag_rule").notNull().default("never"),
+    /** STORES S4 — measuring and therapeutic equipment carries a calibration due date (inherited like `tag_rule`). */
+    needsCalibration: boolean("needs_calibration").notNull().default(false),
+    ...auditColumns,
+  },
+  (t) => [
+    uniqueIndex("item_categories_code_lower_ux").using("btree", sql`lower(${t.code})`),
+    index("item_categories_parent_idx").on(t.parentId),
+    check("item_categories_not_own_parent_ck", sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
+    check("item_categories_tag_rule_ck", sql`${t.tagRule} in ('always', 'from_value', 'never')`),
+  ],
+);
+
+/** STORES S1 — how a Stores item is kept at a department (decision 4 of the spec). S4 (#1114) adds `tagged`: one QR per unit. */
+export const ITEM_TRACK_MODE_VALUES = ["expensed", "shelf", "durable", "tagged"] as const;
+
 export const items = pgTable(
   "items",
   {
@@ -236,9 +273,29 @@ export const items = pgTable(
      */
     mergedIntoItemId: text("merged_into_item_id").references((): AnyPgColumn => items.id),
     mergedAt: timestamp("merged_at", { withTimezone: true }),
+    /**
+     * STORES S1 (#1111) — four columns, all nullable or defaulted so every pharmacy row is unchanged.
+     * `category_id` and `track_mode` are set on every Stores item and on no pharmacy item;
+     * `search_aliases` holds the Hindi, Hinglish and local names a request search matches
+     * ("kachra dabba"); `patient_billable` marks an item that can appear on a patient's bill, which
+     * Stores refuses (ruling 0099 Q1).
+     */
+    categoryId: text("category_id").references(() => itemCategories.id),
+    trackMode: text("track_mode"),
+    searchAliases: text("search_aliases").array().notNull().default(sql`'{}'::text[]`),
+    patientBillable: boolean("patient_billable").notNull().default(false),
+    /**
+     * STORES S4 (#1114, decision 18) — regulated equipment: `radiation` (X-ray, CT: the radiation regulator's
+     * approval before a transfer or disposal) or `ultrasound` (PC-PNDT: the district authority's intimation). Set
+     * by biomedical; null for everything else, pharmacy included.
+     */
+    regulatedBy: text("regulated_by"),
     ...auditColumns,
   },
   (t) => [
+    index("items_category_idx").on(t.categoryId),
+    check("items_track_mode_ck", sql`${t.trackMode} is null or ${t.trackMode} in ('expensed', 'shelf', 'durable', 'tagged')`),
+    check("items_regulated_by_ck", sql`${t.regulatedBy} is null or ${t.regulatedBy} in ('radiation', 'ultrasound')`),
     /** A code is read off a label and case is not identity — the `formulary_salts_name_lower_ux` precedent. */
     uniqueIndex("items_code_lower_ux").using("btree", sql`lower(${t.code})`),
     index("items_class_active_idx").on(t.class, t.active),
@@ -377,6 +434,12 @@ export const vendors = pgTable(
     pan: text("pan"),
     msmeUdyamNo: text("msme_udyam_no"),
     msmeClass: text("msme_class"), // micro | small | medium — 14b's MSME clock (R-099) reads it
+    /** STORES S5a (#1115, decision 12) — maker | service | trader; nullable, additive (pharmacy never reads it). */
+    msmeActivity: text("msme_activity"),
+    /** STORES S5a (#1115, decision 12) — the supplier's own declaration that it issues e-invoices; S6 reads it. */
+    einvoiceApplicable: boolean("einvoice_applicable"),
+    /** STORES S5a (#1115, decision 12) — a supplier with no GSTIN declares why (unregistered); "can quote" reads it. */
+    gstUnregisteredReason: text("gst_unregistered_reason"),
     paymentTermsDays: integer("payment_terms_days"),
     /**
      * PARITY P4 — how many days after a batch's expiry this vendor still takes it back for credit
@@ -397,6 +460,7 @@ export const vendors = pgTable(
     uniqueIndex("vendors_code_lower_ux").using("btree", sql`lower(${t.code})`),
     index("vendors_status_idx").on(t.status),
     check("vendors_status_ck", sql`${t.status} in ('draft', 'active', 'suspended', 'blacklisted')`),
+    check("vendors_msme_activity_ck", sql`${t.msmeActivity} is null or ${t.msmeActivity} in ('maker', 'service', 'trader')`),
   ],
 );
 
@@ -425,7 +489,7 @@ export const vendorDocuments = pgTable(
   },
   (t) => [
     index("vendor_documents_vendor_type_idx").on(t.vendorId, t.type),
-    check("vendor_documents_type_ck", sql`${t.type} in ('drug_licence_20b', 'drug_licence_21b', 'gst_certificate', 'pan', 'cancelled_cheque', 'udyam', 'dpdp_processor_agreement', 'consignment_agreement', 'iso', 'aerb_type_approval')`),
+    check("vendor_documents_type_ck", sql`${t.type} in ('drug_licence_20b', 'drug_licence_21b', 'gst_certificate', 'pan', 'cancelled_cheque', 'udyam', 'dpdp_processor_agreement', 'consignment_agreement', 'iso', 'aerb_type_approval', 'payment_terms_agreement')`),
   ],
 );
 
@@ -760,7 +824,9 @@ export const transfers = pgTable(
   (t) => [
     index("transfers_from_idx").on(t.fromResourceId, t.status),
     index("transfers_to_idx").on(t.toResourceId, t.status),
-    check("transfers_status_ck", sql`${t.status} in ('in_transit', 'received', 'discrepancy')`),
+    // STORES S2b (#1112, decision 8) — `returned`: brought back undelivered, the whole of it IN-TRANSIT → source,
+    // signed by the source's keeper (`returnInTransit`). No pharmacy path writes it.
+    check("transfers_status_ck", sql`${t.status} in ('in_transit', 'received', 'discrepancy', 'returned')`),
   ],
 );
 
@@ -808,6 +874,26 @@ export const storeIndents = pgTable(
     rejectReason: text("reject_reason"),
     cancelReason: text("cancel_reason"),
     transferId: text("transfer_id").references(() => transfers.id),
+    /**
+     * STORES S2a (#1112, decision 1) — THE APPROVAL STAMPS, all nullable or defaulted false: a pharmacy indent
+     * carries none, and "no stamp" means "no approval needed", exactly as before S2. Fixed at raise:
+     * `approval_required` (a Stores ticket; the HOD answers it) and `issue_before_approval` (an emergency: the
+     * store may issue first, the HOD reviews afterwards). The decision (`approved` | `declined`), who, when, the
+     * decline's reason and whether the medical superintendent answered as the HOD's stand-in are WRITE-ONCE:
+     * the migration's trigger refuses changing or clearing them, and an indent is never deleted.
+     */
+    approvalRequired: boolean("approval_required").notNull().default(false),
+    issueBeforeApproval: boolean("issue_before_approval").notNull().default(false),
+    approvalDecision: text("approval_decision"),
+    approvalBy: text("approval_by"),
+    approvalAt: timestamp("approval_at", { withTimezone: true }),
+    approvalReason: text("approval_reason"),
+    approvalForHod: boolean("approval_for_hod"),
+    /** Decision 4: the HOD's look at an emergency the store issued first ("Agree" | "Query"). Write-once. */
+    reviewDecision: text("review_decision"),
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewNote: text("review_note"),
   },
   (t) => [
     uniqueIndex("store_indents_indent_no_ux").on(t.indentNo),
@@ -819,6 +905,13 @@ export const storeIndents = pgTable(
     check("store_indents_rejected_ck", sql`${t.status} <> 'rejected' or ${t.rejectReason} is not null`),
     check("store_indents_cancelled_ck", sql`${t.status} <> 'cancelled' or ${t.cancelReason} is not null`),
     check("store_indents_decided_ck", sql`(${t.status} = 'requested') = (${t.decidedAt} is null) and (${t.decidedAt} is null) = (${t.decidedBy} is null)`),
+    check("store_indents_approval_ck", sql`(${t.approvalDecision} is null or (${t.approvalRequired} and ${t.approvalDecision} in ('approved', 'declined')))
+      and (${t.approvalDecision} is null) = (${t.approvalBy} is null) and (${t.approvalDecision} is null) = (${t.approvalAt} is null)
+      and (${t.approvalDecision} is null) = (${t.approvalForHod} is null)
+      and (${t.approvalDecision} is distinct from 'declined' or ${t.approvalReason} is not null)
+      and (not ${t.issueBeforeApproval} or ${t.approvalRequired})`),
+    check("store_indents_review_ck", sql`(${t.reviewDecision} is null or (${t.issueBeforeApproval} and ${t.reviewDecision} in ('agree', 'query')))
+      and (${t.reviewDecision} is null) = (${t.reviewedBy} is null) and (${t.reviewDecision} is null) = (${t.reviewedAt} is null)`),
   ],
 );
 
@@ -832,11 +925,14 @@ export const storeIndentLines = pgTable(
     itemId: text("item_id").notNull().references(() => items.id),
     qtyBase: integer("qty_base").notNull(),
     qtyIssued: integer("qty_issued"),
+    /** STORES S2a (#1112, decision 3) — the HOD may approve less than asked, never more. Null: approved as asked (or no approval). Write-once. */
+    qtyApproved: integer("qty_approved"),
   },
   (t) => [
     uniqueIndex("store_indent_lines_idx_ux").on(t.indentId, t.lineIdx),
     uniqueIndex("store_indent_lines_item_ux").on(t.indentId, t.itemId),
     check("store_indent_lines_qty_ck", sql`${t.qtyBase} > 0 and (${t.qtyIssued} is null or ${t.qtyIssued} >= 0)`),
+    check("store_indent_lines_approved_ck", sql`${t.qtyApproved} is null or (${t.qtyApproved} >= 0 and ${t.qtyApproved} <= ${t.qtyBase})`),
   ],
 );
 
@@ -913,10 +1009,18 @@ export const purchaseOrders = pgTable(
     cancelledBy: text("cancelled_by"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    /**
+     * STORES S5b (#1115, decision 10) — the Stores award this order was made from; null for every pharmacy order (and
+     * for any order made by hand). Plain text (the `approval_id` precedent): materials knows no Stores table. When set,
+     * `submitPurchaseOrder` asks the registered award check (`registerAwardPoGuard`) and refuses a PO that differs from
+     * its award; a null leaves every existing path exactly as it was.
+     */
+    awardId: text("award_id"),
     ...auditColumns,
   },
   (t) => [
     uniqueIndex("purchase_orders_po_no_ux").on(t.poNo),
+    index("purchase_orders_award_idx").on(t.awardId),
     index("purchase_orders_vendor_idx").on(t.vendorId, t.status),
     index("purchase_orders_status_idx").on(t.status, t.expectedDate),
     check("purchase_orders_status_ck", sql`${t.status} in ('draft', 'pending_approval', 'approved', 'sent', 'part_received', 'received', 'cancelled')`),
@@ -1149,6 +1253,14 @@ export const supplierBills = pgTable(
     cancelledBy: text("cancelled_by"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    /**
+     * STORES S6b (#1116, decisions 4–5) — both nullable; every pharmacy bill leaves them null. `irn` the e-invoice's
+     * reference number as printed (not checked against the GST portal). `tds_paise` the TDS deducted when the bill was
+     * booked, from a CA-signed table (null = "TDS not checked": nothing was deducted). A deduction is a settlement, so
+     * it is counted in `paid_paise` at booking (the payable is the total less TDS).
+     */
+    irn: text("irn"),
+    tdsPaise: bigint("tds_paise", { mode: "number" }),
     ...auditColumns,
   },
   (t) => [
@@ -1182,7 +1294,13 @@ export const supplierBillLines = pgTable(
   {
     id: text("id").primaryKey(),
     billId: text("bill_id").notNull().references(() => supplierBills.id),
-    grnId: text("grn_id").notNull().references(() => grns.id),
+    /**
+     * STORES S6a (#1116, decision 3) — a line names the GRN it bills OR (a service) the service entry sheet,
+     * `ses_id`, never both and never neither (`supplier_bill_lines_doc_ck`). Every pharmacy line names a GRN, as before.
+     * `ses_id` is plain text (the `award_id` precedent): materials knows no Stores table.
+     */
+    grnId: text("grn_id").references(() => grns.id),
+    sesId: text("ses_id"),
     itemId: text("item_id").notNull().references(() => items.id),
     uom: text("uom").notNull(),
     multiplier: integer("multiplier").notNull(),
@@ -1207,14 +1325,33 @@ export const supplierBillLines = pgTable(
     listRatePaise: bigint("list_rate_paise", { mode: "number" }),
     discountBps: integer("discount_bps").notNull().default(0),
     discountPaise: bigint("discount_paise", { mode: "number" }).notNull().default(0),
+    /**
+     * STORES S6b (#1116, decisions 4–5) — all nullable; a pharmacy line leaves every one null. `gst_credit` the line's
+     * input-credit mark (`eligible` | `not_available` | `shared`, a Stores or service line only); `reverse_charge` true =
+     * the supplier billed no GST and the hospital owes it (the line's GST columns are then 0). `tds_paise` the TDS
+     * deducted on this line at booking, its `tds_nature`, the signed table row it came from (`tds_ref`: table id and
+     * section) and, when a person changed the proposal, `tds_reason`.
+     */
+    gstCredit: text("gst_credit"),
+    reverseCharge: boolean("reverse_charge"),
+    tdsPaise: bigint("tds_paise", { mode: "number" }),
+    tdsNature: text("tds_nature"),
+    tdsRef: text("tds_ref"),
+    tdsReason: text("tds_reason"),
   },
   (t) => [
+    check("supplier_bill_lines_gst_credit_ck", sql`${t.gstCredit} is null or ${t.gstCredit} in ('eligible', 'not_available', 'shared')`),
+    check("supplier_bill_lines_reverse_charge_ck", sql`${t.reverseCharge} is not true or (${t.cgstPaise} = 0 and ${t.sgstPaise} = 0 and ${t.igstPaise} = 0)`),
+    check("supplier_bill_lines_tds_ck", sql`${t.tdsPaise} is null or (${t.tdsPaise} >= 0 and ${t.tdsPaise} <= ${t.taxablePaise})`),
     check(
       "supplier_bill_lines_discount_ck",
       sql`(${t.listRatePaise} is null and ${t.discountBps} = 0 and ${t.discountPaise} = 0) or (${t.listRatePaise} >= 0 and ${t.discountBps} between 0 and 10000 and ${t.discountPaise} between 0 and ${t.listRatePaise} and ${t.ratePaise} = ${t.listRatePaise} - ${t.discountPaise} and (${t.discountBps} = 0 or ${t.discountPaise} = ${t.listRatePaise} - (${t.listRatePaise} * (10000 - ${t.discountBps}) + 5000) / 10000))`,
     ),
     uniqueIndex("supplier_bill_lines_grn_item_ux").on(t.billId, t.grnId, t.itemId),
+    uniqueIndex("supplier_bill_lines_ses_item_ux").on(t.billId, t.sesId, t.itemId).where(sql`${t.sesId} is not null`),
     index("supplier_bill_lines_grn_idx").on(t.grnId),
+    index("supplier_bill_lines_ses_idx").on(t.sesId),
+    check("supplier_bill_lines_doc_ck", sql`(${t.grnId} is null) <> (${t.sesId} is null)`),
     check("supplier_bill_lines_qty_ck", sql`${t.qtyPacks} >= 0 and ${t.multiplier} > 0 and ${t.expectedBase} >= 0`),
     check("supplier_bill_lines_money_ck", sql`${t.ratePaise} >= 0 and ${t.gstRateBps} >= 0 and ${t.taxablePaise} = ${t.qtyPacks} * ${t.ratePaise}`),
   ],
@@ -1281,9 +1418,16 @@ export const supplierPayments = pgTable(
     amountPaise: bigint("amount_paise", { mode: "number" }).notNull(),
     recordedBy: text("recorded_by").notNull(),
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * STORES S6a (#1116, decision 9) — true on every payment recorded after the cut-over: its reference was checked for
+     * shape (NEFT 16, RTGS 22, UPI 12 digits) and reuse. Old rows stay false, so an old duplicate cannot fail the
+     * partial unique index below (or the deploy that builds it).
+     */
+    referenceChecked: boolean("reference_checked").notNull().default(false),
   },
   (t) => [
     uniqueIndex("supplier_payments_payment_no_ux").on(t.paymentNo),
+    uniqueIndex("supplier_payments_bank_reference_ux").on(t.mode, t.reference).where(sql`${t.referenceChecked} and ${t.mode} in ('neft', 'rtgs', 'upi')`),
     uniqueIndex("supplier_payments_run_vendor_ux").on(t.runId, t.vendorId),
     index("supplier_payments_vendor_idx").on(t.vendorId, t.paidOn),
     check("supplier_payments_mode_ck", sql`${t.mode} in ('neft', 'rtgs', 'upi', 'cheque', 'cash')`),
@@ -1688,7 +1832,7 @@ export const stockWriteOffs = pgTable(
     uniqueIndex("stock_write_offs_write_off_no_ux").on(t.writeOffNo),
     index("stock_write_offs_approval_idx").on(t.approvalId),
     index("stock_write_offs_status_idx").on(t.status),
-    check("stock_write_offs_reason_ck", sql`${t.reason} in ('expiry', 'damage', 'recall')`),
+    check("stock_write_offs_reason_ck", sql`${t.reason} in ('expiry', 'damage', 'recall', 'condemned')`),
     check("stock_write_offs_status_ck", sql`${t.status} in ('requested', 'posted', 'refused')`),
     check("stock_write_offs_value_ck", sql`${t.totalValuePaise} >= 0`),
     check("stock_write_offs_posted_ck", sql`(${t.status} = 'posted') = (${t.postedAt} is not null) and (${t.postedAt} is null) = (${t.postedBy} is null) and (${t.status} <> 'posted' or (${t.disposalAgency} is not null and ${t.manifestNo} is not null and ${t.disposalDate} is not null))`),

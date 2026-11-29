@@ -96,7 +96,30 @@ export type PrintDocument =
    * the payee signs when the money leaves. Producer `payRefundVoucher` and renderer both in
    * `modules/billing` (`refund-print.ts`, registered by the billing module). Params: the voucher id.
    */
-  | "billing_refund_voucher";
+  | "billing_refund_voucher"
+  /**
+   * STORES S2b (#1112, spec "To pick": Issue prints the voucher and label) — the issue voucher with the label QR
+   * the porter scans (the ticket number only). Producer `issueTicket` and renderer both in `modules/stores`
+   * (`voucher.ts`, registered by the Stores module). Params: the indent id.
+   */
+  | "stores_issue_voucher"
+  /**
+   * STORES S2c (#1119, decision 6) — the gate pass with its QR (the pass number only), returnable or not. Producer
+   * `raiseGatePass` and renderer both in `modules/stores` (`gate-pass-print.ts`). Params: the pass id.
+   */
+  | "stores_gate_pass"
+  /**
+   * STORES S4a (#1114, decision 3) — the unit label: its QR carries the tag number only, the last four printed large.
+   * Producers `tagUnits`, `retag`, `openUnit`; renderer `modules/stores/asset-label.ts`. Params: the unit id.
+   */
+  | "stores_asset_label"
+  /**
+   * STORES S5b (#1115, decision 6) — the RFQ for one supplier (items, quantities, delivery place and date, reply-by,
+   * "quote before GST, GST apart, freight apart"), queued once per invitee by `sendRfq`, the buyer's tap. HMIS mails
+   * nothing: the buyer prints it or attaches it from the hospital's purchase mailbox. Renderer `modules/stores/rfq-print.ts`.
+   * Params: the RFQ id and the supplier id.
+   */
+  | "stores_rfq";
 
 /**
  * LOGICAL destinations, never CUPS queue names.
@@ -124,7 +147,9 @@ export type PrintDestination =
    * logical destination today: per-ward printers have no master data yet, and the relay owns which
    * physical queue(s) this maps to. A relay must be GRANTED it (`set-agent-print-destinations`).
    */
-  | "duty_board_a4";
+  | "duty_board_a4"
+  /** STORES S2b (#1112) — the central store's own A4 printer at the issue counter (the voucher and its label). */
+  | "stores_a4";
 
 /**
  * WHERE EACH DOCUMENT GOES, from the owner's rulings and `PrinterChoice.dc.html`.
@@ -154,6 +179,15 @@ export const DESTINATION_OF: Record<PrintDocument, PrintDestination> = {
   // #655 — the cash counter's A4 laser, where the payee stands and signs. DECIDED: not `office_a4`, the
   // superintendent's printer — a patient's paper does not come off a staff office's printer.
   billing_refund_voucher: "front_desk_a4",
+  // STORES S2b — the store's counter, where the keeper issues and the porter collects. Not a patient's paper.
+  stores_issue_voucher: "stores_a4",
+  // STORES S2c — the same store counter: the keeper raises the pass and hands it to whoever carries the goods out.
+  stores_gate_pass: "stores_a4",
+  // STORES S4a — the same store counter, where the keeper tags what came in on the GRN. DECIDED: no label printer of
+  // its own until the store has one; the relay maps `stores_a4` to whichever printer the store's labels come off.
+  stores_asset_label: "stores_a4",
+  // STORES S5b — DECIDED: the store's A4 (the purchase office sits with the central store); the relay maps it.
+  stores_rfq: "stores_a4",
 };
 
 /**
