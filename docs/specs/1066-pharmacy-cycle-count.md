@@ -1,6 +1,6 @@
 ---
 issue: 1066
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Rolling daily cycle count: a few items per person per day, blind (#1066)
@@ -54,3 +54,45 @@ all. Source: P1 item 5 of the pharmacy software study of 2026-11-14.
 ## Out of scope
 
 Adjusting stock without the MS; a count due before sign-in; the NDPS cabinet; annual audit; IPD and ward stores.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Files.** The count is materials': `apps/core/src/modules/materials/cycle-counts.ts` (`openCycleCount`,
+  `settleCycleCount`, `missCycleCounts`) and `materials/count-pool.ts` (`eligibleCounters`, `storeKeepers`);
+  `materials/counts.ts` `submitCount` hands a `cycle` count to `settleCycleCount`, `scheduleCount` ignores open cycle
+  counts and `listCounts` leaves them out. Who counts what, and the tracker, are the pharmacy's:
+  `apps/core/src/modules/pharmacy/cycle-count.ts` (`cycleCountToday`, `cycleCountSheet`, `submitCycleCount`,
+  `cycleCountTracker`, `setCycleCountItems`).
+- **Routes.** `GET /pharmacy/cycle-counts/today`, `GET /pharmacy/cycle-counts/:id/sheet`,
+  `POST /pharmacy/cycle-counts/:id/submit`, `GET /pharmacy/cycle-counts/tracker?month=YYYY-MM` (desk read grant, or
+  the reports grant), `PUT /pharmacy/cycle-counts/settings` (`pharmacy.licences.manage`). No new right.
+- **Migration `0251_cycle_count`.** `stock_counts.item_id` and `cycle_day` (both set exactly on kind `cycle`,
+  `stock_counts_cycle_ck`), kind `cycle` added to `stock_counts_kind_ck`, `stock_counts_one_counting_uq` now covers
+  every kind but `cycle`; `stock_count_lines.held_qty`; `pharmacy_settings.cycle_count_items` (default 10, 0–30).
+- **Signing in** is the first read of the desk on an IST day (the desk asks on load); there is no login hook.
+- **How many.** Today's list is yesterday's carried items plus new ones up to the setting; recounts come on top.
+  "Nobody gets the same item two days running" is kept as: nobody is given an item they had in the last two days
+  (a carried item is one they had yesterday). An item open or counted at the store today goes to nobody else.
+- **Sales value** is 90 days of `consume` movements at landed cost (the ledger has no MRP per base unit); the top
+  20% is of the items with stock at the store.
+- **Expected** is read from the balances at submission: on hand now (frozen + moved) less reserved now (held, kept
+  on the line as `held_qty`). The counter submits when they finish; a cycle count has no paper time.
+- **The recount** goes to another keeper of the store (its custodian roles' holders and its 30-day movers),
+  preferring one with a cycle count today; failing that a 14c non-custodian; failing that the count stays
+  `variance` for the materials head. A confirmed variance within the bounds is filed by the recounter through
+  `fileCountAdjustment` (the path `requestCountAdjustment` and the controlled check use), the note naming every
+  counter; beyond the bounds a 14c non-custodian looks a third time (also kind `cycle`) and their variance is filed.
+  The medical superintendent approves and the materials head posts with `postAdjustments`, as before.
+- **Loose tray.** One line per batch for the shelf and `<STORE>-LOOSE` together; a shortfall only the tray can bear
+  is booked against the tray (`fileCountAdjustment` takes a store per line).
+- **Missed** is swept on every read (`missCycleCounts`: `cancelled`, reason `missed`); no scheduler job.
+- **Screens.** Desk: the pill "Count 3 of 10" in the top bar (in the Menu on a phone) opens the list and a blind
+  sheet with the strip helper (`apps/web/src/screens/pharmacy-desk/cycle-count.tsx`). Office: Stock → Cycle count
+  (desk read grant) and Reports → Cycle count (reports grant), `?month=YYYY-MM`
+  (`apps/web/src/screens/pharmacy-office/cycle-count.tsx`); the items-a-day setting sits under it for the licences
+  grant. Who sees which rows: the owner role everybody, `pharmacy_incharge` the pharmacy team (`TEAM_ROLES`),
+  anybody else their own row.
+- **Exceptions (#1065).** A posted cycle-count adjustment is a `stock_adjustment` row like any other, referenced
+  "cycle count <date>" and linked to the tracker.
