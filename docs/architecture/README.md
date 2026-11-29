@@ -100,6 +100,7 @@ flowchart LR
   emergency --> tasks
   housekeeping --> ipd
   housekeeping --> linen
+  housekeeping --> materials
   housekeeping --> roster
   housekeeping --> tasks
   icu --> ipd
@@ -191,13 +192,13 @@ flowchart LR
 | [doctor-desk](modules/doctor-desk.md) | ipd, lab, opd, patients, radiology, roster | — |
 | [emergency](modules/emergency.md) | billing, formulary, ipd, lab, materials, ordering, patients, roster, tariff, tasks | — |
 | [formulary](modules/formulary.md) | — | cds, emergency, ipd, materials, opd, pharmacy |
-| [housekeeping](modules/housekeeping.md) | ipd, linen, roster, tasks | — |
+| [housekeeping](modules/housekeeping.md) | ipd, linen, materials, roster, tasks | — |
 | [icu](modules/icu.md) | ipd, radiology | — |
 | [ipd](modules/ipd.md) | billing, formulary, lab, materials, opd, ordering, ot, patients, pharmacy, roster, tariff | canteen, diet, doctor-desk, emergency, housekeeping, icu, linen, maintenance, passes, transport |
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, emergency, ipd, ordering, radiology |
 | [linen](modules/linen.md) | aerb, ipd, maintenance, materials, ot, tasks | housekeeping |
 | [maintenance](modules/maintenance.md) | ipd, tasks | linen |
-| [materials](modules/materials.md) | formulary | emergency, ipd, linen, opd, ot, pharmacy, stores |
+| [materials](modules/materials.md) | formulary | emergency, housekeeping, ipd, linen, opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
 | [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, doctor-desk, ipd, lab, ordering, pharmacy, radiology |
 | [ordering](modules/ordering.md) | billing, lab, opd, radiology | emergency, ipd |
