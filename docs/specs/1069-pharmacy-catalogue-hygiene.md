@@ -1,6 +1,6 @@
 ---
 issue: 1069
-status: approved
+status: built
 approved: 2026-11-29
 ---
 # SPEC — Catalogue hygiene: new-item approval and data-quality counts on the items screen (#1069)
@@ -49,3 +49,36 @@ an unclassified narcotic slips into PHARM-OPD (`materials/controlled.ts` `planCu
 ## Out of scope
 
 Supplier invoice CSV or e-invoice import with an unmapped queue (study P1 item 12); search prefixes; non-drug items.
+
+## Built (2026-11-29)
+
+Where the build is more precise than the text above:
+
+- **Migration** `0251_catalogue_hygiene` (renumbered at merge): `items.approval_state` (`approved` | `pending` | `rejected`,
+  default `approved`, so every existing row and every item made any other way stays approved), `approval_source`
+  (`new_drug_sheet` | `price_list` | `invoice_grid`), `approval_asked_by/_at`, `approval_decided_by/_at`, `approval_note`;
+  CHECKs `items_approval_*_ck` (a pending row names who asked; a rejected row is never active).
+- **Pending** is written by `materials/items.ts` `registerItem` (`pendingApproval`), asked by `pharmacy/stock-drug.ts`
+  `createStockDrug` (the sheet; `source: "invoice_grid"` when the grid is in invoice mode) and `price-list-import.ts`.
+- **Gates** (`item_pending_approval`): `pharmacy/item-approval.ts` `refusePendingItem` in `retail.ts` `planLines` (walk-in
+  sale, its preview, the downtime paper sheet), `verify.ts` (the settled line item), `add-line.ts`; materials
+  `refusePendingItems` in `purchase-orders.ts` `resolveLines` (every order door). `auto-match.ts` never fills a line with a
+  pending brand; `shelf.ts` ranks an approved twin first; `purchase-drafts.ts` keeps pending items off the agent's drafts;
+  `doctor-stock.ts` shows none of their stock. Pick and bill follow verify, and an item never returns to pending.
+- **Approver**: new right `pharmacy.items.approve` (`pharmacy_incharge`, `materials_head`). The asker is refused
+  (`item_approval_own_request`) on approve, correct, reject and use-existing even when they hold the right. Approval is all
+  or nothing over the ticked items; `item_approval_incomplete` names what is missing (GST slab, HSN, counter pack — only
+  for a tablet or capsule base, a bottle is its own pack — MRP in force, schedule). A schedule correction also needs
+  `formulary.manage`, as the new-drug sheet asks. "Stock" for Reject / Use existing is on hand in any store plus what an
+  open GRN (draft, at QC, accepted, not posted) holds; with stock, Use existing answers `item_has_stock` with the pair
+  for the merge sheet. Event `item.approval_decided`.
+- **Routes** (`/pharmacy/office`): `GET new-items`, `POST new-items/approve`, `POST new-items/:id/correct`,
+  `POST new-items/:id/reject`, `POST new-items/:id/use-existing`, `GET item-quality?storeId=`.
+- **Needs list**: one STOCK row `new_items_waiting` (tier 3) once the oldest has waited 24 h, for holders of the right.
+- **Data checks** (`pharmacy/catalogue-quality.ts`): items counted at a store are live drug items with stock there and, at
+  `PHARM-OPD` / `PHARM-RETAIL`, every active sale item. `ndps_storage_mismatch` also flags the cabinet's storage class on a
+  drug that is neither NDPS nor Schedule X. Near-duplicates (materials' merge finder) show only to a holder of
+  `materials.items.merge`. Fixes in the row use each field's existing route and grant; pack and MRP link to the item master.
+- **Screen**: `apps/web/src/screens/pharmacy-office/new-items.tsx` and `catalogue-quality.tsx`, on top of the items page
+  (`?view=items&page=duplicates`, now also shown to `pharmacy.items.approve`).
+
