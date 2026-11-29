@@ -15,7 +15,7 @@ import type { ErWorld } from "../../../test/helpers/emergency";
  * when unknown), a stage word and where — nothing clinical (no tag, no ESI, no complaint). MLC, sealed and confidential
  * patients are not listed (lane 9's family-surface rule); the desk sees only how many are withheld. The press / VIP script
  * is fixed text with no names.
- * Decision 0102 (owner 2026-10-23): Code Yellow PACK arrivals are listed although the pack rule opened their MLC; sealed
+ * Decision 0104 (owner 2026-10-23): Code Yellow PACK arrivals are listed although the pack rule opened their MLC; sealed
  * and confidential patients, and every MLC patient who is not a pack arrival, stay hidden and counted.
  */
 
@@ -54,7 +54,7 @@ describe("#877 the family information desk list and the press script", () => {
     const bay = await w.bed("ER-B1", { class: "emergency" });
     const m = await declareMci(db, dm, { idempotencyKey: key(), name: "Bus collision" });
     const { packs } = await mintMciPacks(db, dm, { idempotencyKey: key(), count: 1 });
-    await registerMciArrival(db, w.erDesk, { idempotencyKey: key(), packNo: packs[0]!.packNo, tag: "red" }); // MLC by rule — listed (decision 0102)
+    await registerMciArrival(db, w.erDesk, { idempotencyKey: key(), packNo: packs[0]!.packNo, tag: "red" }); // MLC by rule — listed (decision 0104)
     const named = await registerArrival(db, w.erDesk, { idempotencyKey: key(), patientId: await w.patient("female", 34, "Asha Family"), arrivalMode: "walk_in" });
     await mciTag(db, w.erNurse, { idempotencyKey: key(), episodeId: named.episodeId, tag: "yellow" });
     await placeInBay(db, w.erNurse, { idempotencyKey: key(), episodeId: named.episodeId, bedId: bay });
@@ -80,7 +80,7 @@ describe("#877 the family information desk list and the press script", () => {
     await expect(readMciFamilyDesk(db, w.mrd)).rejects.toMatchObject({ code: "er_forbidden" });
   });
 
-  it("decision 0102: pack arrivals are listed although their MLC is by rule; a sealed pack arrival and a non-pack MLC are counted", async () => {
+  it("decision 0104: pack arrivals are listed although their MLC is by rule; a sealed pack arrival and a non-pack MLC are counted", async () => {
     await declareMci(db, dm, { idempotencyKey: key(), name: "Factory fire" });
     const { packs } = await mintMciPacks(db, dm, { idempotencyKey: key(), count: 2 });
     await registerMciArrival(db, w.erDesk, { idempotencyKey: key(), packNo: packs[0]!.packNo, tag: "yellow" });

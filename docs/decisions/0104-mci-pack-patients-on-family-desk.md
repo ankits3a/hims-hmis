@@ -1,6 +1,6 @@
 ---
 type: decision
-id: "0102"
+id: "0104"
 title: "Code Yellow pack arrivals are listed on the family information desk although their MLC was opened by rule"
 description: "During a mass-casualty event the family desk lists every patient who arrived on a pre-printed Code Yellow pack (name or pack alias, a stage word, a place, nothing clinical) even though the pack rule opened an MLC for each; sealed and confidential patients and every other MLC patient stay hidden and only counted."
 generated: { by: agent:claude, at: 2026-10-23 }
@@ -12,11 +12,11 @@ supersedes: []
 superseded_by: []
 sources: []
 ---
-# 0102 — Code Yellow pack arrivals are listed on the family information desk although their MLC was opened by rule
+# 0104 — Code Yellow pack arrivals are listed on the family information desk although their MLC was opened by rule
 
 - **Date:** 2026-10-23   **Status:** Ruled.
 - **Area:** emergency (Code Yellow family information desk, #877), MLC, privacy
-- **Number:** taken on the ER lane stack as 0083; `main` already held a 0083 (pharmacy fee switch), so it was renumbered to 0102
+- **Number:** taken on the ER lane stack as 0083; `main` already held a 0083 (pharmacy fee switch), so it was renumbered to 0102, and on stage-all to 0104 (main took 0102 for the supplier payment reference check)
 
 ## Question put to the owner
 
