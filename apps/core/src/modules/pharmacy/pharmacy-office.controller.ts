@@ -19,7 +19,7 @@ import type { ItemMergeView, MergePreview } from "../materials";
 import type { OfficePay, OfficeRecall, OfficeReturns, OfficeToday } from "./office";
 import type { BillDraft } from "../materials";
 import type { PurchasePlan, RateSheetLine } from "./purchase-drafts";
-import type { PoView, ReturnView } from "../materials";
+import type { DraftReturnsResult, PoView, ReturnView } from "../materials";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 import type { RenderedDocument } from "../../kernel/printing/render";
@@ -140,13 +140,17 @@ export class PharmacyOfficeController {
     } catch (e) { officeHttp(e); }
   }
 
-  /** The person's press of "make the drafts": one DRAFT return per vendor (the ones ticked, or all). */
+  /**
+   * The person's press of "make the drafts": at most one open agent draft per vendor (the ones ticked, or all), added
+   * to when it exists (#1074). `drafts` as before; `extended` names the open drafts added to, `skipped` the vendors
+   * whose open draft no longer fits the stock.
+   */
   @RequirePermission("materials.returns.manage", "hospital")
   @Post("returns/draft")
-  async draftReturns(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ drafts: ReturnView[] }> {
+  async draftReturns(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<DraftReturnsResult> {
     const b = parsed(draftReturnsBody, body ?? {});
     try {
-      return { drafts: await officeDraftReturns(this.db, actor, new Date(), b.vendorIds) };
+      return await officeDraftReturns(this.db, actor, new Date(), b.vendorIds);
     } catch (e) { officeHttp(e); }
   }
 

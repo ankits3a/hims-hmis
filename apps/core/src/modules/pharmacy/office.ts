@@ -9,7 +9,8 @@ import { esc } from "../../kernel/printing/render";
 import { planPurchaseDrafts } from "./purchase-drafts";
 import { listOpenShortBook } from "./short-book";
 import type {
-  BillDraft, BillSummary, PayableRow, PoSummary, RecallSummary, RecallView, ReturnSummary, ReturnView, RunSummary, UnbilledGrn, WriteOffSummary,
+  BillDraft, BillSummary, DraftReturnsResult, PayableRow, PoSummary, RecallSummary, RecallView, ReturnSummary, ReturnView, RunSummary, UnbilledGrn,
+  WriteOffSummary,
 } from "../materials";
 import type { ShortBookView } from "./short-book";
 import type { Actor } from "@hmis/contracts";
@@ -248,8 +249,11 @@ export async function hospitalStateCode(db: Db): Promise<string | null> {
   return gstin === undefined ? null : gstin.slice(0, 2);
 }
 
-/** The person's press of "make the drafts": one DRAFT return per vendor (the ones ticked, or all). */
-export async function officeDraftReturns(db: Db, actor: Actor, now: Date, vendorIds?: readonly string[]): Promise<ReturnView[]> {
+/**
+ * The person's press of "make the drafts": at most one open agent DRAFT per vendor (the ones ticked, or all), the
+ * plan's lines added to it — the weekly expiry run's writer, NDPS left out (#1074).
+ */
+export async function officeDraftReturns(db: Db, actor: Actor, now: Date, vendorIds?: readonly string[]): Promise<DraftReturnsResult> {
   return draftSupplierReturns(db, actor, now, { hospitalStateCode: await hospitalStateCode(db), ...(vendorIds === undefined ? {} : { vendorIds }) });
 }
 

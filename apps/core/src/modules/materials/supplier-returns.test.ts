@@ -208,7 +208,8 @@ describe("returns to the supplier, credit notes, write-offs and recalls (parity 
     expect(plan.toDestroy.map((d) => [d.batchNo, d.why])).toEqual([["OPEN-1", "no_supplier"]]);
     // Past the window, the vendor's stock moves to the destroy list too.
     expect((await planSupplierReturns(db, PAST)).toDestroy.map((d) => d.why).sort()).toEqual(["no_supplier", "past_window", "past_window"]);
-    const made = await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    const { drafts: made, extended } = await draftSupplierReturns(db, pharmacist.actor, EXPIRED, { hospitalStateCode: "10" });
+    expect(extended).toEqual([]);
     expect(made.map((r) => [r.vendorCode, r.status, r.source, r.interState, r.returnNo.slice(0, 3)])).toEqual([
       ["ACME", "draft", "agent", false, "MRT"], ["DELHI", "draft", "agent", true, "MRT"],
     ]);
