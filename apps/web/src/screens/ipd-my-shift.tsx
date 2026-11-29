@@ -10,6 +10,10 @@ import { acceptShiftHandover, getHandoverDraft, getMyShift, getShiftHandovers, g
 import { buildSbarDraft } from "../lib/ipd-copilot-api";
 import type { SbarText } from "../lib/ipd-nursing-api";
 import { getDue, scan } from "../lib/ipd-emar-api";
+import { endMyDuty, wardErrorOf } from "../lib/ipd-ward-api";
+import { recordCareCheck, recordRestraintCheck } from "../lib/ipd-ward-safety-api";
+import type { RestraintTicks } from "../lib/ipd-ward-safety-api";
+import { LineRemoveForm, PatientSafetyForms } from "./ipd-safety-forms";
 import { PickWardPrompt, WardPicker, useWardChoice } from "../components/ward-picker";
 import { Bedside, DueDoses, ScanBox } from "./ipd-emar-bedside";
 import { LiveLine, VitalsForm, ageFromAgeSex, dueWords, savedWords, useLiveLoad, useNight } from "./ipd-nursing-shared";
@@ -32,7 +36,11 @@ import "./ipd-nursing.css";
 const TICK_MS = 30_000;
 type Mode = { kind: "list" } | { kind: "vitals"; admissionId: string } | { kind: "handover" }
   // E4.3 (#735) — board D2: the bedside (doses) and the wristband scan that pivots to a patient.
-  | { kind: "bedside"; admissionId: string; band: string | null } | { kind: "scan" };
+  | { kind: "bedside"; admissionId: string; band: string | null } | { kind: "scan" }
+  // WM-2 (#983) — a care-plan check (fall bundle / turn) or a restraint check, from the Now list.
+  | { kind: "safety"; item: IpdShiftItem }
+  // #1007 — one patient's safety entries: the daily score, a line in or out, a safety event.
+  | { kind: "patientSafety"; admissionId: string };
 
 export function IpdMyShift(): React.ReactElement {
   const { t } = useTranslation();
@@ -96,23 +104,36 @@ export function IpdMyShift(): React.ReactElement {
             {shift.now.length === 0 ? <div className="ipdn-empty">{t("ipdNursing.shiftPage.nothingDue")}</div> : null}
             <ul className="ipdn-now" data-testid="ipdn-now">
               {shift.now.map((i) => <NowItem key={`${i.kind}-${i.refId ?? i.admissionId}`} i={i} now={now}
-                onOpen={() => { setNotice(null); setMode(i.kind === "handover" ? { kind: "handover" } : { kind: "vitals", admissionId: i.admissionId }); }} />)}
+                onOpen={() => {
+                  setNotice(null);
+                  setMode(i.kind === "handover" ? { kind: "handover" } : i.kind === "care_check" || i.kind === "restraint_check" ? { kind: "safety", item: i } : { kind: "vitals", admissionId: i.admissionId });
+                }} />)}
             </ul>
           </section>
           <section aria-label={t("ipdNursing.shiftPage.patientsTitle")}>
             <h2 className="ipdn-h2">{t("ipdNursing.shiftPage.patientsTitle")}</h2>
+            {/* WM-1 (#982): before the ward's first published map the list is the ward's, and says so. */}
+            {shift.assignment === "ward" ? <p className="ipdn-warn" data-testid="ipdn-no-assignment">{t("ipdWard.myShift.noAssignment")}</p> : null}
+            {shift.assignment === "none" ? <p className="dim" data-testid="ipdn-no-beds">{t("ipdWard.myShift.noBeds")}</p> : null}
             <ul className="ipdn-now">
               {shift.patients.map((p) => (
-                <li key={p.identity.admissionId}>
+                <li key={p.identity.admissionId} className="ipdn-prow">
                   <button type="button" className="ipdn-nowbtn" onClick={() => { setNotice(null); setMode({ kind: "vitals", admissionId: p.identity.admissionId }); }}>
                     <span className="bed mono">{p.bedCode ?? "—"}</span>
                     <span className="nm">{p.identity.name}</span>
                     <span className="dim">{t(`ipdNursing.kind.${p.scoreKind}`)}</span>
                   </button>
+                  {can("ipd.assessment.record") ? (
+                    <button type="button" className="ipdn-btn ipdn-safetybtn" onClick={() => { setNotice(null); setMode({ kind: "patientSafety", admissionId: p.identity.admissionId }); }}
+                      data-testid={`ipdn-psafety-${p.identity.admissionId}`}>{t("ipdSafety.forms.safetyBtn")}</button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </section>
+          {shift.assignment !== undefined && shift.assignment !== "ward" && shift.ward !== null ? (
+            <EndDuty wardId={shift.ward.id} beds={shift.patients.length} onEnded={(w) => { setNotice(w); void load().catch(() => undefined); }} />
+          ) : null}
         </>
       ) : null}
 
@@ -145,6 +166,16 @@ export function IpdMyShift(): React.ReactElement {
           onBack={() => setMode({ kind: "list" })}
           onPivot={(id, band) => setMode({ kind: "bedside", admissionId: id, band: band === "" ? null : band })}
           onDone={(w) => { setNotice(w); void load().catch(() => undefined); }} />
+      ) : null}
+
+      {mode.kind === "patientSafety" && shift !== null ? (
+        <PatientSafetyPane shift={shift} admissionId={mode.admissionId} onBack={() => setMode({ kind: "list" })}
+          onDone={(w) => { setNotice(w); void load().catch(() => undefined); }} />
+      ) : null}
+
+      {mode.kind === "safety" ? (
+        <SafetyCheckPane item={mode.item} online={live.online} onBack={() => setMode({ kind: "list" })}
+          onDone={(w) => { setNotice(w); setMode({ kind: "list" }); void load().catch(() => undefined); }} />
       ) : null}
 
       {mode.kind === "handover" && shift !== null ? (
@@ -181,6 +212,73 @@ function NowItem({ i, now, onOpen }: { i: IpdShiftItem; now: number; onOpen: () 
           : dueWords(i.kind, i.dueAt, now, t as T)}</span>
       </button>
     </li>
+  );
+}
+
+/** #1007 — one patient's safety entries on the phone, and the lines in with "Take out". */
+function PatientSafetyPane({ shift, admissionId, onBack, onDone }: { shift: IpdMyShift; admissionId: string; onBack: () => void; onDone: (words: string) => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const p = shift.patients.find((x) => x.identity.admissionId === admissionId);
+  const lines = (shift.lines ?? []).filter((l) => l.admissionId === admissionId);
+  return (
+    <section className="ipdn-pane" aria-label={t("ipdSafety.forms.safetyBtn")} data-testid="ipdn-patient-safety">
+      <div className="ipdn-idhead"><b>{p?.identity.name ?? ""}</b> <span className="dim">{p?.bedCode ?? "—"}</span></div>
+      <PatientSafetyForms admissionId={admissionId} lines={lines} onSaved={onDone} />
+      {lines.length === 0 ? null : (
+        <>
+          <h2 className="ipdn-h2">{t("ipdSafety.lines.title")}</h2>
+          <ul className="ipdn-now">
+            {lines.map((l) => (
+              <li key={l.lineId} className="ipdn-lrow">
+                <span>{t(`ipdSafety.lines.kind.${l.kind}`)} · <span className="dim">{l.site} · {t("ipdSafety.lines.day", { n: l.days })}</span>{l.overdue ? <span className="hot"> · {t("ipdSafety.lines.overdue")}</span> : null}</span>
+                <button type="button" className="ipdn-btn sm" onClick={() => setRemoving(l.lineId)} data-testid={`ipdn-out-${l.lineId}`}>{t("ipdSafety.forms.takeOut")}</button>
+                {removing === l.lineId ? <LineRemoveForm line={l} onCancel={() => setRemoving(null)} onSaved={(w) => { setRemoving(null); onDone(w); }} /> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <footer className="ipdn-thumb"><button type="button" className="ipdn-btn wide" onClick={onBack}>{t("ipdNursing.back")}</button></footer>
+    </section>
+  );
+}
+
+const RESTRAINT_TICKS = ["circulation", "skin", "hydration", "toileting"] as const;
+
+/** WM-2 (#983) — record a care-plan check, or a restraint check with its four ticks, for one patient. */
+function SafetyCheckPane({ item, online, onBack, onDone }: { item: IpdShiftItem; online: boolean; onBack: () => void; onDone: (words: string) => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const [ticks, setTicks] = useState<RestraintTicks>({ circulation: false, skin: false, hydration: false, toileting: false });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const restraint = item.kind === "restraint_check";
+  const save = async (): Promise<void> => {
+    if (item.refId === null) return;
+    setBusy(true); setFailed(false);
+    try {
+      if (restraint) await recordRestraintCheck(item.refId, ticks); else await recordCareCheck(item.refId);
+      onDone(t("ipdSafety.myShift.saved", { bed: item.bedCode ?? t("ipdWard.bed") }));
+    } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  return (
+    <section className="ipdn-pane" aria-label={t(`ipdNursing.due.${item.kind}`)} data-testid="ipdn-safety-pane">
+      <div className="ipdn-idhead"><b>{item.name}</b> <span className="dim">{item.bedCode ?? "—"}</span></div>
+      <h2 className="ipdn-h2">{t(`ipdNursing.due.${item.kind}`)}</h2>
+      {restraint ? (
+        <fieldset className="ipdn-ticks">
+          {RESTRAINT_TICKS.map((k) => (
+            <label key={k}><input type="checkbox" checked={ticks[k]} onChange={(e) => setTicks({ ...ticks, [k]: e.target.checked })} /> {t(`ipdSafety.restraint.tick.${k}`)}</label>
+          ))}
+        </fieldset>
+      ) : <p className="dim">{t("ipdSafety.myShift.careHint")}</p>}
+      {failed ? <div className="ipdn-refusal" role="alert">{t("ipdNursing.actFailed")}</div> : null}
+      {!online ? <div className="ipdn-warn">{t("ipdNursing.offlineActs")}</div> : null}
+      <footer className="ipdn-thumb">
+        <button type="button" className="ipdn-btn pri wide" disabled={busy || !online} onClick={() => void save()} data-testid="ipdn-safety-save">{t("ipdSafety.myShift.done")}</button>
+        <button type="button" className="ipdn-btn wide" onClick={onBack}>{t("ipdNursing.back")}</button>
+      </footer>
+    </section>
   );
 }
 
@@ -321,6 +419,33 @@ function HandoverPane({ shift, toAccept, online, onBack, onDone }: {
       )}
       {refusal !== null ? <div className="ipdn-refusal" role="alert">{refusal.rule}</div> : null}
       <footer className="ipdn-thumb"><button type="button" className="ipdn-btn wide" onClick={onBack}>{t("ipdNursing.back")}</button></footer>
+    </section>
+  );
+}
+
+/**
+ * WM-1 (#982) — "End my duty": refused while the nurse still holds a bed on the live map (the in-charge or she hands
+ * each to a named registered nurse first). Two taps: the first asks, the second ends.
+ */
+function EndDuty({ wardId, beds, onEnded }: { wardId: string; beds: number; onEnded: (words: string) => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const end = (): void => {
+    setRefusal(null);
+    endMyDuty(wardId).then(() => { setAsking(false); onEnded(t("ipdWard.myShift.ended")); }, (e: unknown) => {
+      const w = wardErrorOf(e);
+      setRefusal(w === null ? t("ipdNursing.actFailed") : t(`ipdWard.err.${w.code}`, { defaultValue: t("ipdWard.err.other") }));
+      setAsking(false);
+    });
+  };
+  return (
+    <section className="ipdn-thumb" aria-label={t("ipdWard.myShift.endDuty")}>
+      {beds > 0 ? <p className="dim">{t("ipdWard.myShift.handFirst")}</p> : null}
+      <button type="button" className={`ipdn-btn wide${asking ? " pri" : ""}`} onClick={() => (asking ? end() : setAsking(true))} data-testid="ipdn-end-duty">
+        {asking ? t("ipdWard.myShift.confirmEnd") : t("ipdWard.myShift.endDuty")}
+      </button>
+      {refusal !== null ? <div className="ipdn-refusal" role="alert">{refusal}</div> : null}
     </section>
   );
 }
