@@ -9,6 +9,8 @@ import { CurrentActor, RequirePermission } from "../../kernel/auth/decorators";
 import { listStores } from "../materials";
 import { documentActivity, recentActivity } from "./activity";
 import { creditNoteRegister } from "./credit-notes";
+import { counterTimes } from "./counter-times";
+import type { CounterTimes } from "./counter-times";
 import { gstBook, ticketInvoices } from "./ticket-books";
 import { pharmacyAccounts } from "./accounts";
 import type { PharmacyAccounts } from "./accounts";
@@ -120,6 +122,17 @@ export class PharmacyReportsController {
   @Get("sales")
   async sales(@CurrentActor() actor: Actor, @Query() q: RangeQuery): Promise<SalesRegister> {
     try { return await salesRegister(this.db, actor, rangeOf(q), new Date()); } catch (e) { toHttp(e); }
+  }
+
+  /**
+   * #1071 — COUNTER TIMES: the dispense counter's time at each step, by day, hour and person, with the slowest tickets.
+   * The office reads the pharmacy's figures; a counter-only reader (`pharmacy.dispense.read`, a strict subset) gets only
+   * their own figure and the anonymous average — `counter-times.ts` decides which, from the caller alone.
+   */
+  @RequirePermission(REPORTS_READ, "hospital", { alsoAdmits: ["pharmacy.dispense.read"] })
+  @Get("counter-times")
+  async counterTimes(@CurrentActor() actor: Actor, @Query() q: RangeQuery): Promise<CounterTimes> {
+    try { return await counterTimes(this.db, actor, rangeOf(q), new Date()); } catch (e) { toHttp(e); }
   }
 
   @RequirePermission(REPORTS_MARGIN, "hospital")

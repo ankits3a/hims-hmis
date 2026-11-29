@@ -304,6 +304,29 @@ export type WireMissedSales = {
   totals: { timesAsked: number; qtyBase: number; estimatedValuePaise: number };
 };
 export const fetchMissedSales = (r: RangeInput): Promise<WireMissedSales> => api("GET", `${BASE}/missed-sales${query(r)}`);
+/** #1071 — the dispense counter's time at each step (`pharmacy/counter-times.ts`). Minutes; null where there is no figure. */
+export const COUNTER_STEPS = ["wait", "verify", "pick", "bill", "handOver", "counter"] as const;
+export type CounterStep = (typeof COUNTER_STEPS)[number];
+export type WireTiming = { n: number; medianMin: number | null; p90Min: number | null };
+export type WireStepTimes = Record<CounterStep, WireTiming>;
+export type WireCounterSlow = { dispenseId: string; dispenseNo: string | null; token: number | null; day: string; receivedAt: string; minutes: Record<CounterStep, number | null> };
+export type WireCounterTimes = {
+  from: string; to: string; preset: string;
+  /** `own`: a counter-only reader — their figure and the pharmacy's average, nothing else. */
+  view: "office" | "own";
+  mine: Record<CounterStep, WireTiming & { enough: boolean }>;
+  /** No n and no headcount: the server withholds the figure below 3 people or 30 tickets (`enough` false). */
+  average: Record<CounterStep, { enough: boolean; medianMin: number | null; p90Min: number | null }>;
+  total: { tickets: number; steps: WireStepTimes } | null;
+  days: { day: string; tickets: number; steps: WireStepTimes }[] | null;
+  hours: { hour: number; tickets: number; steps: WireStepTimes }[] | null;
+  balance: { tickets: number; steps: WireStepTimes } | null;
+  leftOut: { cancelled: number; overEightHours: number } | null;
+  slowest: WireCounterSlow[] | null;
+  /** The owner's every person, a supervisor's own people; null for anybody else. */
+  people: { userId: string; name: string; steps: WireStepTimes }[] | null;
+};
+export const fetchCounterTimes = (r: RangeInput): Promise<WireCounterTimes> => api("GET", `${BASE}/counter-times${query({ ...r, store: undefined })}`);
 export const fetchValuation = (asOf: string, store: string): Promise<WireValuation> => api("GET", `${BASE}/valuation${query({ asOf, store })}`);
 export const fetchNonMoving = (days: number, store: string): Promise<WireNonMoving> => api("GET", `${BASE}/non-moving${query({ days, store })}`);
 export const reconcileGstr2b = (input: { format: "json" | "csv"; content: string; preset: ReportPreset; from: string; to: string }): Promise<WireGstr2b> =>

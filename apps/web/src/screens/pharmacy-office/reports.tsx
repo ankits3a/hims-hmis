@@ -5,10 +5,10 @@ import { useAuth } from "../../lib/auth";
 import { downloadCsv, toCsv } from "../../lib/payables-api";
 import { pharmacyErrorText } from "../../lib/pharmacy-api";
 import {
-  MARGIN_GROUPS, NON_MOVING_DAYS, RECON_BUCKETS, REPORT_PRESETS, SALES_GROUPS, STOCK_IN_KINDS, STOCK_OUT_KINDS, fetchActivity, fetchActivityFeed,
+  COUNTER_STEPS, MARGIN_GROUPS, NON_MOVING_DAYS, RECON_BUCKETS, REPORT_PRESETS, SALES_GROUPS, STOCK_IN_KINDS, STOCK_OUT_KINDS, fetchActivity, fetchActivityFeed,
   fetchCatalogue, fetchDailyStock, fetchGstr3b, fetchHsn, fetchLossRegister, fetchMargin, fetchNonMoving, fetchPurchaseRegister, fetchReportStores,
   fetchCreditNoteRegister, fetchPharmacyAccounts, fetchGstBook, fetchTicketInvoices, fetchSalesRegister, fetchTopSelling, fetchValuation, fetchPurchaseAnalysis, fetchVendorDiscounts, money, pct, printReport, reconcileGstr2b, todayIst, trimGstr2bJson,
-  fetchMissedSales,
+  fetchCounterTimes, fetchMissedSales,
 } from "../../lib/reports-api";
 import { downloadXlsx, toXlsx, toXlsxBook } from "../../lib/xlsx";
 import type { XlsxSheet } from "../../lib/xlsx";
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { TallyReport } from "./tally";
 import type {
   AbcClass, MarginGroupBy, RangeInput, ReconBucket, ReportPreset, SalesGroupBy, WireActivity, WireActivityEntry, WireCatalogueRow, WireDailyStockRow,
+  CounterStep, WireCounterTimes, WireStepTimes, WireTiming,
   WireGstr2b, WireLossRow, WireAccountsDocument, WireCreditNoteRow, WireTicketInvoiceRow, WireSalesRow, WireTopSellingRow,
 } from "../../lib/reports-api";
 
@@ -35,13 +36,16 @@ import type {
 export type ReportKey =
   | "sales" | "purchases" | "margin" | "valuation" | "nonMoving" | "hsn" | "gstr2b" | "gstr3b" | "activity" | "tally"
   | "topSelling" | "losses" | "dailyStock" | "catalogue" | "creditNotes" | "ticketInvoices" | "gstBook" | "accounts" | "vendorDiscounts"
-  | "purchaseAnalysis" | "missedSales";
+  | "purchaseAnalysis" | "missedSales" | "counterTimes";
+/** #1071 — Counter times comes last, so every report before it keeps the key the office already knows it by. */
 const ALL_REPORTS: readonly ReportKey[] = [
   "sales", "purchases", "margin", "valuation", "nonMoving", "hsn", "gstr2b", "gstr3b", "activity", "tally",
   "topSelling", "losses", "dailyStock", "catalogue", "creditNotes", "ticketInvoices", "gstBook", "accounts", "vendorDiscounts",
   "purchaseAnalysis",
   // Spec #1064 — the twenty-first, on V (the sales report's right).
   "missedSales",
+  // #1071 — the twenty-second, on Z (stage-all: after #1064's missed sales).
+  "counterTimes",
 ];
 /**
  * The list's keys: 1–9, then 0 for the tenth (GAP A4 made it ten), then letters (stage C made it
@@ -98,7 +102,10 @@ export function ReportsView({ initial = null }: { initial?: ReportKey | null }):
   const { t } = useTranslation();
   const { can } = useAuth();
   // #1061 — purchase analysis is buying-price data: the margin report's right.
-  const reports = ALL_REPORTS.filter((r) => ((r !== "margin" && r !== "purchaseAnalysis") || can("pharmacy.reports.margin")) && (r !== "tally" || can("pharmacy.tally.export")));
+  // #1071 — a counter-only reader (`pharmacy.dispense.read`) is offered Counter times alone: their own figure and the average.
+  const office = can("pharmacy.reports.read");
+  const reports = ALL_REPORTS.filter((r) => (r === "counterTimes" ? office || can("pharmacy.dispense.read") : office)
+    && ((r !== "margin" && r !== "purchaseAnalysis") || can("pharmacy.reports.margin")) && (r !== "tally" || can("pharmacy.tally.export")));
   const [open, setOpen] = useState<ReportKey | null>(initial !== null && reports.includes(initial) ? initial : null);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open === null) listRef.current?.focus(); }, [open]);
@@ -187,6 +194,7 @@ function ReportScreen({ report, onBack }: { report: ReportKey; onBack: () => voi
       {report === "vendorDiscounts" && <VendorDiscountReport {...bind} />}
       {report === "purchaseAnalysis" && <PurchaseAnalysisReport {...bind} />}
       {report === "missedSales" && <MissedSalesReport {...bind} />}
+      {report === "counterTimes" && <CounterTimesReport {...bind} />}
     </div>
   );
 }
@@ -214,13 +222,15 @@ function useRange(presetRef: Bind["presetRef"], initial: ReportPreset = "today")
   return [range, setRange];
 }
 
-function RangeBar({ range, onChange, store = true }: { range: RangeInput; onChange: (r: RangeInput) => void; store?: boolean }): React.ReactElement {
+function RangeBar({ range, onChange, store = true, presets = REPORT_PRESETS }: {
+  range: RangeInput; onChange: (r: RangeInput) => void; store?: boolean; presets?: readonly ReportPreset[];
+}): React.ReactElement {
   const { t } = useTranslation();
   const stores = useQuery({ queryKey: ["pharmacy", "reports", "stores"], queryFn: fetchReportStores, enabled: store });
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="range-bar">
       <div className="flex flex-wrap gap-1" role="group" aria-label={t("pharmacyOffice.reports.range")}>
-        {REPORT_PRESETS.map((p) => (
+        {presets.map((p) => (
           <Button key={p} type="button" size="sm" variant={range.preset === p ? "default" : "outline"} data-testid={`preset-${p}`} onClick={() => onChange({ ...range, preset: p })}>
             {t(`pharmacyOffice.reports.preset.${p}`)}
           </Button>
@@ -1645,6 +1655,145 @@ function VersionsSideBySide({ doc, i, fmt }: { doc: WireActivity; i: number; fmt
     <div className="mt-2 grid gap-2 sm:grid-cols-2" data-testid={`activity-versions-${String(i)}`}>
       {side("before")}
       {side("after")}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════ #1071 counter times ═══════════════════════════════════
+
+/** At most 92 days are read (the Hospital numbers' cap), so a financial year is not offered here. */
+const COUNTER_PRESETS: readonly ReportPreset[] = ["today", "week", "month", "custom"];
+const mins = (v: number | null): string => (v === null ? "—" : v.toLocaleString("en-IN"));
+/** A step's figure in one cell: median / 90th percentile, minutes. */
+const pair = (x: { medianMin: number | null; p90Min: number | null }): string | null =>
+  (x.medianMin === null && x.p90Min === null ? null : `${mins(x.medianMin)} / ${mins(x.p90Min)}`);
+const istClock = (iso: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+const hourText = (h: number): string => `${String(h).padStart(2, "0")}:00–${String((h + 1) % 24).padStart(2, "0")}:00`;
+
+/**
+ * #1071 (spec docs/specs/1071-pharmacy-dispense-turnaround.md) — the dispense counter's time at each step. Everybody
+ * who opens it sees their own figure beside the pharmacy's anonymous average ("—" until the server's floors are met);
+ * the office also sees the range by day and by hour, balance tickets apart, what was left out and the slowest tickets
+ * (P-number and token, no patient); the owner and a supervisor also see a row per person. Neutral: no colour, no rank.
+ */
+function CounterTimesReport({ sheet, presetRef }: Bind): React.ReactElement {
+  const { t } = useTranslation();
+  const [range, setRange] = useRange(presetRef, "week");
+  const choose = presetRef.current;
+  presetRef.current = (p) => { if (p !== "fy") choose?.(p); };
+  const q = useQuery({ queryKey: ["pharmacy", "reports", "counter-times", range], queryFn: () => fetchCounterTimes(range) });
+  const d: WireCounterTimes | undefined = q.data;
+  const C = (k: string, o?: Record<string, unknown>): string => t(`pharmacyOffice.reports.counter.${k}`, o ?? {});
+  const S = (s: CounterStep): string => t(`pharmacyOffice.reports.counter.steps.${s}`);
+
+  type MineRow = { step: CounterStep };
+  const mineCols: Col<MineRow>[] = [
+    { key: "step", label: C("step"), value: (r) => S(r.step) },
+    { key: "myMedian", label: C("yourMedian"), num: true, value: (r) => d?.mine[r.step].medianMin ?? null },
+    { key: "my90", label: C("your90"), num: true, value: (r) => d?.mine[r.step].p90Min ?? null },
+    { key: "myN", label: C("yourTickets"), num: true, value: (r) => d?.mine[r.step].n ?? null },
+    { key: "avgMedian", label: C("pharmacyMedian"), num: true, value: (r) => d?.average[r.step].medianMin ?? null },
+    { key: "avg90", label: C("pharmacy90"), num: true, value: (r) => d?.average[r.step].p90Min ?? null },
+  ];
+  const mineRows: MineRow[] = COUNTER_STEPS.map((step) => ({ step }));
+
+  type Grouped = { key: string; tickets: number; steps: WireStepTimes };
+  // A cell never breaks: on a phone the table scrolls sideways in its own box instead (`Table`'s overflow-x-auto).
+  const NW = "whitespace-nowrap";
+  const stepCols = <R extends { steps: WireStepTimes }>(): Col<R>[] => COUNTER_STEPS.map((s) => ({ key: s, label: S(s), num: true, cell: NW, value: (r: R) => pair(r.steps[s]) }));
+  const dayCols: Col<Grouped>[] = [
+    { key: "day", label: C("day"), cell: NW, value: (r) => r.key },
+    { key: "tickets", label: C("tickets"), num: true, value: (r) => r.tickets },
+    ...stepCols<Grouped>(),
+  ];
+  const hourCols: Col<Grouped>[] = [{ ...dayCols[0]!, label: C("hour") }, ...dayCols.slice(1)];
+  const days: Grouped[] = (d?.days ?? []).map((x) => ({ key: x.day, tickets: x.tickets, steps: x.steps }));
+  const hours: Grouped[] = (d?.hours ?? []).map((x) => ({ key: hourText(x.hour), tickets: x.tickets, steps: x.steps }));
+  const dayTotals: Totals | null = d?.total == null ? null : {
+    day: C("range"), tickets: d.total.tickets, ...Object.fromEntries(COUNTER_STEPS.map((s) => [s, pair(d.total!.steps[s])])),
+  };
+
+  type Person = NonNullable<WireCounterTimes["people"]>[number];
+  const withN = (x: WireTiming): string | null => { const p = pair(x); return p === null ? null : `${p} (${String(x.n)})`; };
+  const personCols: Col<Person>[] = [
+    { key: "person", label: C("person"), cell: NW, value: (r) => r.name },
+    ...COUNTER_STEPS.map((s): Col<Person> => ({ key: s, label: S(s), num: true, cell: NW, value: (r) => withN(r.steps[s]) })),
+  ];
+
+  type Slow = NonNullable<WireCounterTimes["slowest"]>[number];
+  const slowCols: Col<Slow>[] = [
+    { key: "pno", label: C("pno"), cell: NW, value: (r) => r.dispenseNo ?? "—" },
+    { key: "token", label: C("token"), cell: NW, value: (r) => (r.token === null ? "—" : `T-${String(r.token)}`) },
+    { key: "day", label: C("day"), cell: NW, value: (r) => r.day },
+    { key: "received", label: C("received"), cell: NW, value: (r) => istClock(r.receivedAt) },
+    ...COUNTER_STEPS.map((s): Col<Slow> => ({ key: s, label: S(s), num: true, value: (r) => r.minutes[s] })),
+  ];
+
+  const balanceRows: (MineRow & { t: WireTiming })[] = d?.balance == null ? [] : COUNTER_STEPS.map((step) => ({ step, t: d.balance!.steps[step] }));
+  const balanceCols: Col<MineRow & { t: WireTiming }>[] = [
+    { key: "step", label: C("step"), value: (r) => S(r.step) },
+    { key: "median", label: C("median"), num: true, value: (r) => r.t.medianMin },
+    { key: "p90", label: C("p90"), num: true, value: (r) => r.t.p90Min },
+    { key: "n", label: C("tickets"), num: true, value: (r) => r.t.n },
+  ];
+
+  if (d !== undefined) {
+    const title = t("pharmacyOffice.reports.name.counterTimes");
+    sheet.current = d.view === "office"
+      ? { title, subtitle: rangeText(d.from, d.to), file: `counter-times-${d.from}-${d.to}`, cols: dayCols as Col<never>[], rows: days, totals: dayTotals }
+      : { title: `${title} · ${C("mineTitle")}`, subtitle: rangeText(d.from, d.to), file: `counter-times-mine-${d.from}-${d.to}`, cols: mineCols as Col<never>[], rows: mineRows, totals: null };
+  }
+  const h = (text: string): React.ReactElement => <h3 className="text-sm font-semibold">{text}</h3>;
+  return (
+    <div className="space-y-3">
+      <RangeBar range={range} onChange={setRange} store={false} presets={COUNTER_PRESETS} />
+      <Status loading={q.isLoading} error={q.error} />
+      {d !== undefined && (
+        <>
+          <p className="text-xs text-muted-foreground">{C("cellNote")}</p>
+          <section className="space-y-1">
+            {h(C("mineTitle"))}
+            <Table testId="counter-mine" cols={mineCols} rows={mineRows} rowKey={(r) => r.step} totals={null} />
+            <p className="text-xs text-muted-foreground">{C("floors")}</p>
+          </section>
+          {d.leftOut !== null && (
+            <p className="text-sm" data-testid="counter-left-out">
+              {C("leftOut")}: {C("cancelled", { count: d.leftOut.cancelled })} · {C("long", { count: d.leftOut.overEightHours })}
+            </p>
+          )}
+          {d.days !== null && (
+            <section className="space-y-1">
+              {h(C("byDay"))}
+              <Table testId="counter-days" cols={dayCols} rows={days} rowKey={(r) => r.key} totals={dayTotals} />
+            </section>
+          )}
+          {d.people !== null && d.people.length > 0 && (
+            <section className="space-y-1">
+              {h(C("byPerson"))}
+              <Table testId="counter-people" cols={personCols} rows={d.people} rowKey={(r) => r.userId} totals={null} />
+            </section>
+          )}
+          {d.hours !== null && (
+            <section className="space-y-1">
+              {h(C("byHour"))}
+              <Table testId="counter-hours" cols={hourCols} rows={hours} rowKey={(r) => r.key} totals={null} />
+            </section>
+          )}
+          {d.slowest !== null && (
+            <section className="space-y-1">
+              {h(C("slowest"))}
+              <Table testId="counter-slowest" cols={slowCols} rows={d.slowest} rowKey={(r) => r.dispenseId} totals={null} />
+            </section>
+          )}
+          {d.balance !== null && d.balance.tickets > 0 && (
+            <section className="space-y-1">
+              {h(C("balance", { count: d.balance.tickets }))}
+              <Table testId="counter-balance" cols={balanceCols} rows={balanceRows} rowKey={(r) => r.step} totals={null} />
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
