@@ -61,7 +61,7 @@ const AuthContext = createContext<AuthState | null>(null);
  * person's own input. The wall displays — queue boards nobody types at — stay signed in.
  */
 export const IDLE_SIGN_OUT_MS = 30 * 60_000;
-const DISPLAY_PATHS = ["/opd/display", "/radiology/display"];
+const DISPLAY_PATHS = ["/opd/display", "/radiology/display", "/pharmacy/display"];
 export function idleSignOutDue(lastInputAt: number, now: number, path: string): boolean {
   if (DISPLAY_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return false;
   return now - lastInputAt > IDLE_SIGN_OUT_MS;
