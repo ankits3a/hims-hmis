@@ -78,6 +78,18 @@ Source: `apps/core/src/modules/pharmacy/`
   - `recordControlledLicence(db: Db, actor: Actor, input: RecordControlledLicenceInput, now: Date): Promise<ControlledLicenceView>`
   - `recordEndPrescriber(db: Db, actor: Actor, input: { doctorId: string; training: string }, now: Date): Promise<{ id: string }>`
   - types: `ControlledLicenceKind`, `ControlledLicenceState`, `ControlledLicenceView`, `LineControl`
+- `cycle-count.ts`
+  - `CYCLE_COUNT_DEFAULT_ITEMS`
+  - `CYCLE_COUNT_MAX_ITEMS`
+  - `CYCLE_COUNT_ROLES`
+  - `CYCLE_COUNT_STORE_CODES`
+  - `cycleCountItemsPerDay(db: Db | Tx): Promise<number>`
+  - `cycleCountSheet(db: Db, actor: Actor, countId: string): Promise<CycleCountSheet>`
+  - `cycleCountToday(db: Db, actor: Actor, now: Date): Promise<CycleCountDay>`
+  - `cycleCountTracker(db: Db, actor: Actor, input: { month?: string | null }, now: Date): Promise<CycleCountTracker>`
+  - `setCycleCountItems(tx: Tx, actor: Actor, perDay: number, now: Date): Promise<number>`
+  - `submitCycleCount(db: Db, actor: Actor, countId: string, input: { lines: readonly { lineId: string; countedQty: number }[] }, now: Date): Pr…`
+  - types: `CycleCountDay`, `CycleCountItem`, `CycleCountResult`, `CycleCountSheet`, `CycleCountTracker`, `CycleTrackerPerson`, `CycleTrackerStore`
 - `definitions.ts`
   - `PHARMACY_DEFINITIONS`
   - `PHARMACY_DEF_KEYS`
@@ -269,6 +281,7 @@ Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`,
 - `pharmacy-cold-chain.controller.ts` — `/pharmacy/cold-chain`
 - `pharmacy-controlled.controller.ts` — `/pharmacy/controlled`
 - `pharmacy-counter.controller.ts` — `/pharmacy/authorisations`, `/pharmacy/discount-requests`, `/pharmacy/dispenses`, `/pharmacy/find`, `/pharmacy/leakage`, `/pharmacy/paper-rx`, `/pharmacy/patients`, `/pharmacy/queue`, `/pharmacy/registers`, `/pharmacy/reorder`, `/pharmacy/settings`, `/pharmacy/short-book`, `/pharmacy/steward-requests`, `/pharmacy/summary`
+- `pharmacy-cycle-count.controller.ts` — `/pharmacy/cycle-counts`
 - `pharmacy-doctor.controller.ts` — `/pharmacy/doctor`
 - `pharmacy-incidents.controller.ts` — `/pharmacy/incidents`
 - `pharmacy-items.controller.ts` — `/pharmacy/sale-items`

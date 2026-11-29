@@ -130,7 +130,11 @@ export async function fileCountAdjustment(
   tx: Tx, actor: Actor,
   input: {
     countId: string; resourceId: string; note?: string | null;
-    planned: { lineId: string; batchId: string; itemId: string; qtyDelta: number; valuePaise: number; reasonCode: AdjustmentReason }[];
+    /**
+     * `resourceId` per line (#1066): a cycle count counts a counter store and its loose tray as one shelf, so a
+     * line's variance is booked where the stock can bear it. Absent, the count's store.
+     */
+    planned: { lineId: string; batchId: string; itemId: string; qtyDelta: number; valuePaise: number; reasonCode: AdjustmentReason; resourceId?: string }[];
   },
   now: Date,
 ): Promise<string> {
@@ -142,7 +146,7 @@ export async function fileCountAdjustment(
     requestNote: `${String(input.planned.length)} line(s), net ₹${(net / 100).toFixed(2)}${note === "" ? "" : ` — ${note}`}`,
   });
   await tx.insert(stockAdjustments).values(input.planned.map((p) => ({
-    id: newId(), resourceId: input.resourceId, countId: input.countId, countLineId: p.lineId, batchId: p.batchId, itemId: p.itemId,
+    id: newId(), resourceId: p.resourceId ?? input.resourceId, countId: input.countId, countLineId: p.lineId, batchId: p.batchId, itemId: p.itemId,
     qtyDelta: p.qtyDelta, valuePaise: p.valuePaise, reasonCode: p.reasonCode, note: note === "" ? null : note,
     approvalId, status: "requested", requestedBy: actor.id, requestedAt: now,
   })));

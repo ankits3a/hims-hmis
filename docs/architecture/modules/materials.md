@@ -94,6 +94,14 @@ Source: `apps/core/src/modules/materials/`
   - `scheduleCount(db: Db, actor: Actor, input: { storeResourceId: string }, now: Date): Promise<CountHeader>`
   - `submitCount(db: Db, actor: Actor, countId: string, input: SubmitCountInput, now: Date): Promise<CountHeader>`
   - types: `CountFlag`, `CountHeader`, `CountReview`, `CountReviewLine`, `CountSheet`, `CountSheetLine`, `CountStatus`, `SubmitCountInput`
+- `cycle-counts.ts`
+  - `CYCLE_COUNT_SCHEDULER`
+  - `CYCLE_KIND`
+  - `CYCLE_MISSED_REASON`
+  - `missCycleCounts(db: Db, today: string, now: Date): Promise<number>`
+  - `openCycleCount(tx: Tx, input: { resourceId: string; itemId: string; counterUserId: string; day: string; recountOf?: string | null; batchIds…`
+  - `settleCycleCount(db: Db, actor: Actor, countId: string, input: { lines: readonly { lineId: string; countedQty: number }[] }, now: Date): Pr…`
+  - types: `CycleOutcome`, `CycleSettlement`
 - `errors.ts`
   - `class MaterialsError`
   - `materialsHttpStatus(code: MaterialsErrorCode): number`

@@ -30,6 +30,9 @@ export const OFFICE_PAGES: readonly OfficePage[] = [
   { side: "stock", key: "grn", perms: ["materials.stock.read"], was: "/materials/grn" },
   { side: "stock", key: "opening", perms: ["materials.grn.capture"], was: "/materials/grn" },
   { side: "stock", key: "counts", perms: ["materials.counts.perform"], was: "/materials/counts" },
+  // #1066 — the daily blind cycle count's tracker: the pharmacy's own rows, the in-charge the team. The owner, who
+  // holds no desk grant, reaches the same page under Reports (below), so the stock side never opens for a reader.
+  { side: "stock", key: "cycle", perms: ["pharmacy.dispense.read"], was: null },
   { side: "stock", key: "transfers", perms: ["materials.stock.read"], was: "/materials/transfers" },
   { side: "stock", key: "ledger", perms: ["materials.stock.read"], was: null },
   { side: "stock", key: "downtime", perms: ["pharmacy.downtime.enter"], was: "/pharmacy/downtime" },
@@ -60,6 +63,8 @@ export const OFFICE_PAGES: readonly OfficePage[] = [
   { side: "reports", key: "reports", perms: ["pharmacy.reports.read"], was: null },
   // #1065 (ruling 0097) — the day's exceptions, biggest first: the owner's alone. The 08:00 digest opens it.
   { side: "reports", key: "exceptions", perms: ["pharmacy.exceptions.view"], was: null },
+  // #1066 — the cycle count tracker for the readers of reports (the owner sees everybody).
+  { side: "reports", key: "cycle", perms: ["pharmacy.reports.read"], was: null },
 ];
 
 /**

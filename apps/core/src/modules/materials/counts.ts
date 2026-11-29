@@ -1,19 +1,16 @@
 import { randomInt } from "node:crypto";
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { newId } from "@hmis/contracts";
 import { hasPermission } from "../../kernel/auth/permissions";
 import { withTx } from "../../kernel/db/client";
-import {
-  items, rolePermissions, stockBalances, stockBatches, stockCountLines, stockCounts, stockLedger, users,
-} from "../../kernel/db/schema";
+import { items, stockBalances, stockBatches, stockCountLines, stockCounts, stockLedger, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
-import { usersHoldingRole, usersHoldingRoleAtScope } from "../../kernel/workflow/roles";
-import {
-  COUNT_CUSTODY_DAYS, COUNT_EMPTY_LOOKBACK_DAYS, COUNT_RECOUNT_FRACTION_BPS, COUNT_RECOUNT_PAISE, TRANSIT_STORE_CODE,
-} from "./config";
+import { COUNT_EMPTY_LOOKBACK_DAYS, COUNT_RECOUNT_FRACTION_BPS, COUNT_RECOUNT_PAISE, TRANSIT_STORE_CODE } from "./config";
+import { eligibleCounters } from "./count-pool";
+import { CYCLE_KIND, settleCycleCount } from "./cycle-counts";
 import { MaterialsError } from "./errors";
 import { stockCountCancelled, stockCountClosed, stockCountScheduled, stockCounted, stockVarianceFlagged } from "./events";
-import { requireStore, storeCustodianRoles } from "./stores";
+import { requireStore } from "./stores";
 import type { Actor } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
 
@@ -52,7 +49,6 @@ import type { Db, Tx } from "../../kernel/db/client";
  * transfer discrepancies.
  */
 const COUNTS_MANAGE = "materials.counts.manage";
-const COUNTS_PERFORM = "materials.counts.perform";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type CountStatus = "counting" | "submitted" | "closed" | "cancelled";
@@ -150,30 +146,6 @@ async function linesOf(db: Db | Tx, countId: string) {
     .orderBy(asc(items.name), sql`${stockBatches.expiryDate} asc nulls last`, asc(stockBatches.batchNo));
 }
 
-/** Active hospital-scope holders of the perform grant, less `exclude` and the store's custodians. */
-async function eligibleCounters(db: Db | Tx, resourceId: string, exclude: ReadonlySet<string>, now: Date): Promise<string[]> {
-  const roles = await db.select({ roleKey: rolePermissions.roleKey }).from(rolePermissions)
-    .where(eq(rolePermissions.permission, COUNTS_PERFORM));
-  const holders = new Set<string>();
-  for (const r of roles) {
-    for (const userId of await usersHoldingRoleAtScope(db as Tx, r.roleKey, "hospital")) holders.add(userId);
-  }
-  if (holders.size === 0) return [];
-  const since = new Date(now.getTime() - COUNT_CUSTODY_DAYS * DAY_MS);
-  const keepers = await db.selectDistinct({ actorId: stockLedger.actorId }).from(stockLedger).where(and(
-    eq(stockLedger.resourceId, resourceId),
-    sql`greatest(${stockLedger.occurredAt}, ${stockLedger.recordedAt}) >= ${since}`,
-  ));
-  const custodians = new Set(keepers.map((k) => k.actorId));
-  // The store's own staff, at any scope, whether or not they posted a movement (see `stores.ts`).
-  for (const roleKey of storeCustodianRoles(await requireStore(db, resourceId))) {
-    for (const userId of await usersHoldingRole(db as Tx, roleKey)) custodians.add(userId);
-  }
-  const active = await db.select({ id: users.id }).from(users)
-    .where(and(inArray(users.id, [...holders]), eq(users.active, true)));
-  return active.map((u) => u.id).filter((id) => !exclude.has(id) && !custodians.has(id)).sort();
-}
-
 /**
  * Opens a count in `tx`: freezes the store's batches (or only `batchIds`, for a recount) and
  * assigns a counter. `avoid` is preferred against, never required.
@@ -236,8 +208,9 @@ export async function scheduleCount(db: Db, actor: Actor, input: { storeResource
   if (store.code.toLowerCase() === TRANSIT_STORE_CODE.toLowerCase() || store.status === "retired") {
     throw new MaterialsError("not_countable", `${store.code} is not a shelf anyone can count`);
   }
+  // #1066: the pharmacy's item-by-item cycle counts never stand in the way of a whole-store count.
   const open = await db.select({ id: stockCounts.id }).from(stockCounts)
-    .where(and(eq(stockCounts.resourceId, store.id), eq(stockCounts.status, "counting")));
+    .where(and(eq(stockCounts.resourceId, store.id), eq(stockCounts.status, "counting"), ne(stockCounts.kind, CYCLE_KIND)));
   if (open.length > 0) throw new MaterialsError("count_already_open", `${store.code} is already being counted`, { countId: open[0]!.id });
   const row = await withTx(db, (tx) => openCount(tx, actor, { resourceId: store.id, scheduledBy: actor.id, recountOf: null }, now));
   return headerOf(db, row);
@@ -265,6 +238,12 @@ function flagFor(varianceQty: number, expected: number, variancePaise: number): 
 
 export async function submitCount(db: Db, actor: Actor, countId: string, input: SubmitCountInput, now: Date): Promise<CountHeader> {
   const row = await requireCount(db, countId);
+  // #1066 — a cycle count settles by its own rule (held stock outside, a same-day recount, the MS for a confirmed
+  // variance). Its counter may also reach it here: the 14c checker of a large one works from this screen.
+  if (row.kind === CYCLE_KIND) {
+    await settleCycleCount(db, actor, countId, { lines: input.lines }, now);
+    return headerOf(db, await requireCount(db, countId));
+  }
   if (row.status !== "counting") throw new MaterialsError("count_not_open", `count ${countId} is ${row.status}`);
   if (actor.id !== row.counterUserId) throw new MaterialsError("count_not_assigned", "this sheet belongs to the counter the system assigned");
   const countedAt = new Date(input.countedAt);
@@ -404,11 +383,14 @@ export async function countVariancesBetween(
   };
 }
 
-/** The manager's list: newest first, optionally one status. */
+/**
+ * The manager's list: newest first, optionally one status. The pharmacy's cycle counts (#1066, ten items a person a
+ * day) are not on it: they have their own tracker, and would push every whole-store count off the page.
+ */
 export async function listCounts(db: Db, actor: Actor, opts: { status?: CountStatus } = {}): Promise<CountHeader[]> {
   await requireGrant(db, actor, COUNTS_MANAGE, "listing counts");
   const rows = await db.select().from(stockCounts)
-    .where(opts.status === undefined ? sql`true` : eq(stockCounts.status, opts.status))
+    .where(and(ne(stockCounts.kind, CYCLE_KIND), opts.status === undefined ? sql`true` : eq(stockCounts.status, opts.status)))
     .orderBy(sql`${stockCounts.frozenAt} desc`).limit(200);
   return Promise.all(rows.map((r) => headerOf(db, r)));
 }

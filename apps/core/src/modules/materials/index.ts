@@ -111,6 +111,9 @@ export type { AdjustmentReason, AdjustmentView } from "./adjustments";
 export { CONDEMNATION_OWNER_APPROVAL_TYPE, STOCK_ADJUSTMENT_APPROVAL_TYPE } from "./approval-types";
 export { cancelCount, closeCount, countSheet, countVariancesBetween, getCount, listCounts, myCounts, scheduleCount, submitCount } from "./counts";
 export type { CountFlag, CountHeader, CountReview, CountReviewLine, CountSheet, CountSheetLine, CountStatus, SubmitCountInput } from "./counts";
+/** #1066 — the pharmacy's cycle count: one item, one person, one IST day, blind; a mismatch recounted the same day. */
+export { CYCLE_COUNT_SCHEDULER, CYCLE_KIND, CYCLE_MISSED_REASON, missCycleCounts, openCycleCount, settleCycleCount } from "./cycle-counts";
+export type { CycleOutcome, CycleSettlement } from "./cycle-counts";
 export type { ExpiringBatch } from "./expiry";
 
 // ── PHARMACY PARITY P2 — levels, purchase orders, and the GRN against one ──

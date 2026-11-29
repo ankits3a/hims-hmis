@@ -8,6 +8,7 @@ import { PharmacyLabelsController } from "./pharmacy-labels.controller";
 import { renderLabelJob } from "./labels";
 import { PharmacyControlledController } from "./pharmacy-controlled.controller";
 import { PharmacyCounterController } from "./pharmacy-counter.controller";
+import { PharmacyCycleCountController } from "./pharmacy-cycle-count.controller";
 import { PharmacyDoctorController } from "./pharmacy-doctor.controller";
 import { PharmacyItemsController } from "./pharmacy-items.controller";
 import { PharmacyMessagesController } from "./pharmacy-messages.controller";
@@ -43,7 +44,7 @@ export function registerPharmacyPrinting(): () => void {
  * retail counter; P20 the paper-dispense entry; Consult v2 the doctor's read of the shelf; parity
  * P1 the desk's paper; P6 (patient messages) the desk's consent chip and the office's Messages side; stage D1 the ADR register; stage D2 the medication incident log; stage D3 the fridge log; stage D4 the emergency trays; gap A6 the rack and strip labels.
  */
-@Module({ controllers: [PharmacyItemsController, PharmacyCounterController, PharmacyPharmacistsController, PharmacyRetailController, PharmacyDowntimeController, PharmacyDoctorController, PharmacyOfficeController, PharmacyReportsController, PharmacyTallyController, PharmacyControlledController, PharmacyMessagesController, PharmacyOpeningStockController, PharmacyAdrController, PharmacyIncidentsController, PharmacyColdChainController, PharmacyTraysController, PharmacyLabelsController, PharmacyMetricsController] })
+@Module({ controllers: [PharmacyItemsController, PharmacyCounterController, PharmacyPharmacistsController, PharmacyRetailController, PharmacyDowntimeController, PharmacyDoctorController, PharmacyOfficeController, PharmacyReportsController, PharmacyTallyController, PharmacyControlledController, PharmacyMessagesController, PharmacyOpeningStockController, PharmacyAdrController, PharmacyIncidentsController, PharmacyColdChainController, PharmacyTraysController, PharmacyLabelsController, PharmacyMetricsController, PharmacyCycleCountController] })
 export class PharmacyModule implements OnModuleInit {
   onModuleInit(): void {
     registerPharmacyPrinting();

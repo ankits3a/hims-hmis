@@ -1255,10 +1255,15 @@ export const pharmacySettings = pgTable(
   {
     id: text("id").primaryKey(),
     quickDesk: boolean("quick_desk").notNull().default(false),
+    /** #1066 — items each pharmacy person is given to count blind on an IST day they sign in (0 = off, at most 30). */
+    cycleCountItems: integer("cycle_count_items").notNull().default(10),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
-  (t) => [check("pharmacy_settings_one_row_ck", sql`${t.id} = 'main'`)],
+  (t) => [
+    check("pharmacy_settings_one_row_ck", sql`${t.id} = 'main'`),
+    check("pharmacy_settings_cycle_count_items_ck", sql`${t.cycleCountItems} between 0 and 30`),
+  ],
 );
 
 /**
