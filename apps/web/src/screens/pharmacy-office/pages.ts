@@ -57,7 +57,8 @@ export const OFFICE_PAGES: readonly OfficePage[] = [
   // Stage D1 / D2 — the ADR register (PvPI) and the medication error and near-miss log.
   { side: "law", key: "adr", perms: ["pharmacy.adr.record", "pharmacy.adr.manage"], was: null },
   { side: "law", key: "incidents", perms: ["pharmacy.incidents.record", "pharmacy.incidents.review"], was: null },
-  { side: "reports", key: "reports", perms: ["pharmacy.reports.read"], was: null },
+  // #1071 — a counter-only pharmacist opens Reports for Counter times alone (their own figure and the average).
+  { side: "reports", key: "reports", perms: ["pharmacy.reports.read", "pharmacy.dispense.read"], was: null },
 ];
 
 /**

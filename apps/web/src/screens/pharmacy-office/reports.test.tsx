@@ -313,11 +313,11 @@ describe("the office's reports — stage C", () => {
   afterEach(() => { vi.unstubAllGlobals(); setToken(null); });
   const ALL = [...OWNER, "pharmacy.tally.export"];
 
-  it("twenty reports (#637 adds vendor discounts, on O; #1061 purchase analysis, on U): after 0 the list goes on in letters, and A opens top-selling — by value with its ABC classes, then by units", async () => {
+  it("twenty-one reports (#637 adds vendor discounts, on O; #1061 purchase analysis, on U; #1071 counter times, on V): after 0 the list goes on in letters, and A opens top-selling — by value with its ABC classes, then by units", async () => {
     const calls = mock({ "GET /pharmacy/office/reports/stores": STORES, "GET /pharmacy/office/reports/top-selling": topSelling }, ALL);
     renderWithRouter(<PharmacyOfficeReports />, "/pharmacy/office/reports");
     const list = await screen.findByTestId("reports-view");
-    expect(within(list).getAllByRole("button").map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "D", "F", "G", "H", "J", "K", "N", "O", "U"]);
+    expect(within(list).getAllByRole("button").map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "D", "F", "G", "H", "J", "K", "N", "O", "U", "V"]);
     expect(within(within(list).getByTestId("report-catalogue")).getByText("G")).toBeTruthy();
     list.focus();
     await userEvent.keyboard("a");
@@ -662,5 +662,51 @@ describe("the sales register adds up (owner rulings 2026-09-30)", () => {
     renderWithRouter(<PharmacyOfficeReports />, "/pharmacy/office/reports");
     await screen.findByTestId("report-vendorDiscounts");
     expect(screen.queryByTestId("report-purchaseAnalysis")).toBeNull();
+  });
+});
+
+// ═══════════════════════════════════ #1071 — counter times ═══════════════════════════════════
+
+describe("the office's reports — #1071 counter times", () => {
+  beforeEach(() => { setToken("t"); });
+  afterEach(() => { vi.unstubAllGlobals(); setToken(null); });
+  const STEP = ["wait", "verify", "pick", "bill", "handOver", "counter"] as const;
+  const each = <T,>(f: () => T) => Object.fromEntries(STEP.map((s) => [s, f()]));
+  const T = (n: number, m: number | null, p: number | null) => ({ n, medianMin: m, p90Min: p });
+  const office = {
+    from: "2026-08-17", to: "2026-08-18", preset: "week", view: "office",
+    mine: each(() => ({ n: 0, enough: false, medianMin: null, p90Min: null })), average: each(() => ({ enough: true, medianMin: 4, p90Min: 6 })),
+    total: { tickets: 7, steps: each(() => T(7, 4, 8.8)) },
+    days: [{ day: "2026-08-17", tickets: 4, steps: each(() => T(4, 5, 8.8)) }, { day: "2026-08-18", tickets: 3, steps: { ...each(() => T(3, 3, 7)), bill: T(0, null, null) } }],
+    hours: [{ hour: 9, tickets: 2, steps: each(() => T(2, 2, 2)) }, { hour: 23, tickets: 1, steps: each(() => T(1, 1, 1)) }],
+    balance: { tickets: 2, steps: each(() => T(2, 3, 4)) },
+    leftOut: { cancelled: 1, overEightHours: 2 },
+    slowest: [{ dispenseId: "d-1", dispenseNo: "P2608170001", token: null, day: "2026-08-17", receivedAt: "2026-08-17T04:30:00.000Z", minutes: { wait: 5, verify: 2, pick: 5, bill: 3, handOver: 1, counter: 11 } }],
+    people: null,
+  };
+
+  it("a counter-only pharmacist's office has Reports, holding Counter times alone, on 1", async () => {
+    mock({ "GET /pharmacy/office/reports/stores": STORES }, ["pharmacy.dispense.read"]);
+    renderWithRouter(<PharmacyOfficeReports />, "/pharmacy/office/reports");
+    const list = await screen.findByTestId("reports-view");
+    await within(list).findByTestId("report-counterTimes");
+    expect(within(list).getAllByRole("button").map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1"]);
+    expect(within(list).queryByTestId("report-sales")).toBeNull();
+  });
+
+  it("the office reads the week by default: by day with the whole range as its totals, by hour, left out, balance apart, the slowest; no person rows when none came", async () => {
+    const calls = mock({ "GET /pharmacy/office/reports/stores": STORES, "GET /pharmacy/office/reports/counter-times": office }, OWNER);
+    renderWithRouter(<PharmacyOfficeReports />, "/pharmacy/office/reports");
+    await userEvent.click(await within(await screen.findByTestId("reports-view")).findByTestId("report-counterTimes"));
+    const days = await screen.findByTestId("counter-days");
+    expect(calls.some((c) => c.path === "/pharmacy/office/reports/counter-times?preset=week")).toBe(true);
+    expect(screen.queryByTestId("preset-fy")).toBeNull();
+    expect(within(days).getByTestId("counter-days-row-2026-08-18").textContent).toBe("2026-08-1833 / 73 / 73 / 7—3 / 73 / 7");
+    expect(within(days).getByTestId("counter-days-totals").textContent).toBe("Whole range74 / 8.84 / 8.84 / 8.84 / 8.84 / 8.84 / 8.8");
+    expect(within(screen.getByTestId("counter-hours")).getByTestId("counter-hours-row-23:00–00:00")).toBeTruthy();
+    expect(screen.getByTestId("counter-left-out").textContent).toBe("Left out: 1 cancelled · 2 over 8 h");
+    expect(within(screen.getByTestId("counter-balance")).getAllByRole("row")).toHaveLength(1 + 6);
+    expect(within(screen.getByTestId("counter-slowest")).getByTestId("counter-slowest-row-d-1").textContent).toBe("P2608170001—2026-08-1710:005253111");
+    expect(screen.queryByTestId("counter-people")).toBeNull();
   });
 });
