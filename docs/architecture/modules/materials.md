@@ -101,7 +101,11 @@ Source: `apps/core/src/modules/materials/`
 - `events.ts`
   - `MATERIALS_EVENTS`
   - `consignmentDeployed`
+  - `grnReceived`
   - `materialConsumed`
+  - `purchaseOrderCancelled`
+  - `purchaseOrderSent`
+  - `supplierReturnDispatched`
 - `expiry.ts`
   - `expiringBatches(db: Db | Tx, now: Date, withinDays: number = EXPIRY_THRESHOLD_DAYS[0]): Promise<ExpiringBatch[]>`
   - `sweepBatchExpiry(db: Db, now: Date): Promise<{ announced: { batchId: string; thresholdDays: number }[] }>`

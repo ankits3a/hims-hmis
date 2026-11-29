@@ -183,6 +183,9 @@ export const PHARMACY_ERROR_CODES = [
   "unknown_short_book_entry",
   /** The entry was already resolved (ordered, received or dismissed). */
   "short_book_resolved",
+  // ── #1067: the week's suggested levels ──
+  /** Accept or Reject of a suggestion already decided, or of one a newer run replaced. */
+  "level_suggestion_closed",
   // ── P1: the desk prints ──
   /** The paper asked for does not exist yet: no bill before the money, no label before the pick. */
   "nothing_to_print",
@@ -389,6 +392,7 @@ const STATUS: Record<PharmacyErrorCode, number> = {
   invalid_short_book_entry: 400,
   unknown_short_book_entry: 404,
   short_book_resolved: 409,
+  level_suggestion_closed: 409,
   nothing_to_print: 409,
   gst_statement_unreadable: 400,
   tally_ledgers_unconfirmed: 409,

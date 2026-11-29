@@ -27,6 +27,7 @@ import * as rosterStaffNoticesMod from "../../modules/roster/staff-notices";
 import * as opdQueueNudgesMod from "../../modules/opd/queue-nudges";
 import * as storesChaserMod from "../../modules/stores/chaser";
 import * as pharmacyMessagesMod from "../../modules/pharmacy/messages";
+import * as pharmacyLevelsMod from "../../modules/pharmacy/levels";
 import * as aerbQaMod from "../../modules/aerb/qa";
 import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
@@ -418,6 +419,15 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       return { held: null, enqueued: [] };
     }),
     /**
+     * Spec #1067 — the pharmacy's weekly suggested levels, stubbed on `modules/pharmacy/levels` (the module the index
+     * re-exports FROM). Un-stubbed it would read the sale items and the ledger of a database this CLOCK test has no
+     * business touching; its behaviour is asserted in `modules/pharmacy/levels.test.ts`.
+     */
+    jest.spyOn(pharmacyLevelsMod, "runWeeklyLevelSuggestionsIfDue").mockImplementation(async () => {
+      invoked.push("runLevelSuggestions");
+      return null;
+    }),
+    /**
      * 18-S RS11 T3 — stubbed on `modules/aerb/qa`, the module the index re-exports FROM (the
      * eleventh's rule). Its behaviour is asserted in `modules/aerb/qa-overdue.test.ts`.
      */
@@ -541,6 +551,9 @@ const THE_EIGHTEEN = [
   // PHARMACY P6 (patient messages) — the TWENTY-SECOND, `dailyIst("10:00")`: opt-in refill reminders.
   // Already past at the pin's 17:30 IST with no heartbeat, so it fires on the first tick, like 01:30 and 02:10.
   "runRefillReminders",
+  // PHARMACY #1067 — the THIRTY-THIRD, `dailyIst("06:00")`: the week's suggested levels (it runs on Monday, or the
+  // first day after a missed Monday). Registered right after the refill reminders, which is where `jobs.ts` puts it.
+  "runLevelSuggestions",
   // 18-S RS11 T3 — the TWENTY-THIRD, `every(3_600_000)`: the overdue-QA sweep (aerb).
   "sweepOverdueQa",
   // 18-S RS10 T2 — the TWENTY-FOURTH, `every(60_000)`: the HOD's escalations on the obligation spine.

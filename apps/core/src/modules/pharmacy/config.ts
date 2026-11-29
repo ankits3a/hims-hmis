@@ -152,6 +152,29 @@ export const RETAIL_RETURN_REF_TYPE = "pharmacy_retail_return";
 export const PURCHASE_DEFAULT_LEAD_DAYS = 3;
 
 /**
+ * SPEC #1067 — THE WEEK'S SUGGESTED LEVELS (`levels.ts`). Monday 06:00 IST (the worker's `runLevelSuggestions`, a
+ * daily 06:00 job that runs on Monday, or the first day after a missed Monday), at the two counters' stores. Use per
+ * day = the last 90 IST days of sales ÷ the days the item had stock (a stock-out does not lower it); fewer than 5
+ * sales = "Too few sales, set by hand". Max never above what sells before the nearest batch's expiry less 30 days. A
+ * rejection hides the item for 4 weeks unless its use moves more than 25%. All DECIDED in the approved spec.
+ */
+export const LEVEL_WINDOW_DAYS = 90;
+export const LEVEL_MIN_SALES = 5;
+export const LEVEL_EXPIRY_MARGIN_DAYS = 30;
+export const LEVEL_REJECT_HIDE_DAYS = 28;
+export const LEVEL_REJECT_USE_MOVE_BPS = 2_500;
+/** PO-to-GRN lead time: the median of this many of the item's latest purchase orders. */
+export const LEVEL_LEAD_HISTORY_POS = 3;
+/** The weekly run: IST weekday (Monday = 1) and time. */
+export const LEVEL_RUN_WEEKDAY = 1;
+export const LEVEL_RUN_IST = "06:00";
+/**
+ * The short book's closing rule (#1067): a supplier return of an item within this many days of the receipt that
+ * closed its entry (damaged or wrong goods — any return reason but expiry) opens a new entry linked to the old one.
+ */
+export const SHORT_BOOK_REOPEN_DAYS = 7;
+
+/**
  * PHARMACY P6 (patient messages) — the pharmacy's two templates in the notify kernel's registry
  * (`kernel/notify/templates.ts`): the bill after a sale, the opt-in refill reminder.
  */

@@ -1,5 +1,6 @@
 import { PHARMACY_RX_ISSUED_CONSUMER } from "./consumers";
 import { PHARMACY_MESSAGES_CONSUMER } from "./messages";
+import { PHARMACY_SHORT_BOOK_CONSUMER } from "./short-book-close";
 import { pharmacyCopilotTools } from "./copilot-tools";
 import { pharmacyAuthorisationsDeskProvider } from "./desk-provider";
 import type { ModuleManifest } from "../../kernel/modules/manifest";
@@ -178,6 +179,11 @@ export const pharmacyManifest: ModuleManifest = {
     /** PHARMACY P6 (patient messages) — the bill's message, once per invoice, from either counter. */
     { event: "dispense.handed_over", consumer: PHARMACY_MESSAGES_CONSUMER },
     { event: "retail.sold", consumer: PHARMACY_MESSAGES_CONSUMER },
+    // Spec #1067 — the short book closed by the purchase itself: on order, received, open again.
+    { event: "purchase_order.sent", consumer: PHARMACY_SHORT_BOOK_CONSUMER },
+    { event: "purchase_order.cancelled", consumer: PHARMACY_SHORT_BOOK_CONSUMER },
+    { event: "grn.received", consumer: PHARMACY_SHORT_BOOK_CONSUMER },
+    { event: "supplier_return.dispatched", consumer: PHARMACY_SHORT_BOOK_CONSUMER },
   ],
   orderKinds: [
     {

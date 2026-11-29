@@ -27,7 +27,7 @@ import { sweepOverdueApprovals } from "../approvals/overdue";
 import { collectDeskProviders } from "../desk/registry";
 import { rollupAll } from "../desk/rollup";
 import { sweepInterfaceHeartbeats } from "../ops/interfaces";
-import { runRefillReminders, sweepExpiredPicks } from "../../modules/pharmacy";
+import { LEVEL_RUN_IST, runRefillReminders, runWeeklyLevelSuggestionsIfDue, sweepExpiredPicks } from "../../modules/pharmacy";
 import {
   runMorningSweep, sweepCriticalChaser, sweepImagingEscalations, sweepOverdueFollowups, sweepPeerSample, sweepUnreadWatchman,
 } from "../../modules/radiology";
@@ -652,6 +652,17 @@ export function registerAllJobs(
     name: "runRefillReminders",
     dailyIst: REFILL_REMINDERS_IST,
     run: async (now) => { await runRefillReminders(db, now); },
+  });
+  /**
+   * SPEC #1067 — the pharmacy's suggested min / reorder / max, Monday 06:00 IST. Registered DAILY at 06:00 (the
+   * scheduler has no weekly cadence) and the run itself decides: it runs when no weekly run exists since the latest
+   * Monday 06:00 IST, so a worker that was down on Monday catches up the next morning, and it heartbeats every day.
+   * It writes suggestions only; no level changes until a person accepts one.
+   */
+  scheduler.register({
+    name: "runLevelSuggestions",
+    dailyIst: LEVEL_RUN_IST,
+    run: async (now) => { await runWeeklyLevelSuggestionsIfDue(db, now); },
   });
   /**
    * 18-S RS11 T3 — THE OVERDUE-QA SWEEP. A machine whose QA is past due (the record's next-due

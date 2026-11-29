@@ -1758,6 +1758,13 @@
       "when": 1795957155441,
       "tag": "0251_lost_demand",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1795972961283,
+      "tag": "0252_min_max_short_book",
+      "breakpoints": true
     }
   ]
 }
