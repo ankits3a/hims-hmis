@@ -32,6 +32,14 @@ export const BALANCE_WINDOW_DAYS = 30;
 /** D2 — how long a pick holds a batch before the ledger may release it to somebody else. */
 export const PICK_RESERVATION_MINUTES = 30;
 
+/**
+ * Spec #1073 — a UPI QR waits this long for the cashier's "Received", then lapses ("UPI not confirmed"). A desk
+ * ticket's pick is held at least this long from the QR; a walk-in cart's batches are held for exactly this.
+ */
+export const UPI_QR_MINUTES = 15;
+/** Spec #1073 D5 — the materials reservation `ref_type` of a walk-in cart held while its UPI QR is pending. */
+export const UPI_HOLD_REF_TYPE = "pharmacy_upi_hold";
+
 /** D6 / doc 16 O-4 (owner adopted the default 2026-09-02): generic substitution ON, with consent captured. */
 export const PHARMACY_SUBSTITUTION_ENABLED = true;
 

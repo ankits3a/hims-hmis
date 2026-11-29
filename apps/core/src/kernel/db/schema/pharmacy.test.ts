@@ -9,7 +9,7 @@ import { openVisit } from "../../../modules/opd/encounters";
 import { issuePrescription } from "../../../modules/opd/prescriptions";
 import { callNext } from "../../../modules/opd/queue";
 import { recordVitals } from "../../../modules/opd/vitals";
-import { pharmacyAuthorisations, pharmacyDispenseLines, pharmacyDispenses, pharmacyRegH1, pharmacyShelfLocations, pharmacyShortBook } from "./index";
+import { pharmacyAuthorisations, pharmacyDispenseLines, pharmacyDispenses, pharmacyRegH1, pharmacyShelfLocations, pharmacyShortBook, pharmacyUpiQrs } from "./index";
 import { MON2 as PMON2, issueRx, line as rxLineOf, seedPharmacyBase } from "../../../../test/helpers/pharmacy";
 import { findAtCounter } from "../../../modules/pharmacy/claim";
 import type { PharmacyFixture } from "../../../../test/helpers/pharmacy";
@@ -228,5 +228,55 @@ describe("pharmacy_short_book (parity P1)", () => {
     [{ resolvedAt: MON, resolvedBy: "u", resolution: "lost" }, /pharmacy_short_book_resolution_ck/],
   ])("refuses %j", async (over: Partial<typeof pharmacyShortBook.$inferInsert>, err: RegExp) => {
     await expect(db.insert(pharmacyShortBook).values(row(over))).rejects.toThrow(err);
+  });
+});
+
+/**
+ * Spec #1073 — `pharmacy_upi_qrs`: one WAITING QR per desk ticket and per walk-in cart (a voided one frees it), a
+ * QR names the bill it is for, asks for money, and is confirmed only with the UPI reference and the invoice.
+ */
+describe("pharmacy_upi_qrs (spec #1073)", () => {
+  let db: Db;
+  let teardown: () => Promise<void>;
+  let fx: PharmacyFixture;
+  let dispenseId: string;
+
+  beforeAll(async () => { ({ db, teardown } = await setupTestDb()); });
+  afterAll(async () => teardown());
+  beforeEach(async () => {
+    await truncateAll(db);
+    fx = await seedPharmacyBase(db);
+    const { issued } = await issueRx(db, fx, [rxLineOf({ drug: "Crocin 500", medicineId: fx.med.crocin })]);
+    const found = await findAtCounter(db, testCfg, fx.pharmacist.actor, issued.qrPayload, PMON2);
+    if (found.kind !== "dispense") throw new Error("no dispense");
+    dispenseId = found.dispense.id;
+  });
+  afterEach(() => { fx.unregister(); });
+
+  const qr = (over: Partial<typeof pharmacyUpiQrs.$inferInsert> = {}): typeof pharmacyUpiQrs.$inferInsert => ({
+    id: newId(), kind: "dispense", dispenseId, storeResourceId: fx.storeId, amountPaise: 12345, payablePaise: 12345, lines: [],
+    vpa: "demo.hospital@okaxis", raisedBy: fx.pharmacist.id, raisedAt: MON, expiresAt: new Date(MON.getTime() + 15 * 60_000), ...over,
+  });
+
+  it("holds one waiting QR per ticket and per cart; a voided one frees it", async () => {
+    const first = qr();
+    await db.insert(pharmacyUpiQrs).values(first);
+    await expect(db.insert(pharmacyUpiQrs).values(qr())).rejects.toThrow(/pharmacy_upi_qrs_pending_dispense_ux/);
+    await db.update(pharmacyUpiQrs).set({ status: "voided", closedAt: MON, closeReason: "mode_changed" }).where(eq(pharmacyUpiQrs.id, first.id));
+    await db.insert(pharmacyUpiQrs).values(qr());
+    await db.insert(pharmacyUpiQrs).values(qr({ kind: "walk_in", dispenseId: null, draftId: "cart-1" }));
+    await expect(db.insert(pharmacyUpiQrs).values(qr({ kind: "walk_in", dispenseId: null, draftId: "cart-1" }))).rejects.toThrow(/pharmacy_upi_qrs_pending_draft_ux/);
+  });
+
+  it.each([
+    [{ kind: "card" }, /pharmacy_upi_qrs_(kind|doc)_ck/],
+    [{ kind: "walk_in" }, /pharmacy_upi_qrs_doc_ck/],
+    [{ dispenseId: null }, /pharmacy_upi_qrs_doc_ck/],
+    [{ amountPaise: 0 }, /pharmacy_upi_qrs_money_ck/],
+    [{ status: "paid", closedAt: MON }, /pharmacy_upi_qrs_status_ck/],
+    [{ status: "confirmed", closedAt: MON }, /pharmacy_upi_qrs_confirmed_ck/],
+    [{ status: "lapsed" }, /pharmacy_upi_qrs_closed_ck/],
+  ])("refuses %j", async (over: Partial<typeof pharmacyUpiQrs.$inferInsert>, err: RegExp) => {
+    await expect(db.insert(pharmacyUpiQrs).values(qr(over))).rejects.toThrow(err);
   });
 });

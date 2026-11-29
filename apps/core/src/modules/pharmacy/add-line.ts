@@ -24,6 +24,7 @@ import { assertNoRefusals } from "./verify";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 import type { DocumentStore } from "../../kernel/documents/store";
+import { voidWaitingQrs } from "./upi-qr-store";
 import type { OrderKindDecl } from "../../kernel/orders/kinds";
 import type { RxLine } from "../opd";
 import type { DispenseView } from "./queue";
@@ -174,6 +175,8 @@ export async function addDispenseLine(
       .where(and(eq(pharmacyDispenses.id, d.id), eq(pharmacyDispenses.status, d.status)))
       .returning({ id: pharmacyDispenses.id });
     if (held.length === 0) throw new PharmacyError("dispense_not_in_state", `dispense ${d.id} moved while a medicine was being added`);
+    // Spec #1073 — a medicine added to the bill voids a UPI QR drawn for the old amount.
+    await voidWaitingQrs(tx, actor, { dispenseId: d.id }, "bill_changed", now);
     let documentId: string | null = null;
     if (paper && input.photo !== undefined) {
       documentId = (await captureDocument(tx, documents, actor, d.patientId, {

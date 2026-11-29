@@ -80,6 +80,9 @@ export const PHARMACY_IDEMPOTENT_ROUTES = {
   addLine: "POST /pharmacy/dispenses/:id/lines",
   /** Spec #1064 — "Note as asked for": a double tap, or a retry after a lost answer, must not count the ask twice. */
   askedFor: "POST /pharmacy/retail/asked-for",
+  /** Spec #1073 — "Received" on a UPI QR bills it: a retried click must not bill (or sell) twice. */
+  dispenseUpiReceived: "POST /pharmacy/dispenses/:id/upi-qr/:qrId/received",
+  retailUpiReceived: "POST /pharmacy/retail/upi-qr/:qrId/received",
 } as const;
 
 /**

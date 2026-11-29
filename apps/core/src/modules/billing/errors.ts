@@ -63,7 +63,12 @@ export type BillingErrorCode =
    * #785 — an inpatient admission number (`IP26-000123`) bills on the IPD running bill: no invoice or tender is taken
    * against it at a department counter, and a process with no running bill registered refuses the order.
    */
-  | "ipd_running_bill" | "running_bill_unavailable";
+  | "ipd_running_bill" | "running_bill_unavailable"
+  /**
+   * Spec #1073 — a module holds this drawer open: something taken on it is still waiting (a UPI QR the
+   * pharmacy showed and nobody confirmed or voided). The message is the holding module's own sentence.
+   */
+  | "drawer_close_held";
 
 export class BillingError extends Error {
   constructor(

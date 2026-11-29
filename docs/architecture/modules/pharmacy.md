@@ -34,7 +34,7 @@ Source: `apps/core/src/modules/pharmacy/`
   - `correctBill(db: Db, actor: Actor, invoiceId: string, input: unknown, now: Date): Promise<BillCorrectionResult>`
   - types: `BillCorrectionInput`, `BillCorrectionResult`, `BillCorrectionView`, `BillForCorrection`
 - `bill.ts`
-  - `billDispense(db: Db, actor: Actor, dispenseId: string, input: BillInput, now: Date): Promise<DispenseView>`
+  - `billDispense(db: Db, actor: Actor, dispenseId: string, input: BillInput, now: Date, opts: { upiQr?: { id: string; upiRef: string } } = {}):…`
   - `gstCategoryMap(db: Db): Promise<GstCategoryMap>`
   - `invoiceInputsOf(p: { input: InvoiceLineInput; residual: InvoiceLineInput | null }): InvoiceLineInput[]`
   - `previewDispenseBill(db: Db, actor: Actor, dispenseId: string, now: Date, opts: { tender?: TenderKind; discount?: DiscountAsk } = {}): Promi…`
@@ -305,6 +305,16 @@ Source: `apps/core/src/modules/pharmacy/`
   - types: `CounterSummary`
 - `tally.ts`
   - `tallyLedgersConfirmed(db: Db): Promise<boolean>`
+- `upi-qr.ts`
+  - `UPI_DRAWER_GUARD_KEY`
+  - `confirmDispenseUpi(db: Db, actor: Actor, qrId: string, input: UpiQrBillInput & { refText: string }, now: Date): Promise<DispenseView>`
+  - `confirmRetailUpi(db: Db, documents: DocumentStore, actor: Actor, qrId: string, input: RetailUpiConfirmInput, idempotencyKey: string | undef…`
+  - `getUpiQr(db: Db, _actor: Actor, qrId: string, now: Date): Promise<UpiQrView>`
+  - `registerUpiDrawerGuard(): () => void`
+  - `showDispenseUpiQr(db: Db, actor: Actor, dispenseId: string, input: UpiQrBillInput, now: Date): Promise<UpiQrAnswer>`
+  - `showRetailUpiQr(db: Db, actor: Actor, input: RetailUpiQrInput, now: Date): Promise<UpiQrAnswer>`
+  - `voidUpiQr(db: Db, actor: Actor, qrId: string, reason: UpiVoidReason, now: Date): Promise<UpiQrView>`
+  - types: `RetailUpiConfirmInput`, `RetailUpiQrInput`, `UpiNotConfirmed`, `UpiQrAnswer`, `UpiQrBillInput`, `UpiQrView`, `UpiVoidReason`
 - `verify.ts`
   - `alternativesFor(db: Db, dispenseId: string, lineIdx: number): Promise<Alternative[]>`
   - `cancelDispense(db: Db, actor: Actor, decls: readonly OrderKindDecl[], dispenseId: string, reason: string, now: Date): Promise<DispenseView>`
@@ -319,7 +329,7 @@ Source: `apps/core/src/modules/pharmacy/`
 
 ## Tables (`kernel/db/schema/pharmacy.ts`)
 
-`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_bill_corrections`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_demand`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_level_runs`, `pharmacy_level_suggestions`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`
+`pharmacy_adr_events`, `pharmacy_adr_reports`, `pharmacy_adr_suspects`, `pharmacy_authorisations`, `pharmacy_bill_corrections`, `pharmacy_cold_excursion_batches`, `pharmacy_cold_excursion_closes`, `pharmacy_cold_excursion_decisions`, `pharmacy_cold_excursions`, `pharmacy_cold_readings`, `pharmacy_cold_units`, `pharmacy_controlled_licences`, `pharmacy_credit_moves`, `pharmacy_demand`, `pharmacy_dispense_lines`, `pharmacy_dispenses`, `pharmacy_end_prescribers`, `pharmacy_level_runs`, `pharmacy_level_suggestions`, `pharmacy_medication_incident_events`, `pharmacy_medication_incidents`, `pharmacy_message_settings`, `pharmacy_pharmacist_registrations`, `pharmacy_reg_h1`, `pharmacy_retail_licences`, `pharmacy_retail_sale_lines`, `pharmacy_retail_sales`, `pharmacy_sale_items`, `pharmacy_settings`, `pharmacy_shelf_locations`, `pharmacy_short_book`, `pharmacy_tally_config`, `pharmacy_tally_exports`, `pharmacy_tray_check_lines`, `pharmacy_tray_checks`, `pharmacy_tray_templates`, `pharmacy_upi_qrs`
 
 Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`, `patients`, `resources`, `tariff`
 
@@ -344,5 +354,6 @@ Foreign keys into: `auth`, `billing`, `formulary`, `materials`, `opd`, `orders`,
 - `pharmacy-retail.controller.ts` — `/pharmacy/retail`
 - `pharmacy-tally.controller.ts` — `/pharmacy/office`
 - `pharmacy-trays.controller.ts` — `/pharmacy/trays`
+- `pharmacy-upi.controller.ts` — `/pharmacy/dispenses`, `/pharmacy/retail`, `/pharmacy/upi-qrs`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/pharmacy`

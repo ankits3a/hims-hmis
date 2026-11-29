@@ -285,6 +285,13 @@ export const PHARMACY_ERROR_CODES = [
   "nothing_to_correct",
   /** A value the bill cannot carry: a remark over 120 characters, a phone that is not ten digits, a date in the future. */
   "invalid_correction",
+  // ── SPEC #1073: the UPI QR for the exact bill (`upi-qr.ts`) ──
+  /** No UPI QR with that id. */
+  "unknown_upi_qr",
+  /** The QR was voided — the bill changed (a line, the discount, the credit, the cash part) or the mode was changed. */
+  "upi_qr_void",
+  /** The QR waited 15 minutes with no "Received": it lapsed, and its hold went back on the shelf. */
+  "upi_qr_lapsed",
 ] as const;
 
 export type PharmacyErrorCode = (typeof PHARMACY_ERROR_CODES)[number];
@@ -446,6 +453,9 @@ const STATUS: Record<PharmacyErrorCode, number> = {
   correction_needs_incharge: 403,
   nothing_to_correct: 409,
   invalid_correction: 400,
+  unknown_upi_qr: 404,
+  upi_qr_void: 409,
+  upi_qr_lapsed: 409,
 };
 
 export function pharmacyHttpStatus(code: PharmacyErrorCode): number {

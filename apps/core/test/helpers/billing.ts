@@ -191,9 +191,9 @@ export async function openSessionFor(db: Db, cashier: { id: string }, floatPaise
   return { id };
 }
 
-/** Submits a cashier's close count through the shipped `beginClose` (a mismatch leaves the drawer `closing`). */
-export async function submitCountFor(db: Db, cashier: { id: string }, denominations: Record<string, number>): Promise<{ status: string }> {
-  const row = await beginClose(db, { type: "user", id: cashier.id }, { denominations });
+/** Submits a cashier's close count through the shipped `beginClose` (a mismatch leaves the drawer `closing`). `now` is the close's clock. */
+export async function submitCountFor(db: Db, cashier: { id: string }, denominations: Record<string, number>, now?: Date): Promise<{ status: string }> {
+  const row = await beginClose(db, { type: "user", id: cashier.id }, { denominations }, now);
   return { status: row.status };
 }
 
