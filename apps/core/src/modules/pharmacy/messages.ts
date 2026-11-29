@@ -72,28 +72,32 @@ export type BillEnqueueSkip = "no_invoice" | "zero_bill" | "no_phone" | "stopped
 /**
  * Queue the bill message for one invoice, or say why not. Idempotent by invoice: the second call for
  * the same bill — a redelivery, or the other event — inserts nothing and returns `{ id: null }`.
+ *
+ * Spec #1070 — a corrected phone (`bill-correction.ts`) sends the bill once more, to `toPhone`, under its own
+ * `resendKey` (the correction): the patient's record is not changed, and that one message goes to the number given.
  */
 export async function enqueueBillMessage(
   tx: Tx,
-  input: { patientId: string; invoiceId: string; occurredAt: Date; sourceEventId: string | null },
+  input: { patientId: string; invoiceId: string; occurredAt: Date; sourceEventId: string | null; toPhone?: string | null; resendKey?: string },
 ): Promise<{ id: string | null; skipped: BillEnqueueSkip | null }> {
   const inv = (await tx.select({ invoiceNo: invoices.invoiceNo, netPayablePaise: invoices.netPayablePaise, serviceDay: invoices.serviceDay })
     .from(invoices).where(eq(invoices.id, input.invoiceId)))[0];
   if (inv === undefined) return { id: null, skipped: "no_invoice" };
   if (inv.netPayablePaise <= 0) return { id: null, skipped: "zero_bill" };
-  const phone = (await tx.select({ phone: patients.phone }).from(patients).where(eq(patients.id, input.patientId)))[0]?.phone ?? null;
+  const phone = input.toPhone ?? (await tx.select({ phone: patients.phone }).from(patients).where(eq(patients.id, input.patientId)))[0]?.phone ?? null;
   if (phone === null || phone.trim() === "") return { id: null, skipped: "no_phone" };
   if ((await messagePreferenceOf(tx, input.patientId))?.optedOut != null) return { id: null, skipped: "stopped" };
 
   const queued = await enqueueNotification(tx, {
     templateKey: PHARMACY_BILL_TEMPLATE,
     params: { hospital: await hospitalName(tx), billNo: inv.invoiceNo, amountPaise: inv.netPayablePaise, paidOn: inv.serviceDay },
-    dedupeKey: `${PHARMACY_BILL_TEMPLATE}:${input.invoiceId}`,
+    dedupeKey: `${PHARMACY_BILL_TEMPLATE}:${input.invoiceId}${input.resendKey === undefined ? "" : `:to:${input.resendKey}`}`,
     occurredAt: input.occurredAt,
     patientId: input.patientId,
     sourceEventId: input.sourceEventId,
     refType: BILL_REF_TYPE,
     refId: input.invoiceId,
+    ...(input.toPhone == null ? {} : { toPhone: input.toPhone }),
   });
   return { id: queued?.id ?? null, skipped: null };
 }

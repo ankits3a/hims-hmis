@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fetchClosing } from "../../lib/pharmacy-api";
+import { BillCorrectionSheet } from "../pharmacy-bill-correction";
 import { BillMessageLine } from "./messages";
 import { deskDateLocale, ticketLabel } from "./model";
 import { istToday } from "./work";
@@ -35,6 +37,8 @@ const clockOn = (iso: string | null, sameDayAs: string | null, lang?: string): s
  */
 export function Closed({ dispenseId }: { dispenseId: string }): React.ReactElement | null {
   const { t, i18n } = useTranslation();
+  /* Spec #1070 — the bill just closed, corrected without cancelling it (remark, collector, phone, a paper's prescriber). */
+  const [correcting, setCorrecting] = useState(false);
   const closing = useQuery({
     queryKey: ["pharmacy", "closing", dispenseId],
     queryFn: () => fetchClosing(dispenseId),
@@ -89,6 +93,12 @@ export function Closed({ dispenseId }: { dispenseId: string }): React.ReactEleme
       ))}
       {/* PHARMACY P6 (patient messages) — quietly: where the bill's SMS is. */}
       <BillMessageLine dispenseId={dispenseId} />
+      {money === null ? null : (
+        <div>
+          <button type="button" className="sec" data-testid="desk-correct-bill" onClick={() => setCorrecting(true)}>{t("pharmacyCorrection.open")}</button>
+        </div>
+      )}
+      {correcting && money !== null ? <BillCorrectionSheet initialNo={money.invoiceNo} onClose={() => setCorrecting(false)} /> : null}
     </div>
   );
 }

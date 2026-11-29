@@ -114,6 +114,9 @@ export {
   cycleCountToday, cycleCountTracker, setCycleCountItems, submitCycleCount,
 } from "./cycle-count";
 export type { CycleCountDay, CycleCountItem, CycleCountResult, CycleCountSheet, CycleCountTracker, CycleTrackerPerson, CycleTrackerStore } from "./cycle-count";
+/** Spec #1070 — a posted bill's non-money details corrected without cancelling it; the registers stay as written. */
+export { BILLS_CORRECT, BILL_REMARK_MAX, CORRECTION_WINDOW_DAYS, billForCorrection, correctBill } from "./bill-correction";
+export type { BillCorrectionInput, BillCorrectionResult, BillCorrectionView, BillForCorrection } from "./bill-correction";
 /** P16 — each drug's GST slab from the notification, and the sale category that follows it. */
 export {
   GST_NOTIFICATION, NIL_RATED_DRUGS, applyGstSlabPlan, gstSlabPlan, setItemGstSlab, suggestGstSlab, syncSaleItemCategory,
