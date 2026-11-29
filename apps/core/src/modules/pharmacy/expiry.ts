@@ -6,6 +6,7 @@ import { PICK_RESERVATION_MINUTES } from "./config";
 import { DISCOUNT_APPROVAL_SUBJECT, discountDraftOf } from "./discount";
 import { PharmacyError } from "./errors";
 import { cancelDispense } from "./verify";
+import { lapseUpiQrs, waitingQrsOf } from "./upi-qr-store";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 import type { OrderKindDecl } from "../../kernel/orders/kinds";
@@ -64,6 +65,14 @@ import type { OrderKindDecl } from "../../kernel/orders/kinds";
  * it and renews its held reservations to `now + PICK_RESERVATION_MINUTES`. Once it is decided
  * (granted or rejected), nothing renews it and the ordinary 30 minutes run from the last renewal.
  * A request nobody decides holds the stock until somebody does, or the pharmacist cancels.
+ *
+ * ═══ AND A TICKET WAITING ON THE PATIENT'S UPI, FOR 15 MINUTES (spec #1073) ═══
+ *
+ * A UPI QR shown for the bill records a pending payment: the patient may be paying it that minute. The QR renews
+ * the ticket's hold to at least its own expiry when it is drawn (`upi-qr.ts`), and while it is still waiting the
+ * sweep spares the ticket and keeps the hold to that expiry — never past it: a QR spares a ticket for at most 15
+ * minutes from the QR. Every tick first lapses the QRs whose 15 minutes have run out (`lapseUpiQrs`), which also
+ * puts a walk-in cart's held batches back on the shelf; from then on the ticket's ordinary hold runs as before.
  */
 export const PHARMACY_PICK_SWEEP_ACTOR: Actor = { type: "system", id: "pharmacy-pick-expiry-sweep" };
 
@@ -74,6 +83,7 @@ export async function sweepExpiredPicks(
   decls: readonly OrderKindDecl[],
   now: Date,
 ): Promise<{ cancelled: string[] }> {
+  await lapseUpiQrs(db, PHARMACY_PICK_SWEEP_ACTOR, now);
   const rows = await db
     .select({ dispenseId: pharmacyDispenses.id, patientId: pharmacyDispenses.patientId })
     .from(pharmacyDispenses)
@@ -88,7 +98,12 @@ export async function sweepExpiredPicks(
 
   const tickets = [...new Map(rows.map((r) => [r.dispenseId, r.patientId] as const))];
   const waiting = await awaitingDecision(db, tickets);
-  await holdWhileWaiting(db, [...waiting], now);
+  await holdWhileWaiting(db, [...waiting], new Date(now.getTime() + PICK_RESERVATION_MINUTES * 60_000));
+  // Spec #1073 — a ticket whose UPI QR still waits is held to the QR's own expiry, and no further.
+  for (const [id, until] of await waitingQrsOf(db, tickets.map(([t]) => t).filter((t) => !waiting.has(t)), now)) {
+    await holdWhileWaiting(db, [id], until);
+    waiting.add(id);
+  }
 
   const cancelled: string[] = [];
   for (const [id] of tickets) {
@@ -144,12 +159,12 @@ async function awaitingDecision(db: Db, tickets: readonly (readonly [string, str
   return out;
 }
 
-/** Renews every held reservation of these tickets for another `PICK_RESERVATION_MINUTES` from `now`. */
-async function holdWhileWaiting(db: Db, dispenseIds: readonly string[], now: Date): Promise<void> {
+/** Renews every held reservation of these tickets to `until`. */
+async function holdWhileWaiting(db: Db, dispenseIds: readonly string[], until: Date): Promise<void> {
   if (dispenseIds.length === 0) return;
   const lines = await db
     .select({ reservationId: pharmacyDispenseLines.reservationId })
     .from(pharmacyDispenseLines)
     .where(and(inArray(pharmacyDispenseLines.dispenseId, [...dispenseIds]), isNotNull(pharmacyDispenseLines.reservationId)));
-  await renewReservations(db, lines.map((l) => l.reservationId!), new Date(now.getTime() + PICK_RESERVATION_MINUTES * 60_000));
+  await renewReservations(db, lines.map((l) => l.reservationId!), until);
 }

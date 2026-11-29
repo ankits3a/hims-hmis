@@ -33,6 +33,9 @@ Source: `apps/core/src/modules/billing/`
   - types: `BillAliasRow`
 - `cash-law.ts`
   - types: `TenderInput`
+- `close-guards.ts`
+  - `registerDrawerCloseGuard(key: string, guard: DrawerCloseGuard): () => void`
+  - types: `DrawerCloseGuard`
 - `config.ts`
   - `feeOffAt(rules: ChargeRules, kind: FeeKind, at: Date): boolean`
   - `feeOffNow(rules: ChargeRules, kind: FeeKind): boolean`

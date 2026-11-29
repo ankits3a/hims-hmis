@@ -11,7 +11,7 @@ import {
 } from "../../kernel/db/schema";
 import { recordPhiAccess } from "../../kernel/phi/audit";
 import { appendEvent } from "../../kernel/events/append";
-import { collectionsBlind, getInvoice, issueInvoice, previewInvoice, withIdempotency } from "../billing";
+import { collectionsBlind, getInvoice, issueInvoice, loadUpiPayee, previewInvoice, withIdempotency } from "../billing";
 import { medicinesByIds, ndpsClassByMedicine, resolveDrugTexts } from "../formulary";
 import {
   MaterialsError, availableQty, availableQtyByItem, balances, fefoPick, findStoreByCode, getBatch, itemsByIds, postMovements,
@@ -33,6 +33,7 @@ import {
 import { PharmacyError } from "./errors";
 import { retailLicenceRecorded, retailSold } from "./events";
 import { PHARMACY_IDEMPOTENT_ROUTES } from "./pharmacy-http";
+import { lockWaitingQr, markUpiConfirmed, releaseUpiHold, voidWaitingQrs } from "./upi-qr-store";
 import { parseGs1 } from "./gs1";
 import { registrationAt, registrationNoOf, requireRegisteredPharmacist } from "./pharmacists";
 import { resolveScan } from "./scan";
@@ -379,7 +380,13 @@ function isScheduled(flag: string | null): boolean {
   return flag !== null && (SCHEDULED_FLAGS as readonly string[]).includes(flag);
 }
 
-async function planLines(db: Db, storeId: string, lines: readonly RetailLineInput[], now: Date): Promise<PlannedLine[]> {
+/**
+ * Spec #1073 D5 — a cart its UPI QR holds: the quantities the hold reserved count as THIS sale's own (they are released
+ * inside the sale's transaction, just before the stock moves), and each line keeps the FEFO judgement made when it was held.
+ */
+export type RetailHeld = { qtyByBatch: ReadonlyMap<string, number>; fefoOverrideByLine: ReadonlyMap<number, boolean> };
+
+async function planLines(db: Db, storeId: string, lines: readonly RetailLineInput[], now: Date, held?: RetailHeld): Promise<PlannedLine[]> {
   if (lines.length === 0) throw new PharmacyError("nothing_to_dispense", "the cart is empty");
   if (lines.length > 50) throw new PharmacyError("qty_required", "a walk-in sale carries at most 50 lines");
   const shelf = await shelfItemsByMedicine(db);
@@ -434,11 +441,11 @@ async function planLines(db: Db, storeId: string, lines: readonly RetailLineInpu
         throw new PharmacyError("batch_expired", `line ${n}: batch ${batch.batchNo} expired on ${batch.expiryDate} — it cannot be sold`, { lineIdx, batchId: named, expiryDate: batch.expiryDate });
       }
       const rows = await balances(db, { resourceId: storeId, batchId: named });
-      const available = rows.reduce((s, b) => s + b.qtyOnHand - b.qtyReserved - b.qtyFrozen, 0);
+      const available = rows.reduce((s, b) => s + b.qtyOnHand - b.qtyReserved - b.qtyFrozen, 0) + (held?.qtyByBatch.get(named) ?? 0);
       if (batch === undefined || batch.itemId !== itemId || batch.recallStatus !== "none" || available < line.qtyBase) {
         throw new PharmacyError("fefo_override_unavailable", `line ${n}: batch ${named} cannot cover ${String(line.qtyBase)} at the retail store`, { lineIdx, available });
       }
-      plan.push({ lineIdx, medicine, itemId, batchId: named, qtyBase: line.qtyBase, fefoOverride: offered[0]?.batchId !== named, scheduleFlag });
+      plan.push({ lineIdx, medicine, itemId, batchId: named, qtyBase: line.qtyBase, fefoOverride: held?.fefoOverrideByLine.get(lineIdx) ?? offered[0]?.batchId !== named, scheduleFlag });
       continue;
     }
     const first = offered[0];
@@ -508,6 +515,8 @@ export type RetailPreview = {
   byTender: TenderPayables;
   /** The discount being asked, priced, and who must approve it; null without one. */
   discount: DiscountQuote | null;
+  /** Spec #1073 — a UPI QR can be drawn for this cart: the hospital has a UPI id set (0103) and the sale is not free (0083). */
+  upiQr: boolean;
   /** Null when no customer was named yet: nothing to check against. */
   checks: {
     allergies: { lineIdx: number; substance: string }[];
@@ -596,6 +605,7 @@ async function previewAt(
     },
     byTender: tenderPayables(draft.totals.rawTotalPaise),
     discount: input.discount === undefined ? null : quoteDiscount(input.discount, draft.totals.grossPaise, saleDiscountPaise(draft.lines)),
+    upiQr: !free && (await loadUpiPayee(db)) !== null,
     checks,
   };
 }
@@ -668,6 +678,8 @@ type SaleContext = {
   sheet: KitSheet | null;
   blockOnChecks: boolean;
   route: string;
+  /** Spec #1073 — this sale is the cashier's "Received" on a walk-in UPI QR, and the cart it holds. */
+  upiQr?: { id: string; upiRef: string; held: RetailHeld; payablePaise: number };
 };
 
 async function recordSale(
@@ -702,7 +714,7 @@ async function recordSale(
       if (existingId === null) throw new PharmacyError("not_found", `patient ${who.existingId} not found`);
     }
 
-    const plan = await planLines(db, store.id, input.lines, ctx.at);
+    const plan = await planLines(db, store.id, input.lines, ctx.at, ctx.upiQr?.held);
     // STAGE D3 — a walk-in sale does not take a batch a fridge excursion holds. A paper dispense is a record
     // of medicine already handed over during an outage, so it is recorded, not refused (the P20 rule).
     if (ctx.channel === "walk_in") await assertNoColdChainHold(db, store.id, plan.map((p) => ({ lineIdx: p.lineIdx, batchId: p.batchId })));
@@ -792,6 +804,12 @@ async function recordSale(
           }, now)).documentId;
         }
         const lineIds = plan.map(() => newId());
+        /* Spec #1073 D5 — the QR still waits (its row is locked: the sweep's lapse waits on it), and the cart it held
+           comes off hold here, in this transaction, so the stock moves to this sale and to nobody else. */
+        if (ctx.upiQr !== undefined) {
+          await lockWaitingQr(tx, ctx.upiQr.id, now);
+          await releaseUpiHold(tx, actor, ctx.upiQr.id);
+        }
         let moved: { ledgerEntryId: string }[];
         try {
           moved = await postMovements(tx, actor, plan.map((p, i) => ({
@@ -824,6 +842,13 @@ async function recordSale(
         if (stored === null) throw new PharmacyError("not_found", `invoice ${result.invoiceId} vanished inside its own transaction`);
         if (judged !== null) assertIssuedDiscount(stored.lines, judged.quote);
         const byNo = mainRowsOf([...stored.lines].sort((a, b) => a.lineNo - b.lineNo), priced);
+        if (ctx.upiQr !== undefined) {
+          // The QR asked for the cart as priced when it was shown; a price that moved since is a different bill.
+          if (result.totals.netPayablePaise !== ctx.upiQr.payablePaise) {
+            throw new PharmacyError("upi_qr_void", "the cart is priced differently now than when its QR was shown", { payableChanged: true, payablePaise: result.totals.netPayablePaise });
+          }
+          await markUpiConfirmed(tx, actor, ctx.upiQr.id, { invoiceId: result.invoiceId, upiRef: ctx.upiQr.upiRef }, now);
+        }
 
         await tx.insert(pharmacyRetailSales).values({
           id, storeResourceId: store.id, channel: ctx.channel, licenceId: ctx.licenceId, patientId, registeredHere, scheduled,
@@ -891,11 +916,64 @@ export async function sellRetail(
   const userId = await requirePermission(db, actor, SELL, "a walk-in sale");
   const store = await retailStore(db);
   const licence = await requireCurrentLicence(db, store, now);
+  // Spec #1073 — this cart sold another way: a UPI QR still waiting on it is voided and its hold put back first.
+  const draftId = input.draftId;
+  if (draftId !== undefined) await withTx(db, (tx) => voidWaitingQrs(tx, { type: "user", id: userId }, { draftId }, "sold_otherwise", now));
   const saleId = await recordSale(db, documents, { type: "user", id: userId }, input, {
     channel: "walk_in", store, licenceId: licence.id, at: now, sellerId: userId, sheet: null, blockOnChecks: true,
     route: PHARMACY_IDEMPOTENT_ROUTES.retailSale,
   }, idempotencyKey, now);
   return getRetailSale(db, actor, saleId);
+}
+
+/**
+ * Spec #1073 — the walk-in sale a UPI QR was waiting for: the cart exactly as it was held (`upi-qr.ts` checks that),
+ * sold under the same gates as `sellRetail`, with the held batches released and sold in one transaction.
+ */
+export async function sellRetailOnUpi(
+  db: Db, documents: DocumentStore, actor: Actor, input: RetailSaleInput, upiQr: { id: string; upiRef: string; held: RetailHeld; payablePaise: number },
+  idempotencyKey: string | undefined, now: Date,
+): Promise<RetailSaleView> {
+  const userId = await requirePermission(db, actor, SELL, "a walk-in sale");
+  const store = await retailStore(db);
+  const licence = await requireCurrentLicence(db, store, now);
+  const saleId = await recordSale(db, documents, { type: "user", id: userId }, input, {
+    channel: "walk_in", store, licenceId: licence.id, at: now, sellerId: userId, sheet: null, blockOnChecks: true,
+    route: PHARMACY_IDEMPOTENT_ROUTES.retailUpiReceived, upiQr,
+  }, idempotencyKey, now);
+  return getRetailSale(db, actor, saleId);
+}
+
+/**
+ * Spec #1073 D5 — the walk-in cart a UPI QR is about to hold, priced and judged as the sale will judge it, so the
+ * patient is not asked to pay for a cart the counter would then refuse: the licence, the stock (FEFO), a fridge
+ * hold, a restricted antimicrobial, the customer's allergies and severe interactions (when named), and the discount's
+ * approval. Writes nothing. `tender` decides the rounding (a split is cash: 0019).
+ */
+export async function planRetailUpiHold(
+  db: Db, actor: Actor, input: { draftId: string; patientId?: string; lines: RetailLineInput[]; tender: TenderKind; discount?: DiscountAsk & { approvalId?: string } }, now: Date,
+): Promise<{ store: StoreRow; preview: RetailPreview; patientId: string | null }> {
+  await requirePermission(db, actor, SELL, "a walk-in UPI QR");
+  const store = await retailStore(db);
+  await requireCurrentLicence(db, store, now);
+  const preview = await previewAt(db, store, input, now, now);
+  if (!preview.free) {
+    await assertNoColdChainHold(db, store.id, preview.lines.map((l) => ({ lineIdx: l.lineIdx, batchId: l.batchId })));
+    const medicines = await medicinesByIds(db, preview.lines.map((l) => l.medicineId));
+    const restricted = preview.lines.find((l) => medicines.get(l.medicineId)?.antimicrobialRestricted === true);
+    if (restricted !== undefined) {
+      throw new PharmacyError("restricted_antimicrobial_walk_in", `line ${String(restricted.lineIdx + 1)}: ${restricted.brandName} is a restricted antimicrobial — never sold at the walk-in counter`, { lineIdx: restricted.lineIdx });
+    }
+  }
+  const patientId = input.patientId === undefined ? null : await resolvePatientId(db, input.patientId);
+  if (patientId !== null) {
+    const plan = await planLines(db, store.id, input.lines, now);
+    refuseOnChecks(await runRxChecks(db, patientId, checkLinesOf(plan), now));
+  }
+  if (input.discount !== undefined && preview.discount !== null) {
+    await assertDiscountCovered(db, { draftId: input.draftId, patientId, ask: { kind: input.discount.kind, value: input.discount.value, reason: input.discount.reason }, quote: preview.discount, approvalId: input.discount.approvalId });
+  }
+  return { store, preview, patientId };
 }
 
 // ═══════════════════════════════════ PAPER DISPENSES (P20) ═══════════════════════════════════

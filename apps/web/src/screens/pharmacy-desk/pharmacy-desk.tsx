@@ -8,7 +8,7 @@ import { fetchCurrentSession } from "../../lib/billing-api";
 import { usePaletteOptional } from "../../components/command-palette";
 import { useCopilot } from "../../lib/use-copilot";
 import {
-  billDispense, claimDispense, fetchClosing, confirmDispenseSlip, declineLine, fetchCounterSummary, fetchDispense, fetchMyFullName, fetchMyRegistration, fetchMyShift, fetchPharmacySettings, fetchQueue, findAtCounter, handOverDispense, openBalanceDispense,
+  billDispense, claimDispense, confirmDispenseUpi, fetchClosing, confirmDispenseSlip, declineLine, fetchCounterSummary, fetchDispense, fetchMyFullName, fetchMyRegistration, fetchMyShift, fetchPharmacySettings, fetchQueue, findAtCounter, handOverDispense, openBalanceDispense,
   pharmacyErrorCode, pharmacyErrorText, pickDispense, previewBill, verifyDispense,
 } from "../../lib/pharmacy-api";
 import { istClock, istDateLabel } from "../desk-one/model";
@@ -27,7 +27,7 @@ import { TicketPanel } from "./ticket";
 import { istToday } from "./work";
 import type { DeskLog } from "./log";
 import type { CollectResult } from "./lines";
-import type { ControlledHandover, HandoverIdentity, PickLine, Tender, VerifyLine, WireDispense, WireFindResult, WirePatientSummary } from "../../lib/pharmacy-api";
+import type { ControlledHandover, HandoverIdentity, PickLine, Tender, UpiQrBill, VerifyLine, WireDispense, WireFindResult, WirePatientSummary, WireUpiQr } from "../../lib/pharmacy-api";
 import "../../styles/paper-pine.css";
 import "../desk-one/desk-one.css";
 import "./pharmacy-desk.css";
@@ -377,6 +377,29 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
     }
   }, [discount, inHandId, qc, settle, t]);
 
+  /* Spec #1073 — "Received" on the UPI QR the bill column showed: billed through the QR, one UPI tender of its amount. */
+  const upiReceived = useCallback(async (qr: WireUpiQr, body: UpiQrBill & { refText: string }): Promise<string | null> => {
+    if (inHandId === null) return null;
+    setBusy(true); setBillError(null);
+    try {
+      const d = await confirmDispenseUpi(inHandId, qr.id, body, keyFor(`upi:${qr.id}`, inHandId));
+      moneyKeys.current.delete(`upi:${qr.id}:${inHandId}`);
+      setJustBilled(d.id);
+      settle(d);
+      say(t("pharmacyDesk.log.billed", { amount: rupees(qr.amountPaise + qr.cashPaise), modes: qr.cashPaise > 0 ? "cash + upi" : "upi" }));
+      return null;
+    } catch (e) {
+      answered(`upi:${qr.id}`, inHandId, e);
+      const text = e instanceof ApiError ? pharmacyErrorText(e, t) : t("pharmacyDesk.bill.networkRetry");
+      setBillError(text);
+      say(text, "err");
+      await qc.invalidateQueries({ queryKey: ["pharmacy", "dispense", inHandId] });
+      return pharmacyErrorCode(e);
+    } finally {
+      setBusy(false);
+    }
+  }, [inHandId, qc, settle, t]);
+
   const handOver = useCallback(async (identity: HandoverIdentity | null, controlled?: ControlledHandover): Promise<void> => {
     if (inHandId === null) return;
     setBusy(true); setHandOverError(null);
@@ -593,6 +616,7 @@ export function PharmacyDesk({ ticketId }: { ticketId: string | null }): React.R
         now={now}
         onTake={(tenders, change, credit) => void takeMoney(tenders, change, credit)}
         onCredit={(credit) => void billOnCredit(credit)}
+        onUpiReceived={upiReceived}
         onDraft={draft}
         onOpenDrawer={() => void navigate({ to: "/billing/session" })}
         discount={discount}

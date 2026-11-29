@@ -18,7 +18,9 @@ import { PharmacyReportsController } from "./pharmacy-reports.controller";
 import { PharmacyTallyController } from "./pharmacy-tally.controller";
 import { PharmacyMetricsController } from "./pharmacy-metrics.controller";
 import { PharmacyDowntimeController, PharmacyRetailController } from "./pharmacy-retail.controller";
+import { PharmacyUpiController } from "./pharmacy-upi.controller";
 import { renderPharmacyPaper } from "./print";
+import { registerUpiDrawerGuard } from "./upi-qr";
 import type { OnModuleInit } from "@nestjs/common";
 
 /**
@@ -43,9 +45,11 @@ export function registerPharmacyPrinting(): () => void {
  * retail counter; P20 the paper-dispense entry; Consult v2 the doctor's read of the shelf; parity
  * P1 the desk's paper; P6 (patient messages) the desk's consent chip and the office's Messages side; stage D1 the ADR register; stage D2 the medication incident log; stage D3 the fridge log; stage D4 the emergency trays; gap A6 the rack and strip labels.
  */
-@Module({ controllers: [PharmacyItemsController, PharmacyCounterController, PharmacyPharmacistsController, PharmacyRetailController, PharmacyDowntimeController, PharmacyDoctorController, PharmacyOfficeController, PharmacyReportsController, PharmacyTallyController, PharmacyControlledController, PharmacyMessagesController, PharmacyOpeningStockController, PharmacyAdrController, PharmacyIncidentsController, PharmacyColdChainController, PharmacyTraysController, PharmacyLabelsController, PharmacyMetricsController] })
+@Module({ controllers: [PharmacyItemsController, PharmacyCounterController, PharmacyPharmacistsController, PharmacyRetailController, PharmacyDowntimeController, PharmacyDoctorController, PharmacyOfficeController, PharmacyReportsController, PharmacyTallyController, PharmacyControlledController, PharmacyMessagesController, PharmacyOpeningStockController, PharmacyAdrController, PharmacyIncidentsController, PharmacyColdChainController, PharmacyTraysController, PharmacyLabelsController, PharmacyMetricsController, PharmacyUpiController] })
 export class PharmacyModule implements OnModuleInit {
   onModuleInit(): void {
     registerPharmacyPrinting();
+    // Spec #1073 D7 — a drawer does not close while a UPI QR its cashier showed is still waiting.
+    registerUpiDrawerGuard();
   }
 }

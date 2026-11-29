@@ -271,6 +271,13 @@ export const PHARMACY_ERROR_CODES = [
   "substitution_needs_prescriber",
   /** Spec #1046 D6 — no balance is owed on this ticket: nothing was picked short, it is already open, or 30 days have passed. */
   "no_balance_owed",
+  // ── SPEC #1073: the UPI QR for the exact bill (`upi-qr.ts`) ──
+  /** No UPI QR with that id. */
+  "unknown_upi_qr",
+  /** The QR was voided — the bill changed (a line, the discount, the credit, the cash part) or the mode was changed. */
+  "upi_qr_void",
+  /** The QR waited 15 minutes with no "Received": it lapsed, and its hold went back on the shelf. */
+  "upi_qr_lapsed",
 ] as const;
 
 export type PharmacyErrorCode = (typeof PHARMACY_ERROR_CODES)[number];
@@ -426,6 +433,9 @@ const STATUS: Record<PharmacyErrorCode, number> = {
   paper_rx_controlled: 409,
   substitution_needs_prescriber: 409,
   no_balance_owed: 409,
+  unknown_upi_qr: 404,
+  upi_qr_void: 409,
+  upi_qr_lapsed: 409,
 };
 
 export function pharmacyHttpStatus(code: PharmacyErrorCode): number {

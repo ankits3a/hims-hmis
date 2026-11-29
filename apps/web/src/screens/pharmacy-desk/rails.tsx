@@ -55,6 +55,11 @@ export function Dossier({
       ...(shift.drawer === null ? [] : shift.drawer.expectedCashPaise === undefined
         ? [{ label: t("pharmacyDesk.day.drawerFloat"), value: rupees(shift.drawer.openingFloatPaise), testId: "desk-shift-drawer-float" }]
         : [{ label: t("pharmacyDesk.day.drawerHolds"), value: rupees(shift.drawer.expectedCashPaise), testId: "desk-shift-drawer" }]),
+      /* Spec #1073 D7 — QRs voided or lapsed today: the money may have come anyway; check the UPI app. Names only, no amounts. */
+      ...((shift.upiNotConfirmed ?? []).length === 0 ? [] : [{
+        label: t("pharmacyDesk.day.upiToCheck"), value: String(shift.upiNotConfirmed!.length),
+        sub: shift.upiNotConfirmed!.map((q) => q.label).join(", "), testId: "desk-shift-upi",
+      }]),
       ...(summary === null ? [] : [{ label: t("pharmacyDesk.day.declined"), value: String(summary.declinedLines) }]),
       { label: t("pharmacyDesk.day.inLine"), value: String(queued) },
     ] : summary === null ? [] : [

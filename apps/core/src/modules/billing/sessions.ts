@@ -9,6 +9,7 @@ import { getApproval } from "../../kernel/approvals/worklist";
 import { hasPermission } from "../../kernel/auth/permissions";
 import { assertPaise } from "../tariff";
 import { BillingError } from "./errors";
+import { refuseCloseWhileHeld } from "./close-guards";
 import { istDay } from "./time";
 import { expectedCash, sumDenominations } from "./cash-math";
 import { cashierSessionClosed, cashierSessionOpened, cashierSessionRecounted, varianceFlagged } from "./events";
@@ -259,6 +260,8 @@ export async function beginClose(
     if (session.status !== "open") {
       throw new BillingError("session_state_conflict", `session ${session.id} is already ${session.status}`);
     }
+    // Spec #1073 D7 — a module still waiting on money taken at this drawer (a pending UPI QR) refuses the count first.
+    await refuseCloseWhileHeld(tx, { sessionId: session.id, cashierUserId: session.cashierUserId }, now);
 
     const counted = sumDenominations(input.denominations);
     const expected = await liveExpectedCashPaise(tx, session);

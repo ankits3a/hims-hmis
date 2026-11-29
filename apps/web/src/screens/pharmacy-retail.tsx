@@ -10,9 +10,10 @@ import { duplicateCandidates } from "../lib/patients-api";
 import { todayIst } from "../lib/opd-api";
 import {
   acceptRetailReturn, fetchMyRegistration, fetchRetailBatches, fetchRetailPatientContext, fetchRetailSale, fetchRetailSaleByBill, fetchRetailSales,
-  fetchRetailState, pharmacyErrorText,
-  askRetailDiscount, previewRetailSale, searchRetailShelf, sellRetail,
+  fetchRetailState, pharmacyErrorCode, pharmacyErrorText,
+  askRetailDiscount, confirmRetailUpi, previewRetailSale, searchRetailShelf, sellRetail, showRetailUpiQr, voidUpiQr,
 } from "../lib/pharmacy-api";
+import { QrRows } from "../components/qr-rows";
 import { InvoicePrint } from "../components/invoice-print";
 import { parseRupees } from "../components/money-input";
 import { PatientPicker } from "../components/patient-picker";
@@ -29,7 +30,7 @@ import { downscaleToJpeg } from "./slip-capture";
 import { strengthShown } from "../../../../packages/contracts/src/drug-strength";
 import type { WirePatientHit } from "../lib/patients-api";
 import type {
-  RetailCustomer, RetailPrescription, WireLabel, WireRetailPreview, WireRetailSale, WireRetailSaleRow, WireRetailShelfEntry,
+  RetailCustomer, RetailPrescription, WireLabel, WireRetailPreview, WireRetailSale, WireRetailSaleRow, WireRetailShelfEntry, WireUpiQr,
 } from "../lib/pharmacy-api";
 import "../styles/paper-pine.css";
 import "./desk-one/desk-one.css";
@@ -443,9 +444,13 @@ export function PharmacyRetail(): React.ReactElement {
   const [billMenu, setBillMenu] = useState(false);
   const [discountSheet, setDiscountSheet] = useState(false);
   const approval = useDiscountApproval(discount);
+  /* Spec #1073 D5 — the cart's UPI QR while it waits: its batches are held on the shelf for 15 minutes. */
+  const [upiQr, setUpiQr] = useState<{ qr: WireUpiQr; sig: string } | null>(null);
+  const [upiNote, setUpiNote] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [clock, setClock] = useState(() => istClock());
   useEffect(() => {
-    const id = setInterval(() => { setClock(istClock()); }, 15_000);
+    const id = setInterval(() => { setClock(istClock()); setNowMs(Date.now()); }, 15_000);
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
@@ -547,15 +552,88 @@ export function PharmacyRetail(): React.ReactElement {
     ? [{ mode: "cash" as const, amountPaise: cashPartPaise }, { mode: "upi" as const, amountPaise: upiPartPaise, refText: ref.trim() }]
     : null;
 
+  /* The prescription as the sale sends it (Schedule H/H1 only). */
+  const prescriptionBody = (): RetailPrescription | undefined => {
+    const rxIso = parseDmy(rx.rxDate);
+    return preview !== null && preview.prescriptionRequired && rx.photo !== null && rxIso !== null ? {
+      prescriberName: rx.prescriberName, prescriberRegNo: rx.prescriberRegNo, prescriberAddress: rx.prescriberAddress,
+      rxDate: rxIso, photo: { mimeType: "image/jpeg", imageBase64: rx.photo },
+    } : undefined;
+  };
+  const discountWire = discount === null ? {} : {
+    discount: { kind: discount.kind, value: discount.value, reason: discount.reason, ...(discount.approvalId === null ? {} : { approvalId: discount.approvalId }) },
+  };
+
+  /*
+    ═══ SPEC #1073 — THE CART'S UPI QR ═══
+    Drawn by the server for the payable as priced (UPI alone to the paisa; a split's rest after the cash, 0019), and the
+    cart's batches are held while it waits. "Received ₹X" with the UPI reference sells it; a new mode, a changed cart, the
+    discount or the split's cash voids it; at 15 minutes it lapses on its own.
+  */
+  const upiCash = mode === "split" && cashPartPaise > 0 && cashPartPaise < payable ? cashPartPaise : null;
+  const upiSig = JSON.stringify([cartId, mode, upiCash, discount?.kind ?? null, discount?.value ?? null, payable]);
+  const waitingId = upiQr?.qr.id ?? null;
+  const dropUpi = (reason: "mode_changed" | "bill_changed", note: string | null = null): void => {
+    if (waitingId !== null) void voidUpiQr(waitingId, reason).catch(() => undefined);
+    setUpiQr(null);
+    setUpiNote(note);
+  };
+  const dropRef = useRef(dropUpi);
+  dropRef.current = dropUpi;
+  useEffect(() => {
+    if (upiQr !== null && sold === null && upiQr.sig !== upiSig) dropRef.current("bill_changed");
+  }, [sold, upiQr, upiSig]);
+  const upiLapsed = upiQr !== null && Date.parse(upiQr.qr.expiresAt) <= nowMs;
+  useEffect(() => {
+    if (upiLapsed) { setUpiQr(null); setUpiNote(t("pharmacyDesk.upi.lapsed")); }
+  }, [t, upiLapsed]);
+  const chooseMode = (m: Mode): void => {
+    if (m === mode) return;
+    if (upiQr !== null) dropUpi("mode_changed");
+    setMode(m);
+  };
+  const showUpi = async (): Promise<void> => {
+    if (preview === null || (mode === "split" && upiCash === null)) return;
+    setError(null); setUpiNote(null); setBusy(true);
+    try {
+      const answer = await showRetailUpiQr({
+        draftId: cartId, ...(customer?.kind === "existing" ? { patientId: customer.id } : {}), lines: cartLines(),
+        ...(upiCash === null ? {} : { cashPaise: upiCash }), ...discountWire,
+      });
+      if (answer.qr === null) setUpiNote(t(`pharmacyDesk.upi.none.${answer.reason}`));
+      else setUpiQr({ qr: answer.qr, sig: upiSig });
+    } catch (e) {
+      setError(pharmacyErrorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const upiReceived = async (): Promise<void> => {
+    const who = customerBody(false);
+    if (who === null || upiQr === null) return;
+    const prescription = prescriptionBody();
+    setError(null); setBusy(true);
+    try {
+      const sale = await confirmRetailUpi(upiQr.qr.id, {
+        customer: who, lines: cartLines(), ...(prescription === undefined ? {} : { prescription }), ...discountWire, draftId: cartId,
+        ...(upiQr.qr.cashPaise > 0 ? { cashPaise: upiQr.qr.cashPaise } : {}), refText: ref.trim(),
+      }, saleKey);
+      setSold(sale); setMatches(null); setUpiQr(null);
+      await qc.invalidateQueries({ queryKey: ["pharmacy", "retail", "sales"] });
+    } catch (e) {
+      setError(pharmacyErrorText(e, t));
+      const code = pharmacyErrorCode(e);
+      if (code === "upi_qr_void" || code === "upi_qr_lapsed" || code === "unknown_upi_qr") setUpiQr(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const sell = async (acknowledged = false): Promise<void> => {
     const who = customerBody(acknowledged);
     if (who === null || preview === null) return;
     setError(null);
-    const rxIso = parseDmy(rx.rxDate);
-    const prescription: RetailPrescription | undefined = preview.prescriptionRequired && rx.photo !== null && rxIso !== null ? {
-      prescriberName: rx.prescriberName, prescriberRegNo: rx.prescriberRegNo, prescriberAddress: rx.prescriberAddress,
-      rxDate: rxIso, photo: { mimeType: "image/jpeg", imageBase64: rx.photo },
-    } : undefined;
+    const prescription = prescriptionBody();
     setBusy(true);
     try {
       const sale = await sellRetail({
@@ -582,6 +660,7 @@ export function PharmacyRetail(): React.ReactElement {
     setCustomer(null); setNewDraft(EMPTY_NEW); setRegistering(false); setMatches(null); setCart([]); setPreview(null);
     setRx(EMPTY_RX); setMode("cash"); setTendered(""); setCashPart(""); setUpiPart(""); setRef(""); setError(null); setSold(null); setSaleKey(newIdempotencyKey());
     setDiscount(null); setCartId(newIdempotencyKey()); setBillMenu(false); setDiscountSheet(false);
+    setUpiQr(null); setUpiNote(null);
   };
 
   /*
@@ -646,6 +725,9 @@ export function PharmacyRetail(): React.ReactElement {
   const moneyOk = preview !== null && (free || (mode === "cash" ? cashPaise !== undefined && cashPaise >= payable : mode === "split" ? splitTenders !== null : ref.trim() !== ""));
   const discountReady = discount === null || approval.status === "none" || approval.status === "granted";
   const canSell = !shut && !busy && customer !== null && preview !== null && (!preview.prescriptionRequired || rxComplete) && moneyOk && !blocked && discountReady;
+  /* Spec #1073 — the QR is offered once everything but the money is ready, with a drawer open to take it. */
+  const upiOffered = !shut && customer !== null && preview !== null && preview.upiQr === true && !free && (!preview.prescriptionRequired || rxComplete)
+    && !blocked && discountReady && drawer.data?.session?.status === "open" && (mode === "upi" || mode === "split");
   const byIdx = new Map((preview?.lines ?? []).map((l) => [l.lineIdx, l] as const));
   const rxNeeded = preview?.prescriptionRequired ?? cart.some((c) => scheduled(c.entry.scheduleFlag));
   const rows = today.data ?? [];
@@ -934,7 +1016,7 @@ export function PharmacyRetail(): React.ReactElement {
                       {free ? <p role="status" className="rt-strong" data-testid="retail-free">{t("pharmacyRetail.free")}</p> : <>
                       <div className="rt-seg" role="radiogroup" aria-label={t("pharmacyRetail.mode")}>
                         {(["cash", "upi", "card", "split"] as const).map((m) => (
-                          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "rt-segb on" : "rt-segb"} onClick={() => setMode(m)}>
+                          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "rt-segb on" : "rt-segb"} onClick={() => chooseMode(m)}>
                             {t(`pharmacyRetail.mode_${m}`)}
                           </button>
                         ))}
@@ -953,7 +1035,9 @@ export function PharmacyRetail(): React.ReactElement {
                             <input className="in mo rt-money" aria-label={t("pharmacyRetail.cashPart")} inputMode="decimal" value={cashPart} onChange={(e) => setCashPart(e.target.value)} />
                           </label>
                           <label className="rt-field"><span className="tag">{t("pharmacyRetail.upiPart")}</span>
-                            <input className="in mo rt-money" aria-label={t("pharmacyRetail.upiPart")} inputMode="decimal" value={upiPart} onChange={(e) => setUpiPart(e.target.value)} />
+                            {upiQr !== null
+                              ? <span className="mo rt-strong" data-testid="retail-upi-part">{rupees(upiQr.qr.amountPaise)}</span>
+                              : <input className="in mo rt-money" aria-label={t("pharmacyRetail.upiPart")} inputMode="decimal" value={upiPart} onChange={(e) => setUpiPart(e.target.value)} />}
                           </label>
                           <label className="rt-field"><span className="tag">{t("pharmacyRetail.reference")}</span>
                             <input className="in mo" aria-label={t("pharmacyRetail.reference")} value={ref} onChange={(e) => setRef(e.target.value)} />
@@ -967,6 +1051,25 @@ export function PharmacyRetail(): React.ReactElement {
                           </label>
                         </div>
                       )}
+                      {upiQr !== null ? (
+                        <div className="rt-row" data-testid="retail-upi-qr" style={{ alignItems: "center", gap: 12, flexWrap: "nowrap" }}>
+                          <QrRows rows={upiQr.qr.qr} size={140} label={t("pharmacyDesk.upi.qrLabel", { amount: rupees(upiQr.qr.amountPaise) })} testId="retail-upi-qr-code" />
+                          <div style={{ flex: "1 1 0", minWidth: 0 }}>
+                            <p className="tag">{t("pharmacyDesk.upi.scan")}</p>
+                            <p className="mo rt-strong" data-testid="retail-upi-qr-amount" style={{ fontSize: 19 }}>{rupees(upiQr.qr.amountPaise)}</p>
+                            <p className="mo rt-muted" style={{ wordBreak: "break-all" }}>{upiQr.qr.vpa} · {upiQr.qr.label}</p>
+                            <p className="rt-note" style={{ color: "var(--gold)" }}>{t("pharmacyDesk.upi.waiting", { time: fmtIst(upiQr.qr.expiresAt) })}</p>
+                            <button type="button" className="sec" data-testid="retail-upi-void" onClick={() => { dropUpi("mode_changed"); setMode("cash"); }}>{t("pharmacyDesk.upi.changeMode")}</button>
+                          </div>
+                        </div>
+                      ) : upiOffered ? (
+                        <div className="rt-row">
+                          <button type="button" className="sec" data-testid="retail-upi-qr-show" disabled={busy || (mode === "split" && upiCash === null)} onClick={() => { void showUpi(); }}>
+                            {t("pharmacyDesk.upi.show")}
+                          </button>
+                        </div>
+                      ) : null}
+                      {upiNote !== null && upiQr === null ? <p role="status" className="rt-note" data-testid="retail-upi-note" style={{ color: "var(--gold)" }}>{upiNote}</p> : null}
                       {mode === "cash" && !cashParse.ok && <p className="rt-err">{t("pharmacyRetail.cashInvalid")}</p>}
                       {mode === "cash" && cashPaise !== undefined && cashPaise > payable && (
                         <p className="rt-strong" data-testid="retail-change">{t("pharmacyRetail.change_due", { amount: rupees(cashPaise - payable) })}</p>
@@ -1001,6 +1104,10 @@ export function PharmacyRetail(): React.ReactElement {
                 <button type="button" className="pri" onClick={reset}>{t("pharmacyRetail.nextSale")}</button>
               ) : preview === null ? (
                 <button type="button" className="pri" disabled={!cartValid || busy} onClick={() => { void runPreview(); }}>{t("pharmacyRetail.price")}</button>
+              ) : upiQr !== null ? (
+                <button type="button" className="pri" data-testid="retail-upi-received" disabled={busy || ref.trim() === ""} onClick={() => { void upiReceived(); }}>
+                  {t("pharmacyDesk.upi.received", { amount: rupees(upiQr.qr.amountPaise) })}
+                </button>
               ) : (
                 <button type="button" className="pri" aria-label={t("pharmacyRetail.sell")} disabled={!canSell} onClick={() => { void sell(); }}>
                   {free ? t("pharmacyRetail.freeSell") : <>{t("pharmacyRetail.sell")} · {rupees(payable)}</>}

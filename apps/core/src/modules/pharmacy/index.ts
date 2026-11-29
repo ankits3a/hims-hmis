@@ -65,6 +65,11 @@ export type { LabelData, LabelLine } from "./label";
 
 // ── CLOSE REVIEW / F11 — the pick reservation expires (the worker's sixteenth job) ──
 export { PHARMACY_PICK_SWEEP_ACTOR, PICK_EXPIRED_REASON, sweepExpiredPicks } from "./expiry";
+// Spec #1073 — the UPI QR for the exact bill, pending until the cashier confirms.
+export {
+  UPI_DRAWER_GUARD_KEY, confirmDispenseUpi, confirmRetailUpi, getUpiQr, registerUpiDrawerGuard, showDispenseUpiQr, showRetailUpiQr, voidUpiQr,
+} from "./upi-qr";
+export type { RetailUpiConfirmInput, RetailUpiQrInput, UpiNotConfirmed, UpiQrAnswer, UpiQrBillInput, UpiQrView, UpiVoidReason } from "./upi-qr";
 /**
  * P2 — the register of pharmacists (Pharmacy Act 1948 §42). `currentRegistration` is exported for
  * the go-live census, which asks whether anyone who may complete a scheduled dispense holds one.
