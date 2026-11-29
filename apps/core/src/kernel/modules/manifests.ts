@@ -35,6 +35,7 @@ import { passesManifest } from "../../modules/passes";
 import { transportManifest } from "../../modules/transport";
 import { dietManifest } from "../../modules/diet";
 import { emergencyManifest } from "../../modules/emergency";
+import { icuManifest } from "../../modules/icu";
 import { doctorDeskManifest } from "../../modules/doctor-desk";
 
 /**
@@ -235,4 +236,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // at hospital scope; `stores.shelf.read` and `.work` asked at a shelf's department), one menu entry (`/stores`),
   // no subscription, no job — app-only, the `aerb` shape.
   storesManifest,
+  // ICU IC-1 (#984, decision 0090) — appended. Five permissions, five menu entries, no subscription: API only (the ICU
+  // clock `sweepIcuAlarms` is registered in `kernel/worker/jobs.ts` and needs no manifest in the worker; the bmw shape).
+  icuManifest,
 ];

@@ -12,7 +12,7 @@ Source: `apps/core/src/modules/radiology/`
 · Notes: [MAP.md](../../../apps/core/src/modules/radiology/MAP.md)
 
 - **Depends on modules:** `aerb`, `billing`, `lab`, `opd`, `ot`, `patients`, `pcpndt`, `roster`, `tariff`
-- **Used by modules:** `abdm`, `doctor-desk`, `ordering`
+- **Used by modules:** `abdm`, `doctor-desk`, `icu`, `ordering`
 - **Kernel used:** `alerts`, `approvals`, `auth`, `config`, `consent`, `copilot`, `db`, `desk`, `episodes`, `events`, `modules`, `notify`, `orders`, `phi`, `realtime`, `report`, `resources`, `tokens`, `workflow`
 - **Subscribes to events:** `approvalGranted`, `orderPlaced`
 
