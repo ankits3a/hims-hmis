@@ -13,6 +13,7 @@ import { assertStewardApprovals, prescriberUserOf } from "./antimicrobial";
 import { assertControlledLinesAllowed, controlOf } from "./controlled";
 import { dispenseCancelled, dispenseLineDeclined, dispenseVerified, lineResolved, substitutionRecorded } from "./events";
 import { PharmacyError } from "./errors";
+import { voidWaitingQrs } from "./upi-qr-store";
 import { currentRegistration, requireRegisteredPharmacist } from "./pharmacists";
 import { quickDeskOn } from "./settings";
 import { authorisedKeysFor } from "./authorisation-reads";
@@ -588,6 +589,8 @@ export async function declineLine(
         .where(and(eq(pharmacyDispenses.id, d.id), eq(pharmacyDispenses.status, "picked")))
         .returning({ id: pharmacyDispenses.id });
       if (held.length === 0) throw new PharmacyError("dispense_not_in_state", `dispense ${d.id} moved while declining a line`);
+      // Spec #1073 — a line dropped from the bill voids a UPI QR drawn for the old amount.
+      await voidWaitingQrs(tx, actor, { dispenseId: d.id }, "bill_changed", now);
     }
     for (const part of parts) {
       await tx.update(pharmacyDispenseLines)
@@ -646,6 +649,8 @@ export async function cancelDispense(
       .where(and(eq(pharmacyDispenses.id, d.id), eq(pharmacyDispenses.status, d.status)))
       .returning({ id: pharmacyDispenses.id });
     if (won.length === 0) throw new PharmacyError("dispense_not_in_state", `dispense ${d.id} moved while cancelling`);
+    // Spec #1073 — a cancelled ticket takes no UPI: a QR still waiting on it is voided (the shift lists it).
+    await voidWaitingQrs(tx, actor, { dispenseId: d.id }, "ticket_cancelled", now);
     for (const line of lines) {
       if (line.status !== "open") continue;
       if (line.orderItemId !== null) await advanceOrderItem(tx, actor, decls, line.orderItemId, "cancelled", { reason: trimmed, at: now });

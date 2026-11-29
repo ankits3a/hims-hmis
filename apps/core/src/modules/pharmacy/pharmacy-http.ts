@@ -78,6 +78,9 @@ export const PHARMACY_IDEMPOTENT_ROUTES = {
   paperRx: "POST /pharmacy/paper-rx",
   /** Spec #1055 — a medicine added to a ticket by hand: a retried click must not add (or hold) it twice. */
   addLine: "POST /pharmacy/dispenses/:id/lines",
+  /** Spec #1073 — "Received" on a UPI QR bills it: a retried click must not bill (or sell) twice. */
+  dispenseUpiReceived: "POST /pharmacy/dispenses/:id/upi-qr/:qrId/received",
+  retailUpiReceived: "POST /pharmacy/retail/upi-qr/:qrId/received",
 } as const;
 
 /**

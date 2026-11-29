@@ -1296,3 +1296,65 @@ export const pharmacyCreditMoves = pgTable(
     index("pharmacy_credit_moves_invoice_idx").on(t.invoiceId),
   ],
 );
+
+/**
+ * SPEC #1073 — A UPI QR FOR THE EXACT BILL, PENDING UNTIL THE CASHIER CONFIRMS (owner 2026-11-29, ruling 0103).
+ *
+ * One row per QR the counter drew. Showing the QR is the act this row records: a payment ASKED for, of
+ * `amount_paise` to the hospital UPI id `vpa` (the one tele-call uses), never a payment received. No invoice and
+ * no receipt exist while it is `pending`; the cashier's "Received" with the UPI reference bills it through the
+ * counter's own bill path and stamps `invoice_id`. Any change to the bill, or "Change mode", makes it `voided`;
+ * after `expires_at` (15 minutes) it is `lapsed`. A voided or lapsed row stays: the shift lists them so the
+ * cashier checks the UPI app for money that came anyway.
+ *
+ *   `dispense` — the OPD desk's picked ticket (`dispense_id`); its reservations are held while pending.
+ *   `walk_in`  — the walk-in cart (`draft_id`, the sale's id once sold); its batches are held by materials
+ *                reservations (ref `pharmacy_upi_hold`, ref id = this row) for the same 15 minutes.
+ *
+ * `lines` is the bill the QR was drawn for (dispense: line, batch, quantity; walk-in: the planned cart), so a
+ * confirm against a changed bill is refused. `seq` names a walk-in hold on the patient's UPI app ("W-12").
+ */
+export const pharmacyUpiQrs = pgTable(
+  "pharmacy_upi_qrs",
+  {
+    id: text("id").primaryKey(),
+    seq: integer("seq").notNull().generatedAlwaysAsIdentity(),
+    kind: text("kind").notNull(),
+    dispenseId: text("dispense_id").references(() => pharmacyDispenses.id),
+    draftId: text("draft_id"),
+    storeResourceId: text("store_resource_id").notNull().references(() => resources.id),
+    patientId: text("patient_id").references(() => patients.id),
+    /** What the QR asks for: the UPI part (all of it for UPI alone; the rest after the cash in a split). */
+    amountPaise: bigint("amount_paise", { mode: "number" }).notNull(),
+    cashPaise: bigint("cash_paise", { mode: "number" }).notNull().default(0),
+    /** The bill's payable under the tender's rounding (0019) when the QR was drawn. */
+    payablePaise: bigint("payable_paise", { mode: "number" }).notNull(),
+    /** Pharmacy credit (0023) spent on the bill first. */
+    creditPaise: bigint("credit_paise", { mode: "number" }).notNull().default(0),
+    discount: jsonb("discount"),
+    lines: jsonb("lines").notNull(),
+    vpa: text("vpa").notNull(),
+    payeeName: text("payee_name").notNull().default(""),
+    status: text("status").notNull().default("pending"),
+    raisedBy: text("raised_by").notNull().references(() => users.id),
+    raisedAt: timestamp("raised_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closeReason: text("close_reason"),
+    upiRef: text("upi_ref"),
+    invoiceId: text("invoice_id").references(() => invoices.id),
+  },
+  (t) => [
+    check("pharmacy_upi_qrs_kind_ck", sql`${t.kind} in ('dispense', 'walk_in')`),
+    check("pharmacy_upi_qrs_doc_ck", sql`(${t.kind} = 'dispense' and ${t.dispenseId} is not null) or (${t.kind} = 'walk_in' and ${t.draftId} is not null)`),
+    check("pharmacy_upi_qrs_status_ck", sql`${t.status} in ('pending', 'confirmed', 'voided', 'lapsed')`),
+    check("pharmacy_upi_qrs_money_ck", sql`${t.amountPaise} > 0 and ${t.cashPaise} >= 0 and ${t.creditPaise} >= 0 and ${t.payablePaise} > 0`),
+    check("pharmacy_upi_qrs_confirmed_ck", sql`${t.status} <> 'confirmed' or (${t.upiRef} is not null and ${t.invoiceId} is not null)`),
+    check("pharmacy_upi_qrs_closed_ck", sql`${t.status} = 'pending' or ${t.closedAt} is not null`),
+    uniqueIndex("pharmacy_upi_qrs_pending_dispense_ux").on(t.dispenseId).where(sql`${t.status} = 'pending' and ${t.dispenseId} is not null`),
+    uniqueIndex("pharmacy_upi_qrs_pending_draft_ux").on(t.draftId).where(sql`${t.status} = 'pending' and ${t.draftId} is not null`),
+    index("pharmacy_upi_qrs_raised_idx").on(t.raisedBy, t.raisedAt),
+    index("pharmacy_upi_qrs_pending_idx").on(t.status, t.expiresAt),
+  ],
+);

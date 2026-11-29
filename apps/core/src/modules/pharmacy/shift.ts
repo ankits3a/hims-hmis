@@ -3,6 +3,8 @@ import { events, pharmacyDispenses } from "../../kernel/db/schema";
 import { istDayWindow } from "../../kernel/approvals/cumulative";
 import { cashierDay, collectionsBlind, listSessions, liveExpectedCashPaise, mayReadExpectedCash } from "../billing";
 import { istDateOf } from "./config";
+import { upiNotConfirmedToday } from "./upi-qr";
+import type { UpiNotConfirmed } from "./upi-qr";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
@@ -37,6 +39,11 @@ export type MyShift = {
   refunds: number;
   /** `expectedCashPaise` is ABSENT before the count unless the reader supervises drawers (blind count, below). */
   drawer: { status: string; openingFloatPaise: number; expectedCashPaise?: number } | null;
+  /**
+   * Spec #1073 D7 — today's UPI QRs I showed that were voided or lapsed: the money may have come anyway, so I check
+   * the UPI app for each before the drawer closes. Names and times only — no amount rides here (blind count, 0014).
+   */
+  upiNotConfirmed: UpiNotConfirmed[];
 };
 
 export async function myShift(db: Db, actor: Actor, now: Date): Promise<MyShift> {
@@ -73,6 +80,6 @@ export async function myShift(db: Db, actor: Actor, now: Date): Promise<MyShift>
   const blind = await collectionsBlind(db, actor, actor, day);
   return {
     day, handedOver: done?.n ?? 0, ...(blind ? {} : { takenPaise: money.totalPaise, byMode: { ...money.byMode } }), receipts: money.receipts,
-    returns, refunds, drawer,
+    returns, refunds, drawer, upiNotConfirmed: await upiNotConfirmedToday(db, actor.id, now),
   };
 }

@@ -53,7 +53,12 @@ export type BillingErrorCode =
    * (`visit-move.ts`): a bill the billing office must handle, a fee difference the desk may not
    * settle, and a difference the move was not handed (or handed when none was due).
    */
-  | "move_needs_billing_office" | "move_fee_differs" | "move_difference_unpaid";
+  | "move_needs_billing_office" | "move_fee_differs" | "move_difference_unpaid"
+  /**
+   * Spec #1073 — a module holds this drawer open: something taken on it is still waiting (a UPI QR the
+   * pharmacy showed and nobody confirmed or voided). The message is the holding module's own sentence.
+   */
+  | "drawer_close_held";
 
 export class BillingError extends Error {
   constructor(

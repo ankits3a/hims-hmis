@@ -4,7 +4,7 @@ import { appendEvent } from "../../kernel/events/append";
 import { opdPrescriptions, pharmacyDispenseLines, pharmacyDispenses } from "../../kernel/db/schema";
 import { withTx } from "../../kernel/db/client";
 import { transition } from "../../kernel/workflow/instances";
-import { BillingError, feeOffAt, getInvoice, issueInvoice, loadBillingConfig, previewInvoice, roundTotalBy } from "../billing";
+import { BillingError, feeOffAt, getInvoice, issueInvoice, loadBillingConfig, loadUpiPayee, previewInvoice, roundTotalBy } from "../billing";
 import { listGstCategories, serviceCategoriesByIds } from "../tariff";
 import { effectiveRegulation, getBatch, itemUomRows } from "../materials";
 import { getEncounter } from "../opd";
@@ -18,6 +18,7 @@ import { priceBatchSale } from "./price";
 import type { BillRowPack, RowGroup } from "./bill-rows";
 import { getDispense, getDispenseRow, linesOf } from "./queue";
 import { requireActiveSaleItem } from "./sale-items";
+import { lockWaitingQr, markUpiConfirmed, voidWaitingQrs } from "./upi-qr-store";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 import type { IssueInvoiceInput, PricedDraft } from "../billing";
@@ -50,7 +51,7 @@ export type BillInput = {
   useCreditPaise?: number;
 };
 
-type PricedLinePlan = { lineId: string; lineIdx: number; itemId: string } & PricedBatchLine;
+export type PricedLinePlan = { lineId: string; lineIdx: number; itemId: string; batchId: string; qtyBase: number } & PricedBatchLine;
 
 /**
  * R-1 — EVERY LINE IS PRICED FROM THE BATCH IT WAS PICKED FROM: `batchUnitPaise` (the printed MRP
@@ -58,7 +59,7 @@ type PricedLinePlan = { lineId: string; lineIdx: number; itemId: string } & Pric
  * tariff engine takes the `min` with the version's contracted price itself; which term won is read
  * back off the invoice line, never re-derived (F5: the bill is the freeze).
  */
-async function priceLines(db: Db, dispenseId: string, now: Date, free: boolean): Promise<PricedLinePlan[]> {
+export async function priceLines(db: Db, dispenseId: string, now: Date, free: boolean): Promise<PricedLinePlan[]> {
   const lines = await linesOf(db, dispenseId);
   const plan: PricedLinePlan[] = [];
   const gstByCategory = await gstCategoryMap(db);
@@ -68,7 +69,7 @@ async function priceLines(db: Db, dispenseId: string, now: Date, free: boolean):
       throw new PharmacyError("dispense_not_in_state", `line ${String(line.lineIdx + 1)} has not been picked`, { lineIdx: line.lineIdx });
     }
     const priced = await priceBatchLine(db, gstByCategory, { itemId: line.itemId, batchId: line.batchId, qtyBase: line.qtyBase }, now, free);
-    plan.push({ lineId: line.id, lineIdx: line.lineIdx, itemId: line.itemId, ...priced });
+    plan.push({ lineId: line.id, lineIdx: line.lineIdx, itemId: line.itemId, batchId: line.batchId, qtyBase: line.qtyBase, ...priced });
   }
   if (plan.length === 0) throw new PharmacyError("nothing_to_dispense", "no open line to bill");
   return plan;
@@ -270,6 +271,8 @@ export type BillPreview = DisplayDraft & {
   free: boolean;
   /** Owner ruling 2026-10-02 — the pharmacy credit this patient holds, to spend on this bill first. */
   creditAvailablePaise: number;
+  /** Spec #1073 — a UPI QR can be drawn for this bill: the hospital has a UPI id set (0103) and the bill is not free (0083). */
+  upiQr: boolean;
 };
 
 /** A discount priced in a preview: the sheet has not always got its reason yet, and a preview writes nothing. */
@@ -303,6 +306,7 @@ export async function previewDispenseBill(
     byTender: tenderPayables(draft.totals.rawTotalPaise),
     discount: opts.discount === undefined ? null : quoteDiscount(opts.discount, draft.totals.grossPaise, saleDiscountPaise(draft.lines)),
     creditAvailablePaise: (await pharmacyCreditOf(db, d.patientId)).availablePaise,
+    upiQr: !free && (await loadUpiPayee(db)) !== null,
   };
 }
 
@@ -357,7 +361,7 @@ export async function judgeDispenseDiscount(
  * without looking — which is how a real control decays into a habit. `transcribed_by` is the
  * discriminator, read from the prescription the dispense already points at.
  */
-async function requireSlipConfirmed(db: Db, d: DispenseRow): Promise<void> {
+export async function requireSlipConfirmed(db: Db, d: DispenseRow): Promise<void> {
   const rows = await db
     .select({ transcribedBy: opdPrescriptions.transcribedBy })
     .from(opdPrescriptions)
@@ -374,7 +378,14 @@ async function requireSlipConfirmed(db: Db, d: DispenseRow): Promise<void> {
   }
 }
 
-export async function billDispense(db: Db, actor: Actor, dispenseId: string, input: BillInput, now: Date): Promise<DispenseView> {
+/**
+ * Spec #1073 — `opts.upiQr`: this bill is the cashier's "Received" on that UPI QR (`upi-qr.ts`). The QR is locked
+ * and checked still waiting inside the bill's transaction and confirmed with the invoice; any OTHER QR still
+ * waiting on this ticket is voided as billed another way, so the shift lists it for the cashier to check.
+ */
+export async function billDispense(
+  db: Db, actor: Actor, dispenseId: string, input: BillInput, now: Date, opts: { upiQr?: { id: string; upiRef: string } } = {},
+): Promise<DispenseView> {
   const d = await getDispenseRow(db, dispenseId);
   if (d.status !== "picked") throw new PharmacyError("dispense_not_in_state", `dispense ${d.id} is ${d.status}, not picked`, { status: d.status });
   await requireSlipConfirmed(db, d);
@@ -432,6 +443,8 @@ export async function billDispense(db: Db, actor: Actor, dispenseId: string, inp
       .where(and(eq(pharmacyDispenses.id, d.id), eq(pharmacyDispenses.status, "picked")))
       .returning({ id: pharmacyDispenses.id });
     if (won.length === 0) throw new PharmacyError("dispense_not_in_state", `dispense ${d.id} moved while billing`);
+    // Spec #1073 — the ticket's row first, then its QR's: the order a cancel or a declined line takes them in.
+    if (opts.upiQr !== undefined) await lockWaitingQr(tx, opts.upiQr.id, now);
     /*
       Spec #1046 D2 — a line dropped at the bill while this bill was being priced. Once the compare-and-set above
       holds the row, the lines read here are final; a planned line that is no longer open means the bill priced
@@ -451,6 +464,8 @@ export async function billDispense(db: Db, actor: Actor, dispenseId: string, inp
         .set({ invoiceLineId: row.id, unitPaise: row.unitPaise, priceWinner: winner })
         .where(eq(pharmacyDispenseLines.id, p.lineId));
     }
+    if (opts.upiQr !== undefined) await markUpiConfirmed(tx, actor, opts.upiQr.id, { invoiceId: result.invoiceId, upiRef: opts.upiQr.upiRef }, now);
+    await voidWaitingQrs(tx, actor, { dispenseId: d.id }, "billed_otherwise", now, opts.upiQr?.id ?? null);
     if (d.workflowInstanceId !== null) await transition(tx, d.workflowInstanceId, "billed", actor);
     await appendEvent(tx, dispenseBilled.make({
       occurredAt: now, actor, patientId: d.patientId, encounterId: d.encounterId, correlationId: d.id,

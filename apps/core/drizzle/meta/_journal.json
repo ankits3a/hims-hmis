@@ -1751,6 +1751,13 @@
       "when": 1795130065104,
       "tag": "0250_stores_s7",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1795964306922,
+      "tag": "0251_pharmacy_upi_qr",
+      "breakpoints": true
     }
   ]
 }

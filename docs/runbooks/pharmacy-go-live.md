@@ -249,9 +249,9 @@ A blank slab still bills as exempt.
 >   - a batch with under 30 days to expiry, or recalled. Quarantine that one instead.
 >   - more than was dispensed, net of earlier returns.
 
-## 4. What refuses, and why — all 139 codes
+## 4. What refuses, and why — all 142 codes
 
-`errors.ts` declares 139, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
+`errors.ts` declares 142, and `modules/pharmacy/runbook-parity.test.ts` fails if this heading or the
 table falls behind it. The table used to name 13, and the drill above provokes several of the
 missing ones. Every code's patient-facing sentence is in `apps/web/src/locales/en.json` under
 `pharmacyErrors.*`; that file and `errors.ts` are pinned against each other in BOTH directions by
@@ -273,6 +273,7 @@ missing ones. Every code's patient-facing sentence is in `apps/web/src/locales/e
 | `consent_required` | a generic substitution without the patient's consent ticked | ask, then tick |
 | `substitution_needs_prescriber` | a brand swap on a Schedule H/H1 line the prescriber has not agreed to (0093; quick desk does not stand it down); on an outside doctor's paper nobody can agree | ⋯ → ask the doctor to agree, or give the brand written; an outside paper: the brand written, or the doctor changes the prescription |
 | `no_balance_owed` | "rest tomorrow" asked of a ticket that owes nothing now: nothing was picked short, its balance is already open, or 30 days have passed since the first hand-over | open the existing balance ticket, or dispense from a new prescription |
+| `unknown_upi_qr` · `upi_qr_void` · `upi_qr_lapsed` | "Received" on a UPI QR that is not on file; on one voided because the bill changed (a line, the discount, the credit, the cash part) or the mode was changed; on one that waited 15 minutes with no confirmation (spec #1073) | show a new QR for the bill as it is now, or change the mode; a voided or lapsed QR is listed on the shift — check the UPI app for money that came anyway |
 | `allergy_block` · `interaction_block` | the re-check hit something the prescriber did not override | back to the doctor |
 | `authorisation_not_needed` | the doctor was asked to authorise a refusal the check does not raise on that line | ask about the refusal the line actually shows |
 | `authorisation_not_pending` · `unknown_authorisation` | the request was already decided, or does not exist | read the decision on the ticket |

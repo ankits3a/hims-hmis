@@ -111,6 +111,8 @@ export type { BillingOfficeReason, MoveMoneyKind, MoveMoneyPlan, MoveMoneyResult
 export type { TenderInput } from "./cash-law";
 export type { EncounterFeeStatus } from "./fee-status";
 export { registerFeeStatusHook } from "./settle-hooks";
+export { registerDrawerCloseGuard } from "./close-guards"; // spec #1073 D7
+export type { DrawerCloseGuard } from "./close-guards";
 // RC-2 T2 / D3 — the pricing-side mirror of the settle hook. `partners` registers its referral
 // source here because `partners` already imports `billing`, so the reverse import would be a cycle.
 export { registerBenefitSourceProvider } from "./benefit-sources";
