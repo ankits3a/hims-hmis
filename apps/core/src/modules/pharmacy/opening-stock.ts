@@ -127,6 +127,11 @@ export type OpeningRow = {
   newUom: boolean; vendorKey: string; near: boolean; reasons: string[];
   /** #1061 — a supplier invoice's paid row against the item's last receipts and the contract; absent elsewhere. */
   priceCheck?: PriceCheck | null;
+  /**
+   * #1053 — a supplier invoice's paid row, as the invoice states it before GST (`invoiceLinePaise`); the GRN line keeps
+   * it and the supplier bill is drafted on it. Absent on a refused row, a row of free packs alone, and the opening count.
+   */
+  lineValuePaise?: number;
 };
 /**
  * `captured` — on the books as a GRN, waiting for the pharmacist's QC (the screen's stopping point).
@@ -764,7 +769,8 @@ export type InvoicePlan = {
   header: InvoiceHeader; headerReasons: string[]; rows: OpeningRow[]; refusals: number; units: number; newUoms: number;
   /**
    * The paid lines before GST, each as the invoice states it (`invoiceLinePaise`: packs × rate less discount, GST
-   * taken out once per line). The GRN values the stock at the floored cost per unit, which may be a few paise less.
+   * taken out once per line). The GRN values the stock at the floored cost per unit, which may be a few paise less;
+   * each GRN line keeps its invoice value too (`grn_lines.line_value_paise`, #1053) and the supplier bill is drafted on it.
    */
   costPaise: number;
   /** A live GRN of this supplier already carries this invoice number. */
@@ -825,6 +831,10 @@ export async function planSupplierInvoice(db: Db, header: InvoiceHeader, input: 
     };
     const row = judgeRow(ctx, { line: i + 1, itemId: r.itemId, cells }, { rateIncludesGst: header.rateIncludesGst === true, blankRate: "required" }, seen);
     row.vendorKey = header.vendorId ?? "";
+    if (row.reasons.length === 0 && row.packs > 0) {
+      const gst = header.rateIncludesGst === true ? ctx.items.get(row.itemId!)?.gstRateBps ?? 0 : 0;
+      row.lineValuePaise = invoiceLinePaise(row.packs, row.ratePaise, row.discountBps, gst);
+    }
     return row;
   });
   const good = rows.filter((r) => r.reasons.length === 0);
@@ -842,9 +852,7 @@ export async function planSupplierInvoice(db: Db, header: InvoiceHeader, input: 
     units: good.reduce((n, r) => n + (r.packs + r.freePacks) * r.packSize, 0),
     newUoms: new Set(good.filter((r) => r.newUom).map((r) => `${r.itemId!}|${r.uom!}`)).size,
     // Each paid line as the invoice states it (`invoiceLinePaise`), not the floored cost per unit × units.
-    costPaise: good.reduce((n, r) => n + invoiceLinePaise(
-      r.packs, r.ratePaise, r.discountBps, header.rateIncludesGst === true ? ctx.items.get(r.itemId!)?.gstRateBps ?? 0 : 0,
-    ), 0),
+    costPaise: good.reduce((n, r) => n + (r.lineValuePaise ?? 0), 0),
   };
 }
 
@@ -853,8 +861,10 @@ export async function planSupplierInvoice(db: Db, header: InvoiceHeader, input: 
  * the invoice number as the challan's and the invoice's, its date as both dates, the optional purchase order
  * (headroom and the approver rule asked there), the paid packs at the cost the row gives and the free packs
  * as a free-goods line at cost 0. It then waits for QC and post like any delivery, and the supplier bill
- * draft from it carries the invoice number and date (`billDraftFromGrn`). A pack size the item lacks is put on
- * it first (`putCountedPack`), under the item master's own permission. Refused whole on any header reason or refused row.
+ * draft from it carries the invoice number and date (`billDraftFromGrn`) and each line's value as the invoice states it
+ * (#1053: `lineValuePaise`, so a rate typed with GST drafts the invoice to the paisa, not the floored cost per unit).
+ * A pack size the item lacks is put on it first (`putCountedPack`), under the item master's own permission. Refused
+ * whole on any header reason or refused row.
  */
 export async function captureSupplierInvoice(
   db: Db, actor: Actor, header: InvoiceHeader, input: readonly OpeningGridRow[], now: Date = new Date(),
@@ -887,6 +897,8 @@ export async function captureSupplierInvoice(
         ...(r.packs > 0 ? [{
           itemId: r.itemId!, uom: r.uom!, qtyInUom: r.packs, batchNo: r.batch, expiryDate: r.expiryDate,
           mrpPaise: r.mrpPaise, mrpUom: r.uom!, unitCostPaise: r.costPerBasePaise,
+          // #1053 — the line as the invoice states it; the supplier bill is drafted on it, to the paisa.
+          lineValuePaise: r.lineValuePaise ?? null,
           // #1061 — the row's answer to an amber price; `captureGrn` judges whether it answers.
           ...(input[i]?.priceReason === undefined || input[i]!.priceReason === "" ? {} : {
             priceReason: { code: input[i]!.priceReason as PriceReasonCode, text: input[i]!.priceReasonText ?? null },

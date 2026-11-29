@@ -233,6 +233,13 @@ type EditLine = {
   qty: string; rate: string; gst: string;
   /** #637 — the vendor's list rate (₹ per pack) and its discount: "10%" (a percent) or "12.34" (₹ off per pack). Empty list = none. */
   list: string; disc: string;
+  /**
+   * #1053 — the draft's value before GST when packs × rate cannot say it (an invoice typed with GST in the rate), and
+   * the qty, rate, list and discount it was drafted with (`entryKey`): it stands while they do; a typed change drops it.
+   */
+  exact: { taxablePaise: number; key: string } | null;
+  /** What the gate received is worth before GST: the draft's exact value, else packs × rate. */
+  expectedTaxable: number;
 };
 
 /**
@@ -252,6 +259,9 @@ function lineDiscount(l: Pick<EditLine, "list" | "disc" | "rate">): { listRatePa
   return { listRatePaise: list, discountBps: 0, discountPaise: amt, ratePaise: list - amt };
 }
 const netRateOf = (l: EditLine): number => lineDiscount(l)?.ratePaise ?? toPaise(l.rate);
+const entryKey = (l: Pick<EditLine, "qty" | "rate" | "list" | "disc">): string => [l.qty, l.rate, l.list, l.disc].join("|");
+/** #1053 — the draft's exact value while the line is as drafted, else null (the server then takes packs × rate). */
+const exactOf = (l: EditLine): number | null => (l.exact !== null && entryKey(l) === l.exact.key ? l.exact.taxablePaise : null);
 const pctText = (bps: number): string => `${String(bps / 100)}%`;
 
 /**
@@ -274,12 +284,18 @@ function NewBillSheet({ grnId, onClose, onSaved }: { grnId: string; onClose: () 
   useEffect(() => {
     if (dd === undefined || lines !== null) return;
     setNo(dd.vendorBillNo); setDate(dd.billDate); setInterState(dd.interState);
-    setLines(dd.lines.map((l) => ({
-      grnId: l.grnId, itemId: l.itemId, code: l.itemCode, name: l.itemName, uom: l.uom, multiplier: l.multiplier, expectedBase: l.expectedBase,
-      expectedRate: l.ratePaise, expectedGst: l.gstRateBps, qty: String(l.qtyPacks), rate: toRupeeText(l.ratePaise), gst: String(l.gstRateBps / 100),
-      list: l.listRatePaise == null ? "" : toRupeeText(l.listRatePaise),
-      disc: l.listRatePaise == null ? "" : (l.discountBps ?? 0) > 0 ? pctText(l.discountBps ?? 0) : (l.discountPaise ?? 0) > 0 ? toRupeeText(l.discountPaise ?? 0) : "",
-    })));
+    setLines(dd.lines.map((l) => {
+      const typed = {
+        qty: String(l.qtyPacks), rate: toRupeeText(l.ratePaise), list: l.listRatePaise == null ? "" : toRupeeText(l.listRatePaise),
+        disc: l.listRatePaise == null ? "" : (l.discountBps ?? 0) > 0 ? pctText(l.discountBps ?? 0) : (l.discountPaise ?? 0) > 0 ? toRupeeText(l.discountPaise ?? 0) : "",
+      };
+      return {
+        grnId: l.grnId, itemId: l.itemId, code: l.itemCode, name: l.itemName, uom: l.uom, multiplier: l.multiplier, expectedBase: l.expectedBase,
+        expectedRate: l.ratePaise, expectedGst: l.gstRateBps, gst: String(l.gstRateBps / 100), ...typed,
+        exact: l.taxablePaise === undefined ? null : { taxablePaise: l.taxablePaise, key: entryKey(typed) },
+        expectedTaxable: l.taxablePaise ?? Math.round((l.expectedBase / l.multiplier) * l.ratePaise),
+      };
+    }));
     setTimeout(() => { noRef.current?.focus(); noRef.current?.select(); }, 0);
   }, [dd, lines]);
 
@@ -293,7 +309,8 @@ function NewBillSheet({ grnId, onClose, onSaved }: { grnId: string; onClose: () 
         lines: lines.map((l) => {
           const d = lineDiscount(l);
           const gstRateBps = Math.round(Number(l.gst || "0") * 100);
-          const base = { grnId: l.grnId, itemId: l.itemId, uom: l.uom, qtyPacks: Number(l.qty || "0") };
+          const exact = exactOf(l);
+          const base = { grnId: l.grnId, itemId: l.itemId, uom: l.uom, qtyPacks: Number(l.qty || "0"), ...(exact === null ? {} : { taxablePaise: exact }) };
           if (d === null) return { ...base, ratePaise: toPaise(l.rate), gstRateBps };
           return { ...base, listRatePaise: d.listRatePaise, ...(d.discountBps > 0 ? { discountBps: d.discountBps } : { discountPaise: d.discountPaise }), gstRateBps };
         }),
@@ -342,9 +359,8 @@ function NewBillSheet({ grnId, onClose, onSaved }: { grnId: string; onClose: () 
               <tbody>
                 {lines.map((l, i) => {
                   const net = netRateOf(l);
-                  const taxable = Number(l.qty || "0") * net;
-                  const expected = Math.round((l.expectedBase / l.multiplier) * l.expectedRate);
-                  const diff = taxable - expected;
+                  const taxable = exactOf(l) ?? Number(l.qty || "0") * net;
+                  const diff = taxable - l.expectedTaxable;
                   return (
                     <tr key={`${l.grnId}-${l.itemId}`} className="border-t" data-testid={`bill-new-line-${l.code}`}>
                       <td className="py-1 pr-2">{l.name} <span className="text-xs text-muted-foreground">{l.code}</span></td>

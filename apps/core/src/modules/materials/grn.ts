@@ -214,6 +214,13 @@ export type CaptureLine = {
    * contract rate. Required for such a line (`price_reason_required` without it), ignored on any other.
    */
   priceReason?: PriceReason | null;
+  /**
+   * #1053 — a paid line typed from a supplier's invoice: its value before GST for the whole line exactly as the invoice
+   * states it (`pharmacy/opening-stock.ts` `invoiceLinePaise`). The supplier bill is drafted and matched on it; the
+   * stock is still valued at `unitCostPaise`. The database holds it between qty × unit cost and that plus a paisa a
+   * pack and a paisa a unit (`grn_lines_line_value_ck`): only this code writes it, so a value outside is a code defect.
+   */
+  lineValuePaise?: number | null;
 };
 
 /**
@@ -332,6 +339,7 @@ export async function captureGrn(
       tempLogRef: line.tempLogRef ?? null,
       // A free line costs nothing, known: only a paid line's cost can be an estimate.
       estimatedCost: (line.estimatedCost ?? false) && !(line.freeGoods ?? false),
+      lineValuePaise: line.lineValuePaise ?? null,
       ...(amber === null ? {} : {
         priceRefPaisePerBase: Math.round(amber.check.refPaisePerBase!), priceRefKind: amber.check.refKind,
         priceReasonCode: amber.reason.code, priceReasonText: amber.reason.text?.trim().slice(0, 200) || null,

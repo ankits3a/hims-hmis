@@ -2,12 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { counterPackOf, newId } from "@hmis/contracts";
 import { grantPermissionToRole } from "../src/kernel/auth/permissions";
 import { withTx } from "../src/kernel/db/client";
-import { events, grns, itemBarcodes, stockBatches, supplierBills, supplierCreditNotes } from "../src/kernel/db/schema";
+import { events, grnLines, grns, itemBarcodes, stockBatches, supplierBillLines, supplierBills, supplierCreditNotes } from "../src/kernel/db/schema";
 import {
   activateVendor, addBarcode, addVendorDocument, availableQty, billDraftFromGrn, cancelGrn, cancelStandaloneCredit, captureGrn, createPurchaseOrder,
-  effectiveRegulation, getGrn, grnReceivedTotals, itemUomRows, lastPurchaseByItem, listStandaloneCredits, postGrn, purchaseRegister,
-  recordStandaloneCredit, registerItem, registerVendor, replaceItemUom, runGateQc, setIssueUom, setPriceRegulation, supplierLedger, unbilledGrns, uomsByItems,
-  vendorCredits,
+  createSupplierBill, effectiveRegulation, getGrn, grnReceivedTotals, itemUomRows, lastPurchaseByItem, listStandaloneCredits, matchSupplierBill, postGrn,
+  purchaseRegister,
+  recordStandaloneCredit, registerItem, registerVendor, replaceItemUom, runGateQc, setIssueUom, setPriceRegulation, supplierLedger, unbilledGrns,
+  updateSupplierBill, uomsByItems, vendorCredits,
 } from "../src/modules/materials";
 import { registerSaleItem } from "../src/modules/pharmacy";
 import { counterPacks } from "../src/modules/pharmacy/bill-rows";
@@ -266,6 +267,59 @@ describe("#1047 pharmacy stock-in — sources, the invoice header, credits and p
     // The trade discount comes off the line too: 3 × Rs 99.99 less 12.5% = Rs 262.47 (the floored unit cost says Rs 262.20).
     const disc = await planSupplierInvoice(db, header, [gridRow({ packs: "3", ratePerPack: "99.99", discountPct: "12.5", mrpPerPack: "150.00" })], new Date());
     expect(disc.costPaise).toBe(26_247);
+  });
+
+  it("#1053 walk 2026-11-13: an invoice typed with GST in the rate drafts a supplier bill equal to the invoice to the paisa — Rs 1,105.00, not Rs 1,103.03", async () => {
+    const vendorId = await aSupplier();
+    // A second 5% drug beside Azee: the walk's invoice had two items.
+    const azax = await withTx(db, async (tx) => {
+      const { itemId } = await registerItem(tx, fx.incharge.actor, {
+        code: "AZAX500", name: "Azax 500 tablet", class: "drug", baseUom: "tablet", batchTracked: true, formularyMedicineId: fx.med.azithro, gstRateBps: 500,
+        uoms: [{ uom: "strip", toBaseMultiplier: 10, isPurchaseUom: true, isIssueUom: true }],
+      });
+      await registerSaleItem(tx, fx.pharmacist.actor, itemId);
+      return itemId;
+    });
+    // The walk's invoice, the rate WITH GST at 5%, a strip of 10: 20 × Rs 14.00 + 15 × Rs 55.00 = Rs 1,105.00.
+    // Before GST each line is Rs 280.00 / 1.05 = Rs 266.67 and Rs 825.00 / 1.05 = Rs 785.71; GST Rs 13.33 and Rs 39.29.
+    // The stock is still valued at the floored cost per tablet (Rs 1.33 and Rs 5.23): Rs 266.00 + Rs 784.50, which
+    // drafted Rs 279.30 + Rs 823.73 = Rs 1,103.03.
+    const { grnId } = await captureSupplierInvoice(db, fx.incharge.actor, { vendorId, invoiceNo: "SI/1053", invoiceDate: today(), storeResourceId: fx.storeId, rateIncludesGst: true }, [
+      gridRow({ itemId: fx.item.azithro, batch: "A1", packs: "20", ratePerPack: "14.00", mrpPerPack: "25.00" }),
+      gridRow({ itemId: azax, batch: "Z1", packs: "15", ratePerPack: "55.00", mrpPerPack: "90.00" }),
+    ], new Date());
+    await qcAndPost(grnId);
+    const [a1] = await db.select().from(stockBatches).where(and(eq(stockBatches.itemId, fx.item.azithro), eq(stockBatches.batchNo, "A1")));
+    expect(a1?.landedCostPaise).toBe(133);
+
+    const draft = await billDraftFromGrn(db, fx.incharge.actor, grnId);
+    expect(draft.expectedTotalPaise).toBe(110_500);
+    // Booked exactly as drafted, it is the invoice, line by line, and it matches with no difference.
+    const bill = await createSupplierBill(db, fx.incharge.actor, {
+      vendorId, vendorBillNo: draft.vendorBillNo, billDate: draft.billDate, interState: draft.interState, lines: draft.lines,
+    });
+    expect(bill.lines.map((l) => [l.itemCode, l.qtyPacks, l.taxablePaise, l.cgstPaise + l.sgstPaise + l.igstPaise])).toEqual([
+      ["AZAX500", 15, 78_571, 3_929], ["AZEE500", 20, 26_667, 1_333],
+    ]);
+    expect([bill.taxablePaise, bill.totalPaise, bill.expectedTotalPaise]).toEqual([105_238, 110_500, 110_500]);
+    const matched = await matchSupplierBill(db, fx.incharge.actor, bill.id);
+    expect(matched.status).toBe("matched");
+    expect(matched.lines.map((l) => [l.differencePaise, l.mismatch])).toEqual([[0, []], [0, []]]);
+
+    // The money guard is RELAXED to half a paisa a pack and no further (`supplier_bill_lines_money_ck`, migration 0251):
+    // 20 strips at Rs 13.33 (Rs 266.60) may state Rs 266.50 to Rs 266.70. The act refuses Rs 266.71, and so does the database.
+    const asBilled = matched.lines.map((l) => ({ grnId, itemId: l.itemId, qtyPacks: l.qtyPacks, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps, taxablePaise: l.taxablePaise }));
+    const azeeAt = (taxablePaise: number): typeof asBilled => asBilled.map((l) => (l.itemId === fx.item.azithro ? { ...l, taxablePaise } : l));
+    expect(await codeOf(updateSupplierBill(db, fx.incharge.actor, bill.id, { lines: azeeAt(26_671) }))).toBe("bill_invalid");
+    expect((await updateSupplierBill(db, fx.incharge.actor, bill.id, { lines: azeeAt(26_670) })).taxablePaise).toBe(26_670 + 78_571);
+    const azeeLine = and(eq(supplierBillLines.billId, bill.id), eq(supplierBillLines.itemId, fx.item.azithro));
+    await expect(db.update(supplierBillLines).set({ taxablePaise: 26_671 }).where(azeeLine)).rejects.toThrow(/supplier_bill_lines_money_ck/);
+    // The GRN line's invoice value sits between the stock's value (200 × Rs 1.33) and that plus a paisa a tablet and a
+    // paisa a strip (the two floors); outside it the database refuses it.
+    const a1Line = and(eq(grnLines.grnId, grnId), eq(grnLines.itemId, fx.item.azithro));
+    expect((await db.select().from(grnLines).where(a1Line)).map((l) => l.lineValuePaise)).toEqual([26_667]);
+    await expect(db.update(grnLines).set({ lineValuePaise: 200 * 133 - 1 }).where(a1Line)).rejects.toThrow(/grn_lines_line_value_ck/);
+    await expect(db.update(grnLines).set({ lineValuePaise: 200 * 134 + 20 + 1 }).where(a1Line)).rejects.toThrow(/grn_lines_line_value_ck/);
   });
 
   it("walk 2026-11-13: a row's refusals are said in words — never a code, a column key or an empty quote", async () => {
