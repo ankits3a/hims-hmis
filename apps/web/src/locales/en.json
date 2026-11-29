@@ -108,6 +108,7 @@
     "hospitalNumbers": "Hospital numbers",
     "pharmacyCounter": "Dispense counter",
     "pharmacyDesk": "Pharmacy desk",
+    "pharmacyDisplay": "Pickup board",
     "pharmacyItems": "Pharmacy sale items",
     "pharmacyPharmacists": "Pharmacists",
     "pharmacyReorder": "Reorder list",
@@ -1732,6 +1733,18 @@
     "next": "Next",
     "announceHi": "टोकन नंबर {{token}}, कमरा {{room}}",
     "announceEn": "Token number {{token}}, room {{room}}"
+  },
+  "pharmacyDisplay": {
+    "title": "Medicine pickup",
+    "start": "Start",
+    "preparing": "Being prepared",
+    "ready": "Ready, come to the counter",
+    "balance": "Balance",
+    "more": "+{{n}} more",
+    "offline": "Board offline",
+    "lastUpdate": "Last update",
+    "announceHi": "नंबर {{token}}, आपकी दवा तैयार है, काउंटर पर आएँ",
+    "announceEn": "Number {{token}}, your medicines are ready. Please come to the counter."
   },
   "billing": {
     "counter": {

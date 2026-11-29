@@ -57,8 +57,10 @@ describe("the pharmacy manifest claims the medication order kind (16c T1)", () =
       "pharmacy.trays.check", "pharmacy.trays.manage",
       // #777 (owner 2026-10-13) — the pharmacy tab of Hospital numbers, read-only.
       "pharmacy.metrics.read",
+      // Spec #1068 — the waiting-area pickup board, the kiosk `display` role's.
+      "pharmacy.display.read",
     ]);
-    expect(pharmacyManifest.menu.map((e) => e.path)).toEqual(["/pharmacy/desk", "/pharmacy/items", "/pharmacy/pharmacists", "/pharmacy/reorder", "/pharmacy/office", "/pharmacy/office/reports", "/pharmacy/registers/h1", "/pharmacy/leakage", "/pharmacy/retail", "/pharmacy/retail-licence", "/pharmacy/downtime"]);
+    expect(pharmacyManifest.menu.map((e) => e.path)).toEqual(["/pharmacy/desk", "/pharmacy/items", "/pharmacy/pharmacists", "/pharmacy/reorder", "/pharmacy/office", "/pharmacy/office/reports", "/pharmacy/registers/h1", "/pharmacy/leakage", "/pharmacy/retail", "/pharmacy/retail-licence", "/pharmacy/downtime", "/pharmacy/display"]);
     expect(pharmacyManifest.subscriptions).toEqual([
       { event: "prescription.issued", consumer: "pharmacy.rx_issued" },
       // P6 (patient messages) — the bill's message, from either counter.

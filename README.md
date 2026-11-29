@@ -1531,6 +1531,10 @@ register at the window, Group B's reason) and `formulary.read`, and no billing s
 aide picks, the pharmacist bills; the shelf it picks from is read for it by the counter's own routes. Both roles carry grants and, on this
 deployment, **no holders** until a registered pharmacist is assigned.
 
+**Spec #1068 — the pharmacy pickup board.** `/pharmacy/display` is the waiting-area TV: tokens being prepared and
+ready for pickup, and no name, medicine or amount (the OPD board's rule).
+`pharmacy.display.read` guards `GET /pharmacy/display` and is held by the kiosk `display` role alone, beside `opd.display.read`.
+
 **Plan 07c T9 / DD14 — who may open the patient rows (owner ruling, 2026-08-29).** A new role,
 `staff_auditor`, carries `staff.reports.read` AND `staff.reports.drill`, and it is assigned to **one
 named person**. The obvious shortcut was to add the drill to `duty_manager`, which that person

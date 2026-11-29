@@ -86,6 +86,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/pharmacy/counter` | `(redirect)` |
 | `/pharmacy/desk` | `apps/web/src/screens/pharmacy-desk/pharmacy-desk` |
 | `/pharmacy/desk/$ticketId` | `apps/web/src/screens/pharmacy-desk/pharmacy-desk` |
+| `/pharmacy/display` | `apps/web/src/screens/pharmacy-display` |
 | `/pharmacy/downtime` | `(redirect)` |
 | `/pharmacy/items` | `(redirect)` |
 | `/pharmacy/leakage` | `apps/web/src/screens/pharmacy-leakage` |

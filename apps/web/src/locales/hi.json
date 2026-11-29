@@ -108,6 +108,7 @@
     "hospitalNumbers": "अस्पताल आंकड़े",
     "pharmacyCounter": "दवा वितरण काउंटर",
     "pharmacyDesk": "फ़ार्मेसी डेस्क",
+    "pharmacyDisplay": "दवा पिकअप बोर्ड",
     "pharmacyItems": "फ़ार्मेसी बिक्री वस्तुएँ",
     "pharmacyPharmacists": "फ़ार्मासिस्ट",
     "pharmacyReorder": "पुनः ऑर्डर सूची",
@@ -1732,6 +1733,18 @@
     "next": "आगे",
     "announceHi": "टोकन नंबर {{token}}, कमरा {{room}}",
     "announceEn": "Token number {{token}}, room {{room}}"
+  },
+  "pharmacyDisplay": {
+    "title": "दवा काउंटर",
+    "start": "शुरू करें",
+    "preparing": "दवा तैयार हो रही है",
+    "ready": "तैयार है, काउंटर पर आएँ",
+    "balance": "बाकी दवा",
+    "more": "+{{n}} और",
+    "offline": "बोर्ड बंद",
+    "lastUpdate": "अंतिम अपडेट",
+    "announceHi": "नंबर {{token}}, आपकी दवा तैयार है, काउंटर पर आएँ",
+    "announceEn": "Number {{token}}, your medicines are ready. Please come to the counter."
   },
   "billing": {
     "counter": {

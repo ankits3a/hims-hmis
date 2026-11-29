@@ -31,3 +31,4 @@ export * from "./doctor-desk";
 export * from "./gst-code";
 export * from "./drug-strength";
 export * from "./stores";
+export * from "./pickup-board";
