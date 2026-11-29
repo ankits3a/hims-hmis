@@ -160,6 +160,14 @@ IPD (the ipd module's eMAR `issueMed`) consumes straight from PHARM-OPD to the p
 from ER-SAT and prices through materials, a third price door. Neither uses indents, transfers or reservations, and this
 module has no view of either. Decision 0012: ward issue, ward returns, IP bill and MAR wait for IPD.
 
+### 4.9 Pickup board (#1068)
+`display.ts` `pickupBoard`: today's IST tickets only, Being prepared = claimed, Ready = picked, each column capped at 24
+plus a count; the token is the visit's last `opd_queue_entries` token if the visit is today's, else the P-number's last
+4 digits. No names, UHIDs, phones or medicines (`@hmis/contracts` `pickupBoardSchema` is strict). Route
+`GET /pharmacy/display` (`pharmacy-display.controller.ts`) for the `display` role (`pharmacy.display.read`); screen
+`apps/web/src/screens/pharmacy-display.tsx`, a kiosk path in `lib/auth.tsx` `DISPLAY_PATHS`. Tickets open from an
+earlier day are not shown.
+
 ## 5. Invariants (do not break)
 - `stock_balances` is never negative (CHECK + ordered lock in `materials/ledger.ts` `postMovements`).
 - `pharmacy_reg_h1` and the controlled stock register refuse UPDATE/DELETE by trigger.
