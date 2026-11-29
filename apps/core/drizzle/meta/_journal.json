@@ -1751,6 +1751,13 @@
       "when": 1795130065104,
       "tag": "0250_stores_s7",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1795957155441,
+      "tag": "0251_lost_demand",
+      "breakpoints": true
     }
   ]
 }
