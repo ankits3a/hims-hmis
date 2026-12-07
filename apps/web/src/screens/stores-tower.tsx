@@ -151,7 +151,7 @@ function RedStrip({ cards }: { cards: WireRedCard[] | undefined }): React.ReactE
   const { t } = useTranslation();
   const shown = (cards ?? []).slice(0, RED_MAX);
   return (
-    <section data-testid="tower-redcards" aria-label={t("stores.tower.redStrip")} style={{ height: 84, flexShrink: 0, display: "grid", gridTemplateColumns: `repeat(${String(RED_MAX)}, minmax(0, 1fr))`, gap: 8 }}>
+    <section data-testid="tower-redcards" aria-label={t("stores.tower.redStrip")} style={{ minHeight: 84, flexShrink: 0, display: "grid", gridTemplateColumns: `repeat(${String(RED_MAX)}, minmax(0, 1fr))`, gap: 8 }}>
       {cards === undefined && Array.from({ length: 4 }, (_, i) => <div key={i} className="tw-ghost" />)}
       {cards !== undefined && shown.length === 0 && (
         <div className="tw-panel tw-dim" style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", padding: "0 16px", fontSize: 18 }}>{t("stores.tower.noRed")}</div>
@@ -165,9 +165,10 @@ function RedCard({ card }: { card: WireRedCard }): React.ReactElement {
   const { t } = useTranslation();
   const body = (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-        <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
-        <b title={card.what} style={{ fontSize: 16, whiteSpace: "nowrap", flexShrink: 0 }}>{/^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what}</b>
+      {/* Audit fix F7 (#1154): the word is never cut ("O…" at 1366); the title row wraps to a second line instead. */}
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0 }}>
+        <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", whiteSpace: "nowrap", flexShrink: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
+        <b title={card.what} style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{/^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what}</b>
       </div>
       <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.where}</div>
       <div className="tw-dim" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
@@ -211,16 +212,16 @@ function Lane({ lane, cards, fit }: { lane: StoresTowerLane; cards: WireTowerCar
 function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
   const { t } = useTranslation();
   const when = card.clock === null ? spanWords(card.minutes, t) : `${t(`stores.tower.clock.${card.clock.kind}`)} ${spanWords(card.clock.minutes, t)}`;
-  const style: React.CSSProperties = { height: CARD_PX - 6, boxSizing: "border-box", padding: "4px 8px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
+  // Audit fix F7 (#1154): a card grows past its slot when its title wraps, rather than cutting "Emergency" to "Emer…".
+  const style: React.CSSProperties = { minHeight: CARD_PX - 6, boxSizing: "border-box", padding: "4px 8px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
   const badgeEl = card.priority === "routine" ? null : (
     <span className="tw-badge" title={t(`stores.tower.prio.${card.priority}`)} style={{
-      background: card.priority === "emergency" ? "var(--tw-red)" : "var(--tw-amber)", color: "#000", flexShrink: 1, minWidth: 18,
-      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+      background: card.priority === "emergency" ? "var(--tw-red)" : "var(--tw-amber)", color: "#000", flexShrink: 0, whiteSpace: "nowrap",
     }}>{t(`stores.tower.prio.${card.priority}`)}</span>
   );
   return (
     <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${card.indentNo} · ${card.department.name}`}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 15 }}>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, fontSize: 15 }}>
         <b style={{ whiteSpace: "nowrap" }}>{last4(card.indentNo)} · {card.department.code}</b>
         {/* A Stuck card's second line carries its clock, so its priority rides on the first line, beside the number. */}
         {card.clock !== null && badgeEl}

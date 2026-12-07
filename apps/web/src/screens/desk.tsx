@@ -6,7 +6,9 @@ import { fetchDesk, todayIst } from "../lib/desk-api";
 import type { WireDeskCard, WireDeskRow, WireDeskStat } from "../lib/desk-api";
 import { fetchCurrentSession, openCashSession, billingErrorMessage } from "../lib/billing-api";
 import { useRealtime } from "../lib/realtime";
-import { useAuth } from "../lib/auth";
+import { heldAnywhere, useAuth } from "../lib/auth";
+import type { EffectivePermissions } from "../lib/auth";
+import { STORES_MASTERS, storesRoleLinks } from "../lib/stores-links";
 import { istClock, istDateLabel } from "./desk-one/model";
 import { OpdReportPanel } from "../components/opd-report-panel";
 import "../styles/paper-pine.css";
@@ -295,6 +297,10 @@ function DrawerPanel({ onOpened }: { onOpened: () => void }): React.ReactElement
   );
 }
 
+/** Audit fix F1 (#1154) — any grant held at a department or a floor. */
+const holdsScoped = (p: EffectivePermissions): boolean =>
+  [...Object.values(p.scoped.department), ...Object.values(p.scoped.floor)].some((l) => l.length > 0);
+
 export function Desk(): React.ReactElement {
   const { t } = useTranslation();
   /*
@@ -302,7 +308,7 @@ export function Desk(): React.ReactElement {
    * person's own day for any other date is `/my-day`, which is built for exactly that and prints.
    */
   const date = todayIst();
-  const { actor, username, can } = useAuth();
+  const { actor, username, can, permissions } = useAuth();
   const qc = useQueryClient();
   // FD-1 CLOSE pass 1 — the actor is in the key: the query client outlives a logout
   const desk = useQuery({ queryKey: ["me", "desk", actor?.id ?? "", date], queryFn: () => fetchDesk(date), enabled: actor !== null });
@@ -405,7 +411,22 @@ export function Desk(): React.ReactElement {
           level in: "the app is broken" and "my account has no access" go to different people, and a
           blank page cannot tell them apart. It fires only after the fetch resolves.
         */}
-        {!desk.isPending && cards.length === 0 && !can("opd.reports.read") ? <p className="bandnote">{t("desk.empty")}</p> : null}
+        {/*
+          Audit fix F1 (#1154) — A GRANT AT A DEPARTMENT IS STILL A GRANT. Cards are gated at hospital scope, so a
+          ward in-charge, an HOD, a porter or a guard (Stores grants held at a department, or a scan grant) get no
+          card, and were told their account held no permission while deliveries waited for them. A person with
+          Stores work is sent to `/stores` (the same list `/stores` draws its links from); a person holding any
+          other scoped grant is told only that nothing is here yet. "No permission" stays for a login with none.
+        */}
+        {!desk.isPending && cards.length === 0 && !can("opd.reports.read") ? (
+          can(STORES_MASTERS) || storesRoleLinks(can, (p) => heldAnywhere(permissions, p)).length > 0
+            ? <p className="bandnote" data-testid="desk-stores-work">
+              {t("desk.storesWork")}{" "}
+              {/* A porter's or a guard's one way in from a phone: a 40 px target, not an inline word. */}
+              <Link to="/stores" style={{ display: "inline-flex", alignItems: "center", minHeight: 40, fontSize: 13.5, fontWeight: 600 }}>{t("desk.openStores")}</Link>
+            </p>
+            : <p className="bandnote">{t(holdsScoped(permissions) ? "desk.nothingYet" : "desk.empty")}</p>
+        ) : null}
 
       </div>
 
