@@ -63,3 +63,14 @@
 }
 .stores-tower .tw-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
 .stores-tower .tw-copilot { background: var(--paper, #fff); color: var(--ink, #222); }
+
+/*
+ * Audit fix F6 (#1154) — THE SHELF'S STATUS WORD WEARS THE HOUSE TONE. Paper-and-pine (`styles/paper-pine.css`, the
+ * `.pill.gd` / `.pill.rd` pair in `desk-one.css`): gold is attention (Low), red is out or refused (Out). The word is
+ * always there; the tone only repeats it. Stores screens sit outside the paper-pine scope, so each token carries its
+ * paper-pine value as the fallback (the gold text is the darker `#9a6208` other gold pills use, legible on white).
+ */
+.stores-ui .stores-status.low,
+.stores-ui .stores-status.out { display: inline-block; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; text-align: center; }
+.stores-ui .stores-status.low { border-color: var(--gold-line, rgba(221, 143, 28, .45)); background: var(--gold-soft, rgba(221, 143, 28, .10)); color: var(--gold-ink, #9a6208); }
+.stores-ui .stores-status.out { border-color: var(--red-line, rgba(178, 58, 48, .4)); background: var(--red-soft, rgba(178, 58, 48, .08)); color: var(--red, #b23a30); }

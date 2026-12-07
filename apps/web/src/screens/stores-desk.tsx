@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { heldAnywhere, useAuth } from "../lib/auth";
+import { STORES_MASTERS, storesRoleLinks } from "../lib/stores-links";
+import type { StoresRoleLink } from "../lib/stores-links";
 import {
   addCategory, addItem, addShelf, addStore, importItems, listAllShelves, listCategories, listItems, listRequests, listStores, myShelves,
   overBookCards, pickers, resolveRequest, setPar, storesErrorCode,
@@ -20,7 +22,7 @@ import type { WireImportResult, WireItemRequest } from "@hmis/contracts";
  */
 type Tab = "categories" | "items" | "stores" | "shelves" | "par" | "requests";
 const TABS: readonly Tab[] = ["categories", "items", "stores", "shelves", "par", "requests"];
-const MASTERS = "stores.masters.manage";
+const MASTERS = STORES_MASTERS;
 const CLASSES = ["consumable", "consumable_dated", "stationery", "asset", "service", "reagent", "gas", "linen"] as const;
 const MODES = ["expensed", "shelf", "durable"] as const;
 
@@ -80,30 +82,10 @@ function MyShelves(): React.ReactElement {
   );
 }
 
-type RoleLink = { to: "/stores/approve" | "/stores/pick" | "/stores/receive" | "/stores/porter" | "/stores/passes" | "/stores/gate" | "/stores/asset" | "/stores/assets" | "/stores/topup" | "/stores/par"; label: string };
-
-/**
- * UX pass (walk finding 13) — each person's own Stores screens, by the grants they hold at ANY scope (an HOD's
- * approval is department-scoped). Presentation only: every screen's server read answers with what this person may
- * see, and refuses the rest.
- */
-function useRoleLinks(): RoleLink[] {
+/** UX pass (walk finding 13) — each person's own Stores screens; the list lives in `lib/stores-links.ts` (the home desk reads it too). */
+function useRoleLinks(): StoresRoleLink[] {
   const { can, permissions } = useAuth();
-  const any = (p: string): boolean => heldAnywhere(permissions, p);
-  const out: RoleLink[] = [];
-  if (any("stores.indents.approve")) out.push({ to: "/stores/approve", label: "stores.now.toApprove" });
-  if (can(MASTERS) || can("materials.stock.issue") || can("stores.gatepass.raise") || any("stores.nightstore.issue")) out.push({ to: "/stores/pick", label: "stores.now.toPick" });
-  if (any("stores.shelf.work")) out.push({ to: "/stores/receive", label: "stores.now.toReceive" });
-  if (any("stores.carry")) out.push({ to: "/stores/porter", label: "stores.ux.porter" });
-  if (can("stores.gatepass.raise")) out.push({ to: "/stores/passes", label: "nav.storesPasses" });
-  if (any("stores.gatepass.scan")) out.push({ to: "/stores/gate", label: "nav.storesGate" });
-  // S4a (#1114): the phone passport for a department's holders and biomedical; the assets desk for its readers.
-  if (any("stores.shelf.read") || any("stores.shelf.work") || can("stores.assets.manage")) out.push({ to: "/stores/asset", label: "stores.assets.scanTitle" });
-  if (can("stores.assets.read") || can("stores.assets.manage") || can("stores.assets.export")) out.push({ to: "/stores/assets", label: "nav.storesAssets" });
-  // S7 (#1117): the planner's top-up for a department's in-charge; the par suggestions for the materials head.
-  if (any("stores.shelf.work")) out.push({ to: "/stores/topup", label: "stores.planner.title" });
-  if (can(MASTERS)) out.push({ to: "/stores/par", label: "stores.planner.parLink" });
-  return out;
+  return storesRoleLinks(can, (p) => heldAnywhere(permissions, p));
 }
 
 function TicketLinks(): React.ReactElement {

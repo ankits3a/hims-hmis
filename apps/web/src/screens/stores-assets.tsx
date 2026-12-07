@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { PhotoCapture } from "../components/photo-capture";
 import { QrScan, cameraScanPossible } from "../components/qr-scan";
 import { ApiError, apiDownload } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import {
   acceptAssetTransfer, addAssetDetails, assetAdditions, assetById, assetFoundHere, assetLabel, assetLookup, assetRegister, assetsDue, closeAssetRepair,
   closeRound, getRound, myAssets, openAssetRepair, proposeAssetTransfer, reportAssetFault, scanRound, startRound, tagLine, tagLines, tagUnits,
@@ -704,6 +705,15 @@ export function StoresVerificationRound(): React.ReactElement {
   useEffect(() => { if (search.roundId !== undefined) getRound(search.roundId).then(setRound).catch((e: unknown) => setNotice({ text: refusal(e), ok: false })); }, [search.roundId]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = (shelves.data?.shelves ?? []).filter((s) => round === null || s.departmentId === round.department.id);
   const at = shelfId !== "" ? shelfId : mine.length === 1 ? mine[0]!.id : "";
+  // Audit fix F3 (#1154): opened without `?roundId=`, nothing will ever load: say where rounds are, never grey bars.
+  if (search.roundId === undefined) {
+    return (
+      <div data-testid="stores-round" className="stores-ui" style={page}>
+        <p style={{ margin: 0 }}>{t("stores.assets.pickRound")}</p>
+        <Link to="/stores/assets" className="stores-btn" style={{ alignSelf: "flex-start" }}>{t("nav.storesAssets")}</Link>
+      </div>
+    );
+  }
   if (round === null) return <div data-testid="stores-round" className="stores-ui" style={page}><Offline /><Notice n={notice} />{notice === null && <GreyRows />}</div>;
   const closed = round.closedAt !== null;
   return (
@@ -763,13 +773,18 @@ const TABS: readonly Tab[] = ["register", "due", "verification", "condemnation",
 
 export function StoresAssets(): React.ReactElement {
   const { t } = useTranslation();
+  const { can, ready } = useAuth();
   const [tab, setTab] = useState<Tab>("register");
+  // Audit fix F5 (#1154): both downloads ask `stores.assets.export` at hospital scope (`assets.controller.ts`), so a
+  // reader without it is not offered the tab (it showed "No permission" beside live Download buttons). Before the
+  // grants arrive the tab stays, so it never vanishes from someone who holds it.
+  const tabs = ready && !can("stores.assets.export") ? TABS.filter((k) => k !== "exports") : TABS;
   return (
     <div data-testid="stores-assets" className="stores-ui" style={desk}>
       <Offline />
       <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.assets.deskTitle")}</h1>
       <div role="tablist" aria-label={t("stores.assets.deskTitle")} style={{ display: "flex", gap: 4, borderBottom: "2px solid var(--ink, #222)" }}>
-        {TABS.map((k) => (
+        {tabs.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             style={{ ...btn, border: "none", borderRadius: "6px 6px 0 0", fontWeight: tab === k ? 700 : 400, background: tab === k ? "var(--ink, #222)" : "transparent", color: tab === k ? "var(--paper, #fff)" : "var(--ink, #222)" }}>
             {t(`stores.assets.tab.${k}`)}
@@ -781,7 +796,7 @@ export function StoresAssets(): React.ReactElement {
         {tab === "due" && <DueTab />}
         {tab === "verification" && <VerificationTab />}
         {tab === "condemnation" && <CondemnationTab />}
-        {tab === "exports" && <ExportsTab />}
+        {tab === "exports" && tabs.includes("exports") && <ExportsTab />}
       </div>
     </div>
   );

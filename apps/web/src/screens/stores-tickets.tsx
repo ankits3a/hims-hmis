@@ -117,13 +117,13 @@ function useScrollTo(focused: boolean): React.RefObject<HTMLElement | null> {
  * UX pass (walk finding 14, programme §5.5) — a refusal is never a dead end: it names who to ask (the department's
  * HOD, from the server) and offers Back.
  */
-export function Refused({ at, testId }: { at: { shelfId: string } | { indentId: string }; testId: string }): React.ReactElement {
+export function Refused({ at, testId, title }: { at: { shelfId: string } | { indentId: string }; testId: string; title?: string }): React.ReactElement {
   const { t } = useTranslation();
   const ask = useQuery({ queryKey: ["stores", "who-to-ask", at], queryFn: () => whoToAsk(at), retry: false });
   const names = (ask.data?.ask ?? []).map((p) => p.name).join(", ");
   return (
     <div data-testid={testId} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <p style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.notYourDept")}</p>
+      <p style={{ margin: 0, fontWeight: 700 }}>{title ?? t("stores.ticket.notYourDept")}</p>
       {ask.data !== undefined && names !== "" && <p style={{ margin: 0 }}>{`${t("stores.ux.ask", { names })} · ${ask.data.department.name}`}</p>}
       <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => window.history.back()}>{t("stores.shelf.back")}</button>
     </div>
@@ -425,7 +425,21 @@ export function StoresTicketTimeline({ indentId }: { indentId: string }): React.
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "ticket", indentId], queryFn: () => getTicket(indentId), retry: false });
   if (q.isError) {
-    return <div data-testid="stores-timeline" className="stores-ui" style={page}><Offline /><Refused at={{ indentId }} testId="timeline-refused" /></div>;
+    // Audit fix F4 (#1154): "Not your department" only for the server's 403 (`timeline.ts` `not_permitted`); an unknown
+    // ticket is its 404 `unknown_ticket`, and any other failure is a load that failed, never a refusal.
+    const code = storesErrorCode(q.error);
+    const status = q.error instanceof ApiError ? q.error.status : null;
+    return (
+      <div data-testid="stores-timeline" className="stores-ui" style={page}>
+        <Offline />
+        {code === "not_permitted" ? <Refused at={{ indentId }} testId="timeline-refused" /> : (
+          <div data-testid="timeline-refused" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <p style={{ margin: 0, fontWeight: 700 }}>{t(status === 404 ? "stores.ticket.notFound" : status === null ? "stores.ticket.offline" : "stores.err.loadFailed")}</p>
+            <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => window.history.back()}>{t("stores.shelf.back")}</button>
+          </div>
+        )}
+      </div>
+    );
   }
   if (q.data === undefined) return <Loading testId="stores-timeline" />;
   const { ticket, timeline } = q.data;

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   addToOpenTicket, getShelf, openTicketFor, raiseTicket, recordUse, reorderDraft, requestItem, saveCheck, saveReorder, searchItems, shelfTickets, storesErrorCode, undoUse,
 } from "../lib/stores-api";
+import { ApiError } from "../lib/api";
 import { Refused, TicketNo, ageOf } from "./stores-tickets";
 import { StoresCopilot } from "../components/stores/stores-copilot";
 import "./stores.css";
@@ -47,12 +48,22 @@ export function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElemen
   const refresh = (): Promise<void> => qc.invalidateQueries({ queryKey: KEY(shelfId) });
 
   if (shelf.isError) {
+    // Audit fix F4 (#1154): a LOAD that failed never says "Could not save". By the server's answer: 403 → this shelf
+    // is not yours (and who to ask); 404 `unknown_store` / 422 `not_a_shelf` (`access.ts` `requireShelf`) → not found.
     const code = storesErrorCode(shelf.error);
+    const status = shelf.error instanceof ApiError ? shelf.error.status : null;
     return (
       <div data-testid="stores-shelf" className="stores-ui" style={page}>
         {code === "not_permitted"
-          ? <Refused at={{ shelfId }} testId="shelf-refused" />
-          : <p data-testid="shelf-refused" style={{ margin: 0 }}>{t("stores.shelf.failed")}</p>}
+          ? <Refused at={{ shelfId }} testId="shelf-refused" title={t("stores.shelf.cannotOpen")} />
+          : (
+            <div data-testid="shelf-refused" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <p style={{ margin: 0, fontWeight: 700 }}>
+                {t(status === 404 || code === "not_a_shelf" ? "stores.shelf.notFound" : status === null ? "stores.ticket.offline" : "stores.err.loadFailed")}
+              </p>
+              <button type="button" style={{ ...btn, alignSelf: "flex-start", minHeight: 40 }} onClick={() => window.history.back()}>{t("stores.shelf.back")}</button>
+            </div>
+          )}
       </div>
     );
   }
@@ -98,12 +109,19 @@ export function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElemen
           )}
         </div>
       ))}
+      {/*
+        Audit fix F6 (#1154): Low wears the gold attention tone and Out the red one (`stores.css` `.stores-status`), the
+        word kept. An item used on receipt (`track_mode = 'expensed'`, consumed in the receipt's own transaction, MAP §5)
+        always reads 0 on hand, so it shows a dash and "Used on receipt" — never "0 OK" — and no Used button it can't use.
+      */}
       {view.items.length === 0 ? <p style={{ margin: 0 }}>{t("stores.shelf.empty")}</p> : view.items.map((i) => (
         <div key={i.itemId} data-testid={`shelf-row-${i.itemId}`} style={rowStyle}>
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{i.name}</span>
-          <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>{String(i.onHand)}</span>
-          <span style={{ flexShrink: 0, minWidth: 34, fontWeight: i.status === "ok" ? 400 : 700 }}>{t(`stores.shelf.status.${i.status}`)}</span>
-          {view.may.work && (i.trackMode === "durable"
+          <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>{i.trackMode === "expensed" ? "—" : String(i.onHand)}</span>
+          {i.trackMode === "expensed"
+            ? <span style={{ flexShrink: 0 }}>{t("stores.desk.track.expensed")}</span>
+            : <span className={i.status === "ok" ? "stores-status" : `stores-status ${i.status}`} style={{ flexShrink: 0, minWidth: 34, fontWeight: i.status === "ok" ? 400 : 700 }}>{t(`stores.shelf.status.${i.status}`)}</span>}
+          {view.may.work && i.trackMode !== "expensed" && (i.trackMode === "durable"
             ? <button type="button" style={btn} onClick={() => setMode({ kind: "check" })}>{t("stores.shelf.check")}</button>
             : <button type="button" style={btn} disabled={i.onHand <= 0} onClick={() => { setNotice(null); setMode({ kind: "used", item: i }); }}>{t("stores.shelf.used")}</button>)}
         </div>
