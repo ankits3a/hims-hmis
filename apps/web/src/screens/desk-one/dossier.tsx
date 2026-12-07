@@ -14,6 +14,7 @@ import type { Person } from "./session";
 import { guardianRelationKey } from "../../lib/patients-api";
 import { PhotoPanel } from "./photo";
 import { CreditChip } from "../../components/patient-credit";
+import { CampPassLine } from "../../components/camp-pass-line";
 import { dateLocale } from "../../lib/date-locale";
 
 /**
@@ -474,6 +475,7 @@ export function Dossier(): React.ReactElement {
         of `opd.visits.read`. So the rail says WHEN, WHERE and HOW IT ENDED, which is what a booking
         decision actually needs, and the clinical detail stays on the clinical screens.
       */}
+      {p === null ? null : <CampPassLine patientId={p.id} />}
       {p === null ? null : <Upcoming patientId={p.id} />}
       {p === null ? null : <History patientId={p.id} />}
 
