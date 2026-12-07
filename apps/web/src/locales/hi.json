@@ -52,10 +52,10 @@
       "other": "अन्य"
     },
     "count": {
-      "registered": "{{n}} पंजीकृत",
-      "screened": "{{n}} जाँचे गए",
-      "highRisk": "{{n}} उच्च जोखिम",
-      "passes": "{{n}} पास"
+      "registered": "पंजीकृत: {{n}}",
+      "screened": "जाँचे गए: {{n}}",
+      "highRisk": "उच्च जोखिम: {{n}}",
+      "passes": "पास: {{n}}"
     },
     "tab": {
       "register": "पंजीकरण",

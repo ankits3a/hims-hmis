@@ -52,10 +52,10 @@
       "other": "Other"
     },
     "count": {
-      "registered": "{{n}} registered",
-      "screened": "{{n}} screened",
-      "highRisk": "{{n}} high risk",
-      "passes": "{{n}} passes"
+      "registered": "Registered: {{n}}",
+      "screened": "Screened: {{n}}",
+      "highRisk": "High risk: {{n}}",
+      "passes": "Passes: {{n}}"
     },
     "tab": {
       "register": "Register",
