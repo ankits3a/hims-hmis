@@ -69,6 +69,8 @@ import { OpsMode } from "./screens/ops-mode";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
 import { StoresDesk } from "./screens/stores-desk";
+import { CampsHome } from "./screens/camps";
+import { CampDay } from "./screens/camp-day";
 import { StoresShelf } from "./screens/stores-shelf";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./screens/stores-tickets";
 import { StoresGate, StoresPasses } from "./screens/stores-gate";
@@ -291,6 +293,8 @@ const NAV: readonly NavEntry[] = [
   // own shelf (`/stores/shelf/$shelfId`) is opened from it; its grants are department-scoped, so it is no menu row.
   // Stores UX pass (walk finding 13): the same row for every holder of a Stores grant at any scope — the department's
   // shelf, approval, a porter's carry, the night store — where `/stores` offers each person their own screens.
+  // MEDICAL CAMPS (#1156) — `campsManifest.menu`'s row: the camp team, the front desk that works the calls, the owner.
+  { to: "/camps", label: "nav.camps", permission: "camps.read", group: "desk" },
   {
     to: "/stores", label: "nav.stores", permission: "stores.masters.manage", group: "admin",
     anyScope: ["stores.shelf.read", "stores.shelf.work", "stores.indents.approve", "stores.carry", "stores.nightstore.issue", "stores.audit.read"],
@@ -1914,6 +1918,10 @@ const attendanceLinksRoute = createRoute({
 
 // STORES S1 (#1111) — the materials head's desk (`/stores`, 16:9) and a department's shelf on the phone. The
 // server asks every shelf act at the shelf's department; the screens show what it allows.
+// MEDICAL CAMPS (#1156, decision 0103) — the camps list and a camp's day (register, screen, doctor, pass, print, calls),
+// phone first. `campsManifest.menu`'s one row.
+const campsRoute = createRoute({ getParentRoute: () => authedRoute, path: "/camps", component: CampsHome });
+const campDayRoute = createRoute({ getParentRoute: () => authedRoute, path: "/camps/$campId", component: CampDay });
 const storesDeskRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/stores",
@@ -2112,7 +2120,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
-      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
+      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, campsRoute, campDayRoute, storesDeskRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
       counterInstrumentsRoute, instrumentReconcileRoute, partnerReceivablesRoute, partnerPnlRoute,
       // FD-2 — 47 -> 46. `/counter/seat` is GONE, the seat serves `counterDeskRoute` above, and
       // `/counter/seat/figures` follows it to `/counter/figures`. `caddyfile-parity.test.ts` pins

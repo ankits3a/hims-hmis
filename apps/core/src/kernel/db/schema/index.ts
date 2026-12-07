@@ -122,3 +122,6 @@ export * from "./doctor-desk"; // DOCTOR DESK DD-0 (#626) — briefs, nudges, ag
 // STORES S1 (#1111, decision 0099) — the non-drug Stores module's "Not in the list" requests. Downstream
 // of `materials` (`items`) and `resources` (the shelf), and nothing above reads it.
 export * from "./stores";
+// MEDICAL CAMPS (#1156, decision 0103) — camps, their team and doctors, registrations, screenings and the
+// camp doctor's note. Downstream of `patients` and `opd` (`opd_doctors`); nothing above reads it.
+export * from "./camps";

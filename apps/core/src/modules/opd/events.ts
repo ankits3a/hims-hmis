@@ -683,3 +683,12 @@ export const learningReset = defineEvent("suggestions.learning_reset", MODULE, z
   surfaces: z.array(z.enum(["complaints", "diagnoses", "tests", "findings", "hidden"])).min(1),
   resetAt: iso,
 }));
+
+/**
+ * MEDICAL CAMPS #1156 (decision 0103) — a free-visit pass was issued. "Used" is not an event of its own:
+ * the visit that used it is `visit.opened`, whose encounter names the pass (`visit_pass_id`).
+ */
+export const visitPassIssued = defineEvent("visit_pass.issued", MODULE, z.object({
+  passId: id, patientId: id, source: z.literal("camp"), sourceRef: id,
+  validFrom: z.string().min(1), validTo: z.string().min(1),
+}));

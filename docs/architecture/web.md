@@ -21,6 +21,8 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/billing/dues` | `apps/web/src/screens/billing-dues` |
 | `/billing/office` | `apps/web/src/screens/billing-office` |
 | `/billing/session` | `apps/web/src/screens/billing-session` |
+| `/camps` | `apps/web/src/screens/camps` |
+| `/camps/$campId` | `apps/web/src/screens/camp-day` |
 | `/change-password` | `apps/web/src/screens/change-password` |
 | `/copilot-health` | `apps/web/src/screens/copilot-health` |
 | `/counter` | `apps/web/src/screens/desk-one/desk-one` |

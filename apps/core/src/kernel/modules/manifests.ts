@@ -18,6 +18,7 @@ import { materialsManifest } from "../../modules/materials";
 import { otManifest } from "../../modules/ot";
 import { labManifest } from "../../modules/lab";
 import { pcpndtManifest } from "../../modules/pcpndt";
+import { campsManifest } from "../../modules/camps";
 import { aerbManifest } from "../../modules/aerb";
 import { storesManifest } from "../../modules/stores";
 import { radiologyManifest } from "../../modules/radiology";
@@ -198,4 +199,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // at hospital scope; `stores.shelf.read` and `.work` asked at a shelf's department), one menu entry (`/stores`),
   // no subscription, no job — app-only, the `aerb` shape.
   storesManifest,
+  // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd: six permissions, one menu
+  // entry (`/camps`), no subscription, no job — app-only, the `stores` shape.
+  campsManifest,
 ];

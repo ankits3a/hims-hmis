@@ -34,7 +34,7 @@ export type CounterPricedLine = {
 export type CounterFeeQuote = {
   free: boolean; feesOff?: boolean;
   draft: { lines: CounterPricedLine[]; totals: { cgstPaise: number; sgstPaise: number; roundingPaise: number; netPayablePaise: number } } | null;
-  freeReason: { kind: "review_window" | "referral_window"; doctorName: string | null; seenOn: string; windowEndsOn: string } | null;
+  freeReason: { kind: "review_window" | "referral_window" | "camp_pass"; doctorName: string | null; seenOn: string; windowEndsOn: string } | null;
 };
 
 /** One doctor's row of `GET /opd/queues/summary`, as far as the board's arithmetic reads it. */
@@ -228,7 +228,7 @@ export function billOf(quote: CounterFeeQuote | null): { lines: BillLine[]; tota
       ? `OPD consultation — ${SAMAJ_SEVA_AMOUNT}`
       : why === null
       ? "review visit — nothing to collect"
-      : `${why.kind === "referral_window" ? "referral visit" : "review visit"} — free till ${why.windowEndsOn}${why.doctorName === null ? "" : ` (${why.doctorName})`}`;
+      : `${why.kind === "referral_window" ? "referral visit" : why.kind === "camp_pass" ? "camp pass" : "review visit"} — free till ${why.windowEndsOn}${why.doctorName === null ? "" : ` (${why.doctorName})`}`;
     return { lines: [{ label, paise: 0, credit: true }], totalPaise: 0, free: true };
   }
   const lines: BillLine[] = [];
