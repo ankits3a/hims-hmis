@@ -1741,6 +1741,7 @@
       "encounter": "Encounter",
       "freeVisit": "Free follow-up — this revisit is not charged",
       "freeReferral": "Free referral — no fee until {{until}}",
+      "freeCampPass": "Camp pass — one free consult until {{until}}",
       "dues": "Outstanding dues",
       "noDues": "Nothing outstanding",
       "pickPatientFirst": "Pick a patient before issuing a bill",
@@ -1838,7 +1839,8 @@
       "new": "New",
       "revisit": "Revisit",
       "renewal": "Renewal",
-      "referral": "Referral"
+      "referral": "Referral",
+      "campPass": "Camp pass"
     },
     "discountCategory": {
       "charity": "Charity",

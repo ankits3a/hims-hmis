@@ -11,7 +11,7 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/patients/`
 
 - **Depends on modules:** —
-- **Used by modules:** `abdm`, `aerb`, `billing`, `doctor-desk`, `lab`, `membership`, `opd`, `ot`, `partners`, `pharmacy`, `radiology`
+- **Used by modules:** `abdm`, `aerb`, `billing`, `camps`, `doctor-desk`, `lab`, `membership`, `opd`, `ot`, `partners`, `pharmacy`, `radiology`
 - **Kernel used:** `approvals`, `auth`, `config`, `crypto`, `db`, `desk`, `documents`, `events`, `modules`, `phi`, `search`, `tokens`, `workflow`
 - **Subscribes to events:** `approvalRejected`
 
@@ -79,6 +79,7 @@ Source: `apps/core/src/modules/patients/`
 - `patients.module.ts`
   - `class PatientsModule`
 - `qr.ts`
+  - `buildQrPayload(cfg: AppConfig, p: { id: string; uhid: string; qrVersion: number }): string`
   - `verifyQrScan(db: Db, cfg: AppConfig, actor: Actor, payload: string): Promise<QrVerifyResult>`
   - types: `QrVerifyResult`
 - `registration.ts`

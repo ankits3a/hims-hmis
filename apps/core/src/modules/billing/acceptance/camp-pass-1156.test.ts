@@ -4,7 +4,7 @@ import { activateOpdVisitDefinition, ensureRole, mkDoctor, mkUser, seedOpdBase, 
 import { ModuleRegistry } from "../../../kernel/modules/loader";
 import { grantPermissionToRole, syncPermissions } from "../../../kernel/auth/permissions";
 import { campsManifest, createCamp, issueCampPass, registerAtCamp } from "../../camps";
-import { openVisit, visitPassesByPhone, visitPassStanding } from "../../opd";
+import { openVisit, opdManifest, visitPassesByPhone, visitPassStanding } from "../../opd";
 import { feeQuote } from "../charge-rules";
 import type { Db } from "../../../kernel/db/client";
 
@@ -46,10 +46,14 @@ describe("#1156 D8 — the camp pass at the hospital desk", () => {
     const all = [0, 1, 2, 3, 4, 5, 6];
     drId = (await mkDoctor(db, { username: "d8dr", departmentId: deptId, roomId: m.roomId, weekdays: all })).doctorId;
     dr2Id = (await mkDoctor(db, { username: "d8dr2", departmentId: dept2Id, roomId: m.room2Id, weekdays: all })).doctorId;
-    clerk = await mkUser(db, "d8clerk", ["front_office", "cashier"]);
     const registry = new ModuleRegistry();
+    registry.install(opdManifest);
     registry.install(campsManifest);
     await syncPermissions(db, registry);
+    // The front desk's own key: finding a pass by phone is the desk's work (`opd.visits.open`).
+    await ensureRole(db, "t_desk");
+    await grantPermissionToRole(db, registry, "t_desk", "opd.visits.open");
+    clerk = await mkUser(db, "d8clerk", ["front_office", "cashier", "t_desk"]);
     await ensureRole(db, "t_camp_all");
     for (const p of campsManifest.permissions) await grantPermissionToRole(db, registry, "t_camp_all", p);
     staff = await mkUser(db, "d8staff", ["t_camp_all"]);

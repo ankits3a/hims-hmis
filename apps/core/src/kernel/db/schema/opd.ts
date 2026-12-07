@@ -624,6 +624,13 @@ export const opdEncounters = pgTable(
     paperRecheckDoneNote: text("paper_recheck_done_note"),
     abandonedAt: timestamp("abandoned_at", { withTimezone: true }),
     abandonReason: text("abandon_reason"),
+    /**
+     * MEDICAL CAMPS #1156 (decision 0103) — the camp pass this visit used, if any. The pass made the
+     * visit a free `revisit` (`opd/visit-pass.ts`); billing reads this column so a pass visit is never
+     * charged, even if a revisit fee is priced later. ONE live visit per pass is the partial unique
+     * index below; a visit that ends `abandoned` drops out of it, which is how the pass is given back.
+     */
+    visitPassId: text("visit_pass_id").references(() => opdVisitPasses.id),
     openedBy: text("opened_by").notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by").notNull(),
@@ -651,6 +658,41 @@ export const opdEncounters = pgTable(
     // E0.6 — the copilot's name mask reads the day's patients on every ask (kernel/copilot/names.ts).
     index("opd_encounters_service_date_idx").on(t.serviceDate),
     check("opd_encounters_diagnosis_kind_ck", sql`${t.diagnosisKind} is null or ${t.diagnosisKind} in ('provisional', 'final')`),
+    uniqueIndex("opd_encounters_visit_pass_live_ux").on(t.visitPassId)
+      .where(sql`${t.visitPassId} is not null and ${t.status} <> 'abandoned'`),
+  ],
+);
+
+/**
+ * MEDICAL CAMPS #1156 (decision 0103) — A FREE-VISIT PASS. One consult in any OPD department, free,
+ * inside `[valid_from, valid_to]`. OPD owns it because OPD owns the free visit it grants, as it owns
+ * the internal-referral window; `modules/camps` issues it through opd's index (`source = 'camp'`,
+ * `source_ref` = the camp). Only `appointment_id` is ever set later; "used" is DERIVED from the live visit
+ * that names it (`opd_encounters.visit_pass_id`), so a visit that is abandoned gives the pass back
+ * without a write here.
+ */
+export const opdVisitPasses = pgTable(
+  "opd_visit_passes",
+  {
+    id: text("id").primaryKey(),
+    /** Printed on the card and read out on the phone: 8 characters, no 0/O/1/I, shown as XXXX-XXXX. */
+    code: text("code").notNull(),
+    patientId: text("patient_id").notNull().references(() => patients.id),
+    source: text("source").notNull(), // 'camp'
+    sourceRef: text("source_ref").notNull(), // the camp's id
+    doctorId: text("doctor_id").references(() => opdDoctors.id), // the doctor the card names
+    appointmentId: text("appointment_id"), // the slot booked with it, if any
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validTo: timestamp("valid_to", { withTimezone: true }).notNull(),
+    issuedBy: text("issued_by").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("opd_visit_passes_code_ux").on(t.code),
+    index("opd_visit_passes_patient_idx").on(t.patientId),
+    index("opd_visit_passes_source_idx").on(t.source, t.sourceRef),
+    check("opd_visit_passes_window_ck", sql`${t.validTo} > ${t.validFrom}`),
+    check("opd_visit_passes_source_ck", sql`${t.source} in ('camp')`),
   ],
 );
 

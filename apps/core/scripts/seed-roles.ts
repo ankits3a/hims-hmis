@@ -85,6 +85,11 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "front_office",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.appointments.manage",
@@ -124,6 +129,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "front_office_supervisor",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       // RC-1 T2 / D5 — the counter-flow lock pill. DECIDED (2026-08-31): no `counter_supervisor`
       // role is minted; this role already carries the desk's SLA escalation and queue-transfer
@@ -217,6 +228,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "doctor",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.consult",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.visits.read",
@@ -814,6 +828,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "owner",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
       // STORES S2a (#1112, decision 16) — the owner reads the Stores audit pack (every movement and signature).
       "stores.audit.read",
       // STORES S3 (#1113, decisions 5, 15, 16) — the control tower (its phone line "3 stuck · 4B, OT") and its spend tile.

@@ -1809,6 +1809,16 @@ and suggests par levels each quarter that only the materials head accepts. It ne
 itself; automatic sending is off until the owner approves it for a department.
 `stores.planner.manage` is held by `materials_head` alone.
 
+**Medical camps (decision 0103, #1156, 2026-12-07).** The hospital runs free village camps, two a month. Staff register
+and screen patients at the camp on a phone or laptop, the camp doctor records findings and the medicines given, and every
+patient leaves with a printed card (3-inch thermal or A4) carrying a booked hospital slot and a camp pass: one free OPD
+consult until the 15th day after the camp. At the hospital the pass makes the visit a free revisit, and the desk sees why.
+A high-risk screening puts the patient on a follow-up call list due within two hours.
+`camps.manage` is held by `front_office_supervisor` and `owner`; `camps.read` by `front_office`, `front_office_supervisor`,
+`doctor` and `owner`; `camps.register`, `camps.pass.issue` and `camps.calls.work` by `front_office` and
+`front_office_supervisor`; `camps.consult` by `doctor`. `vitals_desk` holds none: registering a patient is the desk's
+work, so camp vitals staff work under the front-desk role.
+
 **Copilot health (decision 0064, E0.1, 2026-10-10).** Every question put to the copilot leaves one
 row in its ledger for 180 days — the masked question only, never a name or number typed into it —
 and staff see a one-line notice saying so before their first question. One permission reads the
