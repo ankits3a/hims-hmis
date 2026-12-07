@@ -120,6 +120,8 @@ export {
   attachAppointmentToPass, dayWords, issueVisitPass, istDayEnd, istDayStart, normalisePassCode, phoneKey, visitPassStanding, visitPassesByPhone,
 } from "./visit-pass";
 export type { IssueVisitPassInput, VisitPassRow, VisitPassStanding, VisitPassState } from "./visit-pass";
+// MEDICAL CAMPS #1156 — the camp card prints the slot on the hospital clock: the ONE copy, never a fourteenth.
+export { istDate, istHourMinute, istWeekday } from "./time";
 // MEDICAL CAMPS #1156 — the camp books the hospital slot, and its acceptance test opens the visit the pass frees.
 export { bookAppointment, bookAppointmentInTx } from "./appointments";
 export { availableSlots } from "./schedules";

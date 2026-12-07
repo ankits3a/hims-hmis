@@ -7,7 +7,7 @@ import { qrSvg } from "../../kernel/printing/qr";
 import {
   campConsults, campScreenings, opdAppointments, opdDoctors, opdVisitPasses, patients,
 } from "../../kernel/db/schema";
-import { dayWords } from "../opd";
+import { dayWords, istDate, istHourMinute, istWeekday } from "../opd";
 import { buildQrPayload } from "../patients";
 import { requireCampPermission } from "./access";
 import { campOrThrow } from "./camps";
@@ -31,13 +31,10 @@ import type { Db } from "../../kernel/db/client";
  */
 export type CardPaper = "thermal" | "a4";
 
-const IST_MS = 5.5 * 3600_000;
+/** The hospital clock is opd's (`opd/time.ts`); the IST clock census forbids a copy here. */
 function istParts(at: Date): { day: string; time: string; weekday: string } {
-  const t = new Date(at.getTime() + IST_MS);
-  const day = t.toISOString().slice(0, 10);
-  const time = t.toISOString().slice(11, 16);
-  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][t.getUTCDay()]!;
-  return { day, time, weekday };
+  const day = istDate(at);
+  return { day, time: istHourMinute(at), weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][istWeekday(day)]! };
 }
 
 function ageOf(dob: Date | null, at: Date): string {
@@ -122,7 +119,7 @@ export async function renderCampCard(
   let visit = "";
   if (pass !== null) {
     const slot = appt === undefined ? null : istParts(appt.slotStart);
-    const validTo = new Date(pass.validTo.getTime() + IST_MS).toISOString().slice(0, 10);
+    const validTo = istDate(pass.validTo);
     const slotDoctor = passRow?.doctorName ?? "";
     visit = `<div class="pass">
       ${slot === null ? "" : `<div><b>Hospital visit:</b> ${slot.weekday}, ${esc(dayWords(slot.day))} · ${slot.time}</div>

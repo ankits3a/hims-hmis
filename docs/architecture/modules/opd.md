@@ -209,6 +209,10 @@ Source: `apps/core/src/modules/opd/`
 - `skip-reasons.ts`
   - `SKIP_REASONS`
   - types: `SkipReason`
+- `time.ts`
+  - `istDate(at: Date): string`
+  - `istHourMinute(at: Date): string`
+  - `istWeekday(date: string): number`
 - `visit-pass.ts`
   - `attachAppointmentToPass(tx: Tx, passId: string, appointmentId: string): Promise<VisitPassRow>`
   - `dayWords(isoDay: string): string`
