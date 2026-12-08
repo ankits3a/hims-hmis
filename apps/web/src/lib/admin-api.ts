@@ -104,9 +104,16 @@ export function signOutUserPhone(id: string, phoneId: string): Promise<{ session
  * only a keyed hash and the last four digits, so the number itself can never be read back here.
  */
 export type AttendanceLinkState = "linked" | "not_linked" | "two_matches";
-export type WireUserIdentity = { userId: string; mobile: string | null; aadhaar: string | null; attendance: AttendanceLinkState };
+/**
+ * Today's word for a MAPPED login (#1161), sent only to a viewer holding `attendance.all.read`
+ * (`todayShown`); for anyone else the key is absent. Times are `HH:MM`, IST.
+ */
+export type WireTodayWord = "in" | "out" | "not_in" | "leave" | "off";
+export type WireUserToday = { word: WireTodayWord; firstIn: string | null; lastOut: string | null };
+export type WireUserIdentity = { userId: string; mobile: string | null; aadhaar: string | null; attendance: AttendanceLinkState; today?: WireUserToday };
 
-export function listUserIdentity(): Promise<{ aadhaarConfigured: boolean; users: WireUserIdentity[] }> {
+/** `todayShown` is absent from a server older than #1161: read it as false. */
+export function listUserIdentity(): Promise<{ aadhaarConfigured: boolean; todayShown?: boolean; users: WireUserIdentity[] }> {
   return api("GET", "/admin/users/identity");
 }
 

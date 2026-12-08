@@ -267,3 +267,50 @@ export async function syncState(db: Db): Promise<SyncStateView> {
     stages, lastErrorClass,
   };
 }
+
+/**
+ * ═══ TODAY, ONE WORD PER MAPPED LOGIN — THE USERS LIST'S COLUMN (#1161) ═══
+ *
+ * For holders of `attendance.all.read` only (the caller checks): the manager shape, so the time of the
+ * first punch and, once out, of the last one, as `HH:MM`. In / Out / Not in by COUNT of today's
+ * stored punches, as the self view counts them (direction is unreliable); with no punch, Leave when the
+ * leave list, the roster or the machine's day says so, Off when a holiday, the roster or the machine's
+ * day says so, else Not in.
+ */
+export type UserTodayWord = "in" | "out" | "not_in" | "leave" | "off";
+export type UserTodayView = { word: UserTodayWord; firstIn: string | null; lastOut: string | null };
+
+export async function todayByUser(db: Db, today: string): Promise<Map<string, UserTodayView>> {
+  const linked = await db.select({ pin: attStaff.pin, userId: attStaff.userId, dept: attStaff.dept }).from(attStaff).where(sql`${attStaff.userId} is not null`);
+  const out = new Map<string, UserTodayView>();
+  if (linked.length === 0) return out;
+  const punches = await db.select({ pin: attPunches.pin, n: sql<number>`count(*)::int`, first: sql<string>`min(${attPunches.ts})`, last: sql<string>`max(${attPunches.ts})` })
+    .from(attPunches).where(eq(attPunches.day, today)).groupBy(attPunches.pin);
+  const days = await db.select({ pin: attDays.pin, status: attDays.status }).from(attDays).where(eq(attDays.date, today));
+  const leaves = await db.select({ pin: attLeaves.pin }).from(attLeaves).where(eq(attLeaves.date, today));
+  const roster = await db.select({ pin: attRoster.pin, off: attRoster.off, holiday: attRoster.holiday, leave: attRoster.leave }).from(attRoster).where(eq(attRoster.date, today));
+  const holidays = await db.select({ dept: attHolidays.dept, cancelled: attHolidays.cancelled }).from(attHolidays).where(eq(attHolidays.date, today));
+  const punchOf = new Map(punches.map((p) => [p.pin, p]));
+  const dayOf = new Map(days.map((d) => [d.pin, d.status]));
+  const onLeave = new Set(leaves.map((l) => l.pin));
+  const rosterOf = new Map(roster.map((r) => [r.pin, r]));
+  // A holiday for everyone or for the department, unless that department's row says it works today.
+  const holidayFor = (dept: string | null): boolean =>
+    holidays.some((h) => !h.cancelled && (h.dept === null || h.dept === dept)) && !holidays.some((h) => h.cancelled && h.dept !== null && h.dept === dept);
+  const hhmm = (ts: string): string => ts.slice(11, 16);
+  for (const l of linked) {
+    const p = punchOf.get(l.pin);
+    if (p !== undefined && p.n > 0) {
+      const isOut = p.n % 2 === 0;
+      out.set(l.userId!, { word: isOut ? "out" : "in", firstIn: hhmm(p.first), lastOut: isOut ? hhmm(p.last) : null });
+      continue;
+    }
+    const day = dayOf.get(l.pin);
+    const word = day === undefined ? null : dayWord(day, false);
+    const r = rosterOf.get(l.pin);
+    const leave = onLeave.has(l.pin) || r?.leave === true || word === "leave";
+    const off = r?.off === true || (r?.holiday ?? null) !== null || word === "off" || holidayFor(l.dept);
+    out.set(l.userId!, { word: leave ? "leave" : off ? "off" : "not_in", firstIn: null, lastOut: null });
+  }
+  return out;
+}

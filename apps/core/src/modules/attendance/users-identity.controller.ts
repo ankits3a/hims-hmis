@@ -4,6 +4,12 @@ import { CONFIG, DB } from "../../kernel/tokens";
 import { CurrentActor, RequirePermission } from "../../kernel/auth/decorators";
 import { withTx } from "../../kernel/db/client";
 import { users } from "../../kernel/db/schema";
+import { appendEvent } from "../../kernel/events/append";
+import { hasPermission } from "../../kernel/auth/permissions";
+import { attendanceRead } from "./events";
+import { istDate } from "./ist";
+import { ATTENDANCE_ALL_READ } from "./manifest";
+import { todayByUser } from "./reads";
 import { maskedAadhaar } from "./aadhaar";
 import { aadhaarChange, lockIdentity, mobileChange, writeIdentity } from "./identity-write";
 import { linkStates } from "./linking";
@@ -12,6 +18,7 @@ import type { Actor } from "@hmis/contracts";
 import type { AppConfig } from "../../kernel/config";
 import type { Db } from "../../kernel/db/client";
 import type { LinkState } from "./linking";
+import type { UserTodayView } from "./reads";
 
 /** The Users screen's own permission, unchanged: whoever may add and edit users (`kernel/auth/users-admin.controller.ts`). */
 const USERS_MANAGE = "auth.users.manage";
@@ -29,6 +36,11 @@ export type UserIdentityView = {
   /** `XXXX XXXX 0124` once set — the last four digits are all that is kept of the number. */
   aadhaar: string | null;
   attendance: LinkState;
+  /**
+   * Today's word and times (#1161) — present ONLY for a mapped login and only when the caller holds
+   * `attendance.all.read`. For anyone else the key is absent, not null: the day is not in the payload.
+   */
+  today?: UserTodayView;
 };
 
 /**
@@ -54,14 +66,29 @@ export class UsersIdentityController {
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
+  /**
+   * `todayShown` (#1161, owner 2026-12-08): the list's ATTENDANCE column shows today's word only to
+   * those who may read everyone's attendance; that read is audited like the committee's today list.
+   */
   @RequirePermission(USERS_MANAGE, "hospital")
   @Get("identity")
-  async list(): Promise<{ aadhaarConfigured: boolean; users: UserIdentityView[] }> {
+  async list(@CurrentActor() actor: Actor): Promise<{ aadhaarConfigured: boolean; todayShown: boolean; users: UserIdentityView[] }> {
     const rows = await this.db.select({ id: users.id, phone: users.phone, last4: users.aadhaarLast4 }).from(users).orderBy(users.username);
     const states = await linkStates(this.db);
+    const todayShown = actor.type === "user" && (await hasPermission(this.db, actor.id, ATTENDANCE_ALL_READ, "hospital"));
+    const date = istDate(new Date());
+    const today = todayShown ? await todayByUser(this.db, date) : new Map<string, UserTodayView>();
+    if (todayShown) {
+      await withTx(this.db, (tx) => appendEvent(tx, attendanceRead.make({ actor, payload: { view: "today", scope: "all", subjectPin: null, from: date, to: date, people: today.size, rows: today.size } })));
+    }
     return {
       aadhaarConfigured: aadhaarKeyOf(this.cfg.attendance) !== null,
-      users: rows.map((r) => ({ userId: r.id, mobile: r.phone, aadhaar: r.last4 === null ? null : maskedAadhaar(r.last4), attendance: states.get(r.id) ?? "not_linked" })),
+      todayShown,
+      users: rows.map((r) => {
+        const view: UserIdentityView = { userId: r.id, mobile: r.phone, aadhaar: r.last4 === null ? null : maskedAadhaar(r.last4), attendance: states.get(r.id) ?? "not_linked" };
+        const t = today.get(r.id);
+        return t === undefined ? view : { ...view, today: t };
+      }),
     };
   }
 

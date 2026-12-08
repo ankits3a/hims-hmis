@@ -20,11 +20,16 @@ export const attendanceSyncRefused = defineEvent("attendance.sync_refused", MODU
   outcome: z.string().min(1),
 }));
 
-/** A machine-list person became an HMIS login's attendance record. */
+/**
+ * A machine-list person became an HMIS login's attendance record. `hand` (#1161, decision 0105): an
+ * administrator mapped a pair that matches by neither key; `reason` is their own short words, refused
+ * at the route if it holds a long number. The other two sources carry no reason.
+ */
 export const attendancePersonLinked = defineEvent("attendance.person_linked", MODULE, z.object({
   pin: z.string().min(1),
   userId: z.string().min(1),
-  source: z.enum(["mobile", "aadhaar"]),
+  source: z.enum(["mobile", "aadhaar", "hand"]),
+  reason: z.string().min(1).max(200).optional(),
 }));
 
 /**
@@ -35,7 +40,7 @@ export const attendancePersonLinked = defineEvent("attendance.person_linked", MO
 export const attendancePersonUnlinked = defineEvent("attendance.person_unlinked", MODULE, z.object({
   pin: z.string().min(1),
   userId: z.string().min(1),
-  source: z.enum(["mobile", "aadhaar"]),
+  source: z.enum(["mobile", "aadhaar", "hand"]),
   reason: z.string().min(1).max(200),
 }).strict());
 
