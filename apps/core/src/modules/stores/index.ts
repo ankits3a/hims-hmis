@@ -153,6 +153,15 @@ export { storesTopUpDesk } from "./desk";
 // matches; a person confirms (Save, through `importStoresItems`); a second person signs the quantities.
 export {
   BULK_MAX_LINES, BULK_MAX_PAGES, BULK_READ_INTENT, addBulkPage, addBulkSheet, bulkPageImage, bulkSetup, declineBulkOpening, discardBulkBatch,
-  getBulkBatch, listBulkBatches, matchBulkNames, normalUnit, parsePageReply, readBulkPages, saveBulkBatch, signBulkOpening, startBulkBatch,
+  getBulkBatch, listBulkBatches, matchBulkNames, readBulkPages, saveBulkBatch, signBulkOpening, startBulkBatch,
 } from "./bulk";
 export type { BulkDeps, BulkSaveLine } from "./bulk";
+// #1164: the caller-neutral document reader and line matcher (files + context in, matched lines out; writes nothing).
+// The bulk-add batch uses it; the GRN's "fill from the supplier's bill or sheet" is the next caller.
+export {
+  DOC_PAGE_PROMPT, DOC_PAGE_SCHEMA, DOC_READ_DEFAULT_CAP_INR, assertDocumentReadRoom, docPageCeilingMicroInr, docReadState, matchDocumentLines,
+  matchDocumentNames, normalUnit, parseDocumentPage, readDocumentPages, readDocuments, sheetGridToDocLines, sheetLinesToDocLines,
+} from "./doc-reader";
+export type {
+  DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
+} from "./doc-reader";

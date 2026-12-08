@@ -626,7 +626,7 @@ function LineDrawer({ r, url, categories, refused, onEdit, onClose }: {
         <section>
           <h2 className="sh">{t("stores.bulk.drawer.read")}</h2>
           <Crop url={url} box={l.box} text={l.name ?? "…"} big />
-          <span className="sb-dim mo">{[l.name ?? "…", l.unit, l.qty === null ? null : String(l.qty), l.ratePaise === null ? null : `₹${rupees(l.ratePaise)}`].filter((x) => x !== null).join(" · ")}</span>
+          <span className="sb-dim mo">{[l.name ?? "…", l.unit, l.qty === null ? null : String(l.qty), l.ratePaise === null ? null : `₹${rupees(l.ratePaise)}`, l.gstRateBps == null ? null : `GST ${String(l.gstRateBps / 100)}%`].filter((x) => x !== null).join(" · ")}</span>
           {(l.batchNo !== null || l.expiry !== null) && <span className="sb-dim">{t("stores.bulk.drawer.printed", { batch: l.batchNo ?? "—", expiry: l.expiry ?? "—" })}</span>}
           {refused !== null && <p className="err" role="alert">{refused}</p>}
         </section>

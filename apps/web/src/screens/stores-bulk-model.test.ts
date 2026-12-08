@@ -8,6 +8,9 @@ describe("stores bulk: the column map (#1164)", () => {
     expect(headField("Rate (Rs.)")).toBe("rate");
     expect(headField("Sl. No.")).toBe("skip");
     expect(headField("Amount")).toBe("skip");
+    expect(headField("GST %")).toBe("gst");
+    expect(headField("Tax %")).toBe("gst");
+    expect(headField("Tax")).toBe("skip");
     expect(headField("सामान का नाम")).toBe("name");
     expect(headField("मात्रा")).toBe("qty");
     expect(headField("Loc")).toBeNull();
@@ -18,8 +21,8 @@ describe("stores bulk: the column map (#1164)", () => {
     const grid = [tpl.header.map(String), ...tpl.rows.map((r) => r.map((c) => (c === null ? "" : String(c))))];
     const m = mapColumns(grid);
     expect(m.ask).toEqual([]);
-    expect(m.fields).toEqual({ name: 0, unit: 1, qty: 2, rate: 3, category: 4, code: 5, batchNo: 6, expiry: 7 });
-    expect(linesFromGrid(grid, m)[1]).toMatchObject({ name: "Examination gloves (box of 100)", qty: 36, ratePaise: 21_000, category: "PCC", batchNo: "GL2411", expiry: "11/2027" });
+    expect(m.fields).toEqual({ name: 0, unit: 1, qty: 2, rate: 3, gst: 4, category: 5, code: 6, batchNo: 7, expiry: 8 });
+    expect(linesFromGrid(grid, m)[1]).toMatchObject({ name: "Examination gloves (box of 100)", qty: 36, ratePaise: 21_000, gstRateBps: 1_200, category: "PCC", batchNo: "GL2411", expiry: "11/2027" });
   });
 
   it("finds the headings below a title line, and leaves out totals and empty names", () => {

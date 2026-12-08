@@ -582,12 +582,20 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Not built: chat intents (S3 D7 locks seven); "Buy now" urgency from a store-short shelf (edge 5: the draft shows "Store is
   short" only); per bed-day workload (IPD off production); item-substitution history transfer beyond S1 merge.
 
-## 10k. Add items in bulk (#1164, decision 0106; `bulk.ts`, `bulk.controller.ts`, `kernel/inference/vision.ts`)
+## 10k. Add items in bulk (#1164, decision 0106; `bulk.ts`, `bulk.controller.ts`, `doc-reader.ts`, `kernel/inference/vision.ts`)
+- THE READER IS CALLER-NEUTRAL (`doc-reader.ts`; the GRN's "fill from the supplier's bill or sheet" is the next caller):
+  `readDocuments(db, deps, actor, { pages, sheets, context: { kind, preferItemIds }, intent, screen })` → matched lines
+  (`WireDocLine`: item match, qty, unit, rate, GST %, batch, expiry, box, `legible`, `confidence` high/check/low).
+  Pieces: `assertDocumentReadRoom` (vision_off / agent_paused / vision_cap, before any call), `readDocumentPages` (one
+  metered call per page under the caller's intent), `parseDocumentPage`, `sheetGridToDocLines` / `sheetLinesToDocLines`,
+  `matchDocumentLines` / `matchDocumentNames`, `docReadState`. It writes nothing; storing images and lines is the
+  caller's. `preferItemIds` (a supplier's or PO's items) only breaks a near-spelling tie; nothing about the supplier
+  goes to the model. The sheet rules are shared with the web: `packages/contracts/src/stores-sheet.ts` (`storesSheetMap`).
 - One table, `stores_bulk_batches` (migration 0252 in the lane; renumbered at merge): `sources` (name, kind, state; a
   photo's bytes in the document store under `stores-bulk/YYYY/MM/<batch>/<source>.jpg`), `lines` (what was read: name,
   unit, qty, rate, batch, expiry, `box` as page fractions), `saved` (created items, opening lines). Matching is NOT stored:
-  `viewOf` matches on every read (code → name → alias → `similarNames` near → new with a suggested category, track mode,
-  class and code), so a line saved yesterday reads as matched today. `sameAs` marks a later line naming the same item.
+  `viewOf` matches on every read (`matchDocumentLines`: code → name → alias → `similarNames` near → new with a suggested
+  category, track mode, class and code), so a line saved yesterday reads as matched today. `sameAs` marks a later line naming the same item.
 - Vision: kernel `visionReaderFromConfig(cfg.labSlip)` — the lab slip's provider, key and terms (0082), not lab's code
   (lab-private). The model's reply is judged by `pageReply` (zod), which keeps the line fields and drops everything else.
   Cap (0064): each page read is one `copilot_asks` row (intent `stores.bulk_read`, cost from the provider's tokens), so

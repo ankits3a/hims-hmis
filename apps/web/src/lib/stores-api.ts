@@ -138,7 +138,7 @@ export const addBulkPage = (batchId: string, b: { name: string; mimeType: "image
 export const readBulkPages = (batchId: string): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/read`, {});
 export const addBulkSheet = (batchId: string, b: {
   name: string; sha256: string | null; rows: number; columns: Record<string, string>;
-  lines: { name: string; unit: string | null; qty: number | null; ratePaise: number | null; code: string | null; category: string | null; batchNo: string | null; expiry: string | null }[];
+  lines: { name: string; unit: string | null; qty: number | null; ratePaise: number | null; gstRateBps?: number | null; code: string | null; category: string | null; batchNo: string | null; expiry: string | null }[];
 }): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/sheet`, b);
 export const bulkPageImage = (batchId: string, sourceId: string): Promise<{ mimeType: string; imageBase64: string }> =>
   api("GET", `/stores/bulk/${enc(batchId)}/pages/${enc(sourceId)}/image`);

@@ -142,8 +142,6 @@ Source: `apps/core/src/modules/stores/`
   - `getBulkBatch(db: Db, actor: Actor, batchId: string): Promise<WireBulkBatch>`
   - `listBulkBatches(db: Db, actor: Actor): Promise<{ batches: WireBulkSummary[] }>`
   - `matchBulkNames(db: Db, actor: Actor, lines: readonly { name: string; unit?: string | null; code?: string | null }[]): Promise<{ matches: Wi…`
-  - `normalUnit(raw: string | null): string`
-  - `parsePageReply(raw: string, sourceId: string): { lines: Line[] } | { failure: "not_a_page" | "unreadable_reply" }`
   - `readBulkPages(db: Db, deps: BulkDeps, actor: Actor, batchId: string, now: Date = new Date()): Promise<WireBulkBatch>`
   - `saveBulkBatch(db: Db, actor: Actor, batchId: string, input: { storeId: string | null; lines: readonly BulkSaveLine[] }, now: Date = new Dat…`
   - `signBulkOpening(db: Db, actor: Actor, batchId: string, now: Date = new Date()): Promise<WireBulkBatch>`
@@ -246,6 +244,22 @@ Source: `apps/core/src/modules/stores/`
   - `storesStuckDesk: DeskProvider`
   - `storesTakeBackDesk: DeskProvider`
   - `storesTopUpDesk: DeskProvider`
+- `doc-reader.ts`
+  - `DOC_PAGE_PROMPT`
+  - `DOC_PAGE_SCHEMA: Record<string, unknown>`
+  - `DOC_READ_DEFAULT_CAP_INR`
+  - `assertDocumentReadRoom(db: Db, deps: DocReadDeps, pages: number, now: Date = new Date()): Promise<VisionReader>`
+  - `docPageCeilingMicroInr(model: string): number`
+  - `docReadState(db: Db, deps: DocReadDeps, now: Date = new Date()): Promise<"on" | "off" | "paused" | "capped">`
+  - `matchDocumentLines(db: Db | Tx, lines: readonly DocLine[], context: DocMatchContext = {}): Promise<WireDocLine[]>`
+  - `matchDocumentNames(db: Db | Tx, names: readonly { name: string; unit?: string | null; code?: string | null }[], context: DocMatchContext = …`
+  - `normalUnit(raw: string | null): string`
+  - `parseDocumentPage(raw: string, sourceId: string): { lines: DocLine[] } | { failure: "not_a_page" | "unreadable_reply" }`
+  - `readDocumentPages(db: Db, reader: VisionReader, actor: Actor, pages: readonly DocPage[], opts: { intent: string; screen: string; context?: …`
+  - `readDocuments(db: Db, deps: DocReadDeps, actor: Actor, input: { pages?: readonly DocPage[]; sheets?: readonly { sourceId: string; grid: Sto…`
+  - `sheetGridToDocLines(sourceId: string, grid: StoresSheetGrid, map: StoresSheetMap = storesSheetMap(grid)): { map: StoresSheetMap; lines: Doc…`
+  - `sheetLinesToDocLines(sourceId: string, lines: readonly DocSheetLineInput[]): DocLine[]`
+  - types: `DocLine`, `DocMatchContext`, `DocPage`, `DocPageFailure`, `DocPageResult`, `DocReadContext`, `DocReadDeps`, `DocSheetLineInput`
 - `errors.ts`
   - `STORES_ERROR_CODES`
   - `class StoresError`

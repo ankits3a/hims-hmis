@@ -17604,6 +17604,7 @@
           "unit": "Unit",
           "qty": "Quantity",
           "rate": "Rate",
+          "gst": "GST %",
           "code": "Code",
           "category": "Category",
           "batchNo": "Batch",

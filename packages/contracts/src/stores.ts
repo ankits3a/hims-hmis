@@ -1038,7 +1038,8 @@ export const STORES_BULK_PAGE_MAX_BYTES = 700_000;
 const bulkText = (n: number) => z.string().trim().max(n);
 const bulkLine = z.object({
   name: bulkText(160), unit: bulkText(20).nullish(), qty: z.number().int().min(0).max(10_000_000).nullish(),
-  ratePaise: z.number().int().min(0).max(10_000_000_000).nullish(), code: bulkText(40).nullish(), category: bulkText(20).nullish(),
+  ratePaise: z.number().int().min(0).max(10_000_000_000).nullish(), gstRateBps: z.number().int().min(0).max(2_800).nullish(),
+  code: bulkText(40).nullish(), category: bulkText(20).nullish(),
   batchNo: bulkText(40).nullish(), expiry: bulkText(20).nullish(),
 });
 export const storesBulkPageBody = z.object({
@@ -1101,7 +1102,17 @@ export type WireBulkLine = {
   match: WireBulkMatch;
   /** An earlier line of this batch naming the same item: this one is a repeat, not a second item. */
   sameAs: string | null;
+  /** The GST rate as printed on a bill (or a sheet's GST column), basis points. */
+  gstRateBps?: number | null;
+  /** Read and match together: `high` read clearly and matched; `check` new, unsure, near or a repeat; `low` unreadable. */
+  confidence?: StoresDocConfidence;
 };
+export type StoresDocConfidence = "high" | "check" | "low";
+/**
+ * #1164 — the document reader's caller-neutral line (`stores/doc-reader.ts`): what the bulk-add screen shows and what the
+ * GRN's "fill from the bill" will fill from. A bulk line is this, plus nothing.
+ */
+export type WireDocLine = Omit<WireBulkLine, "gstRateBps" | "confidence"> & { gstRateBps: number | null; confidence: StoresDocConfidence };
 export type WireBulkBatch = {
   id: string; status: StoresBulkStatus; storeId: string | null; storeName: string | null;
   madeBy: string; madeAt: string; confirmedBy: string | null; confirmedAt: string | null; signedBy: string | null; signedAt: string | null;
