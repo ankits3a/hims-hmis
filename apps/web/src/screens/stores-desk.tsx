@@ -11,6 +11,7 @@ import {
 } from "../lib/stores-api";
 import "./stores.css";
 import type { WireImportResult, WireItemRequest } from "@hmis/contracts";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S1 (#1111) — `/stores`, the materials head's desk at 16:9 (fits 1366 × 768), spec "## Screens".
@@ -31,7 +32,7 @@ const btn: React.CSSProperties = { minHeight: 34, padding: "0 12px", borderRadiu
 const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
 const field: React.CSSProperties = { minHeight: 40, minWidth: 0 };
 
-export function StoresDesk(): React.ReactElement {
+export const StoresDesk = withStoresDock(function StoresDesk(): React.ReactElement {
   const { t } = useTranslation();
   const { can } = useAuth();
   const [tab, setTab] = useState<Tab>("categories");
@@ -53,7 +54,7 @@ export function StoresDesk(): React.ReactElement {
       {tab === "requests" && <RequestsTab />}
     </div>
   );
-}
+});
 
 function MyShelves(): React.ReactElement {
   const { t } = useTranslation();

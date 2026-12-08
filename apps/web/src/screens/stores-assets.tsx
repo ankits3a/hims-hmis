@@ -21,6 +21,7 @@ import type {
   WireStoresShelf, WireTagLine, WireVerificationRound, StoresCondemnationReason, StoresCondemnationStatus, WireCondemnation,
 } from "@hmis/contracts";
 import type { DisposeBody } from "../lib/assets-api";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S4a (#1114, spec "## Screens") — THE ASSET PASSPORT.
@@ -148,7 +149,7 @@ export function ScanOrType({ onCode, label }: { onCode: (code: string) => void; 
 
 /* ═══════════════════════════════ the passport (phone) ═══════════════════════════════ */
 
-export function StoresAssetPassport(): React.ReactElement {
+export const StoresAssetPassport = withStoresDock(function StoresAssetPassport(): React.ReactElement {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { code?: string; unit?: string };
   const refusal = useRefusal();
@@ -202,7 +203,7 @@ export function StoresAssetPassport(): React.ReactElement {
         )}
     </div>
   );
-}
+});
 
 function Row({ k, v, testId }: { k: string; v: React.ReactNode; testId?: string }): React.ReactElement {
   return (
@@ -627,7 +628,7 @@ function DepartmentAssets({ onOpen }: { onOpen: (unitId: string) => void }): Rea
 
 /* ═══════════════════════════════ Tag units (the store, after a GRN line) ═══════════════════════════════ */
 
-export function StoresTagUnits(): React.ReactElement {
+export const StoresTagUnits = withStoresDock(function StoresTagUnits(): React.ReactElement {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { grnLineId?: string };
   const lines = useQuery({ queryKey: ["stores", "assets", "grns"], queryFn: tagLines, retry: false, enabled: search.grnLineId === undefined });
@@ -650,7 +651,7 @@ export function StoresTagUnits(): React.ReactElement {
         ))}
     </div>
   );
-}
+});
 
 function TagForm({ line, onDone }: { line: WireTagLine; onDone: () => void }): React.ReactElement {
   const { t } = useTranslation();
@@ -694,7 +695,7 @@ function TagForm({ line, onDone }: { line: WireTagLine; onDone: () => void }): R
 
 /* ═══════════════════════════════ Verification round (phone) ═══════════════════════════════ */
 
-export function StoresVerificationRound(): React.ReactElement {
+export const StoresVerificationRound = withStoresDock(function StoresVerificationRound(): React.ReactElement {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { roundId?: string };
   const refusal = useRefusal();
@@ -742,7 +743,7 @@ export function StoresVerificationRound(): React.ReactElement {
       <RoundResult round={round} />
     </div>
   );
-}
+});
 
 function RoundResult({ round }: { round: WireVerificationRound }): React.ReactElement {
   const { t } = useTranslation();
@@ -771,7 +772,7 @@ function RoundResult({ round }: { round: WireVerificationRound }): React.ReactEl
 type Tab = "register" | "due" | "verification" | "condemnation" | "exports";
 const TABS: readonly Tab[] = ["register", "due", "verification", "condemnation", "exports"];
 
-export function StoresAssets(): React.ReactElement {
+export const StoresAssets = withStoresDock(function StoresAssets(): React.ReactElement {
   const { t } = useTranslation();
   const { can, ready } = useAuth();
   const [tab, setTab] = useState<Tab>("register");
@@ -800,7 +801,7 @@ export function StoresAssets(): React.ReactElement {
       </div>
     </div>
   );
-}
+});
 
 function QueryState({ q, empty, children }: { q: { data: unknown; isError: boolean; error: unknown }; empty: boolean; children: React.ReactNode }): React.ReactElement {
   const { t } = useTranslation();
@@ -1107,7 +1108,7 @@ function LossForm({ c, onDone, onFail }: { c: WireCondemnation; onDone: () => vo
  * S4b (#1114, spec "Condemnation (phone, signer)") — each proposal this person may sign: unit · reason · cost · age ·
  * repairs in 12 months · signatures so far, and one primary, Sign; "Object" asks one line of why. Refusals in words.
  */
-export function StoresCondemnSign(): React.ReactElement {
+export const StoresCondemnSign = withStoresDock(function StoresCondemnSign(): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const search = useSearch({ strict: false }) as { c?: string };
@@ -1129,7 +1130,7 @@ export function StoresCondemnSign(): React.ReactElement {
         : rows.map((c) => <SignCard key={c.id} c={c} onDone={after} onFail={refused} />)}
     </div>
   );
-}
+});
 
 function SignCard({ c, onDone, onFail }: { c: WireCondemnation; onDone: (text: string) => void; onFail: (e: unknown) => void }): React.ReactElement {
   const { t, i18n } = useTranslation();
