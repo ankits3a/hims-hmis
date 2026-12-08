@@ -17,7 +17,7 @@ shows its count, and at zero the "Use / Keep" card offers a stocked medicine wit
 2026-09-23).
 
 **2. The pharmacy office opens on the everyday pages.** The header shows Today, then **Stock in**, **Item master**,
-**Reorder** and **H1 register**, then **More**. More lists all 33 pages, the everyday four included, in their seven
+**Reorder** and **H1 register**, then **More**. More lists all 31 pages, the everyday four included, in their seven
 groups.
 
 ## Decisions (DECIDED, standard practice; no money or law in them)
