@@ -2808,6 +2808,7 @@ closes it.
 | `HmisAlertmanagerDown` | critical | the alert sink itself is gone or crash-looping — **read the limit below before trusting this one** |
 | `HmisAlertNotificationsFailing` | critical | Alertmanager is up and the mail is not going out: a rotated app password, a bouncing mailbox, an SMTP host that stopped answering |
 | `HmisPrometheusCannotReachAlertmanager` | critical | Prometheus cannot hand its alerts over — the link between the two, which neither one's own health page reports |
+| `HmisMetricsDatabaseUnreachable` | critical | postgres-exporter cannot read the database (or is down). Every job and backup alert is blind while it lasts, and the per-job `HmisSchedulerJobMissing` mails are muted by an Alertmanager inhibit rule, because they would all be false |
 | *(mode changes)* | — | not email: `ops.mode_changed` reaches the owner as an in-app alert through the alerts bell |
 
 #### When the alert path itself breaks (Plan 11d / D7)

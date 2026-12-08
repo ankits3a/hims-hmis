@@ -476,10 +476,10 @@ describe("AdminUsers — finding people and acting on many", () => {
     expect(screen.queryByTestId("admin-user-drawer")).not.toBeInTheDocument();
 
     const asha = await openPerson("asha");
-    // Masked on the drawer; the full number is one click away on the edit panel.
-    expect(asha).toHaveTextContent("98•••••234");
-    expect(asha).toHaveTextContent("•••• 0124");
-    expect(within(asha).getByTestId("admin-drawer-attendance")).toHaveTextContent("Attendance linked");
+    // #1161: mobile and Aadhaar are edited in the drawer itself; the Aadhaar is only ever masked.
+    expect(within(asha).getByTestId("admin-identity-mobile")).toHaveValue("9876501234");
+    expect(within(asha).getByTestId("admin-identity-aadhaar-masked")).toHaveTextContent("XXXX XXXX 0124");
+    expect(within(asha).getByTestId("admin-drawer-attendance")).toHaveTextContent("Mapped");
     within(asha).getByRole("button", { name: "Reset password" }).focus();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByTestId("admin-user-drawer")).not.toBeInTheDocument();
@@ -636,7 +636,7 @@ describe("AdminUsers — finding people and acting on many", () => {
 
 /**
  * STAFF ATTENDANCE (owner 2026-10-09) — Mobile and Aadhaar on the Users screen, and the word per
- * person: "Attendance linked" / "Not linked" / "Two matches".
+ * person: "Mapped" / "Not mapped" / "Two matches". Since #1161 the fields live in the drawer itself.
  */
 describe("AdminUsers — mobile, Aadhaar and the attendance link", () => {
   beforeEach(() => { setToken("tok-1"); });
@@ -653,16 +653,13 @@ describe("AdminUsers — mobile, Aadhaar and the attendance link", () => {
       ],
     },
   });
-  const open = async (username = "asha"): Promise<HTMLElement> => {
-    const drawer = await openPerson(username);
-    await userEvent.click(within(drawer).getByTestId(`admin-identity-${username}`));
-    return screen.findByTestId("admin-identity-panel");
-  };
+  /** The drawer IS the panel since #1161: no dialog to open. */
+  const open = async (username = "asha"): Promise<HTMLElement> => openPerson(username);
 
   it("the list says each person's state in words", async () => {
     mockRoutes({ "GET /api/admin/users": ROSTER, "GET /api/admin/users/identity": identityOf({ attendance: "linked" }) });
     renderWithProviders(<AdminUsers />);
-    expect(await screen.findByTestId("admin-attendance-asha")).toHaveTextContent("Attendance linked");
+    expect(await screen.findByTestId("admin-attendance-asha")).toHaveTextContent("Mapped");
     expect(screen.getByTestId("admin-attendance-gone")).toHaveTextContent("Two matches");
   });
 
@@ -684,7 +681,7 @@ describe("AdminUsers — mobile, Aadhaar and the attendance link", () => {
     });
     renderWithProviders(<AdminUsers />);
     const panel = await open();
-    expect(within(panel).getByTestId("admin-identity-state")).toHaveTextContent("Not linked");
+    expect(within(panel).getByTestId("admin-drawer-attendance")).toHaveTextContent("Not mapped");
     expect(within(panel).getByTestId("admin-identity-aadhaar")).toBeEnabled();
     expect(within(panel).getByTestId("admin-identity-aadhaar-hint")).toHaveTextContent("Only the last four are kept here");
     expect(within(panel).queryByTestId("admin-identity-aadhaar-masked")).not.toBeInTheDocument();
@@ -693,8 +690,8 @@ describe("AdminUsers — mobile, Aadhaar and the attendance link", () => {
     await userEvent.click(within(panel).getAllByRole("button", { name: "Save" })[0]!);
     await waitFor(() => expect(callsTo("POST", "/api/admin/users/u-asha/identity")).toEqual([{ body: { mobile: "9876501234" } }]));
     expect(await screen.findByTestId("admin-notice")).toHaveTextContent("Mobile saved for asha");
-    await waitFor(() => expect(within(panel).getByTestId("admin-identity-state")).toHaveTextContent("Attendance linked"));
-    expect(screen.getByTestId("admin-attendance-asha")).toHaveTextContent("Attendance linked");
+    await waitFor(() => expect(within(panel).getByTestId("admin-drawer-attendance")).toHaveTextContent("Mapped"));
+    expect(screen.getByTestId("admin-attendance-asha")).toHaveTextContent("Mapped");
   });
 
   it("an Aadhaar is typed once: after saving, the box is gone and only XXXX XXXX 0124 with Change and Remove is shown", async () => {
@@ -754,8 +751,8 @@ describe("AdminUsers — mobile, Aadhaar and the attendance link", () => {
     mockRoutes({ "GET /api/admin/users": ROSTER, "GET /api/admin/users/identity": identityOf() });
     renderWithProviders(<AdminUsers />);
     const panel = await open("gone");
-    expect(within(panel).getByTestId("admin-identity-state")).toHaveTextContent("Two matches");
-    expect(within(panel).getByTestId("admin-identity-state")).toHaveTextContent("More than one person shares this mobile or this Aadhaar");
+    expect(within(panel).getByTestId("admin-drawer-attendance")).toHaveTextContent("Two matches");
+    expect(panel).toHaveTextContent("More than one person shares this mobile or this Aadhaar");
   });
 
   it("a refusal is said in words beside the fields, and the number typed stays in the box to be corrected", async () => {

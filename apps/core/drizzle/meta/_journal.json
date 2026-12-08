@@ -2143,6 +2143,13 @@
       "when": 1795972961283,
       "tag": "0306_min_max_short_book",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1796721364671,
+      "tag": "0307_attendance_hand_link",
+      "breakpoints": true
     }
   ]
 }
