@@ -260,7 +260,7 @@ export async function linkByHand(tx: Tx, actor: Actor, now: Date, pin: string, u
  * UNLINK — a wrong link mended (#634). Both sides become free; nothing else moves. The person's app
  * marks (`att_app_marks`) keep the login and pin they were made under: they are what happened, and
  * an unlink is not a rewrite of the past. Re-pointing is this, then `linkByHand` (or the automatic
- * rule) under the same match rule — there is no "move" that skips the match.
+ * rule): by a matching key, or by hand with the administrator's reason (#1161) — there is no silent "move".
  *
  * `relinksOnSync` says whether the same pair still MATCHES: if it does, the automatic rule may link
  * it again at the next sync unless another login is linked first or the login's key is corrected.

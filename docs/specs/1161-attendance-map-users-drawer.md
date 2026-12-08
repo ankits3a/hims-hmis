@@ -1,11 +1,14 @@
 ---
 issue: 1161
-status: approved
+status: built
 approved: 2026-12-08
 ---
 # SPEC — Map attendance from the Users drawer, and a today column on Admin → Users (#1161)
 
-Status: APPROVED 2026-12-08 by the owner. Rulings in decision 0105.
+Status: APPROVED 2026-12-08 by the owner. Rulings in decision 0105. BUILT 2026-12-08 as specified; D1–D9 were red
+against `main` before the build. Changed against the text below: none in behaviour. The Map panel also shows why the
+automatic rule held a person back (`needsAttention`), and D1's test was amended before the first push to state that
+field. "Linked" reads "Mapped" on the Users screen, in English and Hindi.
 
 ## What the owner asked (2026-12-08)
 
