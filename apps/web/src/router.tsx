@@ -291,8 +291,10 @@ const NAV: readonly NavEntry[] = [
   // own shelf (`/stores/shelf/$shelfId`) is opened from it; its grants are department-scoped, so it is no menu row.
   // Stores UX pass (walk finding 13): the same row for every holder of a Stores grant at any scope — the department's
   // shelf, approval, a porter's carry, the night store — where `/stores` offers each person their own screens.
+  // Audit fix F2 (#1154): `materials.stock.issue` (hospital scope, what `ticketsToPick` / `keepsStore` and the "To pick"
+  // card ask) shows the same row to the storekeeper, whose `/stores` offers To pick.
   {
-    to: "/stores", label: "nav.stores", permission: "stores.masters.manage", group: "admin",
+    to: "/stores", label: "nav.stores", permission: "stores.masters.manage", group: "admin", anyOf: ["materials.stock.issue"],
     anyScope: ["stores.shelf.read", "stores.shelf.work", "stores.indents.approve", "stores.carry", "stores.nightstore.issue", "stores.audit.read"],
   },
   // STORES S2c (#1119) — the store's gate passes and the guard's Gate (the only screen a guard has), `storesManifest.menu`'s two rows.
