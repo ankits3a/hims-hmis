@@ -71,9 +71,31 @@ Input tokens per question (each provider's own count) were:
 - OpenAI: 385 for triage and 1,094 for the copilot
 - Gemini: 351 for triage and 1,117 for the copilot
 
-At Gemini's published $0.10 per million input tokens (output is not billed), that is about $0.035 per 1,000
-triage questions and $0.11 per 1,000 copilot questions, the same as OpenAI. Gemini's 418 calls cost about $0.03.
-TypeSafe's price is on its own account and was not measured.
+None of the three bills output tokens. The list prices per million input tokens are:
+
+- Jev: $0.042
+- OpenAI: $0.10
+- Gemini: $0.10
+
+All three figures come from secondary sources, not the providers' own pricing pages, so check them against an
+invoice. Jev's price per token is 2.4 times lower, but Jev uses about twice the tokens per question, so the gap
+per question is smaller.
+
+| Rupees per 1,000 questions (₹88 to the dollar, as in `spend.ts`) | Triage (115 items) | Copilot (94 items) | Sent on to the chat model (triage / copilot) |
+|---|---|---|---|
+| Jev alone | ₹2.48 | ₹6.03 | 24 / 2 |
+| OpenAI then Jev (copilot today) | ₹3.59 | ₹10.14 | 6 / 1 |
+| Gemini alone | ₹3.09 | ₹9.84 | 8 / 0 |
+| Gemini then OpenAI | ₹3.33 | ₹9.84 | 2 / 0 |
+
+Gemini costs about 1.25 times Jev per triage question and 1.6 times per copilot question. It is slightly cheaper
+than today's copilot chain, because it never needs a second chooser. At 1 lakh questions a month, Gemini then
+OpenAI would cost about ₹333 for triage and ₹984 for the copilot. Jev alone would cost ₹248 and ₹603. The table
+leaves out chat-model calls, and each of those is billed separately and is slower (about 700 ms). Gemini's 418
+calls in this run cost about $0.03.
+
+Note: `spend.ts` prices Jev and OpenAI at ₹110 per million tokens because their real prices were not known. That
+figure is a deliberate overestimate that keeps the daily cap on the safe side, not a real price.
 
 ## Stability (the same 209 questions asked twice)
 
