@@ -5,7 +5,7 @@ import { acceptPar, keepPar, parSuggestions, plannerMonthly } from "../lib/plann
 import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { StoresPar, WireParSuggestion } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S7 (#1117, flow 5; spec "## Screens", D15) — PAR SUGGESTIONS, the materials head's 16:9 desk.
@@ -24,9 +24,8 @@ const btn: React.CSSProperties = { minHeight: 24, padding: "0 10px", borderRadiu
 const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
 const fmt = (p: StoresPar | null): string => (p === null ? "—" : `${String(p.minBase)} / ${String(p.reorderBase)} / ${String(p.maxBase)}`);
 
-export function StoresParSuggestions(): React.ReactElement {
+export const StoresParSuggestions = withStoresDock(function StoresParSuggestions(): React.ReactElement {
   const { t, i18n } = useTranslation();
-  useStoresKeys();
   const q = useQuery({ queryKey: ["stores", "planner", "par"], queryFn: parSuggestions, retry: false });
   const monthly = useQuery({ queryKey: ["stores", "planner", "monthly"], queryFn: () => plannerMonthly(), retry: false });
   const [status, setStatus] = useState<Record<string, WireParSuggestion["status"]>>({});
@@ -101,4 +100,4 @@ export function StoresParSuggestions(): React.ReactElement {
         )}
     </div>
   );
-}
+});

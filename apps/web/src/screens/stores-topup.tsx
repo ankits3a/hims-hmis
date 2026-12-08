@@ -7,7 +7,7 @@ import { storesErrorCode } from "../lib/stores-api";
 import { Refused } from "./stores-tickets";
 import "./stores.css";
 import type { WireSlowStockCard, WireTopUpLine, WireTopUpProposal, WireTopUpSection } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S7 (#1117, flow 2; spec "## Screens", D14) — THE PLANNER'S TOP-UP, on the department in-charge's 390 px phone.
@@ -33,9 +33,8 @@ const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", c
 const word: React.CSSProperties = { fontSize: 12, fontWeight: 700, border: "1px solid currentColor", borderRadius: 4, padding: "1px 4px", flexShrink: 0 };
 const card: React.CSSProperties = { border: "1px solid var(--rule, #ddd)", borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6 };
 
-export function StoresTopUp(): React.ReactElement {
+export const StoresTopUp = withStoresDock(function StoresTopUp(): React.ReactElement {
   const { t } = useTranslation();
-  useStoresKeys();
   const q = useQuery({ queryKey: KEY, queryFn: myTopUps, retry: false });
   if (q.isError) {
     return <div data-testid="stores-topup" className="stores-ui" style={page}><p style={{ margin: 0 }}>{t("stores.planner.failed")}</p></div>;
@@ -53,7 +52,7 @@ export function StoresTopUp(): React.ReactElement {
       {q.data.length === 0 ? <p style={{ margin: 0 }}>{t("stores.planner.empty")}</p> : q.data.map((p) => <Proposal key={p.departmentId} p={p} />)}
     </div>
   );
-}
+});
 
 function RunOut({ p }: { p: WireTopUpProposal }): React.ReactElement | null {
   const { t } = useTranslation();

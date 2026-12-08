@@ -7,7 +7,7 @@ import { confirmService, reverseService, serviceDepartments, serviceSheets, serv
 import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { WireServiceEntryRow, WireServiceToConfirm } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S6a (#1116, spec "## Screens": Service to confirm) — `/stores/services`, the department's PHONE screen (390 px).
@@ -29,9 +29,8 @@ const card: React.CSSProperties = { border: "1px solid var(--rule, #e3e3e3)", bo
 const input: React.CSSProperties = { minHeight: 44, minWidth: 0, boxSizing: "border-box", maxWidth: "100%" };
 const cut: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-export function StoresServices(): React.ReactElement {
+export const StoresServices = withStoresDock(function StoresServices(): React.ReactElement {
   const { t } = useTranslation();
-  useStoresKeys();
   const q = useQuery({ queryKey: ["stores-services", "departments"], queryFn: serviceDepartments });
   const [dept, setDept] = useState<string | null>(null);
   const depts = q.data ?? [];
@@ -50,7 +49,7 @@ export function StoresServices(): React.ReactElement {
         : chosen === null ? <p>{t("stores.services.noDepartment")}</p> : <><List departmentId={chosen} /><Sheets departmentId={chosen} /></>}
     </div>
   );
-}
+});
 
 function List({ departmentId }: { departmentId: string }): React.ReactElement {
   const { t } = useTranslation();

@@ -1,0 +1,59 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { StoresCopilot } from "./stores-copilot";
+
+/**
+ * #1154 (owner 2026-12-08: "agent desk becomes the only footer") — EVERY STORES SCREEN ENDS IN THE STORES DOCK.
+ *
+ * `StoresDock` is the S3 concierge (`StoresCopilot`, #1113) as the house bar, inside `.pp` so it takes paper-and-pine's
+ * tokens and dark keycap (`styles/paper-pine.css`, `desk-one.css`) exactly as on /admin/users and My Day. Only the dock
+ * wears `.pp`: the Stores screens keep their own controls (`.pp`'s button and field resets would restyle them).
+ * Mounting it hides the shell's key legend (`lib/dock-presence.ts`), so the dock is the only footer.
+ *
+ * `StoresScreen` puts the screen above it and makes the dock the page's last element at the foot of the viewport: the
+ * frame is at least as tall as what is left of the viewport below the shell (measured, as `PaperScreen` does), and
+ * the dock is sticky at `bottom: 0`. A long screen scrolls under it, and at the end of the page the dock sits after the
+ * last row in flow, so the last row and any Save stay reachable. z-index 10 keeps it under a screen's own sheet (20).
+ */
+export function StoresDock(): React.ReactElement {
+  return (
+    <div className="pp stores-dock" data-testid="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
+      <StoresCopilot variant="bar" />
+    </div>
+  );
+}
+
+const VIEWPORT = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("height", "100dvh") ? "100dvh" : "100vh";
+
+export function StoresScreen({ children }: { children: React.ReactNode }): React.ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    // The offset chain, not a bounding rect: a layout position that scrolling cannot move (see `paper-screen.tsx`).
+    const measure = (): void => {
+      let y = 0;
+      for (let n: HTMLElement | null = ref.current; n !== null; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+      setTop(Math.round(y));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // And again whenever the shell above moves (a patient strip, the mode banner, the Menu opening).
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(document.body);
+    for (let n = ref.current?.parentElement ?? null; n !== null && n !== document.body; n = n.parentElement) ro?.observe(n);
+    return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
+  }, []);
+  return (
+    <div ref={ref} data-testid="stores-screen"
+      style={{ display: "flex", flexDirection: "column", minHeight: top === null ? undefined : `calc(${VIEWPORT} - ${String(top)}px)`, minWidth: 0 }}>
+      <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}>{children}</div>
+      <StoresDock />
+    </div>
+  );
+}
+
+/** A Stores route component, framed: `export const StoresPick = withStoresDock(function StoresPick() { … })`. */
+export function withStoresDock<P extends object>(Screen: React.ComponentType<P>): (props: P) => React.ReactElement {
+  return function StoresDocked(props: P): React.ReactElement {
+    return <StoresScreen><Screen {...props} /></StoresScreen>;
+  };
+}

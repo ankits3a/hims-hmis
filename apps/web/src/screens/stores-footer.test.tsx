@@ -1,27 +1,34 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { AuthProvider } from "../lib/auth";
 import { setToken } from "../lib/api";
-import { ShortcutLegend } from "../lib/keyboard";
+import { ShortcutLegend, useScreenKeys } from "../lib/keyboard";
 import { router } from "../router";
 import { renderWithRouter } from "../test-utils";
 import { AgentDock } from "../components/agent-dock";
-import { StoresDesk } from "./stores-desk";
-import { StoresShelf } from "./stores-shelf";
-import { StoresTower } from "./stores-tower";
+import * as assets from "./stores-assets";
+import * as buy from "./stores-buy";
+import * as buying from "./stores-buying";
+import * as desk from "./stores-desk";
+import * as gate from "./stores-gate";
+import * as par from "./stores-par";
+import * as paying from "./stores-paying";
+import * as services from "./stores-services";
+import * as shelf from "./stores-shelf";
+import * as tickets from "./stores-tickets";
+import * as topup from "./stores-topup";
+import * as tower from "./stores-tower";
 import type { WireTowerView } from "@hmis/contracts";
 
 /**
  * #1154, owner 2026-12-08: "fix the footer", then "agent desk becomes the only footer". Every Stores screen showed the
- * front desk's legend — "F4 New patient · F7 Appointments · Ctrl+⏎ Confirm" — under the agent dock where there was
- * one, and on a phone the legend still took a row for keys nobody has. Now: wherever an `AgentDock` is mounted the
- * dock is the only footer (it carries F2 and `/` itself); a Stores screen without a dock lists only `/ — Search`; any
- * other screen without a dock keeps the desk legend; and below the shell's phone breakpoint (700 px) neither the
- * legend nor the dock's `/` hint is drawn.
+ * front desk's legend ("F4 New patient · F7 Appointments · Ctrl+⏎ Confirm"), and on a phone it still took a row for
+ * keys nobody has. Now every Stores route mounts the Stores copilot as the house dock (dark pine, `.pp` tokens), pinned
+ * as the page's last element; wherever an `AgentDock` is mounted the shell's legend is not drawn; any other screen
+ * keeps the desk legend; and below the shell's phone breakpoint (700 px) there is no legend anywhere.
  */
 type Perms = { hospital: string[]; scoped: { department: Record<string, string[]>; floor: Record<string, string[]> } };
 const perms = (hospital: string[], department: Record<string, string[]> = {}): Perms => ({ hospital, scoped: { department, floor: {} } });
@@ -65,7 +72,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); window.innerWidth = W; window.innerHeight = H; });
 
-describe("where the agent dock is mounted, the dock is the only footer", () => {
+describe("where an agent dock is mounted, the dock is the only footer", () => {
   it("no legend while a dock is mounted; the desk's legend comes back, unchanged, once it is gone", () => {
     const { rerender } = render(<>{dock()}<ShortcutLegend can={() => true} /></>);
     expect(screen.getByTestId("agent-dock")).toBeInTheDocument();
@@ -82,21 +89,64 @@ describe("where the agent dock is mounted, the dock is the only footer", () => {
     expect(within(bar).getByTestId("agent-dock-search")).toHaveTextContent("/ — Search");
     expect(within(bar).getByTestId("agent-dock-search")).toHaveClass("agent-dock-keys");
   });
+});
 
-  it("/stores/shelf/<id>: the Stores copilot is docked, so no legend is drawn under it", async () => {
-    const VIEW = {
-      shelf: { id: "s1", code: "4B-SH1", name: "Ward 4B shelf", kind: "shelf", parentId: "f4", departmentId: "d1", suppliedBy: "g1", custodianRoles: [], departmentCode: "MED", departmentName: "Medicine ward 4B", floorName: "Fourth floor" },
-      items: [], arriving: [], may: { work: true },
-    };
-    mock({ "GET /stores/shelves/s1": VIEW }, perms(DESK_GRANTS, { d1: ["stores.shelf.read", "stores.shelf.work"] }));
-    renderWithRouter(<><StoresShelf shelfId="s1" /><ShortcutLegend can={() => true} /></>);
-    expect(await screen.findByTestId("shelf-copilot")).toBeInTheDocument();
-    await waitFor(() => expect(legend()).toBeNull());
-    expect(screen.queryByText("F4 New patient")).toBeNull();
-    expect(screen.queryByText("Ctrl+⏎ Confirm")).toBeNull();
+/**
+ * EVERY STORES ROUTE. The list is read off `router.tsx`'s own imports from `./screens/stores-*` (every name imported
+ * there is a route component), so a new Stores screen is in this table the day it is routed. Each one, rendered with
+ * nothing loaded, shows the Stores dock in the house palette and no legend under it.
+ */
+describe("every Stores route mounts the Stores dock and draws no legend", () => {
+  const MODULES: Record<string, Record<string, unknown>> = {
+    "stores-assets": assets, "stores-buy": buy, "stores-buying": buying, "stores-desk": desk, "stores-gate": gate, "stores-par": par,
+    "stores-paying": paying, "stores-services": services, "stores-shelf": shelf, "stores-tickets": tickets, "stores-topup": topup, "stores-tower": tower,
+  };
+  const routes: { file: string; name: string }[] = [];
+  for (const m of readFileSync(join(__dirname, "..", "router.tsx"), "utf8").matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/screens\/(stores-[a-z-]+)"/g)) {
+    for (const name of m[1]!.split(",").map((s) => s.trim()).filter((s) => s !== "" && !s.startsWith("type "))) routes.push({ file: m[2]!, name });
+  }
+
+  it("found every Stores route component in router.tsx, and this file imports each module", () => {
+    expect(routes.length).toBeGreaterThanOrEqual(21);
+    const missing = [...new Set(routes.map((r) => r.file))].filter((f) => MODULES[f] === undefined);
+    expect(missing, `import these modules into MODULES above: ${missing.join(", ")}`).toEqual([]);
   });
 
-  it("/stores/tower at 1366: '/ — Search' alone until Ask opens the copilot, then no legend; Hide brings it back", async () => {
+  it.each(routes)("$name ($file): the dock in `.pp`, no legend", async ({ file, name }) => {
+    const Screen = MODULES[file]?.[name] as React.ComponentType<{ shelfId?: string; indentId?: string }> | undefined;
+    expect(Screen, `${name} is not exported by ${file}`).toBeTypeOf("function");
+    if (Screen === undefined) return;
+    mock({}, perms([]));
+    renderWithRouter(<><Screen shelfId="s1" indentId="t1" /><ShortcutLegend can={() => true} /></>);
+    const docked = await screen.findByTestId("stores-dock");
+    expect(docked).toHaveClass("pp");
+    expect(within(docked).getByTestId("agent-dock")).toBeInTheDocument();
+    expect(screen.getAllByTestId("agent-dock")).toHaveLength(1);
+    await waitFor(() => expect(legend()).toBeNull());
+  });
+
+  it("the dock's idle line says what the Stores copilot answers, and that nothing changes before Send", async () => {
+    mock({}, perms([]));
+    renderWithRouter(<desk.StoresDesk />);
+    const ticker = within(await screen.findByTestId("stores-dock")).getByTestId("agent-ticker");
+    expect(ticker).toHaveTextContent(/where a ticket is/i);
+    expect(ticker).toHaveTextContent(/low/i);
+    expect(ticker).toHaveTextContent(/Send/);
+  });
+
+  it("the dock is the page's last element: after the screen, before nothing", async () => {
+    mock({ "GET /stores/categories": { categories: [] }, "GET /stores/items": { items: [] } }, perms(["stores.masters.manage", ...DESK_GRANTS]));
+    renderApp("/stores");
+    const docked = await screen.findByTestId("stores-dock");
+    expect(screen.getByTestId("stores-desk").compareDocumentPosition(docked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(docked.nextElementSibling).toBeNull();
+    expect(docked.style.position).toBe("sticky");
+    expect(docked.style.bottom).toBe("0px");
+    await waitFor(() => expect(legend()).toBeNull());
+    expect(screen.queryByText("F4 New patient")).toBeNull();
+  });
+
+  it("the tower's wall carries the dock as its own last row (the wall covers the shell), with no second copilot", async () => {
     window.innerWidth = 1366;
     window.innerHeight = 768;
     const VIEW: WireTowerView = {
@@ -105,39 +155,36 @@ describe("where the agent dock is mounted, the dock is the only footer", () => {
       redCards: [], floors: [],
       numbers: { ticketsToday: 0, medianApprovalMin: null, medianDeliverMin: null, doubleSignedPct: null, openShorts: 0 },
     };
-    mock({ "GET /stores/tower": VIEW }, perms(["stores.tower.read", ...DESK_GRANTS]));
-    const user = userEvent.setup();
-    renderWithRouter(<><StoresTower /><ShortcutLegend can={() => true} /></>);
-    const ask = await screen.findByRole("button", { name: "Ask" });
-    await waitFor(() => expect(entries(legend())).toEqual(["/ — Search"]));
-    await user.click(ask);
-    expect(await screen.findByTestId("agent-dock")).toBeInTheDocument();
-    await waitFor(() => expect(legend()).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Hide" }));
-    await waitFor(() => expect(entries(legend())).toEqual(["/ — Search"]));
+    mock({ "GET /stores/tower": VIEW }, perms(["stores.tower.read"]));
+    renderWithRouter(<tower.StoresTower />);
+    const wall = await screen.findByTestId("stores-tower");
+    const docked = within(wall).getByTestId("stores-dock");
+    expect(wall.lastElementChild).toBe(docked);
+    expect(screen.getAllByTestId("agent-dock")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+  });
+
+  it("the paper-and-pine palette that `.pp` scopes holds the dock's tokens", () => {
+    const css = readFileSync(join(__dirname, "..", "styles", "paper-pine.css"), "utf8");
+    const block = /((?:\.[a-z0-9]+,\s*)*\.pp(?:,\s*\.[a-z0-9]+)*)\s*\{([^}]*)\}/.exec(css);
+    expect(block, "no rule in paper-pine.css whose selector list includes .pp").not.toBeNull();
+    expect(block![2]).toMatch(/--agent:\s*#132420/);
+    expect(block![2]).toMatch(/--agent-fg:/);
+    expect(block![2]).toMatch(/--mint:/);
   });
 });
 
-describe("a Stores screen without a dock lists only the keys that work there", () => {
-  it("/stores (through the real shell): '/ — Search' and nothing of the front desk's, even for a person who holds the desk's grants", async () => {
-    mock({ "GET /stores/categories": { categories: [] }, "GET /stores/items": { items: [] } }, perms(["stores.masters.manage", ...DESK_GRANTS]));
-    renderApp("/stores");
-    expect(await screen.findByTestId("stores-desk")).toBeInTheDocument();
-    await waitFor(() => expect(entries(legend())).toEqual(["/ — Search"]));
-    expect(screen.queryByTestId("agent-dock")).toBeNull();
-  });
-});
-
-describe("a screen with no dock, off Stores, keeps the desk legend", () => {
+describe("a screen with no dock keeps the desk legend", () => {
   it("with no screen keys and no dock, the legend reads the desk's four keys, in order", () => {
     render(<ShortcutLegend can={() => true} />);
     expect(entries(legend())).toEqual(DESK_LEGEND);
   });
 
-  it("a Stores screen swaps it for its own; once the screen is gone the desk's four come back", async () => {
+  it("a Stores screen (it has the dock) hides it; once the screen is gone the desk's four come back", async () => {
     mock({}, perms([]));
-    const app = renderWithRouter(<><StoresDesk /><ShortcutLegend can={() => true} /></>);
-    await waitFor(() => expect(entries(legend())).toEqual(["/ — Search"]));
+    const app = renderWithRouter(<><desk.StoresDesk /><ShortcutLegend can={() => true} /></>);
+    expect(await screen.findByTestId("stores-dock")).toBeInTheDocument();
+    await waitFor(() => expect(legend()).toBeNull());
     app.unmount();
     render(<ShortcutLegend can={() => true} />);
     expect(entries(legend())).toEqual(DESK_LEGEND);
@@ -168,35 +215,9 @@ describe("on a phone there is no legend", () => {
     expect(hiddenOnPhone()).toEqual(expect.arrayContaining(["footer.shortcut-legend", ".agent-dock-keys"]));
   });
 
-  it("the Stores variant carries it too", async () => {
-    mock({}, perms([]));
-    renderWithRouter(<><StoresDesk /><ShortcutLegend /></>);
-    await waitFor(() => expect(screen.getByTestId("shortcut-legend-screen")).toHaveClass("shortcut-legend"));
-  });
-});
-
-/**
- * THE CENSUS. A Stores route that forgets the hook shows the front desk's keys again (where it has no dock), and
- * nothing else would notice; so the list is read off `router.tsx`'s own imports from `./screens/stores-*` (every name
- * imported there is a route component), and each one's body must call `useStoresKeys(`. A new Stores screen fails
- * here by name.
- */
-describe("every Stores route registers its keys", () => {
-  const src = join(__dirname, "..");
-  const routes: { file: string; name: string }[] = [];
-  for (const m of readFileSync(join(src, "router.tsx"), "utf8").matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/screens\/(stores-[a-z-]+)"/g)) {
-    for (const name of m[1]!.split(",").map((s) => s.trim()).filter((s) => s !== "" && !s.startsWith("type "))) routes.push({ file: m[2]!, name });
-  }
-
-  it("found the Stores route components in router.tsx", () => {
-    expect(routes.length).toBeGreaterThanOrEqual(20);
-  });
-
-  it.each(routes)("$name in $file calls useStoresKeys", ({ file, name }) => {
-    const text = readFileSync(join(src, "screens", `${file}.tsx`), "utf8");
-    const start = text.indexOf(`export function ${name}(`);
-    expect(start, `export function ${name}( not found in ${file}.tsx`).toBeGreaterThanOrEqual(0);
-    const end = text.indexOf("\n}\n", start);
-    expect(text.slice(start, end)).toContain("useStoresKeys(");
+  it("a screen's own key legend (`useScreenKeys`) carries it too", () => {
+    function Keys(): null { useScreenKeys(["⏎ open"]); return null; }
+    render(<><Keys /><ShortcutLegend /></>);
+    expect(screen.getByTestId("shortcut-legend-screen")).toHaveClass("shortcut-legend");
   });
 });

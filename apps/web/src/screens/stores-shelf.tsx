@@ -7,11 +7,10 @@ import {
 } from "../lib/stores-api";
 import { ApiError } from "../lib/api";
 import { Refused, TicketNo, ageOf } from "./stores-tickets";
-import { StoresCopilot } from "../components/stores/stores-copilot";
-import { useStoresKeys } from "../lib/stores-keys";
 import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S1 (#1111) — THE DEPARTMENT SHELF, on a 390 px phone (spec "## Screens").
@@ -39,14 +38,13 @@ const rowStyle: React.CSSProperties = {
 const btn: React.CSSProperties = { minHeight: 36, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", flexShrink: 0 };
 const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
 
-export function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElement {
+export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { check } = useSearch({ strict: false }) as { check?: number | string };
   const [mode, setMode] = useState<Mode>(String(check) === "1" ? { kind: "check" } : { kind: "list" });
   const [notice, setNotice] = useState<Notice>(null);
   const shelf = useQuery({ queryKey: KEY(shelfId), queryFn: () => getShelf(shelfId), retry: false });
-  useStoresKeys();
   const refresh = (): Promise<void> => qc.invalidateQueries({ queryKey: KEY(shelfId) });
 
   if (shelf.isError) {
@@ -136,12 +134,10 @@ export function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElemen
         {/* S4a (#1114): the department's tagged units and the scanner that opens a passport. */}
         <Link to="/stores/asset" className="stores-btn">{t("stores.assets.title")}</Link>
       </div>
-      {/* S3 (#1113): the concierge on the shelf — "what is low", "where is my ticket", "reorder my shelf" (Send confirms). */}
-      <div data-testid="shelf-copilot" style={{ minWidth: 0, maxWidth: "100%" }}><StoresCopilot variant="bar" /></div>
       {mode.kind === "used" && <UsedSheet view={view} item={mode.item} onClose={() => { setMode({ kind: "list" }); void refresh(); }} />}
     </div>
   );
-}
+});
 
 function UsedSheet({ view, item, onClose }: { view: WireShelfView; item: WireShelfItem; onClose: () => void }): React.ReactElement {
   const { t } = useTranslation();

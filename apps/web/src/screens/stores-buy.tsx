@@ -13,7 +13,7 @@ import { useOnline } from "./stores-tickets";
 import "./stores.css";
 import type { BuyContext, LinePreview, PrLineBody } from "../lib/buying-api";
 import type { StoresBand, WirePurchaseRequest, WireStoresGrnForQc, WireStoresSupplier, WireSupplierKyc } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S5a (#1115, spec "## Screens") — `/stores/buy`, THE FRONT OF THE BUYING DESK.
@@ -94,9 +94,8 @@ function BudgetLine({ b }: { b: WirePurchaseRequest["budget"] }): React.ReactEle
 
 /* ═══════════════════════════════ the screen ═══════════════════════════════ */
 
-export function StoresBuy(): React.ReactElement {
+export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement {
   const { t } = useTranslation();
-  useStoresKeys();
   const search = useSearch({ strict: false }) as { pr?: string; tab?: string; month?: string };
   const ctx = useQuery({ queryKey: ["stores", "buy", "context"], queryFn: buyContext, retry: false });
   const tabs = tabsOf(ctx.data);
@@ -129,7 +128,7 @@ export function StoresBuy(): React.ReactElement {
         )}
     </div>
   );
-}
+});
 
 function tabsOf(c: BuyContext | undefined): Tab[] {
   if (c === undefined) return [];

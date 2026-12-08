@@ -12,7 +12,7 @@ import { storesErrorCode } from "../lib/stores-api";
 import { AuditFlags, MsmeObjections, MsmeReport, TallyLedgers, TaxTab } from "./stores-paying-tax";
 import "./stores.css";
 import type { WireGstCredit, WirePayDue, WirePayHold, WirePayRun, WirePayToBook, WirePayingDesk, WireRunToAuthorise } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S6a (#1116, spec "## Screens") — `/stores/pay`, THE PAYING DESK (16:9, fits 1366 × 768) and, from a notice, the
@@ -100,9 +100,8 @@ function useAct(): { busy: boolean; note: { text: string; ok: boolean } | null; 
 
 const Empty = (): React.ReactElement => { const { t } = useTranslation(); return <p>{t("stores.paying.empty")}</p>; };
 
-export function StoresPaying(): React.ReactElement {
+export const StoresPaying = withStoresDock(function StoresPaying(): React.ReactElement {
   const { t } = useTranslation();
-  useStoresKeys();
   const search = useSearch({ strict: false }) as { run?: string; bill?: string; tab?: string; flags?: string | number };
   const [tab, setTab] = useState<Tab>(ALL_TABS.includes(search.tab as Tab) ? (search.tab as Tab) : "toBook");
   // S6c (#1116): the auditor's flags (the materials head's and the stores auditor's; the owner's monthly list), from the notice.
@@ -123,7 +122,7 @@ export function StoresPaying(): React.ReactElement {
       <Desk tab={tab} />
     </div>
   );
-}
+});
 
 function Desk({ tab }: { tab: Tab }): React.ReactElement {
   const { t } = useTranslation();

@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
-import { StoresCopilot } from "../components/stores/stores-copilot";
-import { useStoresKeys } from "../lib/stores-keys";
+import { StoresDock, StoresScreen } from "../components/stores/stores-screen";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
 
@@ -31,8 +30,8 @@ import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from 
 const LANES: readonly StoresTowerLane[] = ["requested", "approved", "picking", "in_transit", "delivered", "stuck"];
 const REFRESH_MS = 15_000;
 const PHONE_MAX = 700;
-/** Header 52 + red strip 92 + numbers 84 + gaps and padding 52 + a lane's own header 40. */
-const CHROME_PX = 320;
+/** Header 52 + red strip 92 + numbers 84 + gaps and padding 52 + a lane's own header 40 + the Stores dock 46 and its gap 10. */
+const CHROME_PX = 376;
 const CARD_PX = 58;
 const RED_MAX = 8;
 /** The "+N more" line under a full lane. */
@@ -86,8 +85,8 @@ const last4 = (no: string): string => no.slice(-4);
 
 export function StoresTower(): React.ReactElement {
   const { w } = useViewport();
-  useStoresKeys();
-  return w < PHONE_MAX ? <OwnerSummary /> : <Wall />;
+  // #1154: the phone line sits in the Stores frame above the dock; the wall covers the shell, so it carries the dock itself.
+  return w < PHONE_MAX ? <StoresScreen><OwnerSummary /></StoresScreen> : <Wall />;
 }
 
 /* ═══════════════════════════════ the wall ═══════════════════════════════ */
@@ -96,7 +95,6 @@ function Wall(): React.ReactElement {
   const { t } = useTranslation();
   const { h } = useViewport();
   const q = useQuery({ queryKey: ["stores", "tower"], queryFn: getTower, refetchInterval: REFRESH_MS, retry: false });
-  const [ask, setAsk] = useState(false);
   // Anti burn-in: a few pixels each hour, in a small square.
   const hour = new Date().getHours();
   const shift = { x: ((hour % 3) - 1) * 3, y: ((Math.floor(hour / 3) % 3) - 1) * 2 };
@@ -112,8 +110,11 @@ function Wall(): React.ReactElement {
 
   if (q.isError && refused(q.error)) {
     return (
-      <div data-testid="stores-tower" className="stores-ui stores-tower" style={{ ...root, alignItems: "center", justifyContent: "center" }}>
-        <p data-testid="tower-refused" style={{ fontSize: 24, margin: 0 }}>{t("stores.tower.refused")}</p>
+      <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <p data-testid="tower-refused" style={{ fontSize: 24, margin: 0 }}>{t("stores.tower.refused")}</p>
+        </div>
+        <StoresDock />
       </div>
     );
   }
@@ -127,8 +128,6 @@ function Wall(): React.ReactElement {
           {view === undefined ? "" : t("stores.tower.updated", { time: new Date(view.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) })}
         </span>
         {offline && <span data-testid="tower-offline" className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
-        <span style={{ flex: 1 }} />
-        <button type="button" className="tw-btn" aria-expanded={ask} onClick={() => setAsk((a) => !a)}>{ask ? t("stores.tower.hide") : t("stores.tower.ask")}</button>
       </header>
 
       <RedStrip cards={view?.redCards} />
@@ -140,11 +139,8 @@ function Wall(): React.ReactElement {
 
       <Numbers view={view} />
 
-      {ask && (
-        <div className="tw-copilot" style={{ position: "absolute", right: 16, bottom: 104, width: 380, height: 380, borderRadius: 10, boxShadow: "0 8px 30px #0008", display: "flex", flexDirection: "column", overflow: "hidden", zIndex: 5 }}>
-          <StoresCopilot />
-        </div>
-      )}
+      {/* #1154: the Stores dock is the wall's last row (it replaced the Ask panel); asking opens its log above it. */}
+      <StoresDock />
     </div>
   );
 }
@@ -348,7 +344,7 @@ function OwnerSummary(): React.ReactElement {
   const sum = useQuery({ queryKey: ["stores", "tower", "summary"], queryFn: getTowerSummary, refetchInterval: REFRESH_MS, retry: false });
   const board = useQuery({ queryKey: ["stores", "tower"], queryFn: getTower, enabled: open, refetchInterval: open ? REFRESH_MS : false, retry: false });
   const root: React.CSSProperties = {
-    maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: 16, display: "flex", flexDirection: "column", gap: 12, minHeight: "100vh",
+    maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: 16, display: "flex", flexDirection: "column", gap: 12, flex: "1 0 auto",
   };
   const s = sum.data;
   return (

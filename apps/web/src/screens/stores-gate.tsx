@@ -10,7 +10,7 @@ import { useOnline } from "./stores-tickets";
 import "./stores.css";
 import type { GatePassRaise } from "../lib/stores-api";
 import type { WireGatePass, WireGatePassLookup, WireGatePassSource } from "@hmis/contracts";
-import { useStoresKeys } from "../lib/stores-keys";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S2c (#1119, spec "## Screens") — THE GATE (the guard, phone) AND THE PASSES TAB (the store).
@@ -83,9 +83,8 @@ const itemsLine = (p: WireGatePass): string => p.lines.map((l) => `${l.itemName}
 
 // ═══════════════════════════════ Gate (the guard) ═══════════════════════════════
 
-export function StoresGate(): React.ReactElement {
+export const StoresGate = withStoresDock(function StoresGate(): React.ReactElement {
   const { t, i18n } = useTranslation();
-  useStoresKeys();
   const refusal = useRefusal();
   const [scanning, setScanning] = useState(cameraScanPossible());
   const [noCamera, setNoCamera] = useState(false);
@@ -195,13 +194,12 @@ export function StoresGate(): React.ReactElement {
       )}
     </div>
   );
-}
+});
 
 // ═══════════════════════════════ Passes (the store) ═══════════════════════════════
 
-export function StoresPasses(): React.ReactElement {
+export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactElement {
   const { t } = useTranslation();
-  useStoresKeys();
   const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
   const [making, setMaking] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -223,7 +221,7 @@ export function StoresPasses(): React.ReactElement {
         : passes.map((p) => <PassRow key={p.id} pass={p} open={open === p.id} onToggle={() => setOpen((o) => (o === p.id ? null : p.id))} />)}
     </div>
   );
-}
+});
 
 function printPass(passId: string): Promise<void> {
   if (readPrintSetting().mode === "relay") return Promise.resolve();
