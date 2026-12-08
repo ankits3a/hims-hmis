@@ -482,7 +482,7 @@ export class CopilotController {
    */
   private chooser(meter: SpendMeter) {
     return chooserFor({
-      order: this.cfg.copilotChooserOrder, typesafe: this.cfg.copilotChoice, decisions: this.cfg.decisions,
+      order: this.cfg.copilotChooserOrder, typesafe: this.cfg.copilotChoice, decisions: this.cfg.decisions, gemini: this.cfg.geminiDecisions,
       openaiKeyFile: this.cfg.openaiKeyFile, minConfidence: this.cfg.copilotChoice.minConfidence,
       wrap: (provider, model, client) => meter.chooser(provider, model, client),
     });

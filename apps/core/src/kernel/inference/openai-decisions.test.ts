@@ -174,14 +174,15 @@ describe("chooserChain — two choosers in a configured order", () => {
 describe("chooserFor — the one place a job's choosers are wired", () => {
   const typesafe = { baseUrl: "https://t.example/v1", apiKey: null, model: "jev-1.13.0", timeoutMs: 1000 };
   const decisions = { baseUrl: "https://o.example/v1", model: "gpt-6-luna", timeoutMs: 2500 };
+  const gemini = { baseUrl: "https://g.example/v1beta", apiKey: null, model: "gemini-decision-1", timeoutMs: 1000 };
 
   it("is null when no provider in the order has a key — the job then runs on its chat model alone, as before", () => {
-    expect(chooserFor({ order: ["typesafe"], typesafe, decisions, openaiKeyFile: null, minConfidence: 0.6 })).toBeNull();
-    expect(chooserFor({ order: ["typesafe", "openai"], typesafe, decisions, openaiKeyFile: "/no/such/key/file", minConfidence: 0.6 })).toBeNull();
+    expect(chooserFor({ order: ["typesafe"], typesafe, decisions, gemini, openaiKeyFile: null, minConfidence: 0.6 })).toBeNull();
+    expect(chooserFor({ order: ["typesafe", "openai"], typesafe, decisions, gemini, openaiKeyFile: "/no/such/key/file", minConfidence: 0.6 })).toBeNull();
   });
 
   it("with the default order and a TypeSafe key, OpenAI is never built even if its key exists", () => {
-    const client = chooserFor({ order: ["typesafe"], typesafe: { ...typesafe, apiKey: "k" }, decisions, openaiKeyFile: "/no/such/key/file", minConfidence: 0.6 });
+    const client = chooserFor({ order: ["typesafe"], typesafe: { ...typesafe, apiKey: "k" }, decisions, gemini, openaiKeyFile: "/no/such/key/file", minConfidence: 0.6 });
     expect(client).not.toBeNull();
     expect(client).not.toHaveProperty("predicate"); // the lone TypeSafe client, not a chain and not OpenAI's
   });

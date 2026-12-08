@@ -1,6 +1,6 @@
 ---
 issue: 1169
-status: approved
+status: built
 approved: 2026-12-08
 ---
 # SPEC: Gemini Decisions API as the first chooser for triage and the copilot (2026-12-08)

@@ -52,7 +52,7 @@ function scripted(name: string, asked: string[], confidence: number | "fail"): C
 function openaiKeyFile(): string {
   const dir = mkdtempSync(join(tmpdir(), "spec1169-"));
   const file = join(dir, "key.txt");
-  writeFileSync(file, "o-test\n");
+  writeFileSync(file, "sk-test-0123456789abcdefghij\n"); // openAiKeyFromFile wants 20+ key characters
   return file;
 }
 

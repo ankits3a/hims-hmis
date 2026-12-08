@@ -49,6 +49,7 @@ describe("E0.5 — the copilot's cost meter", () => {
       order: ["openai", "typesafe"],
       typesafe: { baseUrl: "http://t", apiKey: "k", model: "jev-1.13.0", timeoutMs: 1 },
       decisions: { baseUrl: "http://o", model: "gpt-6-luna", timeoutMs: 1 },
+      gemini: { baseUrl: "http://g", apiKey: null, model: "gemini-decision-1", timeoutMs: 1 },
       openaiKeyFile: null,
       minConfidence: 0.6,
       wrap: (provider, model) => { seen.push(`${provider}:${model}`); return sure; },

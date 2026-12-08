@@ -30,11 +30,14 @@ export type Price = { in: number; out: number };
  *   chat:openai/gpt-oss-120b — Groq's list price as we understood it, $0.15 in / $0.60 out per 1M.
  *   typesafe:*, openai:* (Jev, gpt-6-luna) — no published per-token price known to us; priced
  *     CONSERVATIVELY at $1.25 / $10 per 1M, the same as an unknown model, so the cap trips early.
+ *   gemini:* (gemini-decision-1, decision 0106, 2026-12-08) — $0.10 per 1M input tokens, output not
+ *     billed, as published secondhand at launch; ₹8.8 in / ₹0 out.
  */
 export const DEFAULT_PRICES: Readonly<Record<string, Price>> = {
   "chat:openai/gpt-oss-120b": { in: 13.2, out: 52.8 },
   "typesafe:*": { in: 110, out: 880 },
   "openai:*": { in: 110, out: 880 },
+  "gemini:*": { in: 8.8, out: 0 },
   "*": { in: 110, out: 880 },
 };
 

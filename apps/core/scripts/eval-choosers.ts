@@ -23,7 +23,7 @@ import { chooseRoute } from "../src/kernel/copilot/choice-route";
 import { assertNoIdentifiers } from "../src/kernel/copilot/mask";
 import { openAiDecisionsClient } from "../src/kernel/inference/openai-decisions";
 import { typesafeClient } from "../src/kernel/inference/typesafe";
-import { geminiDecisionsClient, lastGeminiFailure } from "./gemini-decisions";
+import { geminiDecisionsClient } from "../src/kernel/inference/gemini-decisions";
 import type { ChoiceClient, ChooseResult } from "../src/kernel/inference/types";
 import { chooseDepartments } from "../src/modules/opd/triage-choice";
 import { TRIAGE_EVAL_CASES, TRIAGE_EVAL_DEPTS } from "../src/modules/opd/triage-eval-cases";
@@ -105,7 +105,6 @@ function recording(client: ChoiceClient): { client: ChoiceClient; taken: () => C
           return kept;
         } catch (e) {
           err = e instanceof Error ? e.message : String(e);
-          if (lastGeminiFailure.detail !== null) err += ` (${lastGeminiFailure.detail})`;
           throw e;
         }
       },
@@ -122,7 +121,7 @@ async function run(): Promise<void> {
   const every: { name: string; make: (f: typeof fetch) => ChoiceClient | null }[] = [
     { name: "typesafe", make: (f) => typesafeClient({ baseUrl: "https://api.typesafe.ai/v1", apiKey: typesafeKey(), model: process.env.TYPESAFE_MODEL ?? "jev-1.13.0", timeoutMs: TIMEOUT_MS }, f) },
     { name: "openai", make: (f) => openAiDecisionsClient({ baseUrl: "https://api.openai.com/v1", model: process.env.OPENAI_DECISIONS_MODEL ?? "gpt-6-luna", timeoutMs: TIMEOUT_MS }, openaiKey, f) },
-    { name: "gemini", make: (f) => geminiDecisionsClient({ baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: process.env.GEMINI_DECISIONS_MODEL ?? "gemini-decision-1", timeoutMs: TIMEOUT_MS }, geminiKey(), f) },
+    { name: "gemini", make: (f) => geminiDecisionsClient({ baseUrl: "https://generativelanguage.googleapis.com/v1beta", apiKey: geminiKey(), model: process.env.GEMINI_DECISIONS_MODEL ?? "gemini-decision-1", timeoutMs: TIMEOUT_MS }, f) },
   ];
   const asked = (process.env.HMIS_EVAL_PROVIDERS ?? "typesafe,openai,gemini").split(",").map((x) => x.trim());
   const providers = every.filter((p) => asked.includes(p.name));
