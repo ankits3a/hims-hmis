@@ -3,18 +3,22 @@ import { z } from "zod";
 import { DB } from "../../kernel/tokens";
 import { CurrentActor, RequirePermission } from "../../kernel/auth/decorators";
 import { withTx } from "../../kernel/db/client";
-import { LinkError, candidatesFor, linkByHand, unlinkByHand, linkCounts, searchMachine, suggestions, unlinkedPeople } from "./links";
+import { LinkError, candidatesFor, linkByHand, unlinkByHand, linkCounts, peopleForLogin, searchMachine, suggestions, unlinkedPeople } from "./links";
 import { ATTENDANCE_ALL_READ } from "./manifest";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
-import type { LinkCounts, LoginRow, MachinePersonRow, Match, Suggestion, UnlinkedRow } from "./links";
+import type { LinkCounts, LinkSource, LoginRow, MachinePersonRow, MapPanel, Suggestion, UnlinkedRow } from "./links";
 
 /** The Users screen's own permission (`users-identity.controller.ts`): whoever may add and edit users links them. */
 const USERS_MANAGE = "auth.users.manage";
 
 const searchQuery = z.object({ q: z.string().max(80).optional() });
 const unlinkedQuery = z.object({ q: z.string().max(80).optional(), offset: z.coerce.number().int().min(0).max(100_000).optional() });
-const linkBody = z.object({ pin: z.string().min(1).max(40), userId: z.string().min(1).max(40) }).strict();
+/**
+ * `reason` (#1161, decision 0105): the administrator's own words for a pair that matches by neither
+ * key — ten to two hundred characters, refused if it holds a long number. Absent for a matching pair.
+ */
+const linkBody = z.object({ pin: z.string().min(1).max(40), userId: z.string().min(1).max(40), reason: z.string().trim().min(10).max(200).optional() }).strict();
 const unlinkBody = z.object({ reason: z.string().trim().min(1).max(200) }).strict();
 /** Six digits in a row (spaces and dashes between them allowed) could be part of a mobile or an Aadhaar: refused, never stored. */
 const LONG_NUMBER = /\d(?:[\s-]?\d){5,}/;
@@ -58,9 +62,9 @@ export class AttendanceLinksController {
  * ═══ LINKING BY HAND — THE USERS SCREEN'S ADMINISTRATOR (#634) ═══
  *
  * Search the machine's list, see which logins match a person by mobile or Aadhaar, confirm the
- * link; or take a suggestion (an exact mobile match) with one click. Every link still needs a
- * MATCH (`links.ts` `linkByHand`); the administrator supplies a missing mobile or Aadhaar through
- * the Users screen's own route first (`POST /admin/users/:id/identity`).
+ * link; or take a suggestion (an exact mobile match) with one click. From the Users drawer (#1161),
+ * the same from the LOGIN's side: `for/:userId` lists who matches that login and searches the list.
+ * A pair that matches by neither key links only with the administrator's reason (`hand`).
  */
 @Controller("admin/users/attendance-links")
 export class AdminAttendanceLinksController {
@@ -71,6 +75,14 @@ export class AdminAttendanceLinksController {
   async search(@Query() query: unknown): Promise<{ counts: LinkCounts; people: MachinePersonRow[] }> {
     const { q: text } = q(searchQuery, query);
     return { counts: await linkCounts(this.db), people: await searchMachine(this.db, text ?? "") };
+  }
+
+  /** The Users drawer's Map panel (#1161): who matches this login, then a search, each with their last machine. */
+  @RequirePermission(USERS_MANAGE, "hospital")
+  @Get("for/:userId")
+  async forLogin(@Param("userId") userId: string, @Query() query: unknown): Promise<MapPanel> {
+    const { q: text } = q(searchQuery, query);
+    try { return await peopleForLogin(this.db, userId, text ?? ""); } catch (e) { return linkHttp(e); }
   }
 
   @RequirePermission(USERS_MANAGE, "hospital")
@@ -89,12 +101,14 @@ export class AdminAttendanceLinksController {
   @RequirePermission(USERS_MANAGE, "hospital")
   @Post()
   @HttpCode(200)
-  async link(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ pin: string; userId: string; source: Match; counts: LinkCounts }> {
+  async link(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ pin: string; userId: string; source: LinkSource; counts: LinkCounts }> {
     const parsed = linkBody.safeParse(body);
     if (!parsed.success) throw new BadRequestException({ code: "bad_body" });
+    const { pin, userId, reason } = parsed.data;
+    if (reason !== undefined && LONG_NUMBER.test(reason)) throw new BadRequestException({ code: "reason_has_number" });
     const now = new Date();
     try {
-      const done = await withTx(this.db, (tx) => linkByHand(tx, actor, now, parsed.data.pin, parsed.data.userId));
+      const done = await withTx(this.db, (tx) => linkByHand(tx, actor, now, pin, userId, reason));
       return { ...done, counts: await linkCounts(this.db) };
     } catch (e) { return linkHttp(e); }
   }

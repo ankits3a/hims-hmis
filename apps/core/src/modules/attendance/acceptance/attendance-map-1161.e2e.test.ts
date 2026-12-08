@@ -126,7 +126,7 @@ describe("attendance mapping from the Users drawer (spec #1161)", () => {
     const fx = stub.fixture.staff.find((s) => s.pin === "314")!;
     expect(hit).toEqual({
       pin: "314", name: fx.name, dept: fx.dept, post: fx.post, status: "active", joiningDate: fx.joining_date,
-      lastPunch: { device: "Main Gate", day: today }, match: null, last4: null, login: null,
+      lastPunch: { device: "Main Gate", day: today }, match: null, last4: null, login: null, needsAttention: null,
     });
     // The person who left is still found, and says so.
     const left = await http().get(`/admin/users/attendance-links/for/${login}?q=328`).set(admin).expect(200);

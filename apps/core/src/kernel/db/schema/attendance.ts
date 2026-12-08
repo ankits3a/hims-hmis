@@ -50,7 +50,8 @@ export const attStaff = pgTable(
   (t) => [
     uniqueIndex("att_staff_user_ux").on(t.userId),
     index("att_staff_aadhaar_idx").on(t.aadhaarHash),
-    check("att_staff_link_source_chk", sql`${t.linkSource} is null or ${t.linkSource} in ('mobile', 'aadhaar')`),
+    // `hand` (#1161, decision 0105): an administrator mapped a pair that matches by neither key, with a reason.
+    check("att_staff_link_source_chk", sql`${t.linkSource} is null or ${t.linkSource} in ('mobile', 'aadhaar', 'hand')`),
     check("att_staff_link_pair_chk", sql`(${t.userId} is null) = (${t.linkSource} is null)`),
   ],
 );
