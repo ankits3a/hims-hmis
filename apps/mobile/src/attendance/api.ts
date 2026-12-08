@@ -32,6 +32,12 @@ export type PersonRange =
 export type TeamMember = { userId: string; name: string; linked: boolean; pin: string | null; today: { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean } | null; appMark?: MarkView | null };
 export type TeamToday = { date: string; members: TeamMember[]; summary: { total: number; linked: number } };
 export type SyncState = { configured: boolean; enabled: boolean; onDutyAsOf: string | null; lastErrorClass: string | null; stages: Record<string, { lastOkAt: string | null; lastOutcome: string | null }> };
+/**
+ * How many people on the machine's list are mapped to a login (#928) — counts only, the web's
+ * `/attendance/links` numbers. `linked + unlinked === active`; `needsAttention` are unmapped people the
+ * automatic rule could not decide (a shared mobile or Aadhaar) and a person must map.
+ */
+export type LinkCounts = { active: number; linked: number; unlinked: number; needsAttention: number; loginsActive: number; loginsLinked: number };
 export type QueueRequest = MyRequest & { name: string; dept: string | null; post: string | null; ageHours: number; seenAt: string | null };
 export type RequestTab = "open" | "seen" | "closed";
 
@@ -51,6 +57,8 @@ export function attendanceApi(call: Call) {
     askToMeet: (date: string) => call<{ created: boolean; request: MyRequest }>("POST", "/attendance/me/requests", { date }),
     today: () => call<TodayList>("GET", "/attendance/today"),
     syncState: () => call<SyncState>("GET", "/attendance/sync-state"),
+    /** `attendance.all.read`. The answer also lists unmapped people; only `counts` is read here. */
+    linkCounts: () => call<{ counts: LinkCounts }>("GET", "/attendance/links").then((r) => r.counts),
     person: (pin: string, from: string, to: string) => call<PersonRange>("GET", `/attendance/person/${enc(pin)}?from=${from}&to=${to}`),
     teamToday: () => call<TeamToday>("GET", "/attendance/team/today"),
     requests: (status: RequestTab) => call<{ status: RequestTab; requests: QueueRequest[] }>("GET", `/attendance/requests?status=${status}`),
