@@ -8,6 +8,7 @@ import {
 import { ApiError } from "../lib/api";
 import { Refused, TicketNo, ageOf } from "./stores-tickets";
 import { StoresCopilot } from "../components/stores/stores-copilot";
+import { useStoresKeys } from "../lib/stores-keys";
 import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
@@ -45,6 +46,7 @@ export function StoresShelf({ shelfId }: { shelfId: string }): React.ReactElemen
   const [mode, setMode] = useState<Mode>(String(check) === "1" ? { kind: "check" } : { kind: "list" });
   const [notice, setNotice] = useState<Notice>(null);
   const shelf = useQuery({ queryKey: KEY(shelfId), queryFn: () => getShelf(shelfId), retry: false });
+  useStoresKeys();
   const refresh = (): Promise<void> => qc.invalidateQueries({ queryKey: KEY(shelfId) });
 
   if (shelf.isError) {

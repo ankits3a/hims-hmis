@@ -5,6 +5,7 @@ import { acceptPar, keepPar, parSuggestions, plannerMonthly } from "../lib/plann
 import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { StoresPar, WireParSuggestion } from "@hmis/contracts";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S7 (#1117, flow 5; spec "## Screens", D15) — PAR SUGGESTIONS, the materials head's 16:9 desk.
@@ -25,6 +26,7 @@ const fmt = (p: StoresPar | null): string => (p === null ? "—" : `${String(p.m
 
 export function StoresParSuggestions(): React.ReactElement {
   const { t, i18n } = useTranslation();
+  useStoresKeys();
   const q = useQuery({ queryKey: ["stores", "planner", "par"], queryFn: parSuggestions, retry: false });
   const monthly = useQuery({ queryKey: ["stores", "planner", "monthly"], queryFn: () => plannerMonthly(), retry: false });
   const [status, setStatus] = useState<Record<string, WireParSuggestion["status"]>>({});

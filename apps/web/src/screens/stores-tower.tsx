@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
 import { StoresCopilot } from "../components/stores/stores-copilot";
+import { useStoresKeys } from "../lib/stores-keys";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
 
@@ -85,6 +86,7 @@ const last4 = (no: string): string => no.slice(-4);
 
 export function StoresTower(): React.ReactElement {
   const { w } = useViewport();
+  useStoresKeys();
   return w < PHONE_MAX ? <OwnerSummary /> : <Wall />;
 }
 

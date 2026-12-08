@@ -7,6 +7,7 @@ import { confirmService, reverseService, serviceDepartments, serviceSheets, serv
 import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { WireServiceEntryRow, WireServiceToConfirm } from "@hmis/contracts";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S6a (#1116, spec "## Screens": Service to confirm) — `/stores/services`, the department's PHONE screen (390 px).
@@ -30,6 +31,7 @@ const cut: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow
 
 export function StoresServices(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const q = useQuery({ queryKey: ["stores-services", "departments"], queryFn: serviceDepartments });
   const [dept, setDept] = useState<string | null>(null);
   const depts = q.data ?? [];

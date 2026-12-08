@@ -15,6 +15,7 @@ import { assetLookup } from "../lib/assets-api";
 import { ScanOrType } from "./stores-assets";
 import type { DeliverLine } from "../lib/stores-api";
 import type { WireCustodyLookup, WireLateScan, WireTicket, WireTimelineStep } from "@hmis/contracts";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
@@ -137,6 +138,7 @@ const rank = (tk: WireTicket, focus: string | undefined): number => (tk.id === f
 
 export function StoresApprove(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const { ticket: focus } = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-approve"], queryFn: ticketsToApprove, retry: false });
   if (q.data === undefined && !q.isError) return <Loading testId="stores-approve" />;
@@ -224,6 +226,7 @@ function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean
 
 export function StoresPick(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const { ticket: focus } = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-pick"], queryFn: ticketsToPick, retry: false });
   if (q.data === undefined && !q.isError) return <Loading testId="stores-pick" />;
@@ -423,6 +426,7 @@ const NEXT_STEP: Partial<Record<WireTicket["stage"], { to: "/stores/approve" | "
 
 export function StoresTicketTimeline({ indentId }: { indentId: string }): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const q = useQuery({ queryKey: ["stores", "ticket", indentId], queryFn: () => getTicket(indentId), retry: false });
   if (q.isError) {
     // Audit fix F4 (#1154): "Not your department" only for the server's 403 (`timeline.ts` `not_permitted`); an unknown
@@ -506,6 +510,7 @@ const REMAINDERS: readonly Remainder[] = ["short", "wrong", "damaged"];
  */
 export function StoresReceive(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const focus = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-receive"], queryFn: ticketsToReceive, retry: false });
   if (q.data === undefined && !q.isError) return <Loading testId="stores-receive" />;
@@ -665,6 +670,7 @@ const itemsOf = (tk: WireTicket): string =>
  */
 export function StoresPorter(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["stores", "custody-mine"], queryFn: myCustody, retry: false });
   const [code, setCode] = useState("");

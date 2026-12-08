@@ -7,6 +7,7 @@ import { storesErrorCode } from "../lib/stores-api";
 import { Refused } from "./stores-tickets";
 import "./stores.css";
 import type { WireSlowStockCard, WireTopUpLine, WireTopUpProposal, WireTopUpSection } from "@hmis/contracts";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S7 (#1117, flow 2; spec "## Screens", D14) — THE PLANNER'S TOP-UP, on the department in-charge's 390 px phone.
@@ -34,6 +35,7 @@ const card: React.CSSProperties = { border: "1px solid var(--rule, #ddd)", borde
 
 export function StoresTopUp(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const q = useQuery({ queryKey: KEY, queryFn: myTopUps, retry: false });
   if (q.isError) {
     return <div data-testid="stores-topup" className="stores-ui" style={page}><p style={{ margin: 0 }}>{t("stores.planner.failed")}</p></div>;

@@ -21,6 +21,7 @@ import type {
   WireStoresShelf, WireTagLine, WireVerificationRound, StoresCondemnationReason, StoresCondemnationStatus, WireCondemnation,
 } from "@hmis/contracts";
 import type { DisposeBody } from "../lib/assets-api";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S4a (#1114, spec "## Screens") — THE ASSET PASSPORT.
@@ -150,6 +151,7 @@ export function ScanOrType({ onCode, label }: { onCode: (code: string) => void; 
 
 export function StoresAssetPassport(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const search = useSearch({ strict: false }) as { code?: string; unit?: string };
   const refusal = useRefusal();
   const [found, setFound] = useState<WireAssetLookup | null>(null);
@@ -629,6 +631,7 @@ function DepartmentAssets({ onOpen }: { onOpen: (unitId: string) => void }): Rea
 
 export function StoresTagUnits(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const search = useSearch({ strict: false }) as { grnLineId?: string };
   const lines = useQuery({ queryKey: ["stores", "assets", "grns"], queryFn: tagLines, retry: false, enabled: search.grnLineId === undefined });
   const one = useQuery({ queryKey: ["stores", "assets", "grn-line", search.grnLineId], queryFn: () => tagLine(search.grnLineId!), retry: false, enabled: search.grnLineId !== undefined });
@@ -696,6 +699,7 @@ function TagForm({ line, onDone }: { line: WireTagLine; onDone: () => void }): R
 
 export function StoresVerificationRound(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const search = useSearch({ strict: false }) as { roundId?: string };
   const refusal = useRefusal();
   const [round, setRound] = useState<WireVerificationRound | null>(null);
@@ -773,6 +777,7 @@ const TABS: readonly Tab[] = ["register", "due", "verification", "condemnation",
 
 export function StoresAssets(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const { can, ready } = useAuth();
   const [tab, setTab] = useState<Tab>("register");
   // Audit fix F5 (#1154): both downloads ask `stores.assets.export` at hospital scope (`assets.controller.ts`), so a
@@ -1109,6 +1114,7 @@ function LossForm({ c, onDone, onFail }: { c: WireCondemnation; onDone: () => vo
  */
 export function StoresCondemnSign(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const qc = useQueryClient();
   const search = useSearch({ strict: false }) as { c?: string };
   const q = useQuery({ queryKey: ["stores", "condemn", "to-sign"], queryFn: condemnationsToSign, retry: false });

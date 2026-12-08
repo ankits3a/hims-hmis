@@ -10,6 +10,7 @@ import { useOnline } from "./stores-tickets";
 import "./stores.css";
 import type { GatePassRaise } from "../lib/stores-api";
 import type { WireGatePass, WireGatePassLookup, WireGatePassSource } from "@hmis/contracts";
+import { useStoresKeys } from "../lib/stores-keys";
 
 /**
  * STORES S2c (#1119, spec "## Screens") — THE GATE (the guard, phone) AND THE PASSES TAB (the store).
@@ -84,6 +85,7 @@ const itemsLine = (p: WireGatePass): string => p.lines.map((l) => `${l.itemName}
 
 export function StoresGate(): React.ReactElement {
   const { t, i18n } = useTranslation();
+  useStoresKeys();
   const refusal = useRefusal();
   const [scanning, setScanning] = useState(cameraScanPossible());
   const [noCamera, setNoCamera] = useState(false);
@@ -199,6 +201,7 @@ export function StoresGate(): React.ReactElement {
 
 export function StoresPasses(): React.ReactElement {
   const { t } = useTranslation();
+  useStoresKeys();
   const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
   const [making, setMaking] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
