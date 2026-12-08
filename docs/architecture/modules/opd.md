@@ -11,7 +11,7 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/opd/`
 
 - **Depends on modules:** `billing`, `cds`, `formulary`, `materials`, `patients`, `roster`
-- **Used by modules:** `abdm`, `billing`, `doctor-desk`, `ipd`, `lab`, `ordering`, `pharmacy`, `radiology`
+- **Used by modules:** `abdm`, `billing`, `camps`, `doctor-desk`, `ipd`, `lab`, `ordering`, `pharmacy`, `radiology`
 - **Kernel used:** `alerts`, `auth`, `config`, `copilot`, `crypto`, `db`, `desk`, `episodes`, `events`, `inference`, `modules`, `phi`, `printing`, `realtime`, `report`, `resources`, `search`, `tokens`, `workflow`
 
 ## Public API (`index.ts`), by declaring file
@@ -26,6 +26,9 @@ Source: `apps/core/src/modules/opd/`
   - types: `AliasRunCaps`, `AliasRunReport`
 - `alias-store.ts`
   - `aliasDepsFrom(db: Db, config: AppConfig): AliasDeps`
+- `appointments.ts`
+  - `bookAppointment(db: Db, actor: Actor, input: { patientId: string; doctorId: string; slotStart: Date; source?: "desk" | "phone"; note?: stri…`
+  - `bookAppointmentInTx(tx: Tx, actor: Actor, input: Parameters<typeof bookAppointment>[2], now: Date = new Date()): Promise<{ appointment: App…`
 - `config.ts`
   - `DEFAULT_DEPARTMENTS: { code: string; name: string }[]`
   - `loadOpdConfig(db: Db | Tx): Promise<OpdConfig>`
@@ -68,6 +71,7 @@ Source: `apps/core/src/modules/opd/`
   - `openLabWalkin(db: Db, actor: Actor, input: OpenLabWalkinInput, now: Date = new Date()): Promise<OpenVisitDeferredResult>`
   - `openLabWalkinInTx(tx: Tx, actor: Actor, input: OpenLabWalkinInput & { chainIds: string[] }, now: Date): Promise<OpenVisitDeferredResult>`
   - `openPharmacyVisitInTx(tx: Tx, actor: Actor, input: { patientId: string; serviceDate: string }, now: Date): Promise<EncounterRow>`
+  - `openVisit(db: Db, actor: Actor, input: OpenVisitInput & { join: "defer" }, now?: Date): Promise<OpenVisitDeferredResult>`
   - `patientTimeline(db: Db, actor: Actor, patientId: string, limit = 50): Promise<TimelineItem[]>`
   - `reviewAnchorFor(db: Db | Tx, encounter: { patientId: string; departmentId: string | null; visitType: string; openedAt: Date; referredFromEn…`
   - types: `EncounterRow`, `JoinQueueResult`, `OpenImagingWalkinInput`, `OpenImagingWalkinResult`, `OpenLabWalkinInput`, `OpenVisitResult`, `PrescriptionRow`, `QueueEntryRow`, `ReviewAnchor`, `TimelineItem`
@@ -133,6 +137,7 @@ Source: `apps/core/src/modules/opd/`
   - `visitAbandoned`
   - `visitMovedDepartment`
   - `visitOpened`
+  - `visitPassIssued`
   - `visitPatientAbsent`
   - `visitPatientAbsentUndone`
   - `visitReclassified`
@@ -200,9 +205,26 @@ Source: `apps/core/src/modules/opd/`
   - `isCurrent(durationDays: number | null, issuedAt: Date, now: Date): { current: boolean; assumedCurrent: boolean }`
   - `matchAllergiesSaltAware(lines: RxCheckLine[], allergies: { substance: string; resolution: ResolvedDrug | null; allergenClass?: string | nul…`
   - types: `KidneyReading`, `RenalHit`, `RxCheckLine`
+- `schedules.ts`
+  - `availableSlots(db: Db | Tx, doctorId: string, date: string, now: Date = new Date(), opts: { departmentId?: string } = {}): Promise<Slot[]>`
 - `skip-reasons.ts`
   - `SKIP_REASONS`
   - types: `SkipReason`
+- `time.ts`
+  - `istDate(at: Date): string`
+  - `istHourMinute(at: Date): string`
+  - `istWeekday(date: string): number`
+- `visit-pass.ts`
+  - `attachAppointmentToPass(tx: Tx, passId: string, appointmentId: string): Promise<VisitPassRow>`
+  - `dayWords(isoDay: string): string`
+  - `issueVisitPass(tx: Tx, actor: Actor, input: IssueVisitPassInput, now: Date): Promise<VisitPassRow>`
+  - `istDayEnd(isoDay: string): Date`
+  - `istDayStart(isoDay: string): Date`
+  - `normalisePassCode(raw: string): string`
+  - `phoneKey(raw: string): string`
+  - `visitPassStanding(db: Db | Tx, patientId: string, at: Date): Promise<VisitPassStanding>`
+  - `visitPassesByPhone(db: Db, actor: Actor, phone: string, at: Date): Promise<(VisitPassStanding & { patientId: string; uhid: string; name: st…`
+  - types: `IssueVisitPassInput`, `VisitPassRow`, `VisitPassStanding`, `VisitPassState`
 - `visit-type.ts`
   - `classifyVisit(anchor: { consultCompletedAt: Date; followUpDays: number } | null, now: Date, referredAt: Date | null = null): VisitType`
   - types: `VisitType`
@@ -220,7 +242,7 @@ Source: `apps/core/src/modules/opd/`
 
 ## Tables (`kernel/db/schema/opd.ts`)
 
-`cds_aliases`, `cds_desk_routing_feeds`, `cds_desk_routing_outcomes`, `cds_doctor_learning_resets`, `cds_doctor_prefs`, `cds_rx_lines`, `opd_advice_templates`, `opd_appointments`, `opd_complaint_concepts`, `opd_complaint_term_usage`, `opd_complaint_terms`, `opd_config`, `opd_consult_layouts`, `opd_department_tokens`, `opd_departments`, `opd_doctor_leaves`, `opd_doctor_schedules`, `opd_doctor_secondary_departments`, `opd_doctors`, `opd_encounter_diagnoses`, `opd_encounters`, `opd_flow_baselines`, `opd_flow_findings`, `opd_lasa_pairs`, `opd_medicine_abbreviations`, `opd_patient_reminders`, `opd_prescription_drafts`, `opd_prescriptions`, `opd_queue_entries`, `opd_queue_sessions`, `opd_rx_sets`, `opd_section_records`, `opd_suggestion_events`, `opd_term_misses`, `opd_vitals`, `opd_voice_settings`, `opd_voice_usage`
+`cds_aliases`, `cds_desk_routing_feeds`, `cds_desk_routing_outcomes`, `cds_doctor_learning_resets`, `cds_doctor_prefs`, `cds_rx_lines`, `opd_advice_templates`, `opd_appointments`, `opd_complaint_concepts`, `opd_complaint_term_usage`, `opd_complaint_terms`, `opd_config`, `opd_consult_layouts`, `opd_department_tokens`, `opd_departments`, `opd_doctor_leaves`, `opd_doctor_schedules`, `opd_doctor_secondary_departments`, `opd_doctors`, `opd_encounter_diagnoses`, `opd_encounters`, `opd_flow_baselines`, `opd_flow_findings`, `opd_lasa_pairs`, `opd_medicine_abbreviations`, `opd_patient_reminders`, `opd_prescription_drafts`, `opd_prescriptions`, `opd_queue_entries`, `opd_queue_sessions`, `opd_rx_sets`, `opd_section_records`, `opd_suggestion_events`, `opd_term_misses`, `opd_visit_passes`, `opd_vitals`, `opd_voice_settings`, `opd_voice_usage`
 
 Foreign keys into: `billing`, `patients`, `resources`
 

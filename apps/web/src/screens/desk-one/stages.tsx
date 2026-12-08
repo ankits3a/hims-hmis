@@ -2419,6 +2419,9 @@ function StageBill(): React.ReactElement {
             {d.quote.freeReason.kind === "referral_window" ? (
               <><b>Referral visit.</b> {d.quote.freeReason.doctorName ?? "A doctor here"} referred them on {d.quote.freeReason.seenOn};
               free here until {d.quote.freeReason.windowEndsOn}.</>
+            ) : d.quote.freeReason.kind === "camp_pass" ? (
+              <><b>Camp pass.</b> Seen at the medical camp on {d.quote.freeReason.seenOn}
+              {d.quote.freeReason.doctorName === null ? "" : ` by ${d.quote.freeReason.doctorName}`}; one free consult until {d.quote.freeReason.windowEndsOn}.</>
             ) : (
               <><b>Review visit.</b> {d.quote.freeReason.doctorName ?? "The doctor"} saw them on {d.quote.freeReason.seenOn};
               the window runs to {d.quote.freeReason.windowEndsOn}.</>

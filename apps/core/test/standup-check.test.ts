@@ -153,6 +153,7 @@ const NOT_DEPARTMENTS: Record<string, string> = {
   // ── OPEN QUESTION: master data no deploy can supply, but no runbook today ──
   billing: "OPEN — `billing_config` is checked under `hospital`; a cashier's go-live may still be one",
   materials: "OPEN — vendors, items and opening stock are master data no seed supplies",
+  camps: "cross-cutting — outreach over OPD (#1156): a camp is set up on its day by `camps.manage`; its doctors are OPD doctors and its pass is an OPD row, so there is nothing to commission",
   stores: "OPEN — the non-drug front door over materials (#1111): GEN-MAIN, GEN-NIGHT and the 12 categories are seeded; department shelves and opening counts are commissioned per department",
   membership: "OPEN — the holder book is loaded from the owner's own files (Plan 09 DD3)",
   roster: "PHASE R (R1) — not a department: a layer OVER every one of them, the way `aerb` is a layer over radiology. It has no clinical day of its own, nothing to commission and no patient; what it HAS is one G1 row, because a hospital whose masters are unseeded cannot draft any department's rota",

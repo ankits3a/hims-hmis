@@ -174,3 +174,6 @@ export * from "./icu";
 // cards, bed QRs, sales and their lines, charity grants and caterer rent invoices. Nothing reads or writes them but
 // `modules/canteen`.
 export * from "./canteen";
+// MEDICAL CAMPS (#1156, decision 0103) — camps, their team and doctors, registrations, screenings and the
+// camp doctor's note. Downstream of `patients` and `opd` (`opd_doctors`); nothing above reads it.
+export * from "./camps";

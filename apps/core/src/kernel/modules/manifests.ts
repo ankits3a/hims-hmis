@@ -18,6 +18,7 @@ import { materialsManifest } from "../../modules/materials";
 import { otManifest } from "../../modules/ot";
 import { labManifest } from "../../modules/lab";
 import { pcpndtManifest } from "../../modules/pcpndt";
+import { campsManifest } from "../../modules/camps";
 import { aerbManifest } from "../../modules/aerb";
 import { storesManifest } from "../../modules/stores";
 import { radiologyManifest } from "../../modules/radiology";
@@ -243,4 +244,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // CN-1 CANTEEN (issue #977, decision 0088) — appended. Four permissions, three menu entries, no subscription: API only
   // (the worker's minute job cancels unconfirmed bed orders and installs nothing).
   canteenManifest,
+  // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd: six permissions, one menu
+  // entry (`/camps`), no subscription, no job — app-only, the `stores` shape.
+  campsManifest,
 ];

@@ -22,6 +22,8 @@ flowchart LR
   attendance[attendance] --> auth[auth]
   billing[billing] --> patients[patients]
   bmw[bmw] --> resources[resources]
+  camps[camps] --> opd[opd]
+  camps[camps] --> patients[patients]
   canteen[canteen] --> resources[resources]
   diet[diet] --> ipd[ipd]
   diet[diet] --> resources[resources]
@@ -132,6 +134,7 @@ flowchart LR
 | `auth.ts` | kernel | `agents`, `auth_devices`, `auth_sessions`, `auth_throttle`, `break_glass_grants`, `permissions`, `phone_push_sends`, `role_assignments`, `role_permissions`, `roles`, `sod_pairs`, `temp_role_grants`, `user_totp`, `users` |
 | `billing.ts` | module billing | `allocations`, `billing_config`, `cashier_sessions`, `credit_note_lines`, `credit_notes`, `daily_closes`, `document_series`, `entered_in_error_marks`, `idempotency_keys`, `invoice_lines`, `invoices`, `receipt_tenders`, `receipts`, `recon_batches`, `recon_resolutions`, `refund_cancellations`, `refund_vouchers` |
 | `bmw.ts` | module bmw | `bmw_bag_events`, `bmw_bags`, `bmw_disputes`, `bmw_manifests` |
+| `camps.ts` | module camps | `camp_consults`, `camp_doctors`, `camp_registrations`, `camp_screenings`, `camp_team`, `camps` |
 | `canteen.ts` | module canteen | `canteen_bed_class_meals`, `canteen_bed_qrs`, `canteen_charity_grants`, `canteen_cost_centres`, `canteen_dish_prices`, `canteen_dishes`, `canteen_free_rules`, `canteen_outlets`, `canteen_rent_invoices`, `canteen_sale_lines`, `canteen_sales`, `canteen_series`, `canteen_staff_cards`, `canteen_staff_categories`, `canteen_staff_rules`, `canteen_till_sessions`, `canteen_tills` |
 | `clinical-coding.ts` | kernel | `icd10_codes`, `icd11_map_loads`, `icd11_map_rows` |
 | `copilot.ts` | kernel | `copilot_acts`, `copilot_ask_feedback`, `copilot_asks`, `copilot_halts`, `copilot_notice_acks`, `copilot_user_settings` |
@@ -160,7 +163,7 @@ flowchart LR
 | `materials.ts` | module materials | `consignment_lots`, `controlled_stock_register`, `grn_lines`, `grns`, `item_barcodes`, `item_categories`, `item_merges`, `item_price_regulations`, `item_stock_levels`, `item_uoms`, `items`, `materials_settings`, `purchase_order_lines`, `purchase_orders`, `stock_adjustments`, `stock_balances`, `stock_batches`, `stock_count_lines`, `stock_counts`, `stock_ledger`, `stock_recalls`, `stock_reservations`, `stock_write_off_lines`, `stock_write_offs`, `store_indent_lines`, `store_indents`, `supplier_bill_lines`, `supplier_bills`, `supplier_credit_notes`, `supplier_payment_run_lines`, `supplier_payment_runs`, `supplier_payments`, `supplier_rate_claim_lines`, `supplier_rate_claims`, `supplier_return_lines`, `supplier_returns`, `transfer_lines`, `transfers`, `vendor_bank_changes`, `vendor_documents`, `vendor_item_rates`, `vendors` |
 | `membership.ts` | module membership | `coupon_definitions`, `coupon_redemptions`, `covered_members`, `entitlement_counters`, `entitlement_movements`, `holder_book_imports`, `import_quarantine`, `lapsed_restore_checks`, `membership_instances`, `membership_plans`, `patient_match_queue` |
 | `notifications.ts` | kernel | `notifications`, `notify_template_registrations`, `patient_message_preferences` |
-| `opd.ts` | module opd | `cds_aliases`, `cds_desk_routing_feeds`, `cds_desk_routing_outcomes`, `cds_doctor_learning_resets`, `cds_doctor_prefs`, `cds_rx_lines`, `opd_advice_templates`, `opd_appointments`, `opd_complaint_concepts`, `opd_complaint_term_usage`, `opd_complaint_terms`, `opd_config`, `opd_consult_layouts`, `opd_department_tokens`, `opd_departments`, `opd_doctor_leaves`, `opd_doctor_schedules`, `opd_doctor_secondary_departments`, `opd_doctors`, `opd_encounter_diagnoses`, `opd_encounters`, `opd_flow_baselines`, `opd_flow_findings`, `opd_lasa_pairs`, `opd_medicine_abbreviations`, `opd_patient_reminders`, `opd_prescription_drafts`, `opd_prescriptions`, `opd_queue_entries`, `opd_queue_sessions`, `opd_rx_sets`, `opd_section_records`, `opd_suggestion_events`, `opd_term_misses`, `opd_vitals`, `opd_voice_settings`, `opd_voice_usage` |
+| `opd.ts` | module opd | `cds_aliases`, `cds_desk_routing_feeds`, `cds_desk_routing_outcomes`, `cds_doctor_learning_resets`, `cds_doctor_prefs`, `cds_rx_lines`, `opd_advice_templates`, `opd_appointments`, `opd_complaint_concepts`, `opd_complaint_term_usage`, `opd_complaint_terms`, `opd_config`, `opd_consult_layouts`, `opd_department_tokens`, `opd_departments`, `opd_doctor_leaves`, `opd_doctor_schedules`, `opd_doctor_secondary_departments`, `opd_doctors`, `opd_encounter_diagnoses`, `opd_encounters`, `opd_flow_baselines`, `opd_flow_findings`, `opd_lasa_pairs`, `opd_medicine_abbreviations`, `opd_patient_reminders`, `opd_prescription_drafts`, `opd_prescriptions`, `opd_queue_entries`, `opd_queue_sessions`, `opd_rx_sets`, `opd_section_records`, `opd_suggestion_events`, `opd_term_misses`, `opd_visit_passes`, `opd_vitals`, `opd_voice_settings`, `opd_voice_usage` |
 | `ops.ts` | kernel | `config_validation_reports`, `downtime_form_counters`, `downtime_kit_ranges`, `downtime_kits`, `interfaces`, `operating_mode_changes` |
 | `ordering.ts` | module ordering | `outside_tests` |
 | `orders.ts` | kernel | `order_item_transitions`, `order_items`, `orders` |

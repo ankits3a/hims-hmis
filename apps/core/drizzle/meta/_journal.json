@@ -2157,6 +2157,13 @@
       "when": 1796736322081,
       "tag": "0308_stores_bulk_items",
       "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1796736382081,
+      "tag": "0309_camps_v1",
+      "breakpoints": true
     }
   ]
 }

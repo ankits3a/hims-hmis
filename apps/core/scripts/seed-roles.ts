@@ -106,6 +106,11 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "passes.issue",
       // IPD CHARGES E2.1 (#725, decision 0072) — the interim bill; README "IPD running bill" prose. Never a doctor (0058).
       "ipd.bill.view",
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.appointments.manage",
@@ -173,6 +178,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "ipd.bill.view",
       // IPD BILL DESK E2.3 (#727, decision 0072) — the exceptions-only bill desk and its deposit_low card; README "IPD bill desk" prose. Never a doctor (0058).
       "ipd.billdesk.view",
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       // RC-1 T2 / D5 — the counter-flow lock pill. DECIDED (2026-08-31): no `counter_supervisor`
       // role is minted; this role already carries the desk's SLA escalation and queue-transfer
@@ -293,6 +304,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "icu.view", "icu.request",
       // PASSES E1.3 (#720) — a doctor's visitor ban: pause visitor passes with a reason, and lift it.
       "passes.pause",
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.consult",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.visits.read",
@@ -941,6 +955,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "owner",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0103) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
       // STORES S2a (#1112, decision 16) — the owner reads the Stores audit pack (every movement and signature).
       "stores.audit.read",
       // STORES S3 (#1113, decisions 5, 15, 16) — the control tower (its phone line "3 stuck · 4B, OT") and its spend tile.

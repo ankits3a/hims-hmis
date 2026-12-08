@@ -38,6 +38,9 @@ export const NO_CONSULT_FEE_VISIT_KINDS: ReadonlySet<string> = new Set(["lab", "
  */
 export function feeServiceFor(encounter: EncounterRow, rules: ChargeRules): string | null {
   if (encounter.type !== undefined && NO_CONSULT_FEE_VISIT_KINDS.has(encounter.type)) return null;
+  // MEDICAL CAMPS #1156 (decision 0103) — a visit a camp pass freed is never charged, even when a
+  // revisit fee is priced: the pass is a free CONSULT, and `revisit` is only how OPD classifies it.
+  if (encounter.visitPassId != null) return null;
   const service = chargedServiceFor(encounter, rules);
   return service !== null && consultFeeSwitchedOff(encounter, rules) ? null : service;
 }
@@ -85,7 +88,7 @@ export type FeeQuote = {
    * free till <date> (<doctor>)"). Naming only: null never un-frees anything.
    */
   /** `review_window` — a completed consult's follow-up; `referral_window` — an internal referral into the department (owner, 2026-09-24). */
-  freeReason: { kind: "review_window" | "referral_window"; doctorName: string | null; seenOn: string; windowEndsOn: string } | null;
+  freeReason: { kind: "review_window" | "referral_window" | "camp_pass"; doctorName: string | null; seenOn: string; windowEndsOn: string } | null;
   /**
    * FD-7 T9 / R4 — THE SLIP THE DESK CAPTURED, so the cashier's field can PRE-FILL from it.
    *
@@ -149,7 +152,7 @@ export async function feeQuote(
       encounterId, visitType: encounter.visitType, free: true, feeServiceId: null, draft: null,
       feesOff: (encounter.visitType !== "revisit" || rules.opdConsult.revisit !== undefined) && consultFeeSwitchedOff(encounter, rules),
       freeReason: anchor === null ? null : {
-        kind: anchor.via === "referral" ? "referral_window" : "review_window",
+        kind: anchor.via === "referral" ? "referral_window" : anchor.via === "camp_pass" ? "camp_pass" : "review_window",
         doctorName: anchor.doctorName, seenOn: anchor.seenOn, windowEndsOn: anchor.windowEndsOn,
       },
       intendedPayer: encounter.intendedPayer,

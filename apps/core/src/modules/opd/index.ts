@@ -118,3 +118,14 @@ export type { CompletedVisitRow, DoctorDayLine, DoctorPaceToday, OpenVisitRow } 
 export { registerKidneyFunctionReader } from "./kidney-function";
 export type { KidneyFunctionReader } from "./kidney-function";
 export type { KidneyReading, RenalHit } from "./rx-checks";
+// MEDICAL CAMPS #1156 (decision 0103) — the free-visit pass a camp hands out; `modules/camps` issues it.
+export {
+  attachAppointmentToPass, dayWords, issueVisitPass, istDayEnd, istDayStart, normalisePassCode, phoneKey, visitPassStanding, visitPassesByPhone,
+} from "./visit-pass";
+export type { IssueVisitPassInput, VisitPassRow, VisitPassStanding, VisitPassState } from "./visit-pass";
+// MEDICAL CAMPS #1156 — the camp card prints the slot on the hospital clock: the ONE copy, never a fourteenth.
+export { istDate, istHourMinute, istWeekday } from "./time";
+// MEDICAL CAMPS #1156 — the camp books the hospital slot, and its acceptance test opens the visit the pass frees.
+export { bookAppointment, bookAppointmentInTx } from "./appointments";
+export { availableSlots } from "./schedules";
+export { openVisit } from "./encounters";

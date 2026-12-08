@@ -25,6 +25,8 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/bmw` | `apps/web/src/screens/bmw-board` |
 | `/bmw/handle` | `apps/web/src/screens/bmw-handle` |
 | `/bmw/reports` | `apps/web/src/screens/bmw-reports` |
+| `/camps` | `apps/web/src/screens/camps` |
+| `/camps/$campId` | `apps/web/src/screens/camp-day` |
 | `/canteen/bed` | `apps/web/src/screens/canteen-bed` |
 | `/canteen/close` | `apps/web/src/screens/canteen-close` |
 | `/canteen/finance` | `apps/web/src/screens/canteen-finance` |

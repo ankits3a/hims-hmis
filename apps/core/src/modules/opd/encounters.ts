@@ -23,6 +23,7 @@ import { allocateToken, getOrCreateSession, roomForDoctorDay } from "./sessions"
 import { enqueuePrintJob } from "../../kernel/printing/enqueue";
 import { istDate } from "./time";
 import { classifyVisit, REFERRAL_FREE_DAYS } from "./visit-type";
+import { passAnchorOf, usablePassForUpdate } from "./visit-pass";
 import { OPD_VISIT_DEF_KEY } from "./workflow-def";
 import type { OpdVisitState } from "./workflow-def";
 import type { VisitType } from "./visit-type";
@@ -209,7 +210,17 @@ async function openVisitCore(
   // #914 — primary or the secondary in force today; the visit then belongs to THIS department.
   if (!await doctorServesDepartment(tx, doctor, dept.id, serviceDate)) throw new OpdError("doctor_department_mismatch");
 
-  const visitType = await visitTypeIn(tx, input.chainIds, dept.id, now, input.referredFromEncounterId !== undefined);
+  let visitType = await visitTypeIn(tx, input.chainIds, dept.id, now, input.referredFromEncounterId !== undefined);
+  // MEDICAL CAMPS #1156 — a camp pass frees an in-person consultation that nothing else has freed
+  // (`visit-pass.ts`). It makes the visit a `revisit`, the referral precedent, and the visit names it.
+  let visitPassId: string | null = null;
+  if (visitType !== "revisit" && !tele && (input.encounterType === undefined || input.encounterType === "opd")) {
+    const pass = await usablePassForUpdate(tx, input.chainIds, now);
+    if (pass !== null) {
+      visitType = "revisit";
+      visitPassId = pass.id;
+    }
+  }
 
   const deskWords = normaliseDeskComplaint(input.deskComplaint);
   const encounterId = newId();
@@ -222,7 +233,7 @@ async function openVisitCore(
 
   const [encounter] = await tx.insert(opdEncounters).values({
     id: encounterId, visitNo, patientId: input.patientId, workflowInstanceId: instanceId, departmentId: dept.id, doctorId: doctor.id,
-    appointmentId: input.appointment?.id ?? null, serviceDate, visitType,
+    appointmentId: input.appointment?.id ?? null, serviceDate, visitType, visitPassId,
     ...(input.encounterType === "lab" ? { type: LAB_VISIT_TYPE }
       : input.encounterType === "imaging" ? { type: IMAGING_VISIT_TYPE } : {}),
     ...(tele ? { consultMode: "tele" } : {}),
@@ -450,7 +461,7 @@ export async function joinQueueInTx(tx: Tx, actor: Actor, encounterId: string, n
 
 export type ReviewAnchor = {
   /** `consult` — a completed consultation's follow-up window; `referral` — an internal referral into the department (2026-09-24). */
-  via: "consult" | "referral";
+  via: "consult" | "referral" | "camp_pass";
   /** The doctor who saw the patient on `seenOn`: the consulting doctor, or the REFERRING one. */
   doctorName: string | null;
   seenOn: string;
@@ -489,9 +500,15 @@ export async function reviewAnchorFor(
   encounter: {
     patientId: string; departmentId: string | null; visitType: string;
     openedAt: Date; referredFromEncounterId: string | null; referrerName: string | null;
+    visitPassId?: string | null;
   },
 ): Promise<ReviewAnchor | null> {
   if (encounter.visitType !== "revisit" || encounter.departmentId === null) return null;
+  // MEDICAL CAMPS #1156 — the visit a camp pass freed was freed by that pass, whatever else is on file.
+  if (encounter.visitPassId != null) {
+    const pass = await passAnchorOf(db, encounter.visitPassId);
+    if (pass !== null) return { via: "camp_pass", ...pass };
+  }
   const referralNamed = (at: Date, doctorName: string | null): ReviewAnchor => ({
     via: "referral", doctorName, seenOn: istDate(at),
     windowEndsOn: istDate(new Date(at.getTime() + REFERRAL_FREE_DAYS * 24 * 3600 * 1000)),

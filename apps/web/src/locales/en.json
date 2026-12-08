@@ -1,4 +1,158 @@
 {
+  "camps": {
+    "title": "Medical camps",
+    "new": "New camp",
+    "newTitle": "Set up a camp",
+    "loading": "Loading…",
+    "none": "No camps yet.",
+    "noPatients": "Nobody registered yet.",
+    "search": "Search name, phone or UHID",
+    "add": "Add",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "create": "Create camp",
+    "back": "Back to list",
+    "saved": "Saved ✓",
+    "error": "That did not save. Try again.",
+    "field": {
+      "title": "Camp name",
+      "titleHint": "e.g. Diabetes and BP camp, Bidupur",
+      "date": "Camp date",
+      "theme": "Theme",
+      "place": "Place",
+      "placeHint": "Village, panchayat bhawan, school…",
+      "doctors": "Camp doctors",
+      "doctorFilter": "Find a doctor",
+      "team": "Team",
+      "pickStaff": "Pick a staff member",
+      "validity": "Pass valid (days)",
+      "discount": "Test discount %"
+    },
+    "theme": {
+      "general": "General check-up",
+      "diabetes_bp": "Diabetes and BP",
+      "eye": "Eye",
+      "women": "Women's health",
+      "child": "Child health",
+      "joint": "Joints and bones",
+      "dental": "Dental",
+      "other": "Other"
+    },
+    "role": {
+      "registration": "Registration",
+      "vitals": "Vitals",
+      "doctor": "Doctor",
+      "pharmacist": "Pharmacist",
+      "guide": "Health guide",
+      "coordinator": "Follow-up coordinator"
+    },
+    "sex": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other"
+    },
+    "count": {
+      "registered": "Registered: {{n}}",
+      "screened": "Screened: {{n}}",
+      "highRisk": "High risk: {{n}}",
+      "passes": "Passes: {{n}}"
+    },
+    "tab": {
+      "register": "Register",
+      "patients": "Patients",
+      "calls": "Calls"
+    },
+    "reg": {
+      "phone": "Mobile number",
+      "consentAsk": "Ask: “May the hospital send you your report and appointment on WhatsApp or SMS?”",
+      "whatsapp": "Yes to WhatsApp",
+      "sms": "Yes to SMS",
+      "household": "Already registered on this number:",
+      "thisPerson": "This person",
+      "orNew": "Or register someone new:",
+      "name": "Name",
+      "age": "Age (years)",
+      "sex": "Sex",
+      "village": "Village",
+      "save": "Register"
+    },
+    "step": {
+      "screen": "Screen",
+      "doctor": "Doctor",
+      "pass": "Pass"
+    },
+    "screen": {
+      "title": "Screening",
+      "bpSys": "BP systolic",
+      "bpDia": "BP diastolic",
+      "sugar": "Sugar (random) mg/dL",
+      "hb": "Hb g/dL",
+      "spo2": "SpO2 %",
+      "height": "Height cm",
+      "weight": "Weight kg",
+      "visionRight": "Vision right (6/x)",
+      "visionLeft": "Vision left (6/x)",
+      "highRisk": "High risk — call within 2 hours.",
+      "save": "Save screening"
+    },
+    "flag": {
+      "bp_high": "BP very high",
+      "bp_raised": "BP raised",
+      "sugar_high": "Sugar very high",
+      "sugar_low": "Sugar low",
+      "sugar_raised": "Sugar raised",
+      "hb_severe": "Severe anaemia",
+      "hb_low": "Anaemia",
+      "spo2_low": "Oxygen low",
+      "bmi_high": "Overweight (BMI)",
+      "bmi_low": "Underweight (BMI)",
+      "vision_low": "Vision weak"
+    },
+    "doctor": {
+      "title": "Doctor's note",
+      "who": "Doctor",
+      "pick": "Pick the doctor",
+      "findings": "Findings",
+      "advice": "Advice",
+      "medicines": "Medicines given free",
+      "medName": "Medicine",
+      "medDose": "Dose",
+      "medFreq": "How often",
+      "medDays": "Days",
+      "medQty": "Quantity",
+      "addMed": "Add medicine",
+      "save": "Save note"
+    },
+    "pass": {
+      "title": "Hospital visit and pass",
+      "date": "Visit date",
+      "issue": "Book this slot and issue the pass",
+      "issueNoSlot": "Issue the pass without a slot",
+      "noSlots": "No free slots on this day. Try another date.",
+      "noSlotYet": "no slot booked yet",
+      "slot": "Hospital visit: {{day}}, {{time}}",
+      "validTill": "Free consult valid till {{day}}"
+    },
+    "print": {
+      "title": "Print the card",
+      "thermal": "Print 3-inch card",
+      "a4": "Print A4 card",
+      "noPass": "No pass issued yet: the card will have no pass code.",
+      "refused": "The printer did not print. Check it and try again."
+    },
+    "calls": {
+      "hint": "High-risk patients: call within 2 hours of screening.",
+      "none": "No one to call.",
+      "due": "Call by {{time}}",
+      "call": "Call"
+    },
+    "desk": {
+      "usable": "Camp pass {{code}}: free consult till {{day}}",
+      "used": "Camp pass {{code}} was used on {{day}}",
+      "expired": "Camp pass {{code}} expired on {{day}}",
+      "notYet": "Camp pass {{code}} is not valid yet"
+    }
+  },
   "priceCheck": {"first": "First purchase — no earlier price to compare.", "aboveLast": "{{pct}}% above the last purchase ({{ref}}/unit)", "aboveContract": "{{pct}}% above the contract rate ({{ref}}/unit)", "receipts": "Last bought:", "contract": "Contract {{rate}}/unit", "cheaper": "Cheapest on record: {{vendor}} {{rate}}/unit", "reason": "Reason for the price", "choose": "Choose a reason", "words": "Reason in words", "code": {"mrp_revised": "MRP revised", "scheme_changed": "Scheme changed", "urgent_buy": "Urgent buy", "other": "Other"}},
   "icu": {
     "loading": "Loading…",
@@ -4903,6 +5057,7 @@
     "opsDowntimeKit": "Downtime kit",
     "adminUsers": "Users",
     "attendanceLinks": "Attendance links",
+    "camps": "Medical camps",
     "stores": "Stores",
     "storesPasses": "Gate passes",
     "storesTower": "Control tower",
@@ -6616,6 +6771,7 @@
       "encounter": "Encounter",
       "freeVisit": "Free follow-up — this revisit is not charged",
       "freeReferral": "Free referral — no fee until {{until}}",
+      "freeCampPass": "Camp pass — one free consult until {{until}}",
       "dues": "Outstanding dues",
       "noDues": "Nothing outstanding",
       "pickPatientFirst": "Pick a patient before issuing a bill",
@@ -6713,7 +6869,8 @@
       "new": "New",
       "revisit": "Revisit",
       "renewal": "Renewal",
-      "referral": "Referral"
+      "referral": "Referral",
+      "campPass": "Camp pass"
     },
     "discountCategory": {
       "charity": "Charity",
