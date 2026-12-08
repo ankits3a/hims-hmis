@@ -74,6 +74,23 @@ route:
       group_interval: 4h
       repeat_interval: 24h
 
+
+# ═══ ONE FAULT, ONE MAIL ═══
+#
+# When postgres-exporter cannot read the database, every heartbeat series vanishes and
+# `HmisSchedulerJobMissing` fires once per scheduled job, each saying the job "has never
+# started". None of that is true; the real fault is the database or the exporter, which
+# `HmisMetricsDatabaseUnreachable` (prometheus/alerts-meta.yml) names. While it fires, the
+# per-job mails are muted here. They stay visible on Prometheus's own /alerts page.
+# No `equal:` labels: the source alert carries `job="postgres"` and the targets carry each
+# scheduled job's name, so any shared label would match nothing.
+# `apps/core/test/alert-inhibit-parity.test.ts` fails if either name drifts.
+inhibit_rules:
+  - source_matchers:
+      - alertname = HmisMetricsDatabaseUnreachable
+    target_matchers:
+      - alertname = HmisSchedulerJobMissing
+
 receivers:
   # `send_resolved: true` on both: an alert that arrives at 03:00 and clears at 03:20 should say
   # so without the owner having to open a tunnel to find out.

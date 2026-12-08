@@ -61,7 +61,7 @@
 # Question C.2: 6 failures in ~60 s of continuous refusal, every one of them `other`). A rule
 # filtered to the error-looking reasons would miss it entirely. These rules filter on nothing.
 #
-# ═══ `for: 5m` ON ALL THREE ═══
+# ═══ `for: 5m` ON EVERY RULE HERE ═══
 #
 # `up` is genuinely ABSENT until a target's first scrape COMPLETES, and for an unreachable target
 # that costs a full `scrape_timeout` (10 s) after a scrape offset anywhere in [0, scrape_interval)
@@ -133,3 +133,30 @@ groups:
             in the last 15 minutes. Both processes may look healthy on their own pages; the link
             between them is not. This rule is evaluated by Prometheus, so it is visible on
             http://127.0.0.1:9090/alerts even when no mail can be sent at all.
+
+      # THE SOURCE IS GONE. Every scheduler and backup series comes from postgres-exporter reading
+      # the database. If the exporter cannot reach the database (`pg_up == 0`), or the exporter is
+      # down itself (`up{job="postgres"} == 0`), those series vanish. The staleness and backup rules
+      # then go quiet (no series to threshold), and `HmisSchedulerJobMissing` fires once per job,
+      # each mail saying a job "has never started". That is wrong 26 times and never names the fault.
+      # The old production box did exactly this for two months after production moved off it.
+      #
+      # This rule names the real fault, and `alertmanager.yml.tpl`'s `inhibit_rules` mutes
+      # `HmisSchedulerJobMissing` while it fires (`apps/core/test/alert-inhibit-parity.test.ts`
+      # pins the pair). Two legs joined by `or`: `pg_up` is absent when the exporter itself is
+      # down, and the exporter's `up` is 1 while it serves `pg_up = 0`.
+      - alert: HmisMetricsDatabaseUnreachable
+        expr: >-
+          pg_up == 0
+          or up{job="postgres"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoring cannot read the HMIS database: every job and backup alert is blind"
+          description: >-
+            postgres-exporter has not been able to read the database for 5 minutes. Scheduler
+            staleness, backup-drill and WAL-archive alerts cannot fire while this lasts, and the per-job
+            HmisSchedulerJobMissing alerts are muted because they would all be false. Run
+            `docker compose -p hmis-prod ps`: a stopped `db` or `postgres-exporter` is the answer.
+            Then `docker compose -p hmis-prod logs --tail 50 postgres-exporter`.
