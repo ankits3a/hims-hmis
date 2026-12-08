@@ -32,7 +32,7 @@ DECIDED by the agent (standard practice; not money or law):
   referral window. `camps` issues a pass through OPD's index, so the dependency runs one way (camps → opd).
 - **A pass makes the visit a free `revisit`**, the internal-referral precedent (owner ruling 2026-09-24). The desk shows
   "camp pass — free till <date>" where it shows "referral free till" today. A pass covers one consult in any OPD
-  department. Billing never charges a pass visit, even if a revisit fee is priced later.
+  department (owner confirmed 2026-12-08). Billing never charges a pass visit, even if a revisit fee is priced later.
 - **One use, derived.** The visit records the pass it used. A unique index allows one live visit per pass; a visit that
   ends `abandoned` gives the pass back. Nothing is updated in place.
 - **Camp screens are web pages** that work on a phone and on the laptop (not the Expo app). The card prints through the

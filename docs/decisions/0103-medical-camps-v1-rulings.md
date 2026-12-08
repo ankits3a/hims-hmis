@@ -27,6 +27,8 @@ The hospital runs free village medical camps and converts the patients it sees t
 - **5G mobile internet** at the camp, on phones and a laptop.
 - **Two printers:** a 3-inch thermal printer and an A4 printer.
 - **The one-time pass covers the consult and is valid 15 days.**
+- **The pass covers one consult in any OPD department** (owner, 2026-12-08: "any department is fine"), not only the
+  camp doctor's.
 - **The test discount % is not decided yet.** It is a per-camp setting that defaults to 0 % until the owner sets it.
 - **SMS goes through the hospital's existing SMS vendor**, the one the kernel's SMS adapter already uses.
 - **Follow-up calls:** a dedicated follow-up coordinator and the front desk both make them.
