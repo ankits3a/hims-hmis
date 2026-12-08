@@ -70,6 +70,28 @@ describe("staff attendance for those who may see it (board frames 4 and 6)", () 
     expect(s.keys().filter((k) => SELF_ROUTES.includes(k))).toEqual([]);
   });
 
+  it("#928: the mapping count from the server — mapped of active, not mapped, need a person — and nothing about anyone", async () => {
+    const LINKS = { counts: { active: 1392, linked: 312, unlinked: 1080, needsAttention: 14, loginsActive: 400, loginsLinked: 312 }, total: 1080, offset: 0, people: [{ pin: "905", name: "Ravi Kumar Singh", dept: "Pharmacy", post: "Pharmacist", reason: "no_match" }] };
+    const s = server(ALL, { "GET /attendance/today": { status: 200, body: TODAY_LIST }, "GET /attendance/sync-state": { status: 200, body: SYNC }, "GET /attendance/links": { status: 200, body: LINKS } });
+    await mount(s.fetcher, <AttendanceManage />);
+    const block = await screen.findByTestId("att-links");
+    expect(block).toHaveTextContent(/^Mapped to the attendance machine/);
+    expect(screen.getByTestId("att-count-mapped")).toHaveTextContent(/^312 \/ 1,392Mapped$/);
+    expect(screen.getByTestId("att-count-unmapped")).toHaveTextContent(/^1,080Not mapped$/);
+    expect(screen.getByTestId("att-count-attention")).toHaveTextContent(/^14Need a person$/);
+    // Counts only: the unmapped list the route also answers is not drawn here.
+    expect(block).not.toHaveTextContent(/Ravi Kumar Singh/);
+    expect(s.sent("GET /attendance/links")).toHaveLength(1);
+  });
+
+  it("#928: no count when the server will not say (older server or refused) — never a zero", async () => {
+    const s = server(ALL, { "GET /attendance/today": { status: 200, body: TODAY_LIST }, "GET /attendance/sync-state": { status: 200, body: SYNC }, "GET /attendance/links": { status: 403, body: { statusCode: 403 } } });
+    await mount(s.fetcher, <AttendanceManage />);
+    await screen.findByTestId("att-today-list");
+    await waitFor(() => expect(s.sent("GET /attendance/links")).toHaveLength(1));
+    expect(screen.queryByTestId("att-links")).toBeNull();
+  });
+
   it("a department chip and the name search narrow the list — and the counts with it", async () => {
     const s = server(ALL, { "GET /attendance/today": { status: 200, body: TODAY_LIST }, "GET /attendance/sync-state": { status: 200, body: SYNC } });
     await mount(s.fetcher, <AttendanceManage />);

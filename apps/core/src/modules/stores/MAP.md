@@ -18,7 +18,8 @@ Specs: `docs/specs/stores-programme.md`, `docs/specs/1111-stores-masters-shelves
 `docs/specs/1112-stores-tickets-custody.md` (S2, built: S2a and S2b), `docs/specs/1119-stores-gate-passes.md` (S2c, built),
 `docs/specs/1113-stores-control-tower.md` (S3, built), `docs/specs/1114-stores-asset-passport.md` (S4, built: S4a and S4b),
 `docs/specs/1115-stores-buying-desk.md` (S5, built: S5a, S5b, S5c),
-`docs/specs/1116-stores-paying-desk.md` (S6, built: S6a, S6b, S6c), `docs/specs/1117-stores-stock-planner.md` (S7, built).
+`docs/specs/1116-stores-paying-desk.md` (S6, built: S6a, S6b, S6c), `docs/specs/1117-stores-stock-planner.md` (S7, built),
+`docs/specs/1164-stores-bulk-items.md` (bulk add from photos or sheets, built).
 
 ## 1. Purpose
 One master register for every non-drug item the hospital keeps ("even a dustbin"), the central store, and the
@@ -580,6 +581,41 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Night: `runPlannerNightIfDue` on the chaser's minute (02:00–07:00 IST, marker act `planner_night`, advisory lock).
 - Not built: chat intents (S3 D7 locks seven); "Buy now" urgency from a store-short shelf (edge 5: the draft shows "Store is
   short" only); per bed-day workload (IPD off production); item-substitution history transfer beyond S1 merge.
+
+## 10k. Add items in bulk (#1164, decision 0106; `bulk.ts`, `bulk.controller.ts`, `doc-reader.ts`, `kernel/inference/vision.ts`)
+- THE READER IS CALLER-NEUTRAL (`doc-reader.ts`; the GRN's "fill from the supplier's bill or sheet" is the next caller):
+  `readDocuments(db, deps, actor, { pages, sheets, context: { kind, preferItemIds }, intent, screen })` → matched lines
+  (`WireDocLine`: item match, qty, unit, rate, GST %, batch, expiry, box, `legible`, `confidence` high/check/low).
+  Pieces: `assertDocumentReadRoom` (vision_off / agent_paused / vision_cap, before any call), `readDocumentPages` (one
+  metered call per page under the caller's intent), `parseDocumentPage`, `sheetGridToDocLines` / `sheetLinesToDocLines`,
+  `matchDocumentLines` / `matchDocumentNames`, `docReadState`. It writes nothing; storing images and lines is the
+  caller's. `preferItemIds` (a supplier's or PO's items) only breaks a near-spelling tie; nothing about the supplier
+  goes to the model. The sheet rules are shared with the web: `packages/contracts/src/stores-sheet.ts` (`storesSheetMap`).
+- One table, `stores_bulk_batches` (migration 0252 in the lane; renumbered at merge): `sources` (name, kind, state; a
+  photo's bytes in the document store under `stores-bulk/YYYY/MM/<batch>/<source>.jpg`), `lines` (what was read: name,
+  unit, qty, rate, batch, expiry, `box` as page fractions), `saved` (created items, opening lines). Matching is NOT stored:
+  `viewOf` matches on every read (`matchDocumentLines`: code → name → alias → `similarNames` near → new with a suggested
+  category, track mode, class and code), so a line saved yesterday reads as matched today. `sameAs` marks a later line naming the same item.
+- Vision: kernel `visionReaderFromConfig(cfg.labSlip)` — the lab slip's provider, key and terms (0082), not lab's code
+  (lab-private). The model's reply is judged by `pageReply` (zod), which keeps the line fields and drops everything else.
+  Cap (0064): each page read is one `copilot_asks` row (intent `stores.bulk_read`, cost from the provider's tokens), so
+  `readCopilotGate` sums it; `readBulkPages` refuses `vision_cap` when pages × `pageCeiling` (4,000 in, 8,192 out)
+  exceed what is left, BEFORE any call. Copilot `draft`/`global` halt → `agent_paused`. No reader → `vision_off`.
+- Save: new lines → `importStoresItems` dry run (any refusal → `lines_refused`, detail names each `lineId`, nothing made)
+  then the real run (its own `import` act); ids found by code. Quantities with a store → `saved.opening`, status
+  `to_sign`, a notice (`stores.bulk_to_sign`, refType `stores_bulk_batch`) to the store's custodian-role holders.
+  Opening is ONCE per store (`hasOpeningBalance`, the `openStore` rule, D19 of #1111): a store already opened refuses
+  `already_opened` at Save, and again under the row lock at sign. TRAP: a batch can grow over days (more pages) as one
+  draft, precisely so the once-per-store opening is not hit by the second day's pages.
+- Sign: `requireSigner` — not `madeBy`/`confirmedBy` (`own_batch`), and the store's keeper (`tickets.ts` `keepsStore`)
+  or `stores.masters.manage`; posts through `shelves.ts` `postStoreOpening` (the S1 `open`, exported). Every batch ends
+  with ONE `bulk_batch` act (`after`: sources, madeBy, confirmedBy, signedBy, counts) — at Save when nothing waits, at
+  sign, decline or discard. Routes: building is `stores.masters.manage`; read, image, list, sign, decline are unguarded
+  at the route and asked inside (`mayRead`, `requireSigner`), the shelf-route posture.
+- Web `/stores/bulk` (`apps/web/src/screens/stores-bulk.tsx`, `apps/web/src/screens/stores-bulk-model.ts`): sheets are read in
+  the browser (CSV, .xlsx via `apps/web/src/lib/sheet-read.ts`); `mapColumns` places columns by heading (whole headings before prefixes) then by values, and asks
+  only about the rest (the pine bar). Photos are shrunk to ≤ 690 KB (the API's JSON body is 1 MB) and sent one page per
+  request, then read in one call. Reached from `/stores` Items; the signer arrives by the notice (`?batch=`).
 
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native

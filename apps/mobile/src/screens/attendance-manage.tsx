@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { NetworkError } from "../api";
 import {
-  ALL_READ, attendanceApi, type MarkView, type QueueRequest, type RequestTab, type SyncState, type TeamToday, type TodayList,
+  ALL_READ, attendanceApi, type LinkCounts, type MarkView, type QueueRequest, type RequestTab, type SyncState, type TeamToday, type TodayList,
 } from "../attendance/api";
 import { LinkCount } from "../attendance/links";
 import { managerDay, reasonKey, sortToday, todayCounts, todayPlace, type TodayPerson } from "../attendance/rules";
@@ -84,11 +84,31 @@ export function AttendanceManage({ lead = false, tab: startTab }: { lead?: boole
   );
 }
 
+/**
+ * HOW FAR MAPPING HAS GOT (#928) — the web's `/attendance/links` count, on the phone: people on the
+ * machine mapped to a login, not yet mapped, and those only a person can map (Admin → Users). Counts
+ * only: no name, no mobile, no Aadhaar.
+ */
+function LinkCount({ t, c }: { t: T; c: LinkCounts }) {
+  const n = (x: number): string => x.toLocaleString("en-IN");
+  return (
+    <View testID="att-links" style={{ gap: 4 }}>
+      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "700", color: color.dim }}>{t("attendance.manage.linksTitle")}</Text>
+      <Counts items={[
+        { key: "mapped", label: t("attendance.manage.linksMapped"), value: `${n(c.linked)} / ${n(c.active)}`, tone: "green", wide: true },
+        { key: "unmapped", label: t("attendance.manage.linksNotMapped"), value: n(c.unlinked), tone: "grey" },
+        ...(c.needsAttention > 0 ? [{ key: "attention", label: t("attendance.manage.linksAttention"), value: n(c.needsAttention), tone: "amber" as const }] : []),
+      ]} />
+    </View>
+  );
+}
+
 type Call = ReturnType<typeof useSession>["call"];
 
 function TodayTab({ t, call, onPerson }: { t: T; call: Call; onPerson: (pin: string, name: string) => void }) {
   const [list, setList] = useState<TodayList | null>(null);
   const [sync, setSync] = useState<SyncState | null>(null);
+  const [links, setLinks] = useState<LinkCounts | null>(null);
   const [failed, setFailed] = useState<"offline" | "refused" | null>(null);
   const [dept, setDept] = useState<string>("");
   const [q, setQ] = useState("");
@@ -96,6 +116,8 @@ function TodayTab({ t, call, onPerson }: { t: T; call: Call; onPerson: (pin: str
     let gone = false;
     void attendanceApi(call).today().then((r) => { if (!gone) { setList(r); setFailed(null); } }, (e: unknown) => { if (!gone) setFailed(e instanceof NetworkError ? "offline" : "refused"); });
     void attendanceApi(call).syncState().then((r) => { if (!gone) setSync(r); }, () => undefined);
+    // #928: the count to watch while staff are mapped. An older server, or a refusal, draws nothing.
+    void attendanceApi(call).linkCounts().then((r) => { if (!gone) setLinks(r); }, () => undefined);
     return () => { gone = true; };
   }, [call]);
   const depts = useMemo(() => [...new Set((list?.people ?? []).map((p) => p.dept ?? ""))].sort(), [list]);
@@ -120,6 +142,7 @@ function TodayTab({ t, call, onPerson }: { t: T; call: Call; onPerson: (pin: str
             { key: "late", label: t("attendance.manage.countLate"), value: String(counts.late), tone: "amber" },
             { key: "leave", label: t("attendance.manage.countLeave"), value: String(counts.leave), tone: "blue" },
           ]} />
+          {links !== null && <LinkCount t={t} c={links} />}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
             {["", ...depts.map((d) => `=${d}`)].map((d) => {
               const on = d === dept;
