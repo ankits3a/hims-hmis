@@ -1743,3 +1743,40 @@ export const storesPlannerSettings = pgTable(
     check("stores_planner_settings_ck", sql`${t.kind} in ('settings', 'owner_t3')`),
   ],
 );
+
+/**
+ * #1164 (decision 0106) — A BULK-ADD BATCH: register photos, supplier bills and sheets read into lines a person checks.
+ *
+ * `sources` holds each file's name, kind and state (a photo's bytes live in the document store under `documentKey`;
+ * nothing else about a page is kept); `lines` holds what was read from it (name, unit, quantity, rate, batch, expiry, the
+ * line's box on the page). Matching is computed on every read of the batch, against the master as it is then. `saved` is
+ * what the person confirmed at Save: the items it created and the opening lines that wait for the second signature.
+ *
+ * Status: `draft` (reading, reviewing) → `to_sign` (items made; opening quantities wait) → `done`, or `declined` by the
+ * signer; a draft may be `discarded`. A batch with no quantities, or no store chosen, goes from `draft` to `done`.
+ */
+export const STORES_BULK_STATUS_VALUES = ["draft", "to_sign", "done", "declined", "discarded"] as const;
+
+export const storesBulkBatches = pgTable(
+  "stores_bulk_batches",
+  {
+    id: text("id").primaryKey(),
+    status: text("status").notNull(),
+    storeId: text("store_id").references(() => resources.id),
+    sources: jsonb("sources").$type<Record<string, unknown>[]>().notNull(),
+    lines: jsonb("lines").$type<Record<string, unknown>[]>().notNull(),
+    saved: jsonb("saved").$type<Record<string, unknown>>(),
+    madeBy: text("made_by").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+    confirmedBy: text("confirmed_by"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    signedBy: text("signed_by"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    declineReason: text("decline_reason"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("stores_bulk_batches_status_idx").on(t.status, t.madeAt),
+    check("stores_bulk_batches_status_ck", sql`${t.status} in ('draft', 'to_sign', 'done', 'declined', 'discarded')`),
+  ],
+);

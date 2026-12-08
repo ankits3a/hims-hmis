@@ -149,3 +149,10 @@ export { planCentral } from "./planner-central";
 export { plannerNightOf, runPlannerNight, runPlannerNightIfDue } from "./planner-night";
 export type { PlannerNightRun } from "./planner-night";
 export { storesTopUpDesk } from "./desk";
+// #1164 (decision 0106): add items, and a store's opening count, in bulk from photos or any sheet. The agent reads and
+// matches; a person confirms (Save, through `importStoresItems`); a second person signs the quantities.
+export {
+  BULK_MAX_LINES, BULK_MAX_PAGES, BULK_READ_INTENT, addBulkPage, addBulkSheet, bulkPageImage, bulkSetup, declineBulkOpening, discardBulkBatch,
+  getBulkBatch, listBulkBatches, matchBulkNames, normalUnit, parsePageReply, readBulkPages, saveBulkBatch, signBulkOpening, startBulkBatch,
+} from "./bulk";
+export type { BulkDeps, BulkSaveLine } from "./bulk";

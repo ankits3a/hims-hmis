@@ -204,6 +204,16 @@ export const STORES_ERROR_CODES = [
   "t3_not_earned",
   "owner_approval_needed",
   "hod_reviews_own",
+  // ── #1164: add items in bulk from photos or any sheet ──
+  "unknown_batch",
+  "batch_closed",
+  "own_batch",
+  "vision_off",
+  "vision_cap",
+  "not_an_image",
+  "too_many_pages",
+  "lines_refused",
+  "unknown_line",
 ] as const;
 
 export type StoresErrorCode = (typeof STORES_ERROR_CODES)[number];
@@ -405,6 +415,15 @@ const STATUS: Record<StoresErrorCode, number> = {
   t3_not_earned: 409,
   owner_approval_needed: 409,
   hod_reviews_own: 403,
+  unknown_batch: 404,
+  batch_closed: 409,
+  own_batch: 403,
+  vision_off: 409,
+  vision_cap: 409,
+  not_an_image: 422,
+  too_many_pages: 422,
+  lines_refused: 422,
+  unknown_line: 422,
 };
 
 export function storesHttpStatus(code: StoresErrorCode): number {
