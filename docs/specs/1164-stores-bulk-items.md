@@ -1,6 +1,6 @@
 ---
 issue: 1164
-status: approved
+status: built
 approved: 2026-12-08
 ---
 # SPEC — Stores: add items in bulk from photos or any spreadsheet, read by the agent, confirmed by a person (#1164) — APPROVED by owner 2026-12-08
@@ -37,3 +37,13 @@ second person signs opening quantities; Q5 any sheet layout, plus a template to 
 - D6 With the vision provider down, photos say so in one line and sheets still work.
 - D7 Vision spend is counted in the daily AI cap; a batch over the remaining cap is refused before any call.
 - D8 Review table usable at 1366 and 390, Hindi and English, touch targets ≥ 44 px.
+
+## As built (2026-12-08, PR for #1164)
+- Screen `/stores/bulk` ("Add items in bulk"), reached from Stores › Items; the storekeeper signs on the same screen from
+  the notice. Sheets are read in the browser (CSV, Excel .xlsx); photos are read on the server, one call per page.
+- The store's opening stays once per store (the `openStore` rule): a batch can collect pages over several days and is
+  saved once; a store already opened refuses the quantities ("receive more through a GRN").
+- The signer is the store's keeper or the materials head, never the person who uploaded or confirmed the batch.
+- Each batch ends with one audit event naming its files, who confirmed and who signed (or sent it back, or discarded it).
+- Vision spend is written to the copilot's ledger, so the daily AI limit sees it; photo reading uses the lab slip's
+  provider settings (no new configuration).
