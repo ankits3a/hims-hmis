@@ -36,9 +36,16 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - `links.ts` + `links.controller.ts` (#634) — linking BY HAND and the count to watch: `linkCounts`, `unlinkedPeople`
   (`GET /attendance/links`, `attendance.all.read`), `searchMachine`, `suggestions` (exact mobile matches only, `shared`
   when a number is not one-to-one), `candidatesFor` and `linkByHand` (`/admin/users/attendance-links…`,
-  `auth.users.manage`). `matchOf` is the owner's two keys; a hand link with neither is `no_match`. `unlinkByHand`
-  (`POST …/:pin/unlink`, a short reason, no long number) frees both sides and writes `attendance.person_unlinked`. Web screen
+  `auth.users.manage`). `matchOf` is the owner's two keys; a hand link with neither needs a `reason` (#1161,
+  decision 0105) and is stored as source `hand`, else `no_match`. `unlinkByHand` (`POST …/:pin/unlink`, a short reason,
+  no long number) frees both sides and writes `attendance.person_unlinked`. Web screen
   `apps/web/src/screens/attendance-links.tsx` (`/attendance/links`).
+- The Users drawer's Map panel (#1161) — `peopleForLogin` (`GET /admin/users/attendance-links/for/:userId`): the
+  machine people who match ONE login first (pure `matchOf` over the whole list, because stored machine mobiles are not
+  normalised), then a search; each with joining date and the device of the newest stored punch (the "machine"; the
+  staff list has none). Web: `apps/web/src/screens/admin-user-attendance-map.tsx` inside `apps/web/src/screens/admin-user-drawer.tsx`.
+- `reads.ts` `todayByUser` — the Users list's ATTENDANCE column (`GET /admin/users/identity`, `today` per mapped
+  login): only for a caller holding `attendance.all.read`, audited as `attendance.read` view `today`; times as `HH:MM`.
 - `aadhaar.ts` — `aadhaarHash`: bioattend's keyed hash, key HEX-DECODED. `webhook.ts` —
   `verifyBioattendWebhook`: secret used AS TEXT. Both are pinned by the guide's test vectors.
 - `reads.ts` — every read view, `dayWord` / `selfWord` (the words a person sees of their own day), `readRange`.
@@ -59,10 +66,16 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - No read route returns a mobile number or an Aadhaar hash: `reads.ts` selects neither column.
 - A link (`att_staff.user_id`) is 1:1 and is never re-pointed by code; a staff refresh cannot unlink.
 - UNLINK is the only undo and it is by hand: app marks keep the login and pin they were made under. Re-point = unlink,
-  then link under the match rule. A still-matching pair may be re-linked by the next sync (`relinksOnSync`).
-- A HAND link still needs a match: `linkByHand` refuses a pair whose mobile or Aadhaar hash differ (`no_match`) — a
-  name is never enough. Its event is `attendance.person_linked` with the ADMINISTRATOR as actor; the job's is
-  `attendance-linking`. A suggestion carries the matching mobile's last four digits only.
+  then link again (by a key, or by hand with a reason). A still-matching pair may be re-linked by the next sync
+  (`relinksOnSync`).
+- A HAND link needs a match OR a reason (owner 2026-12-08, decision 0105, replacing "a hand link still needs a match"):
+  `linkByHand` refuses a pair whose mobile and Aadhaar hash both differ unless the administrator wrote a reason (10–200
+  characters, no long number); then the source is `hand` and the event carries the reason. A name alone never links.
+  Its event is `attendance.person_linked` with the ADMINISTRATOR as actor; the job's is `attendance-linking`. The
+  automatic rule (`linkPeople`) is unchanged and never touches a linked row, so a `hand` link survives every sync.
+  A suggestion or a Map-panel row carries the matching mobile's last four digits only.
+- The Users list's today word goes only to `attendance.all.read` holders: for anyone else the `today` key is absent from
+  `GET /admin/users/identity`, not hidden by the screen.
 - The pull's cursor (`att_sync_state`, stage `punches`) is moved only by the pull. The webhook never moves it.
 - A person's own attendance is words, not times, unless `ATTENDANCE_SELF_SHOWS_TIMES` is true — the times are
   absent from the payload, not hidden by the app. `/attendance/person/<own pin>` answers the same self shape

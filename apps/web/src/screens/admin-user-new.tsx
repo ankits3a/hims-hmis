@@ -13,12 +13,14 @@ const schema = z.object({
   fullName: z.string().trim().min(1),
   username: z.string().trim().min(1),
   mobile: z.string(),
+  aadhaar: z.string(),
   password: z.string(),
   pin: z.string(),
 });
 type Values = z.infer<typeof schema>;
 
-export type NewUserInput = { fullName: string; username: string; password: string; pin: string; mobile: string; roleKeys: string[] };
+/** `aadhaar` (#1161) is sent once, to the identity route, and is never kept by this screen. */
+export type NewUserInput = { fullName: string; username: string; password: string; pin: string; mobile: string; aadhaar: string; roleKeys: string[] };
 
 /**
  * ═══ NEW USER (users board, drawing 2) ═══
@@ -33,16 +35,18 @@ export type NewUserInput = { fullName: string; username: string; password: strin
  * one by one after the account exists (the parent's `create`). Alt+S submits (`FormKit`).
  */
 export function NewUserDrawer({
-  catalogue, users, error, onClose, onCreate,
+  catalogue, users, error, aadhaarConfigured = false, onClose, onCreate,
 }: {
   catalogue: readonly WireRole[] | undefined;
   users: readonly WireAdminUser[];
   error: string | null;
+  /** The server can hash an Aadhaar (its linking key is set up); without it the box is not offered. */
+  aadhaarConfigured?: boolean;
   onClose: () => void;
   onCreate: (v: NewUserInput) => Promise<void>;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { fullName: "", username: "", mobile: "", password: "", pin: "" } });
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { fullName: "", username: "", mobile: "", aadhaar: "", password: "", pin: "" } });
   const [made, setMade] = useState(() => makePassword());
   const [own, setOwn] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -60,7 +64,7 @@ export function NewUserDrawer({
   const taken = username.trim() !== "" && users.some((u) => u.username === username.trim().toLowerCase());
 
   const submit = form.handleSubmit(async (v) => {
-    await onCreate({ fullName: v.fullName.trim(), username: v.username.trim(), password: own ? v.password : made, pin: v.pin.trim(), mobile: v.mobile.trim(), roleKeys: picked });
+    await onCreate({ fullName: v.fullName.trim(), username: v.username.trim(), password: own ? v.password : made, pin: v.pin.trim(), mobile: v.mobile.trim(), aadhaar: aadhaarConfigured ? v.aadhaar.trim() : "", roleKeys: picked });
   });
 
   const nameField = form.register("fullName", {
@@ -100,6 +104,14 @@ export function NewUserDrawer({
                   <span className="hint">{t("adminUsers.newUser.mobileHint")}</span>
                 </div>
               </div>
+              {aadhaarConfigured && (
+                <div className="field">
+                  <label className="lbl" htmlFor="au-aa">{t("adminUsers.drawer.aadhaar")}</label>
+                  {/* Never offered back by the browser, never remembered by it. */}
+                  <input id="au-aa" className="in mo" data-field inputMode="numeric" autoComplete="off" maxLength={14} placeholder="0000 0000 0000" style={{ fontSize: 13.5 }} {...form.register("aadhaar")} />
+                  <span className="hint">{t("adminUsers.newUser.aadhaarHint")}</span>
+                </div>
+              )}
 
               {catalogue !== undefined && (
                 <div className="field" style={{ gap: 9 }}>

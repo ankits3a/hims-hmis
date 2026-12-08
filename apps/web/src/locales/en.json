@@ -2649,6 +2649,7 @@
       "filters": "Filters",
       "colName": "Name",
       "colSignIn": "Sign-in",
+      "colAttendance": "Attendance",
       "shown": "{{n}} of {{total}} shown",
       "noMatch": "No one matches",
       "selectUser": "Select {{name}}",
@@ -2664,7 +2665,7 @@
       "deactivated": "Deactivated",
       "noRole": "No role",
       "passwordDue": "New password due",
-      "notLinked": "Attendance not linked"
+      "notLinked": "Attendance not mapped"
     },
     "bulk": {
       "selected": "{{n}} selected",
@@ -2699,7 +2700,8 @@
       "signIn": "Sign-in",
       "phones": "Phones",
       "phonesSignedIn": "{{n}} signed in ›",
-      "idTitle": "ID & attendance",
+      "idTitle": "Attendance & ID",
+      "identityUnreadable": "Mobile, Aadhaar and attendance cannot be read right now.",
       "mobile": "Mobile",
       "aadhaar": "Aadhaar",
       "attendance": "Attendance",
@@ -2711,6 +2713,7 @@
       "usernameTaken": "Already used",
       "mobilePlaceholder": "10 digits",
       "mobileHint": "Links attendance",
+      "aadhaarHint": "Optional. Only the last four digits are kept.",
       "quick": {
         "doctor": "Doctor",
         "vitals_desk": "Vitals desk",
@@ -2763,6 +2766,56 @@
     "grantsAccessAuthority": "This role carries authority over access itself: who exists, who may do what, and whose password can be reset. Give it only to someone you would trust with the hospital's accounts.",
     "inertScope": "— grants nothing today; every route requires hospital scope. Revoke and re-assign at hospital scope.",
     "resetPassword": "Reset password",
+    "today": {
+      "in": "In",
+      "out": "Out",
+      "not_in": "Not in",
+      "leave": "Leave",
+      "off": "Off"
+    },
+    "map": {
+      "loading": "Loading the attendance machine's list…",
+      "mappedTo": "Mapped",
+      "by": {
+        "mobile": "by mobile",
+        "aadhaar": "by Aadhaar",
+        "hand": "by hand"
+      },
+      "matchesTitle": "On the attendance machine",
+      "noMatches": "Nobody on the machine's list has this mobile or this Aadhaar. Search by name, pin or department.",
+      "search": "Search the machine's list: name, pin, department or post",
+      "noneFound": "No one on the machine's list matches",
+      "pin": "Pin {{pin}}",
+      "left": "Left",
+      "mobileMatches": "Mobile matches ••{{last4}}",
+      "aadhaarMatches": "Aadhaar matches",
+      "lastPunch": "Last punch {{device}} · {{day}}",
+      "noPunch": "No punch yet",
+      "joined": "Joined {{date}}",
+      "takenBy": "Mapped to {{username}}",
+      "map": "Map",
+      "mapAnyway": "Map with this reason",
+      "cancel": "Cancel",
+      "reasonLabel": "Reason",
+      "reasonWhy": "Mobile and Aadhaar do not match this person. Write why you are sure it is the same person. The reason is kept in the audit record with your name.",
+      "reasonPlaceholder": "e.g. Same person; the machine has an old number",
+      "reasonHint": "At least 10 characters. No mobile or Aadhaar numbers.",
+      "unmap": "Unmap",
+      "unmapReason": "Why unmap? (a few words)",
+      "mappedSaid": "{{username}} mapped to {{name}} (pin {{pin}})",
+      "unmappedSaid": "{{username}} unmapped from pin {{pin}}.",
+      "relinks": "The mobile or Aadhaar still matches, so the next sync may map it again. Correct the number to stop that.",
+      "error": {
+        "person_linked": "This person is already mapped to another login. Unmap them there first.",
+        "login_linked": "This login is already mapped. Unmap it first.",
+        "login_inactive": "This login is deactivated.",
+        "no_match": "Mobile and Aadhaar do not match. Write a reason to map anyway.",
+        "reason_has_number": "Take the number out of the reason: no mobile or Aadhaar numbers.",
+        "bad_body": "Write a reason of at least 10 characters.",
+        "unknown_person": "This person is no longer on the machine's list.",
+        "not_linked": "This person is not mapped."
+      }
+    },
     "identity": {
       "open": "Mobile & Aadhaar",
       "title": "Mobile and Aadhaar — {{username}}",
@@ -2783,14 +2836,14 @@
       "aadhaarSaved": "Aadhaar saved for {{username}}",
       "aadhaarRemoved": "Aadhaar removed for {{username}}",
       "state": {
-        "linked": "Attendance linked",
-        "not_linked": "Not linked",
+        "linked": "Mapped",
+        "not_linked": "Not mapped",
         "two_matches": "Two matches"
       },
       "stateWhy": {
         "linked": "This person's attendance comes from the attendance machine.",
-        "not_linked": "Nobody on the attendance machine's list has this mobile or this Aadhaar.",
-        "two_matches": "More than one person shares this mobile or this Aadhaar, so nobody was linked. Add the Aadhaar, or correct the number that is shared."
+        "not_linked": "Not mapped to anyone on the attendance machine's list yet.",
+        "two_matches": "More than one person shares this mobile or this Aadhaar, so nobody was mapped automatically. Pick the right person below."
       },
       "error": {
         "mobile_invalid": "That is not a mobile number. Enter ten digits starting with 6, 7, 8 or 9.",
