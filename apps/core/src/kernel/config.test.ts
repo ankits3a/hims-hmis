@@ -187,17 +187,27 @@ describe("loadConfig — copilotChoice", () => {
  * Decisions FIRST, TypeSafe when it is unsure — the order the copilot eval set (acceptance/) measures.
  */
 describe("loadConfig — the chooser order", () => {
-  it("defaults to typesafe alone for triage and to OpenAI Decisions first, then typesafe, for the copilot", () => {
+  // 2026-12-08 (owner, decision 0106): Gemini first, OpenAI second, Jev always last, for both jobs.
+  it("defaults to Gemini, then OpenAI Decisions, then typesafe, for triage and the copilot", () => {
     const cfg = loadConfig(base);
-    expect(cfg.triageChooserOrder).toEqual(["typesafe"]);
-    expect(cfg.copilotChooserOrder).toEqual(["openai", "typesafe"]);
+    expect(cfg.triageChooserOrder).toEqual(["gemini", "openai", "typesafe"]);
+    expect(cfg.copilotChooserOrder).toEqual(["gemini", "openai", "typesafe"]);
     expect(cfg.decisions).toEqual({ baseUrl: "https://api.openai.com/v1", model: "gpt-6-luna", timeoutMs: 1500 });
+    expect(cfg.geminiDecisions).toEqual({ baseUrl: "https://generativelanguage.googleapis.com/v1beta", apiKey: null, model: "gemini-decision-1", timeoutMs: 1000 });
   });
 
-  it("reads an order per job, trimmed and case-blind", () => {
+  it("reads an order per job, trimmed and case-blind, with typesafe always moved last", () => {
     const cfg = loadConfig({ ...base, TRIAGE_CHOOSER_ORDER: " OpenAI , typesafe ", COPILOT_CHOOSER_ORDER: "typesafe,openai" });
     expect(cfg.triageChooserOrder).toEqual(["openai", "typesafe"]);
-    expect(cfg.copilotChooserOrder).toEqual(["typesafe", "openai"]);
+    expect(cfg.copilotChooserOrder).toEqual(["openai", "typesafe"]);
+    expect(loadConfig({ ...base, COPILOT_CHOOSER_ORDER: "gemini" }).copilotChooserOrder).toEqual(["gemini"]);
+  });
+
+  it("refuses a chooser name it does not know, a repeat, or an empty list", () => {
+    expect(() => loadConfig({ ...base, COPILOT_CHOOSER_ORDER: "gemini,claude" })).toThrow(/COPILOT_CHOOSER_ORDER/);
+    expect(() => loadConfig({ ...base, TRIAGE_CHOOSER_ORDER: "gemini,gemini" })).toThrow(/TRIAGE_CHOOSER_ORDER/);
+    expect(() => loadConfig({ ...base, TRIAGE_CHOOSER_ORDER: " , " })).toThrow(/TRIAGE_CHOOSER_ORDER/);
+    expect(() => loadConfig({ ...base, GEMINI_DECISIONS_MODEL: "gemini-decision-latest" })).toThrow(/pinned version/);
   });
 
   it("the medicine-alias pipeline ships OFF, on the plan's lines, choosing with triage's chain unless told otherwise", () => {

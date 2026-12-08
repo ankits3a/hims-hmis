@@ -1,6 +1,9 @@
 /**
  * THE CHOOSER EVALUATION — TypeSafe's Jev beside OpenAI's Decisions API, on the product's own
- * questions (owner, 2026-10-07: "let's try OpenAI Decision API").
+ * questions (owner, 2026-10-07: "let's try OpenAI Decision API"). Google's Gemini Decisions API
+ * joined on 2026-12-08 (owner: "see if Gemini Decision API is better than typesafe's Jev"); its key
+ * is `GEMINI_API_KEY` in this process's environment (`melta-vault run --only NAME -- …`) or the file
+ * `HMIS_GEMINI_KEY_FILE` names. `HMIS_EVAL_PROVIDERS=typesafe,gemini` limits who is asked.
  *
  *   HMIS_EVAL_NETWORK=1 pnpm --filter @hmis/core exec tsx scripts/eval-choosers.ts > /path/out.json
  *
@@ -20,6 +23,7 @@ import { chooseRoute } from "../src/kernel/copilot/choice-route";
 import { assertNoIdentifiers } from "../src/kernel/copilot/mask";
 import { openAiDecisionsClient } from "../src/kernel/inference/openai-decisions";
 import { typesafeClient } from "../src/kernel/inference/typesafe";
+import { geminiDecisionsClient } from "../src/kernel/inference/gemini-decisions";
 import type { ChoiceClient, ChooseResult } from "../src/kernel/inference/types";
 import { chooseDepartments } from "../src/modules/opd/triage-choice";
 import { TRIAGE_EVAL_CASES, TRIAGE_EVAL_DEPTS } from "../src/modules/opd/triage-eval-cases";
@@ -44,6 +48,18 @@ function typesafeKey(): string | null {
     return null;
   }
 }
+function geminiKey(): string | null {
+  const env = process.env.GEMINI_API_KEY?.trim();
+  if (env !== undefined && env !== "") return env;
+  const file = process.env.HMIS_GEMINI_KEY_FILE;
+  if (file === undefined || file === "") return null;
+  try {
+    const raw = readFileSync(file, "utf8").trim();
+    return raw === "" ? null : raw;
+  } catch {
+    return null;
+  }
+}
 function openaiKey(): string | null {
   try {
     const raw = readFileSync(process.env.HMIS_OPENAI_KEY_FILE ?? "/root/.config/hmis/openai/key.txt", "utf8").trim();
@@ -53,7 +69,7 @@ function openaiKey(): string | null {
   }
 }
 
-type Usage = { input_tokens?: number };
+type Usage = { input_tokens?: number; total_input_tokens?: number };
 type Row = { set: string; pass: number; i: number; q: string; want: string[]; choice: string | null; confidence: number | null; top2: [string, number][]; ms: number; error: string | null; inputTokens: number | null; subject?: string | null; wantSubject?: string };
 
 /** A fetch that remembers how long the last call took and what it said it used. */
@@ -102,10 +118,13 @@ const top2 = (p: Record<string, number> | undefined): [string, number][] =>
   Object.entries(p ?? {}).sort(([, a], [, b]) => b - a).slice(0, 2);
 
 async function run(): Promise<void> {
-  const providers: { name: string; make: (f: typeof fetch) => ChoiceClient | null }[] = [
+  const every: { name: string; make: (f: typeof fetch) => ChoiceClient | null }[] = [
     { name: "typesafe", make: (f) => typesafeClient({ baseUrl: "https://api.typesafe.ai/v1", apiKey: typesafeKey(), model: process.env.TYPESAFE_MODEL ?? "jev-1.13.0", timeoutMs: TIMEOUT_MS }, f) },
     { name: "openai", make: (f) => openAiDecisionsClient({ baseUrl: "https://api.openai.com/v1", model: process.env.OPENAI_DECISIONS_MODEL ?? "gpt-6-luna", timeoutMs: TIMEOUT_MS }, openaiKey, f) },
+    { name: "gemini", make: (f) => geminiDecisionsClient({ baseUrl: "https://generativelanguage.googleapis.com/v1beta", apiKey: geminiKey(), model: process.env.GEMINI_DECISIONS_MODEL ?? "gemini-decision-1", timeoutMs: TIMEOUT_MS }, f) },
   ];
+  const asked = (process.env.HMIS_EVAL_PROVIDERS ?? "typesafe,openai,gemini").split(",").map((x) => x.trim());
+  const providers = every.filter((p) => asked.includes(p.name));
   const deptName = new Map(TRIAGE_EVAL_DEPTS.map((d) => [d.name, d.id]));
   const triageSets: [string, [string, string[]][]][] = [["triage46", TRIAGE_EVAL_CASES], ["hinglish", HINGLISH_TRIAGE_EVAL]];
   const out: Record<string, Row[]> = {};
@@ -130,7 +149,7 @@ async function run(): Promise<void> {
             choice: a === undefined ? null : (deptName.get(a.choice) ?? "NONE"),
             confidence: a?.confidence ?? null,
             top2: top2(a?.probabilities).map(([k, v]) => [deptName.get(k) ?? "NONE", v]),
-            ms: Math.round(meter.last.ms), error: rec.failed(), inputTokens: meter.last.usage?.input_tokens ?? null,
+            ms: Math.round(meter.last.ms), error: rec.failed(), inputTokens: meter.last.usage?.input_tokens ?? meter.last.usage?.total_input_tokens ?? null,
           });
           await sleep(PACE_MS);
         }
@@ -146,7 +165,7 @@ async function run(): Promise<void> {
         rows.push({
           set: "copilot", pass, i, q: c.q, want: [c.want],
           choice: a?.choice ?? null, confidence: a?.confidence ?? null, top2: top2(a?.probabilities),
-          ms: Math.round(meter.last.ms), error: rec.failed(), inputTokens: meter.last.usage?.input_tokens ?? null,
+          ms: Math.round(meter.last.ms), error: rec.failed(), inputTokens: meter.last.usage?.input_tokens ?? meter.last.usage?.total_input_tokens ?? null,
           ...(c.subject === undefined ? {} : { wantSubject: c.subject, subject: subject === undefined || subject.confidence < 0.6 ? null : subject.choice }),
         });
         await sleep(PACE_MS);

@@ -220,7 +220,7 @@ export function complaintAliasDepsFrom(db: Db, config: AppConfig): ComplaintAlia
     enabled,
     concepts: (phrase) => complaintConceptsNear(db, phrase),
     chooser: !enabled ? null : chooserFor({
-      order: chooserOrder, typesafe: config.triageChoice, decisions: config.decisions, openaiKeyFile: config.openaiKeyFile, minConfidence: chooserLine,
+      order: chooserOrder, typesafe: config.triageChoice, decisions: config.decisions, gemini: config.geminiDecisions, openaiKeyFile: config.openaiKeyFile, minConfidence: chooserLine,
     }),
     chooserLine,
   };
