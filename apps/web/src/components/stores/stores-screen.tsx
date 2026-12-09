@@ -14,10 +14,12 @@ import { StoresCopilot } from "./stores-copilot";
  * the dock is sticky at `bottom: 0`. A long screen scrolls under it, and at the end of the page the dock sits after the
  * last row in flow, so the last row and any Save stay reachable. z-index 10 keeps it under a screen's own sheet (20).
  */
-export function StoresDock(): React.ReactElement {
+export function StoresDock({ children }: { children?: React.ReactNode } = {}): React.ReactElement {
+  // #1164: a screen with its own agent (the bulk screen answers about the lines it read) passes that dock as
+  // `children`; it gets the same house bar, place and stickiness. Every other Stores screen gets the S3 concierge.
   return (
     <div className="pp stores-dock" data-testid="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
-      <StoresCopilot variant="bar" />
+      {children ?? <StoresCopilot variant="bar" />}
     </div>
   );
 }

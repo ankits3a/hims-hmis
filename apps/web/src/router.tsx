@@ -80,6 +80,7 @@ import { StoresPaying } from "./screens/stores-paying";
 import { StoresServices } from "./screens/stores-services";
 import { StoresTopUp } from "./screens/stores-topup";
 import { StoresParSuggestions } from "./screens/stores-par";
+import { StoresBulk } from "./screens/stores-bulk";
 import { ChangePassword } from "./screens/change-password";
 import { OpsDowntimeKit } from "./screens/ops-downtime-kit";
 import { CounterInstruments } from "./screens/counter-instruments";
@@ -1921,6 +1922,14 @@ const storesDeskRoute = createRoute({
   path: "/stores",
   component: StoresDesk,
 });
+// #1164 (decision 0106) — "Add items in bulk": photos or any sheet, read by the agent, confirmed by a person; the
+// storekeeper signs the opening count here too (`?batch=`, from their notice). Reached from `/stores` Items; no menu row.
+const storesBulkRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/stores/bulk",
+  validateSearch: (s: Record<string, unknown>): { batch?: string } => (typeof s.batch === "string" && s.batch !== "" ? { batch: s.batch } : {}),
+  component: StoresBulk,
+});
 const storesShelfRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/stores/shelf/$shelfId",
@@ -2114,7 +2123,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
-      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
+      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
       counterInstrumentsRoute, instrumentReconcileRoute, partnerReceivablesRoute, partnerPnlRoute,
       // FD-2 — 47 -> 46. `/counter/seat` is GONE, the seat serves `counterDeskRoute` above, and
       // `/counter/seat/figures` follows it to `/counter/figures`. `caddyfile-parity.test.ts` pins

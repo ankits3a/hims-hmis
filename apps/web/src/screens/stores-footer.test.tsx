@@ -10,6 +10,7 @@ import { router } from "../router";
 import { renderWithRouter } from "../test-utils";
 import { AgentDock } from "../components/agent-dock";
 import * as assets from "./stores-assets";
+import * as bulk from "./stores-bulk";
 import * as buy from "./stores-buy";
 import * as buying from "./stores-buying";
 import * as desk from "./stores-desk";
@@ -98,7 +99,7 @@ describe("where an agent dock is mounted, the dock is the only footer", () => {
  */
 describe("every Stores route mounts the Stores dock and draws no legend", () => {
   const MODULES: Record<string, Record<string, unknown>> = {
-    "stores-assets": assets, "stores-buy": buy, "stores-buying": buying, "stores-desk": desk, "stores-gate": gate, "stores-par": par,
+    "stores-assets": assets, "stores-bulk": bulk, "stores-buy": buy, "stores-buying": buying, "stores-desk": desk, "stores-gate": gate, "stores-par": par,
     "stores-paying": paying, "stores-services": services, "stores-shelf": shelf, "stores-tickets": tickets, "stores-topup": topup, "stores-tower": tower,
   };
   const routes: { file: string; name: string }[] = [];

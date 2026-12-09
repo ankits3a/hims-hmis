@@ -1030,3 +1030,106 @@ export type WirePlannerTrailRow = {
   kind: "forecast" | "warning" | "recovered" | "draft" | "line_withdrawn" | "not_now" | "withdrawn" | "ticket";
   at: string; id: string; refId: string | null; detail: Record<string, unknown>;
 };
+
+// ═══════════════════════════ #1164 — add items in bulk from photos or any sheet (decision 0106) ═══════════════════════════
+
+/** One register page or bill, photographed: at most 700 KB of JPEG or PNG (the API's JSON body is 1 MB). */
+export const STORES_BULK_PAGE_MAX_BYTES = 700_000;
+const bulkText = (n: number) => z.string().trim().max(n);
+const bulkLine = z.object({
+  name: bulkText(160), unit: bulkText(20).nullish(), qty: z.number().int().min(0).max(10_000_000).nullish(),
+  ratePaise: z.number().int().min(0).max(10_000_000_000).nullish(), gstRateBps: z.number().int().min(0).max(2_800).nullish(),
+  code: bulkText(40).nullish(), category: bulkText(20).nullish(),
+  batchNo: bulkText(40).nullish(), expiry: bulkText(20).nullish(),
+});
+export const storesBulkPageBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  mimeType: z.enum(["image/jpeg", "image/png"]),
+  imageBase64: z.string().min(1).max(Math.ceil((STORES_BULK_PAGE_MAX_BYTES * 4) / 3) + 8),
+});
+export const storesBulkSheetBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  rows: z.number().int().min(0).max(100_000),
+  /** Which heading became which field: shown back, never interpreted. */
+  columns: z.record(z.string().max(20), z.string().max(80)),
+  lines: z.array(bulkLine).min(1).max(2000),
+});
+export const storesBulkMatchBody = z.object({
+  lines: z.array(z.object({ name: bulkText(160), unit: bulkText(20).nullish(), code: bulkText(40).nullish() })).min(1).max(200),
+});
+export const storesBulkSaveBody = z.object({
+  storeId: id.nullable(),
+  lines: z.array(z.object({
+    lineId: id,
+    name: z.string().trim().min(1).max(160),
+    unit: z.string().trim().min(1).max(20),
+    qty: z.number().int().min(0).max(10_000_000).nullable(),
+    ratePaise: z.number().int().min(0).max(10_000_000_000).nullable(),
+    use: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("existing"), itemId: id }),
+      z.object({
+        kind: z.literal("new"), code: z.string().trim().min(1).max(40), class: z.string().trim().min(1).max(40),
+        category: z.string().trim().min(1).max(20), trackMode: z.string().trim().min(1).max(20), aliases: z.string().max(400).nullish(),
+      }),
+    ]),
+  })).min(1).max(2000),
+});
+export const storesBulkDeclineBody = z.object({ reason: z.string().trim().min(1).max(300) });
+
+export type StoresBulkStatus = "draft" | "to_sign" | "done" | "declined" | "discarded";
+export type StoresBulkLegible = "clear" | "unsure" | "unreadable";
+/** Where a line sits on its page: fractions of the page's width and height, 0–1, from the top left. */
+export type WireBulkBox = { x: number; y: number; w: number; h: number };
+export type WireBulkSource = {
+  id: string; kind: "photo" | "sheet"; name: string; lines: number;
+  /** A sheet is `read` as it arrives; a photo waits for its read. */
+  status: "waiting" | "reading" | "read" | "failed";
+  failure: "provider_failed" | "timeout" | "no_key" | "not_a_page" | "unreadable_reply" | null;
+  mimeType: string | null;
+};
+export type WireBulkItemRef = { itemId: string; code: string; name: string; baseUom: string; trackMode: StoresTrackMode };
+export type WireBulkMatch =
+  | ({ kind: "matched"; how: "code" | "name" | "alias" } & WireBulkItemRef)
+  | ({ kind: "likely"; how: "near" } & WireBulkItemRef)
+  | { kind: "new"; suggest: { code: string; name: string; class: string; category: string; trackMode: StoresTrackMode; unit: string } }
+  | { kind: "unreadable" };
+export type WireBulkLine = {
+  id: string; sourceId: string; row: number;
+  name: string | null; unit: string | null; qty: number | null; ratePaise: number | null;
+  batchNo: string | null; expiry: string | null; code: string | null; category: string | null;
+  box: WireBulkBox | null; legible: StoresBulkLegible;
+  match: WireBulkMatch;
+  /** An earlier line of this batch naming the same item: this one is a repeat, not a second item. */
+  sameAs: string | null;
+  /** The GST rate as printed on a bill (or a sheet's GST column), basis points. */
+  gstRateBps?: number | null;
+  /** Read and match together: `high` read clearly and matched; `check` new, unsure, near or a repeat; `low` unreadable. */
+  confidence?: StoresDocConfidence;
+};
+export type StoresDocConfidence = "high" | "check" | "low";
+/**
+ * #1164 — the document reader's caller-neutral line (`stores/doc-reader.ts`): what the bulk-add screen shows and what the
+ * GRN's "fill from the bill" will fill from. A bulk line is this, plus nothing.
+ */
+export type WireDocLine = Omit<WireBulkLine, "gstRateBps" | "confidence"> & { gstRateBps: number | null; confidence: StoresDocConfidence };
+export type WireBulkBatch = {
+  id: string; status: StoresBulkStatus; storeId: string | null; storeName: string | null;
+  madeBy: string; madeAt: string; confirmedBy: string | null; confirmedAt: string | null; signedBy: string | null; signedAt: string | null;
+  declineReason: string | null;
+  sources: WireBulkSource[]; lines: WireBulkLine[];
+  saved: {
+    created: { lineId: string; itemId: string; code: string; name: string }[];
+    opening: { lineId: string; itemId: string; code: string; name: string; qty: number; unitCostPaise: number | null }[];
+  } | null;
+  may: { edit: boolean; sign: boolean };
+};
+export type WireBulkSummary = {
+  id: string; status: StoresBulkStatus; storeName: string | null; madeBy: string; madeAt: string; sources: string[]; lines: number; opening: number;
+};
+export type WireBulkSetup = {
+  /** `off`: no provider set up; `paused`: the agent is halted; `capped`: today's AI spend leaves no room for a page. */
+  vision: "on" | "off" | "paused" | "capped";
+  stores: WireStoresStore[];
+  categories: WireStoresCategory[];
+};

@@ -193,9 +193,14 @@ function ItemsTab(): React.ReactElement {
         <button type="submit" style={primary}>{t("stores.desk.addItem")}</button>
       </form>
       {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
+      {/* #1164: photos of the register or bills, or any sheet, read by the agent and checked line by line. */}
+      <Link to="/stores/bulk" data-testid="stores-bulk-link" className="stores-btn" style={{ alignSelf: "flex-start", minHeight: 44, display: "inline-flex", alignItems: "center", fontWeight: 600 }}>
+        {t("stores.bulk.title")}
+      </Link>
       <details>
         <summary style={{ cursor: "pointer" }}>{t("stores.desk.importItems")}</summary>
         <p style={{ margin: "6px 0", fontSize: 12 }}>{t("stores.desk.importHint")}</p>
+        <p style={{ margin: "6px 0", fontSize: 12 }}><Link to="/stores/bulk">{t("stores.bulk.title")}</Link>{` · ${t("stores.bulk.dropSub")}`}</p>
         <textarea aria-label={t("stores.desk.importItems")} value={sheet} onChange={(e) => { setSheet(e.target.value); setResult(null); }} rows={6} style={{ width: "100%", boxSizing: "border-box" }} />
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
           <button type="button" style={btn} onClick={() => { importItems(parseSheet(), true).then(setResult).catch(fail); }}>{t("stores.desk.dryRun")}</button>
