@@ -7,6 +7,7 @@ import { confirmService, reverseService, serviceDepartments, serviceSheets, serv
 import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { WireServiceEntryRow, WireServiceToConfirm } from "@hmis/contracts";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S6a (#1116, spec "## Screens": Service to confirm) — `/stores/services`, the department's PHONE screen (390 px).
@@ -28,7 +29,7 @@ const card: React.CSSProperties = { border: "1px solid var(--rule, #e3e3e3)", bo
 const input: React.CSSProperties = { minHeight: 44, minWidth: 0, boxSizing: "border-box", maxWidth: "100%" };
 const cut: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-export function StoresServices(): React.ReactElement {
+export const StoresServices = withStoresDock(function StoresServices(): React.ReactElement {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-services", "departments"], queryFn: serviceDepartments });
   const [dept, setDept] = useState<string | null>(null);
@@ -42,17 +43,19 @@ export function StoresServices(): React.ReactElement {
           {depts.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
         </select>
       )}
+      {/* Audit fix F4 (#1154): no department at all is said as such; "Not your department" is for a refusal at one. */}
       {q.isPending ? <div aria-busy="true" style={{ height: 60, background: "var(--rule, #eee)", borderRadius: 6 }} />
-        : chosen === null ? <p>{t("stores.services.notYourDept")}</p> : <><List departmentId={chosen} /><Sheets departmentId={chosen} /></>}
+        : q.isError ? <p>{t(q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>
+        : chosen === null ? <p>{t("stores.services.noDepartment")}</p> : <><List departmentId={chosen} /><Sheets departmentId={chosen} /></>}
     </div>
   );
-}
+});
 
 function List({ departmentId }: { departmentId: string }): React.ReactElement {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-services", departmentId], queryFn: () => servicesToConfirm(departmentId) });
   if (q.isPending) return <div aria-busy="true">{[0, 1].map((i) => <div key={i} aria-hidden="true" style={{ height: 60, background: "var(--rule, #eee)", borderRadius: 6, marginBottom: 6 }} />)}</div>;
-  if (q.isError) return <p>{t("stores.services.notYourDept")}</p>;
+  if (q.isError) return <p>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.services.notYourDept" : q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>;
   if (q.data.length === 0) return <p>{t("stores.paying.empty")}</p>;
   return <>{q.data.map((s) => <Service key={s.purchaseOrderId} s={s} />)}</>;
 }

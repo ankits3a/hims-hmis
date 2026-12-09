@@ -15,6 +15,7 @@ import type {
   StoresBand, WireAgentProposal, WireAward, WireBuyException, WireBuyGroup, WireBuyRow, WireBuyingDesk, WireComparative, WireRfq, WireStoresPoRow,
   WireStoresPoSheet, WireStoresSupplier,
 } from "@hmis/contracts";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S5b (#1115, spec "## Screens") — `/stores/buying`, THE BUYING DESK BY HAND (16:9, fits 1366 × 768) and, from a
@@ -100,7 +101,7 @@ function useAct(): { busy: boolean; note: { text: string; ok: boolean } | null; 
   };
 }
 
-export function StoresBuying(): React.ReactElement {
+export const StoresBuying = withStoresDock(function StoresBuying(): React.ReactElement {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { award?: string; po?: string; tab?: string; exception?: string; quote?: string };
   const [tab, setTab] = useState<Tab>(TABS.includes(search.tab as Tab) ? (search.tab as Tab) : "buyNow");
@@ -118,7 +119,7 @@ export function StoresBuying(): React.ReactElement {
       <Desk tab={tab} />
     </div>
   );
-}
+});
 
 function Desk({ tab }: { tab: Tab }): React.ReactElement {
   const { t } = useTranslation();

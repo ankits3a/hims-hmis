@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDockPresence } from "../lib/dock-presence";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -112,6 +113,12 @@ export function AgentDock(
     return () => { window.removeEventListener("keydown", onKey); };
   }, []);
   useEffect(() => { if (autoFocus) askRef.current?.focus(); }, [autoFocus]);
+  /*
+    #1154 (owner 2026-12-08: "agent desk becomes the only footer") — while this dock is mounted the shell's key legend
+    is not drawn (`lib/dock-presence.ts`), so the keys that work here travel in the bar itself: F2 beside the ask box,
+    and `/` (the shell's search, bound for every screen by `KeyboardProvider`) at the bar's end.
+  */
+  useDockPresence();
 
   if (variant === "panel") {
     /*
@@ -300,6 +307,10 @@ export function AgentDock(
         >
           {open ? "▼ LOG" : "▲ LOG"}
         </button>
+        {/* Hidden on a phone with the legend (`shell.css`, the 700 px block): nobody there has the key. */}
+        <span className="agent-dock-keys mo" data-testid="agent-dock-search" style={{ flexShrink: 0, fontSize: 10.5, color: "var(--agent-dim)", whiteSpace: "nowrap" }}>
+          {t("shortcuts.search")}
+        </span>
       </div>
     </div>
   );

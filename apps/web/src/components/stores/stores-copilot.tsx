@@ -7,7 +7,7 @@ import type { CopilotProposal } from "../../lib/copilot-api";
 import type { CopilotStoresPlaces, CopilotStoresReorderPick, CopilotStoresTickets } from "@hmis/contracts";
 
 /**
- * #1113 (S3) — THE STORES CONCIERGE, docked on the tower and on a department's shelf.
+ * #1113 (S3) — THE STORES CONCIERGE. Since #1154 it is the dock at the foot of every Stores screen (`stores-screen.tsx`).
  *
  * The same copilot every desk asks (`useCopilot`). Seven questions, all routed by the phrasebook; the server
  * answers with keys and numbers from its own reads. Under the answer it shows what the tool handed back:
@@ -90,7 +90,7 @@ export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar"
         log={log}
         onAsk={(q) => { setChosen(null); copilot.ask(q); }}
         placeholder={t("stores.tower.askStores")}
-        idle={t("stores.tower.askStores")}
+        idle={t("stores.tower.dockIdle")}
         panel={places === null && tickets === null && pick === null ? undefined : produced}
       />
     </div>

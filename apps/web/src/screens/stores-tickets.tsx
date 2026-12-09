@@ -15,6 +15,7 @@ import { assetLookup } from "../lib/assets-api";
 import { ScanOrType } from "./stores-assets";
 import type { DeliverLine } from "../lib/stores-api";
 import type { WireCustodyLookup, WireLateScan, WireTicket, WireTimelineStep } from "@hmis/contracts";
+import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
  * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
@@ -117,13 +118,13 @@ function useScrollTo(focused: boolean): React.RefObject<HTMLElement | null> {
  * UX pass (walk finding 14, programme §5.5) — a refusal is never a dead end: it names who to ask (the department's
  * HOD, from the server) and offers Back.
  */
-export function Refused({ at, testId }: { at: { shelfId: string } | { indentId: string }; testId: string }): React.ReactElement {
+export function Refused({ at, testId, title }: { at: { shelfId: string } | { indentId: string }; testId: string; title?: string }): React.ReactElement {
   const { t } = useTranslation();
   const ask = useQuery({ queryKey: ["stores", "who-to-ask", at], queryFn: () => whoToAsk(at), retry: false });
   const names = (ask.data?.ask ?? []).map((p) => p.name).join(", ");
   return (
     <div data-testid={testId} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <p style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.notYourDept")}</p>
+      <p style={{ margin: 0, fontWeight: 700 }}>{title ?? t("stores.ticket.notYourDept")}</p>
       {ask.data !== undefined && names !== "" && <p style={{ margin: 0 }}>{`${t("stores.ux.ask", { names })} · ${ask.data.department.name}`}</p>}
       <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => window.history.back()}>{t("stores.shelf.back")}</button>
     </div>
@@ -135,7 +136,7 @@ export function Refused({ at, testId }: { at: { shelfId: string } | { indentId: 
 /** The deep-linked ticket first, then emergencies (walk finding 6), then the server's order (the clock). */
 const rank = (tk: WireTicket, focus: string | undefined): number => (tk.id === focus ? 0 : tk.priority === "emergency" ? 1 : 2);
 
-export function StoresApprove(): React.ReactElement {
+export const StoresApprove = withStoresDock(function StoresApprove(): React.ReactElement {
   const { t } = useTranslation();
   const { ticket: focus } = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-approve"], queryFn: ticketsToApprove, retry: false });
@@ -149,7 +150,7 @@ export function StoresApprove(): React.ReactElement {
       {ordered.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingToApprove")}</p> : ordered.map((tk) => <ApproveCard key={tk.id} ticket={tk} focused={tk.id === focus} />)}
     </div>
   );
-}
+});
 
 function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean }): React.ReactElement {
   const { t } = useTranslation();
@@ -222,7 +223,7 @@ function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean
 
 // ═══════════════════════════════ To pick ═══════════════════════════════
 
-export function StoresPick(): React.ReactElement {
+export const StoresPick = withStoresDock(function StoresPick(): React.ReactElement {
   const { t } = useTranslation();
   const { ticket: focus } = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-pick"], queryFn: ticketsToPick, retry: false });
@@ -238,7 +239,7 @@ export function StoresPick(): React.ReactElement {
       <LateScans />
     </div>
   );
-}
+});
 
 /** The keeper's refusal words for taking back and confirming: each names who can, or that it is done. */
 function useKeeperRefusal(): (e: unknown) => string {
@@ -421,11 +422,25 @@ const NEXT_STEP: Partial<Record<WireTicket["stage"], { to: "/stores/approve" | "
   to_receive: { to: "/stores/receive", label: "stores.now.toReceive" },
 };
 
-export function StoresTicketTimeline({ indentId }: { indentId: string }): React.ReactElement {
+export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline({ indentId }: { indentId: string }): React.ReactElement {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "ticket", indentId], queryFn: () => getTicket(indentId), retry: false });
   if (q.isError) {
-    return <div data-testid="stores-timeline" className="stores-ui" style={page}><Offline /><Refused at={{ indentId }} testId="timeline-refused" /></div>;
+    // Audit fix F4 (#1154): "Not your department" only for the server's 403 (`timeline.ts` `not_permitted`); an unknown
+    // ticket is its 404 `unknown_ticket`, and any other failure is a load that failed, never a refusal.
+    const code = storesErrorCode(q.error);
+    const status = q.error instanceof ApiError ? q.error.status : null;
+    return (
+      <div data-testid="stores-timeline" className="stores-ui" style={page}>
+        <Offline />
+        {code === "not_permitted" ? <Refused at={{ indentId }} testId="timeline-refused" /> : (
+          <div data-testid="timeline-refused" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <p style={{ margin: 0, fontWeight: 700 }}>{t(status === 404 ? "stores.ticket.notFound" : status === null ? "stores.ticket.offline" : "stores.err.loadFailed")}</p>
+            <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => window.history.back()}>{t("stores.shelf.back")}</button>
+          </div>
+        )}
+      </div>
+    );
   }
   if (q.data === undefined) return <Loading testId="stores-timeline" />;
   const { ticket, timeline } = q.data;
@@ -443,7 +458,7 @@ export function StoresTicketTimeline({ indentId }: { indentId: string }): React.
       {timeline.steps.map((s, i) => <TimelineStep key={`${s.step}-${String(i)}`} s={s} />)}
     </div>
   );
-}
+});
 
 /**
  * UX pass (walk finding 8) — one step: what, when (the day too when not today), who with their role in words (a
@@ -490,7 +505,7 @@ const REMAINDERS: readonly Remainder[] = ["short", "wrong", "damaged"];
  * UX pass (walk finding 9): headed Item · Issued · Got; "From <porter>"; a one-tap −1 per line; and under a line
  * with a remainder the three choices in plain sight (the in-row word still cycles them).
  */
-export function StoresReceive(): React.ReactElement {
+export const StoresReceive = withStoresDock(function StoresReceive(): React.ReactElement {
   const { t } = useTranslation();
   const focus = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-receive"], queryFn: ticketsToReceive, retry: false });
@@ -504,7 +519,7 @@ export function StoresReceive(): React.ReactElement {
       {tickets.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingToReceive")}</p> : tickets.map((tk) => <ReceiveCard key={tk.id} ticket={tk} focused={isFocus(tk)} />)}
     </div>
   );
-}
+});
 
 function ReceiveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean }): React.ReactElement {
   const { t } = useTranslation();
@@ -649,7 +664,7 @@ const itemsOf = (tk: WireTicket): string =>
  * no "hand back before leaving" line: the web app has no shift end to time it by, so it waits for S3's
  * end-of-shift red card rather than shouting all day.
  */
-export function StoresPorter(): React.ReactElement {
+export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["stores", "custody-mine"], queryFn: myCustody, retry: false });
@@ -751,4 +766,4 @@ export function StoresPorter(): React.ReactElement {
       {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
     </div>
   );
-}
+});
