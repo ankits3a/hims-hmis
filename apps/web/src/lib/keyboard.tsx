@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { usePalette } from "../components/command-palette";
+import { useDockMounted } from "./dock-presence";
 
 function isTypingTarget(el: EventTarget | null): boolean {
   return el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
@@ -195,22 +196,27 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }): R
  * listener in the shell binds it (the strip's Release is a button), so it was a keycap that lies on
  * every shell screen. Omitted `can` keeps the old unfiltered legend for mounts with no auth context.
  */
-export function ShortcutLegend({ can }: { can?: (permission: string) => boolean } = {}): React.ReactElement {
+export function ShortcutLegend({ can }: { can?: (permission: string) => boolean } = {}): React.ReactElement | null {
   const { t } = useTranslation();
   const reach = (permission: string): boolean => can === undefined || can(permission);
   const screenKeys = useSyncExternalStore(subscribeScreenKeys, readScreenKeys, readScreenKeys);
+  // #1154 (owner 2026-12-08: "agent desk becomes the only footer") — while an `AgentDock` is mounted it IS the footer:
+  // no row of keycaps under it. The dock carries the keys that work there itself (F2, `/`). See `dock-presence.ts`.
+  const docked = useDockMounted();
+  if (docked) return null;
   // PARITY P3 — a screen that registers its own keys (`useScreenKeys`) gets them here instead of
   // the front desk's: F4 / F7 / Ctrl+⏎ / "release the patient" mean nothing on the pharmacy office.
   if (screenKeys !== null) {
     return (
-      <footer className="no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500" data-testid="shortcut-legend-screen">
+      <footer className="shortcut-legend no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500" data-testid="shortcut-legend-screen">
         <span>{t("shortcuts.search")}</span>
         {screenKeys.map((k) => <span key={k}>{k}</span>)}
       </footer>
     );
   }
+  // #1154 — `shortcut-legend`: the shell's 700 px (phone) block hides it; a phone has none of these keys.
   return (
-    <footer className="no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500">
+    <footer className="shortcut-legend no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500">
       <span>{t("shortcuts.search")}</span>
       {reach("patients.register") ? <span>{t("shortcuts.new")}</span> : null}
       {reach("opd.appointments.read") ? <span>{t("shortcuts.book")}</span> : null}

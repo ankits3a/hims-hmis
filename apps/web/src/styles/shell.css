@@ -228,4 +228,7 @@
   div.shell-strip > [data-testid="strip-visit"] { order: 2; }
   div.shell-strip > [data-testid="strip-credit"] { order: 3; }
   div.shell-strip > [data-testid="strip-release"] { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
+
+  /* #1154 (owner 2026-12-08): no key legend on a phone, nor the dock's `/` hint — nobody there has the keys. */
+  footer.shortcut-legend, .agent-dock-keys { display: none; }
 }
