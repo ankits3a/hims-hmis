@@ -1,6 +1,6 @@
 ---
 type: decision
-id: "0106"
+id: "0108"
 title: "Triage and the copilot ask Gemini's Decisions API first, OpenAI's second, and TypeSafe's Jev always last"
 description: "Owner ruling of 2026-12-08 (#1169): after the three-way chooser measurement, Gemini's Decisions API becomes the first chooser for triage and the copilot, OpenAI's Decisions API the second, and Jev is always the last chooser in any order; production uses the Gemini key the owner supplied. The medicine-alias chooser is unchanged."
 generated: { by: agent:claude, at: 2026-12-08 }
@@ -15,7 +15,7 @@ sources:
   - { id: spec-1169, resource: "docs/specs/1169-gemini-chooser-first.md", title: "Spec: Gemini as the first chooser" }
   - { id: d0066, resource: "docs/decisions/0066-copilot-chooser-openai-decisions-first.md", title: "Copilot chooser: OpenAI Decisions first" }
 ---
-# 0106 — Choosers: Gemini first, OpenAI second, Jev last
+# 0108 — Choosers: Gemini first, OpenAI second, Jev last
 
 - **Date:** 2026-12-08   **Status:** Ruled
 - **Area:** chooser chain (`kernel/inference/gemini-decisions.ts`, `chooserFor`, `*_CHOOSER_ORDER` in

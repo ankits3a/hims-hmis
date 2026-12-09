@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { StoresAssetsController } from "./assets.controller";
+import { StoresBulkController } from "./bulk.controller";
 import { StoresBuyerAgentController } from "./buyer-agent.controller";
 import { StoresBuyingController } from "./buying.controller";
 import { StoresBuyingDeskController } from "./buying-desk.controller";
@@ -22,9 +23,10 @@ import type { OnModuleInit } from "@nestjs/common";
   // S6a (#1116): the paying desk (`paying.controller.ts`, `/stores/pay/*`); it also loads the service-entry reader and the
   // payment-hold hooks materials asks (`service-entries.ts`, `holds.ts`, registered at import).
   // S7 (#1117): the stock planner (`planner.controller.ts`, `/stores/planner/*`).
+  // #1164: add items in bulk from photos or any sheet (`bulk.controller.ts`, `/stores/bulk/*`).
   controllers: [
     StoresController, StoresAssetsController, StoresBuyingController, StoresBuyingDeskController, StoresBuyerAgentController, StoresPayingController,
-    StoresPlannerController,
+    StoresPlannerController, StoresBulkController,
   ],
 })
 export class StoresModule implements OnModuleInit {
