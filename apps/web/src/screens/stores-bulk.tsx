@@ -4,6 +4,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AgentDock, logged } from "../components/agent-dock";
 import { PaperScreen } from "../components/paper-screen";
+import { StoresDock } from "../components/stores/stores-screen";
 import { SubmitButton } from "../components/submit-button";
 import { useAuth } from "../lib/auth";
 import { parseDelimited, readXlsx } from "../lib/sheet-read";
@@ -473,7 +474,9 @@ export function StoresBulk(): React.ReactElement {
         </div>
       )}
 
-      <AgentDock answer={answer} log={log} onAsk={localAnswer} placeholder={t("stores.bulk.agent.placeholder")} idle={t("stores.bulk.agent.idle")} />
+      <StoresDock>
+        <AgentDock answer={answer} log={log} onAsk={localAnswer} placeholder={t("stores.bulk.agent.placeholder")} idle={t("stores.bulk.agent.idle")} />
+      </StoresDock>
     </PaperScreen>
   );
 }
