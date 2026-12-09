@@ -351,10 +351,8 @@ const configSchema = z.object({
    *
    * It answers the same closed-set question Jev does, behind the same `ChoiceClient`. Its key is the
    * FILE `HMIS_OPENAI_KEY_FILE` already names (the one voice notes use); these three say where and
-   * which model. WHO ANSWERS FIRST is the two `*_CHOOSER_ORDER` lists, one per job. Triage's default
-   * is `typesafe` alone. The copilot's default is `openai,typesafe` (owner 2026-10-11, decision 0066:
-   * "Use OpenAI decision API for this"), the order its eval set (`kernel/copilot/acceptance/`) measures.
-   * `typesafe,openai` asks Jev first and OpenAI when Jev is unsure; `openai,typesafe` the reverse.
+   * which model. WHO ANSWERS FIRST is the two `*_CHOOSER_ORDER` lists, one per job. Both default to
+   * `gemini,openai,typesafe` (owner 2026-12-08, decision 0108, superseding 0066's `openai,typesafe`).
    * A provider with no key is skipped. The chat model stays behind whichever list is chosen.
    *
    * TIMEOUT 1.5 s: measured from this box 2026-10-07 over 418 calls — p50 233 ms, p90 384 ms, p99
@@ -364,12 +362,30 @@ const configSchema = z.object({
   OPENAI_DECISIONS_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
   OPENAI_DECISIONS_MODEL: z.string().min(1).default("gpt-6-luna"),
   OPENAI_DECISIONS_TIMEOUT_MS: z.coerce.number().int().positive().default(1500),
+  /**
+   * ═══ A THIRD CHOOSER, AND THE FIRST: GEMINI'S DECISIONS API (owner 2026-12-08, decision 0108) ═══
+   *
+   * "Go ahead with your recommendations and keep using the current gemini key in production. Jev will
+   * always be a fallback once all others fail." Its key is GEMINI_DECISIONS_API_KEY, deliberately NOT
+   * the lab-slip reader's HMIS_GEMINI_KEY_FILE: setting a chooser key must never switch on the slip
+   * reader, which sends identified images under decision 0082's own terms. Unset ⇒ Gemini is skipped.
+   *
+   * TIMEOUT 1 s: measured from the staging box 2026-12-08 over 418 calls — p50 187 ms, p90 221 ms,
+   * p99 280 ms, max 569 ms (docs/superpowers/plans/2026-12-08-chooser-evaluation-gemini.md).
+   * THE MODEL IS A VERSION, NEVER AN ALIAS, for the reason the TypeSafe block gives.
+   */
+  GEMINI_DECISIONS_API_KEY: z.string().min(1).optional(),
+  GEMINI_DECISIONS_BASE_URL: z.string().url().default("https://generativelanguage.googleapis.com/v1beta"),
+  GEMINI_DECISIONS_MODEL: z.string().trim().min(1).default("gemini-decision-1")
+    .refine((m) => !/-latest$/i.test(m), { message: "GEMINI_DECISIONS_MODEL must be a pinned version, never a -latest alias" }),
+  GEMINI_DECISIONS_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
   /* #618 / decision 0053 — the CRK formulary drafter. No model id ⇒ drafting answers "model not configured". */
   FORMULARY_DRAFT_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
   FORMULARY_DRAFT_MODEL: z.string().default(""),
   FORMULARY_DRAFT_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
-  TRIAGE_CHOOSER_ORDER: z.string().default("typesafe"),
-  COPILOT_CHOOSER_ORDER: z.string().default("openai,typesafe"),
+  /* Unset ⇒ `gemini,openai,typesafe` (applied below, so the alias pipeline can tell "unset" from a value). */
+  TRIAGE_CHOOSER_ORDER: z.string().optional(),
+  COPILOT_CHOOSER_ORDER: z.string().default("gemini,openai,typesafe"),
   /**
    * ═══ E0.5 — THE COPILOT'S AI SPEND CAP (decision 0064: ₹5,000 a day, owner 2026-10-10) ═══
    *
@@ -377,7 +393,7 @@ const configSchema = z.object({
    * phrasebook alone until the next midnight IST, and the Copilot health page says so. The estimate
    * is tokens × the price table in `kernel/copilot/spend.ts`; COPILOT_PRICES_INR overrides any row of
    * it as JSON `{"provider:model":{"in":<₹ per 1M input tokens>,"out":<₹ per 1M output tokens>}}`
-   * (providers: `chat`, `typesafe`, `openai`; `provider:*` covers a provider's every model). A
+   * (providers: `chat`, `typesafe`, `openai`, `gemini`; `provider:*` covers a provider's every model). A
    * malformed table refuses to boot: a typo here would otherwise price every call at the default.
    */
   COPILOT_DAILY_CAP_INR: z.coerce.number().nonnegative().default(5000),
@@ -390,7 +406,9 @@ const configSchema = z.object({
    * model for an alias and nothing builds a client to (`modules/opd/alias-store.ts`). Nothing in the
    * product reads an alias yet whatever this says.
    *
-   * WHO CHOOSES is `ALIAS_CHOOSER_ORDER`; unset, it is the chain triage uses. The REVIEWER is always
+   * WHO CHOOSES is `ALIAS_CHOOSER_ORDER`; unset, it is `TRIAGE_CHOOSER_ORDER` when THAT is set, else
+   * `typesafe` alone (decision 0108 moved triage's default to Gemini first but measured no alias
+   * work, so the alias default did not move with it). The REVIEWER is always
    * OpenAI's Decisions endpoint (`OPENAI_DECISIONS_*`, the only client with `predicate()`), so an
    * order of `openai` alone makes chooser and reviewer one model and the pipeline refuses every
    * term (`same_model`). The two lines are the STRICT ones the owner chose on 2026-10-08 (decision
@@ -683,15 +701,17 @@ export type AppConfig = {
   copilotChoice: { baseUrl: string; apiKey: string | null; model: string; timeoutMs: number; minConfidence: number };
   /** OpenAI's Decisions API as a second chooser; its key is `openaiKeyFile`. */
   decisions: { baseUrl: string; model: string; timeoutMs: number };
+  /** Decision 0108 — Gemini's Decisions API, the first chooser. `apiKey` null ⇒ skipped. */
+  geminiDecisions: { baseUrl: string; apiKey: string | null; model: string; timeoutMs: number };
   /** #618 — the CRK formulary drafter; its key is `openaiKeyFile`. `model` null ⇒ not configured. */
   formularyDraft: { baseUrl: string; model: string | null; timeoutMs: number };
-  /** Who answers first, per job. Default `["typesafe"]` — today's behaviour. */
-  triageChooserOrder: ("typesafe" | "openai")[];
-  copilotChooserOrder: ("typesafe" | "openai")[];
+  /** Who answers first, per job. Default `["gemini", "openai", "typesafe"]` (decision 0108); Jev always last. */
+  triageChooserOrder: Chooser[];
+  copilotChooserOrder: Chooser[];
   /** E0.5 — the daily cap in rupees and the owner's price overrides (₹ per 1M tokens), merged over `spend.ts`'s defaults. */
   copilotSpend: { dailyCapInr: number; prices: Record<string, { in: number; out: number }> };
   /** Decision 0051 — the medicine-alias pipeline. `enabled` is FALSE unless an operator says otherwise. */
-  aliases: { enabled: boolean; chooserOrder: ("typesafe" | "openai")[]; chooserLine: number; reviewerLine: number; perRun: number; perDay: number };
+  aliases: { enabled: boolean; chooserOrder: Chooser[]; chooserLine: number; reviewerLine: number; perRun: number; perDay: number };
   /** The waits' nightly learning (`FLOW_FINDINGS_ENABLED`, default true). */
   flowFindings: { enabled: boolean };
   /** #614 — the desk's nightly routing learning (`DESK_ROUTING_LEARNING_ENABLED`, default false). */
@@ -937,22 +957,29 @@ function abdmFrom(parsed: {
   return abdm;
 }
 
+type Chooser = "typesafe" | "openai" | "gemini";
+const CHOOSERS: readonly string[] = ["typesafe", "openai", "gemini"];
+
 /**
- * `typesafe,openai` → the order choosers are asked in. A name that is not a chooser, a repeat, or an
- * empty list REFUSES to boot: a typo here would otherwise silently run one job without its first
+ * `gemini,openai,typesafe` → the order choosers are asked in. A name that is not a chooser, a repeat,
+ * or an empty list REFUSES to boot: a typo here would otherwise silently run one job without its first
  * model, which looks exactly like the model being unsure.
+ *
+ * JEV IS ALWAYS LAST (owner 2026-12-08, decision 0108: "Jev will always be a fallback once all others
+ * fail"). `typesafe` listed before another chooser is moved to the end, the rest keep their order.
  */
-function chooserOrderFrom(name: string, raw: string): ("typesafe" | "openai")[] {
+function chooserOrderFrom(name: string, raw: string): Chooser[] {
   const out = raw.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x !== "");
-  const bad = out.filter((x) => x !== "typesafe" && x !== "openai");
+  const bad = out.filter((x) => !CHOOSERS.includes(x));
   if (out.length === 0 || bad.length > 0 || new Set(out).size !== out.length) {
-    throw new Error(`${name} must be a comma-separated list of typesafe and openai, each at most once (got "${raw}")`);
+    throw new Error(`${name} must be a comma-separated list of gemini, openai and typesafe, each at most once (got "${raw}")`);
   }
-  return out as ("typesafe" | "openai")[];
+  const rest = out.filter((x) => x !== "typesafe");
+  return (rest.length === out.length ? out : [...rest, "typesafe"]) as Chooser[];
 }
 
 const priceTable = z.record(
-  z.string().regex(/^(chat|typesafe|openai):.+$/),
+  z.string().regex(/^(chat|typesafe|openai|gemini):.+$/),
   z.object({ in: z.number().nonnegative(), out: z.number().nonnegative() }).strict(),
 );
 
@@ -1039,17 +1066,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       minConfidence: parsed.COPILOT_TYPESAFE_MIN_CONFIDENCE,
     },
     decisions: { baseUrl: parsed.OPENAI_DECISIONS_BASE_URL, model: parsed.OPENAI_DECISIONS_MODEL, timeoutMs: parsed.OPENAI_DECISIONS_TIMEOUT_MS },
+    geminiDecisions: {
+      baseUrl: parsed.GEMINI_DECISIONS_BASE_URL,
+      apiKey: parsed.GEMINI_DECISIONS_API_KEY ?? null,
+      model: parsed.GEMINI_DECISIONS_MODEL,
+      timeoutMs: parsed.GEMINI_DECISIONS_TIMEOUT_MS,
+    },
     formularyDraft: {
       baseUrl: parsed.FORMULARY_DRAFT_BASE_URL,
       model: parsed.FORMULARY_DRAFT_MODEL.trim() === "" ? null : parsed.FORMULARY_DRAFT_MODEL.trim(),
       timeoutMs: parsed.FORMULARY_DRAFT_TIMEOUT_MS,
     },
-    triageChooserOrder: chooserOrderFrom("TRIAGE_CHOOSER_ORDER", parsed.TRIAGE_CHOOSER_ORDER),
+    triageChooserOrder: chooserOrderFrom("TRIAGE_CHOOSER_ORDER", parsed.TRIAGE_CHOOSER_ORDER ?? "gemini,openai,typesafe"),
     copilotChooserOrder: chooserOrderFrom("COPILOT_CHOOSER_ORDER", parsed.COPILOT_CHOOSER_ORDER),
     copilotSpend: { dailyCapInr: parsed.COPILOT_DAILY_CAP_INR, prices: pricesFrom(parsed.COPILOT_PRICES_INR) },
     aliases: {
       enabled: parsed.ALIAS_PIPELINE_ENABLED,
-      chooserOrder: chooserOrderFrom("ALIAS_CHOOSER_ORDER", parsed.ALIAS_CHOOSER_ORDER ?? parsed.TRIAGE_CHOOSER_ORDER),
+      chooserOrder: chooserOrderFrom("ALIAS_CHOOSER_ORDER", parsed.ALIAS_CHOOSER_ORDER ?? parsed.TRIAGE_CHOOSER_ORDER ?? "typesafe"),
       chooserLine: parsed.ALIAS_CHOOSER_MIN_CONFIDENCE,
       reviewerLine: parsed.ALIAS_REVIEWER_MIN_PROBABILITY,
       perRun: parsed.ALIAS_RUN_MAX_TERMS,
