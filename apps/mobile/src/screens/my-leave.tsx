@@ -26,6 +26,9 @@ export type WireLeaveToDecide = {
   id: string; userId: string; name: string; department: string | null;
   kind: string; from: string; to: string; days: number; reason: string | null; requestedAt: string;
 };
+/** #1180 HR-2 — the person's own balances (`GET /hr/me/leave`), per kind; days in 0.5 steps. */
+type WireBalance = { kind: string; name: string; balance: number };
+type WireMyBalances = { linked: boolean; balances?: WireBalance[] };
 const DAY_CHOICES = [1, 2, 3, 4, 5, 7] as const;
 const enc = encodeURIComponent;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -62,6 +65,8 @@ export function MyLeaveScreen({ nowMs = Date.now }: { nowMs?: () => number }) {
   const [fromTyped, setFromTyped] = useState("");
   const [days, setDays] = useState<number>(1);
   const [reason, setReason] = useState("");
+  const [balances, setBalances] = useState<WireBalance[]>([]);
+  const [beyond, setBeyond] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -70,10 +75,27 @@ export function MyLeaveScreen({ nowMs = Date.now }: { nowMs?: () => number }) {
     } catch (e) { setProblem(rosterRefusal(e, t)); }
   }, [call, t]);
   useEffect(() => { void load(); }, [load]);
+  // #1180 HR-2 — balances are hr's. A login with no staff record (or an older server) shows none and is never warned.
+  const loadBalances = useCallback(async () => {
+    try {
+      const r = await call<WireMyBalances>("GET", "/hr/me/leave");
+      setBalances(r.linked ? r.balances ?? [] : []);
+    } catch { setBalances([]); }
+  }, [call]);
+  useEffect(() => { void loadBalances(); }, [loadBalances]);
+  // "N days beyond balance: unpaid" from the server's preview of what is chosen. Never blocks Send.
+  useEffect(() => {
+    const from = fromTyped.trim() === "" ? today : dayFromTyped(fromTyped, nowMs());
+    if (balances.length === 0 || from === null) { setBeyond(0); return; }
+    let live = true;
+    call<{ beyondBalanceDays?: number }>("POST", "/hr/me/leave/preview", { kind, from, to: addDays(from, days - 1) })
+      .then((r) => { if (live) setBeyond(r.beyondBalanceDays ?? 0); }, () => { if (live) setBeyond(0); });
+    return () => { live = false; };
+  }, [balances.length, call, days, fromTyped, kind, nowMs, today]);
 
   const act = async (f: () => Promise<unknown>, ok: string | null): Promise<void> => {
     setBusy(true); setProblem(null); setSaid(null);
-    try { await f(); if (ok !== null) setSaid(ok); await load(); }
+    try { await f(); if (ok !== null) setSaid(ok); await load(); await loadBalances(); }
     catch (e) { setProblem(e instanceof NetworkError || e instanceof ApiError ? rosterRefusal(e, t) : t("roster.refusal.network")); }
     finally { setBusy(false); }
   };
@@ -99,6 +121,16 @@ export function MyLeaveScreen({ nowMs = Date.now }: { nowMs?: () => number }) {
         <Text style={[type.title, { color: color.ink }]} numberOfLines={1}>{t("myLeave.title")}</Text>
         {problem !== null && <Note tone="bad" testID="my-leave-problem">{problem}</Note>}
         {said !== null && <Note tone="info" testID="my-leave-said">{said}</Note>}
+        {balances.length > 0 && (
+          <View testID="my-leave-balances" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 6 }}>
+            <Text style={[type.small, { color: color.faint }]} numberOfLines={1}>{t("myLeave.balances")}</Text>
+            {balances.map((b, i) => (
+              <Text key={b.kind} testID={`my-leave-balance-${b.kind}`} numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: b.balance < 0 ? color.red : color.ink }}>
+                {`${i === 0 ? "" : "· "}${t(`myLeave.balanceKind.${b.kind}`)} ${String(b.balance)}`}
+              </Text>
+            ))}
+          </View>
+        )}
 
         {toDecide.length > 0 && (
           <View testID="leave-to-decide" style={{ gap: space.sm }}>
@@ -134,6 +166,7 @@ export function MyLeaveScreen({ nowMs = Date.now }: { nowMs?: () => number }) {
           </View>
           <Field label={t("myLeave.reason")} value={reason} onChangeText={setReason} maxLength={500} testID="leave-reason" />
           <Text style={[type.small, { color: color.faint, marginTop: -space.md, marginBottom: space.md }]} numberOfLines={1}>{t("myLeave.reasonHint")}</Text>
+          {beyond > 0 && <Note tone="bad" testID="leave-beyond-balance">{t("myLeave.beyond", { count: beyond })}</Note>}
           <Button label={t("myLeave.send")} onPress={send} busy={busy} testID="leave-send" />
         </View>
       </KeyboardScrollView>

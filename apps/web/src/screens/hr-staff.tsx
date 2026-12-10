@@ -10,6 +10,7 @@ import { importHrStaff, listHrStaff } from "../lib/hr-api";
 import type { HrListFilters } from "../lib/hr-api";
 import { HrStaffDrawer } from "./hr-staff-drawer";
 import { NewStaffDrawer } from "./hr-staff-new";
+import { OpeningBalancesModal } from "./hr-leave";
 import { CHIP_TEST_ID, CREDENTIAL_CHIPS, HR_CHIPS, HR_STATUSES, HR_TYPES, PROBATION_WINDOW_DAYS, initials, showDate } from "./hr-staff-model";
 import type { HrChip } from "./hr-staff-model";
 import type { HrImportReply, HrStaffRow } from "../../../../packages/contracts/src/hr-staff";
@@ -40,6 +41,7 @@ export function HrStaff(): React.ReactElement {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => setQ(typed), SEARCH_DELAY_MS);
@@ -72,6 +74,7 @@ export function HrStaff(): React.ReactElement {
           {list.data !== undefined && <span className="au-count" data-testid="hr-staff-count">{t("hrStaff.count", { count: list.data.total })}</span>}
           <span className="au-grow" />
           {manage && <button type="button" className="sec" data-testid="hr-import-open" onClick={() => setImporting(true)}>{t("hrStaff.import.open")}</button>}
+          {manage && <button type="button" className="sec" data-testid="hr-opening-open" onClick={() => setOpening(true)}>{t("hrLeave.opening.open")}</button>}
           {manage && (
             <button type="button" className="pri au-new" data-testid="hr-new-staff" onClick={() => { setOpenId(null); setCreating(true); }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
@@ -142,6 +145,7 @@ export function HrStaff(): React.ReactElement {
           onJoined={async (id) => { setCreating(false); await refresh(); setOpenId(id); }} />
       )}
       {manage && <ImportModal open={importing} onClose={() => setImporting(false)} onDone={refresh} />}
+      {manage && <OpeningBalancesModal open={opening} onClose={() => setOpening(false)} />}
     </PaperScreen>
   );
 }

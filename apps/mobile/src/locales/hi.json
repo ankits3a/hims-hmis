@@ -3178,6 +3178,15 @@
     "refuseSend": "नामंज़ूर करें",
     "span_one": "{{from}}–{{to}} · {{count}} दिन",
     "span_other": "{{from}}–{{to}} · {{count}} दिन",
+    "balances": "शेष",
+    "beyond_one": "शेष से {{count}} दिन अधिक: बिना वेतन",
+    "beyond_other": "शेष से {{count}} दिन अधिक: बिना वेतन",
+    "balanceKind": {
+      "EL": "EL",
+      "CL": "CL",
+      "ML": "बीमारी",
+      "academic": "शैक्षणिक"
+    },
     "kind": {
       "CL": "आकस्मिक छुट्टी",
       "EL": "अर्जित छुट्टी",

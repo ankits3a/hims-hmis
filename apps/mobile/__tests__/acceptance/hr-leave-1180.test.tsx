@@ -54,8 +54,9 @@ describe("HR-2 leave balances on the phone (spec #1180)", () => {
 
   it("spec #1180 D7: My leave shows the balances and the beyond-balance warning", async () => {
     await mount();
-    expect(await screen.findByTestId("my-leave-balance-EL", {}, { timeout: 5000 })).toHaveTextContent("4.5");
-    expect(screen.getByTestId("my-leave-balance-CL")).toHaveTextContent("1");
+    expect(await screen.findByTestId("my-leave-balance-EL", {}, { timeout: 5000 })).toHaveTextContent("EL 4.5");
+    // React Native's toHaveTextContent matches the WHOLE text: the short line reads "EL 4.5 · CL 1".
+    expect(screen.getByTestId("my-leave-balance-CL")).toHaveTextContent("· CL 1");
 
     await fireEvent.press(screen.getByTestId("leave-kind-CL"));
     await fireEvent.changeText(screen.getByTestId("leave-from"), "12/11");

@@ -13,7 +13,7 @@ Source: `apps/core/src/modules/hr/`
 
 - **Depends on modules:** `roster`
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `auth`, `db`, `events`, `modules`, `tokens`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 

@@ -84,3 +84,32 @@ describe("HR-2 leave balances on the web (spec #1180)", () => {
     expect(within(leave).getByTestId("hr-leave-adjust")).toBeTruthy();
   });
 });
+
+describe("HR-2 beyond balance on the web (spec #1180)", () => {
+  const theirs = { id: "b1", userId: "jr", name: "Dr. Sandeep Yadav", department: "General Medicine", kind: "CL", from: "2026-11-05", to: "2026-11-07", days: 3, reason: null, requestedAt: "2026-10-11T05:00:00.000Z" };
+  beforeEach(() => {
+    setToken("tok-1");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url = new URL(raw, "http://x");
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (url.pathname === "/api/auth/me") return json({ actor: { type: "user", id: "me" }, permissions: { hospital: [], scoped: { department: {}, floor: {} } } });
+      if (url.pathname === "/api/roster/leave/mine") return json([]);
+      if (url.pathname === "/api/roster/leave/to-decide") return json([theirs]);
+      if (url.pathname === "/api/hr/leave/beyond-balance") return json({ items: [{ absenceId: "b1", beyondBalanceDays: 1.5 }] });
+      if (url.pathname === "/api/hr/me/leave") return json({ linked: true, staffId: "s1", asOf: "2026-11-01", balances });
+      if (url.pathname === "/api/hr/me/leave/preview" && init?.method === "POST") return json({ days: 3, balance: 1, beyondBalanceDays: 2 });
+      return json({});
+    }));
+  });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); setToken(null); });
+
+  it("spec #1180 D4: the request form and the decider's card say the days beyond balance, and sending is not blocked", async () => {
+    renderWithProviders(<MyLeave />);
+    const card = await screen.findByTestId("decide-b1");
+    await waitFor(() => expect(within(card).getByTestId("decide-beyond-balance")).toHaveTextContent("1.5 days beyond balance: unpaid"));
+    await userEvent.selectOptions(screen.getByTestId("leave-kind"), "CL");
+    expect(await screen.findByTestId("leave-beyond-balance")).toHaveTextContent("2 days beyond balance: unpaid");
+    expect(screen.getByTestId("leave-send")).not.toBeDisabled();
+  });
+});
