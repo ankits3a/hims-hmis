@@ -334,12 +334,14 @@ const NAV: readonly NavEntry[] = [
   { to: "/stores/gate", label: "nav.storesGate", permission: "stores.gatepass.scan", group: "stores" },
   // The storekeeper's pick list (the night store's issuer picks there too).
   { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores", anyScope: ["stores.nightstore.issue"] },
-  // #1154 R2 — Stock: every Stores item, where it is (the materials head's third row, the storekeeper's after To pick).
-  { to: "/stores/stock", label: "nav.storesStock", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   // #1154 (R3, spec items 5–6): Requests (the tower's readers: the store manager and the storekeeper), Receive goods (the
   // storekeeper's capture grant; the second person who checks it holds `stores.grn.qc`) and Counts (the manager starts one;
   // the storekeeper's `materials.stock.issue` marks the row for them, as on the home row; a pharmacist counts from the office).
+  // The order (R2 + R3 joined): Today, To pick, Requests, Stock, Receive goods, Counts — the manager's is spec item 1's
+  // (Today·Requests·Stock·Receive goods·Counts); the storekeeper keeps To pick second (D2) and Requests (coordinator).
   { to: "/stores/requests", label: "nav.storesRequests", permission: "stores.tower.read", group: "stores" },
+  // #1154 R2 — Stock: every Stores item, where it is.
+  { to: "/stores/stock", label: "nav.storesStock", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   { to: "/stores/receive-goods", label: "nav.storesReceiveGoods", permission: "materials.grn.capture", group: "stores", anyOf: ["stores.grn.qc"] },
   { to: "/stores/counts", label: "nav.storesCounts", permission: "materials.counts.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   // A department asks for stock (the planner's top-up, S7 #1117) and receives what is arriving (S2b #1112).

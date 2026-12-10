@@ -51,24 +51,26 @@ function strayStoresLinks(): string[] {
 afterEach(() => { cleanup(); setToken(null); vi.unstubAllGlobals(); });
 
 describe("the Stores menu per role (spec #1154 item 1)", () => {
-  it("the materials head: Today first, then Stock; Buying once (the buying desk is not a second row), Setup last; no Control tower (Today carries it); Paying desk under Billing; nothing under Admin", async () => {
+  it("the materials head: Today, Requests, Stock, Receive goods, Counts (spec item 1); Buying once (the buying desk is not a second row), Setup last; no Control tower (Today carries it); Paying desk under Billing; nothing under Admin", async () => {
     renderShell({ hospital: [
       "stores.masters.manage", "stores.audit.read", "stores.gatepass.raise", "stores.tower.read", "stores.spend.read", "stores.assets.manage",
       "stores.assets.read", "stores.assets.condemn", "stores.buying.manage", "stores.grn.qc", "stores.award.sign", "stores.holds.release", "stores.planner.manage",
+      "materials.grn.capture", "materials.counts.manage",
     ] });
-    // #1154 (R3): Requests (the tower's readers) and Receive goods (the second person who checks a delivery holds `stores.grn.qc`).
+    // #1154 (R3): Requests (the tower's readers), Receive goods (the capture grant, or the second person who checks a delivery,
+    // `stores.grn.qc`) and Counts (the manager starts one, `materials.counts.manage`; seed-roles gives the materials head both).
     expect(await storesMenu()).toEqual([
-      "Today → /stores", "Stock → /stores/stock", "Requests → /stores/requests", "Receive goods → /stores/receive-goods", "Buying → /stores/buy",
-      "Assets → /stores/assets", "Gate passes → /stores/passes", "Setup → /stores/setup",
+      "Today → /stores", "Requests → /stores/requests", "Stock → /stores/stock", "Receive goods → /stores/receive-goods", "Counts → /stores/counts",
+      "Buying → /stores/buy", "Assets → /stores/assets", "Gate passes → /stores/passes", "Setup → /stores/setup",
     ]);
     expect(strayStoresLinks()).toEqual(["shell-nav-billing: /stores/pay"]);
   });
 
-  it("the storekeeper: Today, then To pick, Stock and Gate passes — To pick in the menu, not only on Today", async () => {
-    // #1154 (R3): the storekeeper's capture grant (`materials.grn.capture`, seed-roles) shows Receive goods; Requests and Counts follow To pick.
+  it("the storekeeper: Today, then To pick (D2), Requests, Stock, Receive goods, Counts and Gate passes — To pick in the menu, not only on Today", async () => {
+    // #1154 (R3): the storekeeper's capture grant (`materials.grn.capture`, seed-roles) shows Receive goods; Requests (the tower read) stays theirs.
     renderShell({ hospital: ["materials.stock.read", "materials.stock.issue", "materials.stock.receive", "materials.grn.capture", "materials.counts.perform", "stores.gatepass.raise", "stores.tower.read"] });
     expect(await storesMenu()).toEqual([
-      "Today → /stores", "To pick → /stores/pick", "Stock → /stores/stock", "Requests → /stores/requests", "Receive goods → /stores/receive-goods",
+      "Today → /stores", "To pick → /stores/pick", "Requests → /stores/requests", "Stock → /stores/stock", "Receive goods → /stores/receive-goods",
       "Counts → /stores/counts", "Gate passes → /stores/passes",
     ]);
     expect(strayStoresLinks()).toEqual([]);
@@ -91,11 +93,12 @@ describe("the Stores menu per role (spec #1154 item 1)", () => {
   });
 
   it("the tower's other readers (owner, superintendent, duty manager) keep the Control tower row; the night store keeps Home", async () => {
+    // #1154 (R2 + R3 joined): Requests is every tower reader's row (R3: `stores.tower.read`), so they see it beside the tower.
     renderShell({ hospital: ["stores.tower.read", "stores.spend.read"] });
-    expect(await storesMenu()).toEqual(["Control tower → /stores/tower"]);
+    expect(await storesMenu()).toEqual(["Requests → /stores/requests", "Control tower → /stores/tower"]);
     cleanup();
     renderShell({ hospital: ["stores.nightstore.issue", "stores.tower.read"] });
-    expect(await storesMenu()).toEqual(["Home → /stores", "To pick → /stores/pick", "Control tower → /stores/tower"]);
+    expect(await storesMenu()).toEqual(["Home → /stores", "To pick → /stores/pick", "Requests → /stores/requests", "Control tower → /stores/tower"]);
   });
 
   it("the porter sees In my hands, and the guard sees Gate — each the only Stores row", async () => {
