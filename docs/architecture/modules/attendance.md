@@ -13,7 +13,7 @@ Source: `apps/core/src/modules/attendance/`
 
 - **Depends on modules:** —
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `approvals`, `auth`, `config`, `db`, `desk`, `events`, `modules`, `tokens`, `workflow`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `config`, `db`, `desk`, `events`, `modules`, `report`, `tokens`, `workflow`
 
 ## Public API (`index.ts`), by declaring file
 
@@ -85,7 +85,7 @@ Foreign keys into: `auth`
 
 ## HTTP routes
 
-- `attendance.controller.ts` — `/attendance/me`, `/attendance/person`, `/attendance/requests`, `/attendance/summary`, `/attendance/sync-state`, `/attendance/team`, `/attendance/today`
+- `attendance.controller.ts` — `/attendance/me`, `/attendance/person`, `/attendance/register`, `/attendance/requests`, `/attendance/summary`, `/attendance/sync-state`, `/attendance/team`, `/attendance/today`, `/attendance/year`
 - `links.controller.ts` — `/attendance/links`
 - `me-identity.controller.ts` — `/me/identity`
 - `users-identity.controller.ts` — `/admin/users`

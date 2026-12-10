@@ -2120,6 +2120,13 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * an approval: the buyer approves nothing it will buy (and is refused as an HOD's delegate).
    */
   { roleKey: "purchase_officer", permissions: ["stores.buying.manage"] },
+  /**
+   * ATTENDANCE REGISTER (#1175, owner 2026-12-10) — HR & PAYROLL. Everyone's attendance with check-in
+   * and check-out times, the register and the year, and their downloads: `attendance.all.read` and
+   * NOTHING else. Meeting requests stay with the Attendance Committee (they go to that ROLE, not to the
+   * permission). The admin role does not get it automatically; an administrator assigns it.
+   */
+  { roleKey: "hr_payroll", permissions: ["attendance.all.read"] },
 ];
 
 /**
@@ -2395,6 +2402,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   accounts_officer: "Accounts Officer (accounts: the month's asset additions for Tally)",
   // STORES S5a (#1115) — the buyer of the non-drug store.
   purchase_officer: "Purchase Officer (the Stores buying desk: requests, quotes and suppliers; approves nothing)",
+  hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
 };
 

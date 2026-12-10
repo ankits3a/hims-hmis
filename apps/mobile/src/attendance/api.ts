@@ -23,7 +23,11 @@ export type MyPunches = { linked: boolean; date: string; showsTimes: boolean; st
 export type MyRequest = { id: string; date: string; reasonCode: string; note: string | null; status: "open" | "seen" | "closed" | "resolved_by_correction"; createdAt: string; closedAt: string | null; closeNote: string | null };
 
 /** What managers see: the machine's own status, with times. */
-export type FullDay = { date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; known: boolean; shiftName: string | null; locked: boolean };
+export type FullDay = {
+  date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; known: boolean; shiftName: string | null; locked: boolean;
+  /** #1175 — minutes past the shift's grace / before its end; absent from an older server. */
+  lateMinutes?: number | null; earlyMinutes?: number | null;
+};
 export type TodayRow = Person & { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean; appMark?: MarkView | null };
 export type TodayList = { date: string; configured: boolean; people: TodayRow[]; summary: { total: number; byStatus: Record<string, number>; byDept: { dept: string | null; total: number }[] } };
 export type PersonRange =
