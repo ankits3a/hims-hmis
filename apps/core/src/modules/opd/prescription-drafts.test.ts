@@ -77,7 +77,7 @@ describe("FD-30 — the transcription draft, and the doctor's tap", () => {
     await grantPermissionToRole(db, registry, "opd_scribe", "opd.prescription.transcribe");
     scribe = await mkUser(db, "scribe", ["opd_scribe"]);
     patient = await mkPatient(db, clerk.actor, {});
-  });
+  }, 60_000); // main CI 2026-12-11: truncate + OPD seed + two doctors overran jest's 15 s hook budget on a loaded GitHub runner (passes in ~4 s here)
 
   async function inConsult(doc = dra): Promise<EncounterRow> {
     const opened = await openVisit(db, clerk.actor, { patientId: patient.id, departmentId: deptId, doctorId: doc.doctorId }, MON);
