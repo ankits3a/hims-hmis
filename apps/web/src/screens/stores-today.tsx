@@ -20,13 +20,15 @@ import type { StoresTodayKind, WireStoresToday, WireTodayJob, WireTodaySetup } f
  * across requests to approve, to pick, on the way and stuck, running low at the central store, goods arriving, counts
  * due and — for whoever reads the paying desk — bills on hold (`GET /stores/today`, composed on the server from the
  * tower's cards and the reads that already exist). Chips with live counts are the filter: gold only when a job of the
- * store's own waits (To pick, Stuck, Running low) and its count is above 0. A row opens its record: a request to pick
- * opens the pick list on it, any other request its timeline, a low item its Stock drawer, a PO the buying desk, a held
- * bill the paying desk. The setup checklist sits beside the list for the materials head until every step is done; the
- * tiles show only figures that have a source ("Delivered same shift" has none yet, so it is not drawn).
+ * store's own waits (To pick, Stuck, Running low) and its count is above 0. A row opens its record: a request opens its
+ * drawer on Requests (`/stores/requests?r=`, R3) for the tower's readers — anyone else keeps the pick list on a request
+ * to pick and the timeline on any other — a low item its Stock drawer, a PO the buying desk, a held bill the paying desk.
+ * The setup checklist sits beside the list for the materials head until every step is done; the tiles show only figures
+ * that have a source ("Delivered same shift" has none yet, so it is not drawn).
  *
- * "+ Receive goods" and "Count the store" are NOT drawn yet: no Stores path receives goods into the central store or
- * counts it on the web today (pharmacy's screens list no Stores place); R3 brings both (spec item 6).
+ * "+ Receive goods" and "Count the store" (R3, spec item 6) open the Stores screens for both, each for whoever its menu
+ * row is for (`router.tsx` NAV: Receive goods `materials.grn.capture` or `stores.grn.qc`; Counts `materials.counts.manage`
+ * or `materials.stock.issue`). On a phone the second button folds away, as on Stock (`stores-work.css`).
  *
  * The storekeeper's Today opens on To pick (the board's Menus artboard: "first what needs me now").
  */
@@ -51,13 +53,15 @@ const lastsWords = (t: TFunction, days: number | null): string | null =>
 
 type Row = { kind: string; what: string; sub: string; age: string; ageGold: boolean; state: string; tone: "gd" | "rd" | "gr" | ""; hot: boolean; to: LinkTo | null; find: string };
 type LinkTo =
+  | { to: "/stores/requests"; search: { r: string } }
   | { to: "/stores/pick"; search: { ticket: string } }
   | { to: "/stores/tickets/$indentId"; params: { indentId: string } }
   | { to: "/stores/stock"; search: { item: string } }
   | { to: "/stores/buying"; search: { po: string } }
   | { to: "/stores/pay"; search: { bill: string } };
 
-function rowOf(t: TFunction, lang: string, j: WireTodayJob): Row {
+/** `board`: the person reads the Requests board (`stores.tower.read`), so a request opens its drawer there. */
+function rowOf(t: TFunction, lang: string, j: WireTodayJob, board: boolean): Row {
   const kind = t(`stores.today.kind.${j.kind}`);
   if ("ticket" in j) {
     const k = j.ticket;
@@ -78,7 +82,8 @@ function rowOf(t: TFunction, lang: string, j: WireTodayJob): Row {
     return {
       kind, what, sub: extra === null ? req : `${req} · ${extra}`, age: waitWords(t, j.minutes), ageGold: j.kind === "stuck", state,
       tone: j.kind === "stuck" ? "gd" : j.kind === "to_pick" ? "gr" : "", hot: j.kind === "stuck",
-      to: j.kind === "to_pick" ? { to: "/stores/pick", search: { ticket: j.refId } } : { to: "/stores/tickets/$indentId", params: { indentId: j.refId } },
+      to: board ? { to: "/stores/requests", search: { r: j.refId } }
+        : j.kind === "to_pick" ? { to: "/stores/pick", search: { ticket: j.refId } } : { to: "/stores/tickets/$indentId", params: { indentId: j.refId } },
       find: `${k.indentNo} ${req} ${k.department} ${names.join(" ")} ${k.holder?.name ?? ""}`,
     };
   }
@@ -121,6 +126,9 @@ export function StoresToday(): React.ReactElement {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const keeper = !can(STORES_MASTERS) && can("materials.stock.issue");
+  const board = can("stores.tower.read");
+  const mayReceive = can("materials.grn.capture") || can("stores.grn.qc");
+  const mayCount = can("materials.counts.manage") || can("materials.stock.issue");
   const q = useQuery({ queryKey: ["stores", "today"], queryFn: getToday, refetchInterval: 60_000, retry: false });
   const [chip, setChip] = useState<Chip>(keeper ? "to_pick" : "all");
   const [query, setQuery] = useState("");
@@ -128,7 +136,7 @@ export function StoresToday(): React.ReactElement {
   useSlashFocus(searchRef);
 
   const data: WireStoresToday | undefined = q.data;
-  const rows = useMemo(() => (data?.jobs ?? []).map((j) => ({ job: j, row: rowOf(t, i18n.language, j) })), [data, t, i18n.language]);
+  const rows = useMemo(() => (data?.jobs ?? []).map((j) => ({ job: j, row: rowOf(t, i18n.language, j, board) })), [data, t, i18n.language, board]);
   const needle = query.trim().toLowerCase();
   const found = rows.filter((r) => matches(needle, `${r.row.find} ${r.row.what} ${r.row.sub}`));
   const counts = new Map<Chip, number>([["all", found.length]]);
@@ -149,6 +157,9 @@ export function StoresToday(): React.ReactElement {
               </span>
             )}
           </div>
+          <span className="grow" />
+          {mayCount && <Link to="/stores/counts" className="stw-btn" data-testid="today-count">{t("stores.counts.start")}</Link>}
+          {mayReceive && <Link to="/stores/receive-goods" className="stw-btn pri" data-testid="today-receive">{`+ ${t("stores.goodsIn.title")}`}</Link>}
         </div>
 
         <div className="stw-find">

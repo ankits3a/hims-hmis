@@ -285,6 +285,14 @@ Source: `apps/core/src/modules/stores/`
   - `overdueGatePasses(db: Db | Tx, now: Date = new Date()): Promise<GatePassView[]>`
   - `raiseGatePass(db: Db, actor: Actor, input: RaiseGatePassInput, now: Date = new Date()): Promise<GatePassView>`
   - `scanGatePass(db: Db, actor: Actor, input: GatePassScanInput, now: Date = new Date()): Promise<GatePassScanResult>`
+- `goods-in.ts`
+  - `goodsInView(db: Db, actor: Actor, now: Date = new Date()): Promise<WireGoodsIn>`
+  - `goodsItems(db: Db, actor: Actor, q: string): Promise<WireGoodsItem[]>`
+  - `receiveGoods(db: Db, actor: Actor, input: GoodsInInput, now: Date = new Date()): Promise<WireGoodsInCaptured>`
+  - `startStoresCount(db: Db, actor: Actor, storeId: string, now: Date = new Date()): Promise<WireStoresCount>`
+  - `storesCounts(db: Db, actor: Actor): Promise<WireStoresCounts>`
+  - `storesPlacesFor(db: Db, use: StoresPlaceUse): Promise<WireStoresPlace[]>`
+  - types: `GoodsInInput`, `StoresPlaceUse`
 - `grn-qc.ts`
   - `postStoresGrn(db: Db, actor: Actor, grnId: string, now: Date = new Date()): Promise<{ status: string; ledgerEntryIds: string[] }>`
   - `signStoresQc(db: Db, actor: Actor, grnId: string, now: Date = new Date()): Promise<{ status: string; verdicts: { grnLineId: string; verdict…`
@@ -425,6 +433,9 @@ Source: `apps/core/src/modules/stores/`
   - `overBookCards(db: Db, actor: Actor, limit = 50): Promise<OverBookCard[]>`
   - `shelfView(db: Db, actor: Actor, shelfId: string, now: Date): Promise<ShelfView>`
   - `storesPickers(db: Db): Promise<{ floors: { id: string; code: string; name: string }[]; departments: { id: string; code: string; name: strin…`
+- `request-board.ts`
+  - `issueSlip(db: Db, actor: Actor, indentId: string): Promise<RenderedDocument | null>`
+  - `requestBoard(db: Db, actor: Actor, now: Date = new Date()): Promise<WireRequestBoard>`
 - `rfq-print.ts`
   - `renderRfq(db: Db, params: Record<string, unknown>): Promise<RenderedDocument | null>`
 - `rfq.ts`
@@ -570,6 +581,7 @@ Foreign keys into: `materials`, `org`, `resources`
 - `buyer-agent.controller.ts` — `/stores/agent`, `/stores/budgets`, `/stores/buying`, `/stores/quotes`, `/stores/suppliers`
 - `buying-desk.controller.ts` — `/stores/awards`, `/stores/buying`, `/stores/committee`, `/stores/quotes`, `/stores/rfqs`
 - `buying.controller.ts` — `/stores/budgets`, `/stores/buy`, `/stores/delegations`, `/stores/grns`, `/stores/purchase-requests`, `/stores/suppliers`
+- `goods-in.controller.ts` — `/stores/counts`, `/stores/goods-in`, `/stores/request-board`, `/stores/tickets`
 - `paying.controller.ts` — `/stores/pay`
 - `planner.controller.ts` — `/stores/planner`
 - `stores.controller.ts` — `/stores/audit-pack`, `/stores/cards`, `/stores/categories`, `/stores/charge`, `/stores/custody`, `/stores/gate-passes`, `/stores/items`, `/stores/my-shelves`, `/stores/par`, `/stores/pickers`, `/stores/requests`, `/stores/returns`, `/stores/search`, `/stores/shelves`, `/stores/stores`, `/stores/tickets`, `/stores/tower`, `/stores/transit-losses`, `/stores/who-to-ask`

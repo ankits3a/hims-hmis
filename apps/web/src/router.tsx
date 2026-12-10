@@ -76,6 +76,9 @@ import { StoresLanding } from "./components/stores/stores-landing";
 import { StoresShelf } from "./screens/stores-shelf";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./screens/stores-tickets";
 import { StoresGate, StoresPasses } from "./screens/stores-gate";
+import { StoresRequests } from "./screens/stores-requests";
+import { StoresGoodsIn } from "./screens/stores-goods-in";
+import { StoresCounts } from "./screens/stores-counts";
 import { StoresTower } from "./screens/stores-tower";
 import { StoresAssetPassport, StoresAssets, StoresCondemnSign, StoresTagUnits, StoresVerificationRound } from "./screens/stores-assets";
 import { StoresBuy } from "./screens/stores-buy";
@@ -334,8 +337,16 @@ const NAV: readonly NavEntry[] = [
   { to: "/stores/gate", label: "nav.storesGate", permission: "stores.gatepass.scan", group: "stores" },
   // The storekeeper's pick list (the night store's issuer picks there too).
   { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores", anyScope: ["stores.nightstore.issue"] },
-  // #1154 R2 — Stock: every Stores item, where it is (the materials head's third row, the storekeeper's after To pick).
+  // #1154 (R3, spec items 5–6): Requests (the tower's readers: the store manager and the storekeeper), Receive goods (the
+  // storekeeper's capture grant; the second person who checks it holds `stores.grn.qc`) and Counts (the manager starts one;
+  // the storekeeper's `materials.stock.issue` marks the row for them, as on the home row; a pharmacist counts from the office).
+  // The order (R2 + R3 joined): Today, To pick, Requests, Stock, Receive goods, Counts — the manager's is spec item 1's
+  // (Today·Requests·Stock·Receive goods·Counts); the storekeeper keeps To pick second (D2) and Requests (coordinator).
+  { to: "/stores/requests", label: "nav.storesRequests", permission: "stores.tower.read", group: "stores" },
+  // #1154 R2 — Stock: every Stores item, where it is.
   { to: "/stores/stock", label: "nav.storesStock", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
+  { to: "/stores/receive-goods", label: "nav.storesReceiveGoods", permission: "materials.grn.capture", group: "stores", anyOf: ["stores.grn.qc"] },
+  { to: "/stores/counts", label: "nav.storesCounts", permission: "materials.counts.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   // A department asks for stock (the planner's top-up, S7 #1117) and receives what is arriving (S2b #1112).
   { to: "/stores/topup", label: "nav.storesAskStock", permission: "stores.shelf.work", group: "stores", anyScope: ["stores.shelf.work"] },
   { to: "/stores/receive", label: "nav.storesArriving", permission: "stores.shelf.work", group: "stores", anyScope: ["stores.shelf.work"] },
@@ -2032,6 +2043,14 @@ const storesPassesRoute = createRoute({
   component: StoresPasses,
 });
 const storesTowerRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/tower", component: StoresTower });
+// #1154 (R3): Requests (`?r=` opens one request's drawer), Receive goods and Counts — Stores places only.
+const storesRequestsRoute = createRoute({
+  getParentRoute: () => authedRoute, path: "/stores/requests",
+  validateSearch: (q: Record<string, unknown>): { r?: string } => (typeof q.r === "string" && q.r !== "" ? { r: q.r } : {}),
+  component: StoresRequests,
+});
+const storesGoodsInRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/receive-goods", component: StoresGoodsIn });
+const storesCountsRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/counts", component: StoresCounts });
 // STORES S4a (#1114) — the asset passport: the desk (16:9), the phone passport (scan, `?code=` / `?unit=`), tag units
 // after a GRN line (`?grnLineId=`), and the verification round (`?roundId=`). Each grant is asked by the server.
 const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
@@ -2201,7 +2220,7 @@ export const router = createRouter({
       attendanceRegisterRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
-      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
+      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute, storesRequestsRoute, storesGoodsInRoute, storesCountsRoute,
       counterInstrumentsRoute, instrumentReconcileRoute, partnerReceivablesRoute, partnerPnlRoute,
       // FD-2 — 47 -> 46. `/counter/seat` is GONE, the seat serves `counterDeskRoute` above, and
       // `/counter/seat/figures` follows it to `/counter/figures`. `caddyfile-parity.test.ts` pins

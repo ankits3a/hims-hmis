@@ -103,12 +103,14 @@ describe("Today (spec #1154 item 3)", () => {
     expect(stuck).toHaveTextContent("52 min");
     expect(stuck).toHaveTextContent("Not picked");
     expect(stuck).toHaveClass("hot");
-    expect(stuck).toHaveAttribute("href", "/stores/tickets/t19");
+    // A request opens its drawer on Requests (R3) for the tower's readers.
+    expect(stuck).toHaveAttribute("href", "/stores/requests?r=t19");
 
     const pick = screen.getByTestId("today-row-to_pick:t21");
     expect(pick).toHaveTextContent("ICU · hand sanitiser 500 ml × 12");
     expect(pick).toHaveTextContent("Approved");
-    expect(pick).toHaveAttribute("href", "/stores/pick?ticket=t21");
+    expect(pick).toHaveAttribute("href", "/stores/requests?r=t21");
+    expect(screen.getByTestId("today-row-to_approve:t23")).toHaveAttribute("href", "/stores/requests?r=t23");
 
     expect(screen.getByTestId("today-row-to_approve:t23")).toHaveTextContent("Request 0023 · waiting for HOD");
     expect(screen.getByTestId("today-row-to_approve:t23")).toHaveTextContent("With HOD");
@@ -157,9 +159,38 @@ describe("Today (spec #1154 item 3)", () => {
     expect(tiles).toHaveTextContent("Running low1 item");
     expect(tiles).toHaveTextContent("Given and received100%");
     expect(tiles).not.toHaveTextContent(/same shift/i);
-    // No "+ Receive goods" or "Count the store" until Stores has a way to do either (R3).
+    // Neither "+ Receive goods" nor "Count the store" without those screens' grants.
     expect(screen.queryByRole("button", { name: /Receive goods|Count the store/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Receive goods|Count the store/ })).toBeNull();
+  });
+
+  it("\"+ Receive goods\" and \"Count the store\" open the Stores screens, each for whoever its menu row is for", async () => {
+    mock([...HEAD, "materials.grn.capture", "materials.counts.manage"]);
+    const { unmount } = renderWithRouter(<StoresHome />);
+    expect(await screen.findByRole("link", { name: "+ Receive goods" })).toHaveAttribute("href", "/stores/receive-goods");
+    expect(screen.getByRole("link", { name: "Count the store" })).toHaveAttribute("href", "/stores/counts");
+    expect(screen.getByRole("link", { name: "+ Receive goods" })).toHaveClass("pri");
+    unmount();
+
+    // The storekeeper: the capture grant and the issuer's grant (the Counts row's `anyOf`).
+    mock([...KEEPER, "materials.grn.capture"]);
+    const keeper = renderWithRouter(<StoresHome />);
+    expect(await screen.findByRole("link", { name: "+ Receive goods" })).toHaveAttribute("href", "/stores/receive-goods");
+    expect(screen.getByRole("link", { name: "Count the store" })).toHaveAttribute("href", "/stores/counts");
+    keeper.unmount();
+
+    // The second person who checks a delivery (`stores.grn.qc`) but counts nothing.
+    mock([...HEAD, "stores.grn.qc"]);
+    renderWithRouter(<StoresHome />);
+    expect(await screen.findByRole("link", { name: "+ Receive goods" })).toHaveAttribute("href", "/stores/receive-goods");
+    expect(screen.queryByRole("link", { name: "Count the store" })).toBeNull();
+  });
+
+  it("without the Requests board's read, a request keeps the pick list and the timeline", async () => {
+    mock(["stores.masters.manage", "materials.stock.read"]);
+    renderWithRouter(<StoresHome />);
+    expect(await screen.findByTestId("today-row-stuck:t19")).toHaveAttribute("href", "/stores/tickets/t19");
+    expect(screen.getByTestId("today-row-to_pick:t21")).toHaveAttribute("href", "/stores/pick?ticket=t21");
   });
 
   it("the storekeeper's Today opens on To pick, with no setup card; a tile with no figure is left out", async () => {
