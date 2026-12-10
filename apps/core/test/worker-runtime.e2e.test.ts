@@ -213,6 +213,8 @@ const THE_EIGHTEEN = [
   "closeAccessDue",
   /** DOCTOR DESK DD-report v0 — `dailyIst("08:00")`: the unit report, counts only, to the unit head. */
   "sendUnitReports",
+  /** HR-1 (#1179) — `dailyIst("07:00")`: credential expiry reminders at 90, 60 and 30 days. */
+  "sendCredentialReminders",
 ];
 
 type Frame = { type: string } & Record<string, unknown>;

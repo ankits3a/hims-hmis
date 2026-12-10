@@ -58,7 +58,8 @@ export type {
   AbsenceQuery, AttendanceProjection, RequestAbsenceInput, StaffAbsenceRow,
 } from "./absences";
 export {
-  credentialsOf, expiringCredentials, holdsCredential, recordCredential, verifyCredential,
+  allCredentialsOf, credentialsOf, expiringCredentials, holdsCredential, recordCredential, recordCredentialForHr,
+  verifyCredential, verifyCredentialForHr,
 } from "./credentials";
 export type { RecordCredentialInput, StaffCredentialRow } from "./credentials";
 export { rosterAbsenceApproved, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";

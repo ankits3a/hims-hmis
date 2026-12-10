@@ -7,7 +7,7 @@ import { setupTestDb, truncateAll } from "../../../../test/helpers/db";
 import { seedConfirmedUnits } from "../../../../test/helpers/units";
 import { alerts, events, orgDepartments, roles } from "../../../kernel/db/schema";
 import { requireEnv } from "../../../kernel/config";
-import { createUser } from "../../../kernel/auth/identity";
+import { createUser, setPassword } from "../../../kernel/auth/identity";
 import { assignRole, grantPermissionToRole, syncPermissions } from "../../../kernel/auth/permissions";
 import { authManifest } from "../../../kernel/auth/manifest";
 import { ModuleRegistry } from "../../../kernel/modules/loader";
@@ -150,6 +150,7 @@ describe("HR-1 credentials and privileges (spec #1179)", () => {
     expect(self.body.code).toBe("verifier_conflict");
     // Nor may the holder, even holding hr.staff.manage.
     await assignRole(db, { userId: holder.userId, roleKey: "hr_head", scopeType: "hospital" });
+    await setPassword(db, holder.userId, STRONG, { mustChangePassword: false }); // an administrator's new login must change its password first
     const own = await http().post(`/hr/staff/${holder.id}/credentials/${cred.id}/verify`).set(await token(holder.username, STRONG)).expect(409);
     expect(own.body.code).toBe("verifier_conflict");
     await http().post(`/hr/staff/${holder.id}/credentials/${cred.id}/verify`).set(reader).expect(403);
@@ -191,7 +192,8 @@ describe("HR-1 credentials and privileges (spec #1179)", () => {
     expect(later.get(valid)).toMatchObject({ status: "valid" });
     const earlier = new Map((await creds(p.id, addDays(today, -100))).map((c) => [c.id, c]));
     expect(earlier.get(expiring)).toMatchObject({ status: "valid" });
-    expect(earlier.get(expired)).toMatchObject({ status: "expiring", daysLeft: 99 });
+    expect(earlier.get(expired)).toMatchObject({ status: "valid", daysLeft: 99 });
+    expect((await creds(p.id, addDays(today, -60))).find((c) => c.id === expired)).toMatchObject({ status: "expiring", daysLeft: 59 });
 
     // The list filters read the same words.
     const clean = await withLogin(2);

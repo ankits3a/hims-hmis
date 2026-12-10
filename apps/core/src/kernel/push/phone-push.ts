@@ -131,6 +131,8 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   roster_leave_decided: { category: "roster", link: "myLeave" },
   // #1178 HR-0 — duties to cover after a leaver's last working day: the publisher's roster board.
   hr_duties_to_cover: { category: "roster", link: "onNow" },
+  // #1179 HR-1 — a credential expiring: there is no phone screen for it yet, so the general switch and home.
+  hr_credential_expiring: { category: "alert", link: "home" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };

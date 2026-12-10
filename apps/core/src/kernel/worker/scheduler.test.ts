@@ -31,6 +31,7 @@ import * as aerbQaMod from "../../modules/aerb/qa";
 import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
 import * as hrExitMod from "../../modules/hr/exit";
+import * as hrRemindersMod from "../../modules/hr/reminders";
 import * as doctorDeskReportMod from "../../modules/doctor-desk/report";
 import * as opdTeleMod from "../../modules/opd/tele";
 import * as dispatcherMod from "../events/dispatcher";
@@ -451,6 +452,12 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       invoked.push("sendUnitReports");
       return { sent: 0, failed: 0 };
     }),
+    // HR-1 (#1179) — the thirty-fourth, stubbed on `modules/hr/reminders` (the file the index re-exports FROM).
+    // Its behaviour (once per threshold, holder and publishers) is in the hr acceptance tests.
+    jest.spyOn(hrRemindersMod, "sendCredentialReminders").mockImplementation(async () => {
+      invoked.push("sendCredentialReminders");
+      return { due: 0, reminded: 0, notified: 0 };
+    }),
     // TELE-CALL (owner 2026-10-09) — the twenty-eighth, stubbed on `modules/opd/tele` (the file jobs.ts imports FROM).
     jest.spyOn(opdTeleMod, "openDueTeleVisits").mockImplementation(async () => {
       invoked.push("openDueTeleVisits");
@@ -566,6 +573,8 @@ const THE_EIGHTEEN = [
   "closeAccessDue",
   // DOCTOR DESK DD-report v0 — the THIRTY-FIRST, `dailyIst("08:00")`: the unit report at the take boundary.
   "sendUnitReports",
+  // HR-1 (#1179) — the THIRTY-FOURTH, `dailyIst("07:00")`: credential expiry reminders.
+  "sendCredentialReminders",
 ];
 
 /**

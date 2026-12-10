@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { newId } from "@hmis/contracts";
 import { STAFF_CREDENTIAL_KEYS, staffCredentials } from "../../kernel/db/schema/roster";
 import { users } from "../../kernel/db/schema/auth";
@@ -38,6 +38,21 @@ export async function recordCredential(
   tx: Tx, actor: Actor, input: RecordCredentialInput,
 ): Promise<{ credentialId: string }> {
   await requireRosterAct(tx, actor, "publish");
+  return insertCredential(tx, actor, input);
+}
+
+/**
+ * HR-1 (#1179) — the same record, for the HR staff record. The caller has checked hr.staff.manage at
+ * the hr controller; an HR head holds no roster publish rights, so `requireRosterAct` is not asked.
+ */
+export async function recordCredentialForHr(
+  tx: Tx, actor: Actor, input: RecordCredentialInput,
+): Promise<{ credentialId: string }> {
+  return insertCredential(tx, actor, input);
+}
+
+/** The validation and insert both record paths share. */
+async function insertCredential(tx: Tx, actor: Actor, input: RecordCredentialInput): Promise<{ credentialId: string }> {
   if (!(STAFF_CREDENTIAL_KEYS as readonly string[]).includes(input.credentialKey)) {
     throw new RosterError("unknown_credential", `"${input.credentialKey}" is not a registration or certificate this hospital records`, { credentialKey: input.credentialKey });
   }
@@ -69,8 +84,30 @@ export async function recordCredential(
  */
 export async function verifyCredential(tx: Tx, actor: Actor, credentialId: string): Promise<void> {
   await requireRosterAct(tx, actor, "publish");
+  const row = await lockCredential(tx, credentialId);
+  await markVerified(tx, actor, row.id);
+}
+
+/**
+ * HR-1 (#1179) — the same verify, for the HR staff record. The caller has checked hr.staff.manage at
+ * the hr controller. MAKER AND CHECKER: the login that added the credential, and its holder, are
+ * refused `verifier_conflict`.
+ */
+export async function verifyCredentialForHr(tx: Tx, actor: Actor, credentialId: string): Promise<void> {
+  const row = await lockCredential(tx, credentialId);
+  if (actor.id === row.createdBy || actor.id === row.userId) {
+    throw new RosterError("verifier_conflict", undefined, { credentialId, role: actor.id === row.userId ? "holder" : "adder" });
+  }
+  await markVerified(tx, actor, row.id);
+}
+
+async function lockCredential(tx: Tx, credentialId: string): Promise<StaffCredentialRow> {
   const row = (await tx.select().from(staffCredentials).where(eq(staffCredentials.id, credentialId)).for("update"))[0];
   if (row === undefined) throw new RosterError("unknown_credential", undefined, { credentialId });
+  return row;
+}
+
+async function markVerified(tx: Tx, actor: Actor, credentialId: string): Promise<void> {
   const r = await tx.execute(sql`select now() as "now"`);
   const raw = (r.rows[0] as { now: unknown }).now;
   const now = raw instanceof Date ? raw : new Date(String(raw));
@@ -113,4 +150,15 @@ export async function expiringCredentials(
       sql`${staffCredentials.validTo} < ${to}`,
     ))
     .orderBy(asc(staffCredentials.validTo), asc(staffCredentials.userId));
+}
+
+/**
+ * HR-1 (#1179) — EVERY credential these logins have ever had recorded, lapsed and not yet begun
+ * included: HR's drawer shows the history and decides the status word itself.
+ */
+export async function allCredentialsOf(exec: Db | Tx, userIds: readonly string[]): Promise<StaffCredentialRow[]> {
+  if (userIds.length === 0) return [];
+  return (exec as Db).select().from(staffCredentials)
+    .where(inArray(staffCredentials.userId, [...userIds]))
+    .orderBy(asc(staffCredentials.credentialKey), asc(staffCredentials.validFrom), asc(staffCredentials.createdAt));
 }

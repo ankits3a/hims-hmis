@@ -72,6 +72,8 @@ export const ROSTER_ERROR_CODES = [
   "leave_in_past",
   "leave_overlaps",
   "unknown_credential",
+  /** HR-1 (#1179) — maker and checker: the login that added a credential, or its holder, verifying it. */
+  "verifier_conflict",
 
   /* ── PHASE R (R6) — where an escalation goes ── */
   "unknown_escalation_kind",
@@ -163,6 +165,7 @@ export const ROSTER_ERROR_SENTENCES: Record<RosterErrorCode, string> = {
   leave_in_past: "that day has already begun — leave for a past or running day is entered by your department",
   leave_overlaps: "you already have leave asked or approved on one of those days — cancel it first or pick other days",
   unknown_credential: "there is no such registration or certificate on record",
+  verifier_conflict: "a registration or certificate is checked by someone other than the person who entered it and the person who holds it",
 
   unknown_escalation_kind: "that is not a kind of alert the roster can be asked to route",
   unknown_role: "that is not a role in this hospital",
@@ -240,6 +243,7 @@ const STATUS: Record<RosterErrorCode, number> = {
 
   unknown_absence: 404,
   unknown_credential: 404,
+  verifier_conflict: 409,
   unknown_role: 404,
   /** 422: the roster is well-formed and the hospital will not stand behind it as it is. */
   blocked_by_findings: 422,

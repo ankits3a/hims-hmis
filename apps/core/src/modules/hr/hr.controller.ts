@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import {
-  HR_CHECKLISTS, hrChangeBody, hrChecklistBody, hrConfirmBody, hrDetailsBody, hrExitNowBody, hrImportBody, hrJoinBody, hrListQuery,
+  HR_CHECKLISTS, hrChangeBody, hrCredentialBody, hrPrivilegeBody, hrPrivilegeWithdrawBody, hrChecklistBody, hrConfirmBody, hrDetailsBody, hrExitNowBody, hrImportBody, hrJoinBody, hrListQuery,
   hrNoticeBody, hrPinBody,
 } from "@hmis/contracts";
 import { z } from "zod";
@@ -9,13 +9,16 @@ import { CurrentActor, RequirePermission } from "../../kernel/auth/decorators";
 import { withTx } from "../../kernel/db/client";
 import { istDate, isIsoDate } from "./dates";
 import { hrHttp } from "./errors";
+import { addCredential, credentialsReply, grantPrivilege, privilegesReply, verifyCredentialOf, withdrawPrivilege } from "./credentials";
 import { exitNow, recordNotice } from "./exit";
 import { importStaff } from "./import";
 import { HR_STAFF_MANAGE, HR_STAFF_READ } from "./manifest";
 import {
-  changeDetails, changeJob, confirmStaff, historyOf, joinStaff, linkPin, listStaff, recordOf, updateChecklistItem,
+  changeDetails, changeJob, confirmStaff, historyOf, joinStaff, jobsForReading, linkPin, listStaff, recordOf, updateChecklistItem,
 } from "./staff";
-import type { Actor, HrChecklist, HrHistoryItem, HrImportReply, HrStaffList, HrStaffRecord } from "@hmis/contracts";
+import type {
+  Actor, HrChecklist, HrCredentialsReply, HrHistoryItem, HrImportReply, HrPrivilegesReply, HrStaffList, HrStaffRecord,
+} from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -143,5 +146,58 @@ export class HrStaffController {
     const b = parse(hrChecklistBody, body);
     await withTx(this.db, (tx) => updateChecklistItem(tx, actor, id, list as HrChecklist, itemKey, b.status, b.note)).catch(hrHttp);
     return this.record(id);
+  }
+
+  // ─────────────── #1179 HR-1 — credentials (roster's `staff_credentials`, on the login) and privileges ───────────────
+
+  private credentials(id: string, asOf: string): Promise<HrCredentialsReply> {
+    return credentialsReply(this.db, id, asOf, async (s) => (await jobsForReading(this.db, [s.id], asOf)).get(s.id)).catch(hrHttp);
+  }
+
+  @RequirePermission(HR_STAFF_READ, "hospital")
+  @Get(":id/credentials")
+  async credentialList(@Param("id") id: string, @Query() query: unknown): Promise<HrCredentialsReply> {
+    return this.credentials(id, this.asOf(query));
+  }
+
+  @RequirePermission(HR_STAFF_MANAGE, "hospital")
+  @Post(":id/credentials")
+  async credentialAdd(@CurrentActor() actor: Actor, @Param("id") id: string, @Body() body: unknown): Promise<HrCredentialsReply> {
+    const b = parse(hrCredentialBody, body);
+    await withTx(this.db, (tx) => addCredential(tx, actor, id, b)).catch(hrHttp);
+    return this.credentials(id, this.today());
+  }
+
+  @RequirePermission(HR_STAFF_MANAGE, "hospital")
+  @Post(":id/credentials/:credId/verify")
+  @HttpCode(200)
+  async credentialVerify(@CurrentActor() actor: Actor, @Param("id") id: string, @Param("credId") credId: string): Promise<HrCredentialsReply> {
+    await withTx(this.db, (tx) => verifyCredentialOf(tx, actor, id, credId)).catch(hrHttp);
+    return this.credentials(id, this.today());
+  }
+
+  @RequirePermission(HR_STAFF_READ, "hospital")
+  @Get(":id/privileges")
+  async privilegeList(@Param("id") id: string, @Query() query: unknown): Promise<HrPrivilegesReply> {
+    return privilegesReply(this.db, id, this.asOf(query)).catch(hrHttp);
+  }
+
+  @RequirePermission(HR_STAFF_MANAGE, "hospital")
+  @Post(":id/privileges")
+  async privilegeGrant(@CurrentActor() actor: Actor, @Param("id") id: string, @Body() body: unknown): Promise<HrPrivilegesReply> {
+    const b = parse(hrPrivilegeBody, body);
+    const today = this.today();
+    await withTx(this.db, (tx) => grantPrivilege(tx, actor, id, b, today)).catch(hrHttp);
+    return privilegesReply(this.db, id, today).catch(hrHttp);
+  }
+
+  @RequirePermission(HR_STAFF_MANAGE, "hospital")
+  @Post(":id/privileges/:pid/withdraw")
+  @HttpCode(200)
+  async privilegeWithdraw(@CurrentActor() actor: Actor, @Param("id") id: string, @Param("pid") pid: string, @Body() body: unknown): Promise<HrPrivilegesReply> {
+    const { reason } = parse(hrPrivilegeWithdrawBody, body);
+    const today = this.today();
+    await withTx(this.db, (tx) => withdrawPrivilege(tx, actor, id, pid, reason, today)).catch(hrHttp);
+    return privilegesReply(this.db, id, today).catch(hrHttp);
   }
 }

@@ -61,3 +61,27 @@ outsourced: HR holds no PAN, bank or Aadhaar, and calculates nothing.
 - `closeAccessDue` compares `last_working_day < today(IST at now)`: on the last working day itself nothing closes.
 - Import skips by login OR pin already in HR, so a second apply creates nothing; a staff code already taken is
   skipped and counted (`codeClashes`), never overwritten.
+
+## 5. HR-1 (#1179) — credentials, privileges, reminders
+Spec: `docs/specs/1179-hr-credentials.md` (D1..D6).
+- `credentials.ts` — the drawer's reads (`credentialsReply`, `privilegesReply`), the acts (`addCredential`,
+  `verifyCredentialOf`, `grantPrivilege`, `withdrawPrivilege`) and the list filters (`credentialFilterIds`,
+  `privilegeReviewDueIds`, used by `listStaff`). `reminders.ts` — `sendCredentialReminders`, the worker's daily
+  07:00 IST job. Clinical groups and credential names: `packages/contracts/src/hr-credentials.ts`.
+- Credentials stay roster's (`staff_credentials`, keyed by login). HR writes through roster's
+  `recordCredentialForHr` / `verifyCredentialForHr`, which skip `requireRosterAct` (the HR head holds no roster
+  publish) and refuse `verifier_conflict` for the adder or the holder. A record with no login holds none
+  (`needsLogin`, POST refused `needs_login`).
+- Wire dates are IST dates; the table holds 00:00 IST instants, so `validTo` is the date it EXPIRES (on that
+  date: Expired). Status: Expired, else Not verified, else Expires in N days (N ≤ 90), else Valid. Filters read
+  only the newest credential of each key (`current`); `missing` reads any credential inside its window,
+  verified or not. Left staff never match a credential or review filter.
+- Privileges (`hr_privileges`) are keyed by the HR record; review due = granted on + 36 calendar months;
+  "Review due" = not withdrawn and due within 60 days or past. A withdrawal's reason is on the row, never in
+  the event.
+- Reminders: thresholds 90/60/30 are spent in ONE insert into `hr_credential_reminders` (unique per credential
+  and threshold) and ONE notice goes for the smallest newly spent one. Kind `hr_credential_expiring` is a
+  notice (`kernel/notify/reach.ts` NOTICE_KINDS), never relayed. Recipients: holder + `leaveDeciders` of the HR
+  job's department. A notice raised after the spend commits; a crash between the two loses that reminder.
+- Trap: `sendCredentialReminders` needs its name in `docker/prod/prometheus/alerts.yml` (daily leg 1b and an
+  `absent()` term); until then `test/alerts-parity.test.ts` is red on that file alone.

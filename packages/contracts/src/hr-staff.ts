@@ -109,6 +109,10 @@ export const hrListQuery = z.object({
   toConfirm: flag.optional(),
   probationDueDays: z.coerce.number().int().min(0).max(366).optional(),
   asOf: isoDate.optional(),
+  /** #1179 HR-1 — a person with a credential in this state (`missing`: a clinical person with no valid registration). */
+  credentials: z.enum(["expired", "expiring", "missing", "unverified"]).optional(),
+  /** #1179 HR-1 — a person with a privilege whose review falls within 60 days (or is past). */
+  privilegeReview: z.enum(["due"]).optional(),
 });
 export type HrListQuery = z.infer<typeof hrListQuery>;
 

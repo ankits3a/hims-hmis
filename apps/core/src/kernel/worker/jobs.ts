@@ -34,7 +34,7 @@ import {
 import { sweepOverdueQa } from "../../modules/aerb";
 import { routingChooserFor, runAliasJob, runDeskRoutingLearning, runFlowLearning } from "../../modules/opd";
 import { syncAttendance } from "../../modules/attendance";
-import { closeAccessDue } from "../../modules/hr";
+import { closeAccessDue, sendCredentialReminders } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import type { AppConfig } from "../config";
 import type { Scheduler } from "./scheduler";
@@ -71,6 +71,8 @@ const LAB_NON_RETURN_IST = "07:00";
 const RADIOLOGY_UNREAD_WATCHMAN_IST = "08:00";
 /** DD-report v0 — the unit report, at the take boundary (plan D-G); equals contracts `UNIT_REPORT_IST`. */
 const DOCTOR_DESK_UNIT_REPORT_IST = "08:00";
+/** HR-1 (#1179) — credential expiry reminders, before the day shift reads its bell. */
+const HR_CREDENTIAL_REMINDERS_IST = "07:00";
 // Plan 11a D6: an hour after the new month's partitions exist and well inside the quiet window —
 // a partition DROP takes ACCESS EXCLUSIVE on `events`, which is not a lock to take during a
 // clinic. Like its neighbours it is a code constant, not a deployment knob: WHAT retention does
@@ -771,5 +773,15 @@ export function registerAllJobs(
     name: "sendUnitReports",
     dailyIst: DOCTOR_DESK_UNIT_REPORT_IST,
     run: async (now) => { await sendUnitReports(db, now); },
+  });
+  /**
+   * HR-1 (#1179) — CREDENTIAL EXPIRY REMINDERS at 07:00 IST: one notice per credential per threshold
+   * (90, 60, 30 days before `valid_to`) to the holder and their department's roster publishers. A
+   * `dailyIst` job; the spent thresholds (`hr_credential_reminders`) make a second run send nothing.
+   */
+  scheduler.register({
+    name: "sendCredentialReminders",
+    dailyIst: HR_CREDENTIAL_REMINDERS_IST,
+    run: async (now) => { await sendCredentialReminders(db, now); },
   });
 }

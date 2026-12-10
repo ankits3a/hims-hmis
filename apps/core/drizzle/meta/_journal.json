@@ -1772,6 +1772,13 @@
       "when": 1796936453324,
       "tag": "0253_hr_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1796938750132,
+      "tag": "0254_hr_credentials",
+      "breakpoints": true
     }
   ]
 }
