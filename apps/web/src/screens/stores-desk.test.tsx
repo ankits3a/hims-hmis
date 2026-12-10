@@ -45,7 +45,7 @@ describe("the Stores desk", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresSetup />);
     expect(await screen.findByRole("tab", { name: "Categories" })).toBeInTheDocument();
-    for (const name of ["Items", "Stores", "Shelves", "Par", "New items"]) expect(screen.getByRole("tab", { name })).toBeInTheDocument();
+    for (const name of ["Items", "Stores", "Shelves", "Usual stock", "New items"]) expect(screen.getByRole("tab", { name })).toBeInTheDocument();
     expect(await screen.findByRole("cell", { name: "Housekeeping and sanitation" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Items" }));

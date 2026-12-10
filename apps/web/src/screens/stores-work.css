@@ -6,7 +6,7 @@
   the drawer is the whole page; at 640 px and below a row is a card, the chips scroll sideways and the page scrolls as a
   page. Every control a person taps is at least 44 px on a phone. Colour is state only: gold attention, red out, pine OK.
 */
-@media (min-width: 641px) { .pp:has(> .stw) { height: var(--pp-h); min-height: 0; } }
+@media (min-width: 641px) { .pp:has(> .stw), .pp:has(> .gd-frame > .gd-work > .stw) { height: var(--pp-h); min-height: 0; } }
 .stw { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1440px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; font-size: 14px; }
 .stw.wide { max-width: none; }
 .stw .mo, .stk-drawer .mo { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
@@ -190,6 +190,15 @@
 }
 /* On a desktop the stock row's three figures are three grid cells; on a phone they are one line under the name. */
 @media (min-width: 641px) { .stw .stk-qty { display: contents; } .stw .stk-qty .lbl { display: none; } }
+.stores-tower > .gd-frame > .gd-work { gap: 10px; }
+
+/* #1154 R5: the "?" keeps the top right of a heading row on a phone, whatever wraps under it. */
+@media (max-width: 640px) {
+  .stw .stw-head { position: relative; padding-right: 56px; }
+  .stw .stw-head > .gd-help-btn { position: absolute; top: 0; right: 0; }
+}
+/* Today and Stock fill one viewport: the help beside them is as tall as the list, and scrolls inside. */
+@media (min-width: 641px) { .pp:has(> .gd-frame > .gd-work > .stw) .gd-help { position: static; max-height: 100%; margin-bottom: 0; } }
 /*
   #1154 (slice R3) — Requests, Receive goods and Counts: the board's artboards (Request.dc.html, Receive.dc.html) in
   paper-and-pine, inside the Stores frame (`StoresScreen`, the dock is the foot). `.sw` sits inside `.pp`, so the tokens
@@ -356,3 +365,5 @@
   .sw .sw-lines { padding: 0 16px 16px; }
 }
 .pp.sw .sw-grid .rate select { height: 34px; font-family: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif; font-size: 12px; padding: 0 6px; border-color: var(--gold-line); }
+.pp.sw .sw-btn.pri { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+@media (max-width: 640px) { .stw .stw-step { min-height: 44px; } }

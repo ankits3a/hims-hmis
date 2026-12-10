@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { PaperScreen } from "../components/paper-screen";
 import { StoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresGuideFrame, StoresHelp } from "../components/stores/stores-guide";
 import { useAuth } from "../lib/auth";
 import { STORES_MASTERS, mayToday } from "../lib/stores-links";
 import { getToday } from "../lib/stores-api";
@@ -57,7 +58,8 @@ type LinkTo =
   | { to: "/stores/pick"; search: { ticket: string } }
   | { to: "/stores/tickets/$indentId"; params: { indentId: string } }
   | { to: "/stores/stock"; search: { item: string } }
-  | { to: "/stores/buying"; search: { po: string } }
+  | { to: "/stores/receive-goods"; search: { po: string } }
+  | { to: "/stores/counts" }
   | { to: "/stores/pay"; search: { bill: string } };
 
 /** `board`: the person reads the Requests board (`stores.tower.read`), so a request opens its drawer there. */
@@ -104,13 +106,13 @@ function rowOf(t: TFunction, lang: string, j: WireTodayJob, board: boolean): Row
       sub: p.daysLate > 0 ? t("stores.today.late", { count: p.daysLate }) : date === null ? t("stores.today.noDate") : today ? t("stores.today.dueToday") : t("stores.today.dueOn", { date }),
       age: today ? t("stores.today.today") : (date ?? "—"), ageGold: p.daysLate > 0,
       state: t(p.daysLate > 0 ? "stores.today.state.late" : "stores.today.state.expected"), tone: p.daysLate > 0 ? "gd" : "", hot: false,
-      to: { to: "/stores/buying", search: { po: j.refId } }, find: `${p.poNo} ${p.vendor}`,
+      to: { to: "/stores/receive-goods", search: { po: j.refId } }, find: `${p.poNo} ${p.vendor}`,
     };
   }
   if (j.kind === "count_due") {
     return {
       kind, what: t("stores.today.countWhat", { place: j.count.place }), sub: t(`stores.today.${j.count.status}`), age: waitWords(t, j.minutes), ageGold: false,
-      state: t(j.count.status === "submitted" ? "stores.today.state.toReview" : "stores.today.state.due"), tone: "gd", hot: false, to: null, find: j.count.place,
+      state: t(j.count.status === "submitted" ? "stores.today.state.toReview" : "stores.today.state.due"), tone: "gd", hot: false, to: { to: "/stores/counts" }, find: j.count.place,
     };
   }
   const h = j.hold;
@@ -147,6 +149,7 @@ export function StoresToday(): React.ReactElement {
 
   return (
     <PaperScreen testId="stores-today" style={{ padding: "22px clamp(16px, 2vw, 24px) 0", gap: 16, maxWidth: "100%", boxSizing: "border-box", overflowX: "clip" }}>
+      <StoresGuideFrame>
       <div className="stw">
         <div className="stw-head">
           <div className="stw-title">
@@ -159,7 +162,8 @@ export function StoresToday(): React.ReactElement {
           </div>
           <span className="grow" />
           {mayCount && <Link to="/stores/counts" className="stw-btn" data-testid="today-count">{t("stores.counts.start")}</Link>}
-          {mayReceive && <Link to="/stores/receive-goods" className="stw-btn pri" data-testid="today-receive">{`+ ${t("stores.goodsIn.title")}`}</Link>}
+          {mayReceive && <Link to="/stores/receive-goods" className="stw-btn pri" data-testid="today-receive" data-tour="stores-receive-goods">{`+ ${t("stores.goodsIn.title")}`}</Link>}
+          <StoresHelp screen="today" />
         </div>
 
         <div className="stw-find">
@@ -177,7 +181,7 @@ export function StoresToday(): React.ReactElement {
             const n = counts.get(k) ?? 0;
             return (
               <button key={k} type="button" className={k !== "all" && WARN.has(k) && n > 0 ? "stw-chip warn" : "stw-chip"} aria-pressed={chip === k}
-                data-testid={`today-chip-${k}`} onClick={() => setChip(k)}>
+                data-testid={`today-chip-${k}`} data-tour={`today-chip-${k}`} onClick={() => setChip(k)}>
                 {t(`stores.today.chip.${k}`)}<b>{n}</b>
               </button>
             );
@@ -185,16 +189,22 @@ export function StoresToday(): React.ReactElement {
         </div>
 
         <div className="stw-body">
-          <section className="stw-list" aria-label={t("stores.today.title")}>
+          <section className="stw-list" aria-label={t("stores.today.title")} data-tour="today-list">
             <div className="stw-grid stw-colhead">
               <span>{t("stores.today.col.job")}</span><span>{t("stores.today.col.what")}</span><span>{t("stores.today.col.waiting")}</span><span>{t("stores.today.col.state")}</span>
             </div>
             <div className="stw-rows" data-testid="today-rows">
               {q.isError ? <p className="stw-empty" role="alert">{t("stores.today.failed")}</p>
                 : data === undefined ? <p className="stw-empty">{t("app.loading")}</p>
-                : data.jobs.length === 0 ? <p className="stw-empty">{t("stores.today.empty")}</p>
-                : shown.length === 0 ? <p className="stw-empty">{t("stores.today.noMatch")}</p>
-                : shown.map(({ job, row }) => <JobRow key={job.id} id={job.id} row={row} />)}
+                : data.jobs.length === 0 ? (
+                  <StoresEmpty text={t("stores.today.empty")} hint={t("stores.today.emptyHint")}
+                    action={<Link to="/stores/stock" className="gd-empty-act">{t("stores.today.emptyAct")}</Link>} />
+                )
+                : shown.length === 0 ? (
+                  <StoresEmpty text={t("stores.today.noMatch")}
+                    action={<button type="button" className="gd-empty-act" onClick={() => { setQuery(""); setChip("all"); }}>{t("stores.today.showAll")}</button>} />
+                )
+                : shown.map(({ job, row }, i) => <JobRow key={job.id} id={job.id} row={row} tour={shown.findIndex((x) => x.job.kind === job.kind) === i ? `today-row-${job.kind}` : undefined} />)}
             </div>
             {data !== undefined && data.jobs.length > 0 && (
               <div className="stw-foot" data-testid="today-shown">{t("stores.today.shown", { n: shown.length, total: data.jobs.length })}</div>
@@ -208,12 +218,13 @@ export function StoresToday(): React.ReactElement {
           )}
         </div>
       </div>
+      </StoresGuideFrame>
       <StoresDock />
     </PaperScreen>
   );
 }
 
-function JobRow({ id, row }: { id: string; row: Row }): React.ReactElement {
+function JobRow({ id, row, tour }: { id: string; row: Row; tour?: string }): React.ReactElement {
   const cells = (
     <>
       <span className="stw-kind">{row.kind}</span>
@@ -223,8 +234,8 @@ function JobRow({ id, row }: { id: string; row: Row }): React.ReactElement {
     </>
   );
   const cls = row.hot ? "stw-grid stw-row hot" : "stw-grid stw-row";
-  if (row.to === null) return <div className={cls} data-testid={`today-row-${id}`}>{cells}</div>;
-  return <Link {...row.to} className={cls} data-testid={`today-row-${id}`}>{cells}</Link>;
+  if (row.to === null) return <div className={cls} data-testid={`today-row-${id}`} data-tour={tour}>{cells}</div>;
+  return <Link {...row.to} className={cls} data-testid={`today-row-${id}`} data-tour={tour}>{cells}</Link>;
 }
 
 function SetupCard({ setup }: { setup: WireTodaySetup }): React.ReactElement {
@@ -240,7 +251,7 @@ function SetupCard({ setup }: { setup: WireTodaySetup }): React.ReactElement {
   const done = steps.filter((s) => s.done).length;
   const next = steps.findIndex((s) => !s.done);
   return (
-    <div className="stw-card" data-testid="today-setup">
+    <div className="stw-card" data-testid="today-setup" data-tour="today-setup">
       <div className="stw-card-head"><strong>{t("stores.today.setup.title")}</strong><span>{t("stores.today.setup.done", { n: done, total: steps.length })}</span></div>
       <div className="stw-progress"><i style={{ width: `${String(Math.round((100 * done) / steps.length))}%` }} /></div>
       {steps.map((s, i) => {

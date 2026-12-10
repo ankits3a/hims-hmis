@@ -5,7 +5,7 @@
   640 px and below a purchase is a card and the page scrolls as a page. Every control is a 44 px target. Colour is
   state only: pine done, gold needs attention, red refused.
 */
-@media (min-width: 641px) { .pp:has(> .bu) { height: var(--pp-h); min-height: 0; } }
+@media (min-width: 641px) { .pp:has(> .gd-frame > .gd-work > .bu) { height: var(--pp-h); min-height: 0; } }
 .bu { display: contents; }
 .bu .bu-grow { flex: 1 1 auto; }
 .bu .mo, .bu-drawer .mo { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
@@ -140,18 +140,18 @@
 .bu-rail button { color: inherit; font-size: 20px; width: 44px; height: 44px; text-align: center; }
 
 @media (min-width: 1200px) {
-  .pp:has(> .bu-drawer) { padding-right: 542px !important; }
+  .pp:has(> .gd-frame > .gd-work > .bu-drawer) { padding-right: 542px !important; }
 }
 /* A laptop (1366 × 768): a tighter head so the list keeps its rows. */
 @media (min-width: 641px) and (max-height: 860px) {
-  .pp:has(> .bu) { gap: 10px !important; padding-top: 14px !important; }
+  .pp:has(> .gd-frame > .gd-work > .bu) { gap: 10px !important; padding-top: 14px !important; }
   .bu .bu-title h1 { font-size: 22px; }
   .bu .bu-title span { font-size: 13px; }
 }
 /* A laptop with a purchase open: the chips keep one line (they scroll sideways) so the list keeps its rows. */
 @media (min-width: 1200px) and (max-height: 860px) {
-  .pp:has(> .bu-drawer) .bu .bu-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .pp:has(> .bu-drawer) .bu .bu-chip { flex: none; }
+  .pp:has(> .gd-frame > .gd-work > .bu-drawer) .bu .bu-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pp:has(> .gd-frame > .gd-work > .bu-drawer) .bu .bu-chip { flex: none; }
 }
 @media (max-width: 1280px) {
   .bu .bu-grid { grid-template-columns: minmax(0, 1fr) 222px 120px; gap: 10px; }
@@ -164,7 +164,7 @@
 }
 /* the phone: a purchase is a card, the page scrolls as a page */
 @media (max-width: 640px) {
-  .pp:has(> .bu) { padding: 14px 16px 0 !important; }
+  .pp:has(> .gd-frame > .gd-work > .bu) { padding: 14px 16px 0 !important; }
   .bu .bu-title h1 { font-size: 22px; }
   .bu .bu-head .bu-new { flex: 1 1 auto; }
   .bu .bu-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
@@ -186,3 +186,6 @@
   .bu-drawer .df .pri { flex: 1 1 100%; }
   .bu-drawer .qgrid { grid-template-columns: minmax(0, 1fr) 80px 44px 40px; gap: 6px; }
 }
+.pp > .gd-frame > .gd-work:has(> .bu) { gap: 14px; }
+/* #1154 D7: every Buying control a 44 px target on a phone. */
+@media (max-width: 640px) { .pp .bu button, .pp .bu a, .pp .bu-drawer button, .pp .bu .bu-search { min-height: 44px; } }

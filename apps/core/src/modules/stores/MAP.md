@@ -687,6 +687,45 @@ department shelves every department (housekeeping included) receives from. Pharm
   `/stores/receive-goods`, `/stores/counts` (`stores-work.css`, `.pp.sw` on ONE element: write `.pp.sw x`, not `.pp .sw x`;
   inputs carry `.in` or desk-one's `.pp input:not(.in)…` rule out-ranks the screen's).
 
+## 10o. The redesign, slice R5 (#1154: onboarding and plain words; D8, D9)
+- Shared, module-agnostic: `apps/web/src/components/walkthrough/` — `GuideFrame` (wraps a screen's work: the "?" help
+  beside it on a desktop, a sheet at ≤ 900 px; hosts the walkthrough), `HelpButton` / `HelpTitleRow`, `EmptyState`,
+  `Walkthrough` (spotlight on a `data-tour` element, coach card, dots, Skip/Back/Next, side list), `types.ts` (a tour
+  and a help entry are i18n keys), `apps/web/src/components/walkthrough/notice-memory.ts`. Chrome strings: top-level `guide.*`.
+- Memory ON THE SERVER, no new table: a walkthrough is a one-time notice in the copilot's `copilot_notice_acks`
+  (`GET`/`POST /copilot/notice?key=`; no key = the staff notice). Keys and numbers: `packages/contracts/src/one-time-notices.ts`
+  `ONE_TIME_NOTICES` (1001+; never reuse a number); any other key is a 400. Skip and Finish are the same fact. A failed or
+  odd read starts nothing (only `seen: false` does).
+- Start rule: once per page load, when the server says unseen AND the tour's FIRST step's element is on the screen
+  (each role's first Stores screen), after the page has settled (450 ms without DOM change: the data is in). It plays the
+  steps whose elements are present. "Show me the walkthrough again" replays here, or navigates to the tour's `home`.
+- Stores registry: `apps/web/src/components/stores/stores-guide-data.ts` (tours per role: manager, storekeeper (the board's
+  five), ward, hod, porter, guard; help per screen id) + `apps/web/src/components/stores/stores-guide.tsx` (`storesTourRole` from grants, first match:
+  masters, stock.issue, indents.approve, shelf.*, carry, gatepass.scan; `StoresGuideFrame`, `StoresHelp`, `StoresTitleRow`).
+  Strings `stores.guide.tour.<role>.<step>` and `stores.guide.help.<screen>` (w1–w4 drawn English · Hindi).
+  `StoresScreen` wraps every docked screen; Today, Stock and the tower's wall wrap themselves. The bulk screen keeps its
+  own "?" (#1165). The buying desks (R4) and R3's screens get their "?" in pass 2.
+- `data-tour` ids: `today-list`, `today-chip-<kind>`, `today-row-<kind>` (first of each kind), `today-setup`,
+  `stores-dock`, `help-button`, `stores-links`, `stores-link-<last path part>`, `stores-my-shelves`, `approve-list`,
+  `approve-card`, `porter-list`, `porter-scan`, `porter-type`, `gate-title`, `gate-scan`, `gate-type`, `stock-list`.
+  R3 adds `stores-receive-goods` (the storekeeper's step 5 already prefers it).
+- Plain words (D9): the board's glossary in every `stores.*` / `nav.stores*` string, both languages; the scan is the
+  acceptance test. Four English strings stay, pinned by approved tests: `stores.gate.typeLast4` (#1119, #1114),
+  `stores.assets.tab.condemnation` (#1114 D20), `stores.buying.tab.rfqs` / `tab.awards` (#1115 D19); their Hindi follows
+  the glossary. Home links (`apps/web/src/lib/stores-links.ts`) read as the menu rows. Server notice titles (S2a's locked "Indent to
+  approve") are outside the locale scan.
+- Pass 2 (after R3/R4 joined): help, empty states and ids on Requests (`requests-list`), Receive goods (`goods-lines`),
+  Counts (`counts-list`) and Buying (`buy-list`, `buy-new`); Today's "+ Receive goods" is `stores-receive-goods`. The
+  Requests drawer's "Start picking" (state toPick + `materials.stock.issue`) claims and opens `/stores/pick?ticket=`.
+  Today: goods-arriving rows open `/stores/receive-goods?po=` (the order filled once, never over another saved draft);
+  count-due rows open `/stores/counts`. Menu (D1, coordinator's ruling): the To pick row before Requests carries
+  `notWith: stores.masters.manage`, a second To pick row after Requests is the manager's (the shell keeps the first per path).
+- D7: `StoresScreen` stamps `.pp stores-frame` + `data-lang` (paper-and-pine for every docked screen; the wall wears `.pp`
+  too). `apps/web/src/components/stores/stores-find.tsx` `StoresFind` = the search box on screens with no list search of
+  their own (in `StoresTitleRow` by default; typing or `/` opens F8's Stores finder). `stores-frame.css`: 44 px phone
+  targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
+  `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another

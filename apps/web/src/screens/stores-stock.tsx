@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { PaperScreen } from "../components/paper-screen";
 import { StoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresGuideFrame, StoresHelp } from "../components/stores/stores-guide";
 import { SubmitButton } from "../components/submit-button";
 import { getStock, getStockItem, setPar, storesErrorCode } from "../lib/stores-api";
 import { requestLabel } from "../lib/stores-request";
@@ -64,6 +65,7 @@ export function StoresStock(): React.ReactElement {
 
   return (
     <PaperScreen testId="stores-stock" style={{ padding: "22px clamp(16px, 2vw, 24px) 0", gap: 14, maxWidth: "100%", boxSizing: "border-box", overflowX: "clip" }}>
+      <StoresGuideFrame>
       <div className="stw wide">
         <div className="stw-head">
           <div className="stw-title inline">
@@ -73,6 +75,7 @@ export function StoresStock(): React.ReactElement {
           <span className="grow" />
           {data?.may.setUsual === true && <Link to="/stores/setup" search={{ tab: "par" }} className="stw-btn">{t("stores.stock.usualLevels")}</Link>}
           {data?.may.editItem === true && <Link to="/stores/setup" search={{ tab: "items" }} className="stw-btn pri">{`+ ${t("stores.stock.newItem")}`}</Link>}
+          <StoresHelp screen="stock" />
         </div>
 
         <div className="stw-find">
@@ -103,7 +106,7 @@ export function StoresStock(): React.ReactElement {
           ))}
         </div>
 
-        <section className="stw-list solo" aria-label={t("stores.stock.title")}>
+        <section className="stw-list solo" aria-label={t("stores.stock.title")} data-tour="stock-list">
           <div className="stw-grid stk-grid stw-colhead">
             <span>{t("stores.stock.col.item")}</span><span>{t("stores.stock.col.inStore")}</span><span>{t("stores.stock.col.atWards")}</span>
             <span>{t("stores.stock.col.onWay")}</span><span>{t("stores.stock.col.usual")}</span><span>{t("stores.stock.col.state")}</span>
@@ -111,8 +114,16 @@ export function StoresStock(): React.ReactElement {
           <div className="stw-rows" data-testid="stock-rows">
             {list.isError ? <p className="stw-empty" role="alert">{t("stores.stock.failed")}</p>
               : data === undefined ? <p className="stw-empty">{t("app.loading")}</p>
-              : data.items.length === 0 ? <p className="stw-empty">{t("stores.stock.empty")}</p>
-              : shown.length === 0 ? <p className="stw-empty">{t("stores.stock.noMatch")}</p>
+              : data.items.length === 0 ? (
+                <StoresEmpty text={t("stores.stock.empty")} hint={t(data.may.editItem ? "stores.stock.emptyHint" : "stores.stock.emptyHintKeeper")}
+                  action={data.may.editItem
+                    ? <Link to="/stores/bulk" className="gd-empty-act">{t("stores.stock.emptyAct")}</Link>
+                    : <Link to="/stores" className="gd-empty-act">{t("stores.stock.emptyActKeeper")}</Link>} />
+              )
+              : shown.length === 0 ? (
+                <StoresEmpty text={t("stores.stock.noMatch")}
+                  action={<button type="button" className="gd-empty-act" onClick={() => { setQuery(""); setGroup(""); setChip("all"); }}>{t("stores.stock.showAll")}</button>} />
+              )
               : shown.map((r) => <StockRow key={r.itemId} r={r} open={r.itemId === openId} onOpen={() => setOpenId(r.itemId)} />)}
           </div>
           {data !== undefined && data.items.length > 0 && (
@@ -122,6 +133,7 @@ export function StoresStock(): React.ReactElement {
           )}
         </section>
       </div>
+      </StoresGuideFrame>
       {openId !== null && data !== undefined && <StockDrawer itemId={openId} storeId={storeId} stock={data} onClose={close} />}
       <StoresDock />
     </PaperScreen>

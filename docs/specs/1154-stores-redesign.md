@@ -1,6 +1,6 @@
 ---
 issue: 1154
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — Stores redesign: the OPD/Users look, a job-based Stores menu, and onboarding (#1154) — APPROVED by owner 2026-12-10
@@ -15,10 +15,14 @@ and this spec). DECIDED (standard practice, owner did not rule): store counter =
 types like a keyboard and an A4 printer for slips; walkthrough + "?" help + printed card first, practice store later
 (own issue); each person's language choice applies as today (हिन्दी toggle), every new string in both.
 
-1. **One Stores menu group** in the top bar (beside OPD and Pharmacy), filtered by role, first entry "what needs me now":
-   manager Today·Requests·Stock·Receive goods·Counts·Buying·Assets·Gate passes·Setup; storekeeper Today·To pick·Receive
-   goods·Counts·Stock·Gate passes; department My shelf·Ask for stock·Arriving·Used today·Count; HOD To approve·My
-   department's stock·Ask to buy; porter In my hands; guard Gate. Paying desk moves under Billing. No Stores row under Admin.
+1. **One Stores menu group** in the top bar (beside OPD and Pharmacy), filtered by role, first entry "what needs me now".
+   As built and ruled (coordinator 2026-12-10, standard practice; the seeded roles' grants): manager Today·Requests·To
+   pick·Stock·Receive goods·Counts·Buying·Assets·Gate passes·Setup (the seeded materials head issues stock, so To pick
+   stays); storekeeper Today·To pick·Requests·Stock·Receive goods·Counts·Gate passes (To pick second: D2); department My
+   shelf·Ask for stock·Arriving·Service to confirm·Buying ("Used today" and "Count" are on My shelf); HOD To approve·My
+   shelf·Service to confirm·Buying (Ask to buy is in Buying); porter In my hands; guard Gate; the tower's other readers
+   (owner, superintendent, duty manager, night store) also see Requests (oversight) beside the Control tower. Paying desk
+   moves under Billing. No Stores row under Admin.
 2. **Every Stores screen uses the house frame and the Users pattern**: `PaperScreen`, search first (`/`), chips with live
    counts, one compact list, one side drawer per record holding its actions, "+ New" drawer, `SubmitButton`, `AgentDock`.
 3. **Today** (manager, storekeeper): one work list across requests, stuck, running low, arriving goods, counts due, holds,
@@ -58,6 +62,17 @@ types like a keyboard and an A4 printer for slips; walkthrough + "?" help + prin
   number format (D5, D6); entries appear as their screens land. R2 Today + Stock + central-store stock read (D2, D3). R3 Requests drawer timeline +
   Receive goods and Counts inside Stores (D4). R4 Buying as one screen. R5 walkthrough + "?" help + empty states +
   plain words + every-route frame check + the full menu per role (D1, D7, D8, D9, D10); R5 sets `status: built`.
+
+## As built (2026-12-10, stack R1–R5: #1171, #1172, #1173, #1174, #1176)
+- D1 `apps/web/src/screens/acceptance/stores-redesign-r5-menus-frame-1154.test.tsx` (the menus above, seeded grants).
+- D2/D3 R2 (`stores-redesign-r2-1154`, web and core); D4 R3 (`stores-redesign-d4-1154`); D5/D6 R1 (`stores-redesign-1154`).
+- D7 the frame half in the same file as D1 (every Stores route: paper-and-pine frame, a search box, the Stores agent);
+  the widths half is the browser walk at 1920/1366/390 (shots and metrics in the PR #1176 body).
+- D8/D9 `stores-redesign-r5-1154` (web) and the server half (core): a walkthrough is a one-time notice in
+  `copilot_notice_acks` (`GET`/`POST /copilot/notice?key=`, no migration). D9 keeps four English strings pinned word for
+  word by approved acceptance tests (#1119, #1114 D20, #1115 D19), listed in the test.
+- D10 `stores-redesign-d10-1154` (route walks of the eight jobs). The store manager's before/after timing on staging is
+  the owner's to record on #1154.
 
 ## Out of scope
 Engine rules, money rules, migrations beyond the two reads, the practice store, the native phone app screens.

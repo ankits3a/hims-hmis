@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { SubmitButton } from "../components/submit-button";
 import { DmyDateInput } from "../components/dmy-date-input";
 import { useAuth } from "../lib/auth";
@@ -75,10 +77,10 @@ export const StoresGoodsIn = withStoresDock(function StoresGoodsIn(): React.Reac
       <div className="sw-body">
         <main className="sw-main" style={{ gap: 16 }}>
           {q.isError ? (
-            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1></div>
+            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div>
               <div className="sw-card sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.goodsIn.notYours" : "stores.err.loadFailed")}</div></>
           ) : q.data === undefined ? (
-            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></>
+            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></>
           ) : <GoodsIn view={q.data} />}
         </main>
       </div>
@@ -115,6 +117,17 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
       counted: "", rate: rupees(l.unitCostPaise), lastCostPaise: l.lastCostPaise, batch: "", expiry: "", checked: false, reason: "", reasonAsked: false,
     })));
   };
+  // #1154 R5: arriving from Today's "Goods arriving" row (`?po=`), the order is filled in — once, and never over a
+  // saved draft of another delivery.
+  const linkedPo = (useSearch({ strict: false }) as { po?: string }).po;
+  useEffect(() => {
+    const o = linkedPo === undefined ? undefined : view.orders.find((x) => x.id === linkedPo);
+    if (o === undefined || (saved !== null && saved.poId !== "" && saved.poId !== o.id)) return;
+    if (saved?.poId === o.id) return;
+    setStoreId(o.storeId);
+    fillFrom(o);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedPo]);
   const addItem = (it: WireGoodsItem): void => setLines((ls) => ls.some((l) => l.itemId === it.id) ? ls : [...ls, {
     key: lineKey(), itemId: it.id, name: it.name, code: it.code, baseUom: it.baseUom, dated: it.dated, ordered: null,
     counted: "", rate: it.lastCostPaise === null ? "" : rupees(it.lastCostPaise), lastCostPaise: it.lastCostPaise,
@@ -187,6 +200,9 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
       <div className="sw-head" style={{ alignItems: "center", gap: 12 }}>
         <h1>{t("stores.goodsIn.title")}</h1>
         <span className="dim" style={{ fontFamily: "inherit" }}>{t("stores.goodsIn.into", { place: place?.name ?? "" })}</span>
+        <span className="grow" />
+        <div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div>
+        <StoresHelp screen="goods" />
       </div>
       {resumed !== null && (
         <div className="sw-card" style={{ padding: "10px 16px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }} data-testid="goods-resumed">
@@ -234,7 +250,7 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
             </label>
           </section>
 
-          <section className="sw-card" aria-label={t("stores.goodsIn.linesLabel")} data-testid="goods-lines">
+          <section className="sw-card" aria-label={t("stores.goodsIn.linesLabel")} data-testid="goods-lines" data-tour="goods-lines">
             <div className="sw-grid h">
               <span>{t("stores.goodsIn.col.item")}</span><span>{t("stores.goodsIn.col.ordered")}</span><span>{t("stores.goodsIn.col.counted")}</span>
               <span>{t("stores.goodsIn.col.rate")}</span><span>{t("stores.goodsIn.col.expiry")}</span><span>{t("stores.goodsIn.col.checked")}</span>

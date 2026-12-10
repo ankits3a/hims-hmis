@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { SubmitButton } from "../components/submit-button";
 import { dateLocale } from "../lib/date-locale";
 import {
@@ -36,10 +37,10 @@ export const StoresCounts = withStoresDock(function StoresCounts(): React.ReactE
     <div className="pp sw" data-lang={i18n.language.startsWith("hi") ? "hi" : "en"} data-testid="stores-counts">
       <div className="sw-body">
         {q.isError ? (
-          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1></div>
+          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div>
             <div className="sw-card sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.counts.notYours" : "stores.err.loadFailed")}</div></main>
         ) : q.data === undefined ? (
-          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></main>
+          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></main>
         ) : <Counts view={q.data} />}
       </div>
     </div>
@@ -92,6 +93,7 @@ function Counts({ view }: { view: WireStoresCounts }): React.ReactElement {
           <h1>{t("stores.counts.title")}</h1>
           <span className="sub">{t("stores.counts.sub")}</span>
           <span className="grow" />
+          <StoresHelp screen="counts" />
           {view.may.start && view.places.length > 0 && (
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <select className="sw-in" style={{ width: "auto" }} value={placeId} onChange={(e) => setPlaceId(e.target.value)} aria-label={t("stores.counts.place")} data-testid="count-place">
@@ -105,7 +107,7 @@ function Counts({ view }: { view: WireStoresCounts }): React.ReactElement {
         {view.may.count && (
           <section className="sw-list" aria-label={t("stores.counts.mine")} data-testid="counts-mine">
             <div className="sw-foot" style={{ borderBottom: "1px solid var(--line)" }}>{t("stores.counts.mine")}</div>
-            {view.mine.length === 0 ? <div className="sw-empty">{t("stores.counts.noneMine")}</div> : view.mine.map((c) => (
+            {view.mine.length === 0 ? <StoresEmpty text={t("stores.counts.noneMine")} hint={t("stores.counts.noneMineHint")} /> : view.mine.map((c) => (
               <button key={c.id} type="button" className="sw-row plain" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }} data-testid={`mine-${c.id}`}
                 aria-current={open?.id === c.id} onClick={() => setOpen({ id: c.id, mode: "count" })}>
                 <span className="who"><span className="w">{c.storeName}</span><span className="i">{t("stores.counts.frozenAt", { at: when(c.frozenAt) })}</span></span>
@@ -131,8 +133,12 @@ function Counts({ view }: { view: WireStoresCounts }): React.ReactElement {
                 );
               })}
             </div>
-            <section className="sw-list" aria-label={t("stores.counts.title")} data-testid="counts-list">
-              {shown.length === 0 ? <div className="sw-empty">{t(view.counts.length === 0 ? "stores.counts.none" : "stores.counts.noMatch")}</div> : shown.map((c) => (
+            <section className="sw-list" aria-label={t("stores.counts.title")} data-testid="counts-list" data-tour="counts-list">
+              {shown.length === 0 ? (
+                view.counts.length === 0
+                  ? <StoresEmpty text={t("stores.counts.none")} hint={t(view.may.start ? "stores.counts.noneHintStart" : "stores.counts.noneHint")} />
+                  : <StoresEmpty text={t("stores.counts.noMatch")} action={<button type="button" className="gd-empty-act" onClick={() => { setQuery(""); setChip("all"); }}>{t("stores.today.showAll")}</button>} />
+              ) : shown.map((c) => (
                 <button key={c.id} type="button" className="sw-row plain" data-testid={`count-${c.id}`} aria-current={open?.id === c.id} onClick={() => setOpen({ id: c.id, mode: "review" })}
                   style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
                   <span className="who"><span className="w">{c.storeName}</span><span className="i">{`${t("stores.counts.counterIs", { name: c.counter.name })} · ${t("stores.counts.frozenAt", { at: when(c.frozenAt) })}`}</span></span>

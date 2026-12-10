@@ -16,7 +16,11 @@ import { ScanOrType } from "./stores-assets";
 import type { DeliverLine } from "../lib/stores-api";
 import type { WireCustodyLookup, WireLateScan, WireTicket, WireTimelineStep } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
+import { mayToday } from "../lib/stores-links";
 import { requestLabel } from "../lib/stores-request";
+import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
+import { issueSlip } from "../lib/stores-goods-api";
 
 /**
  * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
@@ -99,6 +103,15 @@ export const when = (iso: string, now: Date = new Date()): string => {
  * fallback, what a porter and a keeper say aloud), and the number is always a link to its timeline.
  * #1154 (D6): in the one format, "Request 0019" (`lib/stores-request.ts`); the full number is on the timeline alone.
  */
+/**
+ * #1154 R5 (D10 job "Pick and issue": 3 taps + print) — Issue prints the slip for the bag in this browser, as the
+ * Requests drawer's "Print slip" does; a counter on the print relay gets it from the relay instead (`tickets.ts` queues it).
+ */
+function printSlip(indentId: string): void {
+  if (readPrintSetting().mode === "relay") return;
+  void issueSlip(indentId).then((doc) => { if (doc !== null) void printDocumentHere(doc); }).catch(() => { /* the slip can be reprinted from Requests */ });
+}
+
 export function TicketNo({ id, no }: { id: string; no: string }): React.ReactElement {
   const { i18n } = useTranslation();
   return <Link to="/stores/tickets/$indentId" params={{ indentId: id }} className="stores-no" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{requestLabel(no, i18n.language)}</Link>;
@@ -148,13 +161,20 @@ export const StoresApprove = withStoresDock(function StoresApprove(): React.Reac
   return (
     <div data-testid="stores-approve" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.toApproveTitle")}</h1>
-      {ordered.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingToApprove")}</p> : ordered.map((tk) => <ApproveCard key={tk.id} ticket={tk} focused={tk.id === focus} />)}
+      <StoresTitleRow screen="approve"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.toApproveTitle")}</h1></StoresTitleRow>
+      {ordered.length === 0 ? (
+        <StoresEmpty text={t("stores.ticket.nothingToApprove")} hint={t("stores.ticket.emptyApproveHint")}
+          action={<Link to="/stores" className="gd-empty-act">{t("stores.ticket.emptyHome")}</Link>} />
+      ) : (
+        <div data-tour="approve-list" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {ordered.map((tk, i) => <ApproveCard key={tk.id} ticket={tk} focused={tk.id === focus} first={i === 0} />)}
+        </div>
+      )}
     </div>
   );
 });
 
-function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean }): React.ReactElement {
+function ApproveCard({ ticket, focused, first = false }: { ticket: WireTicket; focused: boolean; first?: boolean }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const refuse = useRefusal();
@@ -167,7 +187,7 @@ function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean
   const done = (): Promise<void> => qc.invalidateQueries({ queryKey: ["stores", "to-approve"] });
   return (
     <section
-      ref={ref} data-testid={`approve-${ticket.id}`} data-focused={focused ? "true" : undefined}
+      ref={ref} data-testid={`approve-${ticket.id}`} data-focused={focused ? "true" : undefined} data-tour={first ? "approve-card" : undefined}
       style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: "2px solid var(--ink, #222)", paddingTop: 6 }}
     >
       <div style={rowStyle}>
@@ -197,7 +217,9 @@ function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean
       {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
       {declining && (
         <>
-          <textarea aria-label={t("stores.ticket.reason")} placeholder={t("stores.ticket.reason")} value={reason}
+          {/* The label above the box; "Reason needed" stays right under the box (the walk's #7). */}
+          <label className="gd-field" htmlFor={`decline-${ticket.id}`}>{t("stores.ticket.reason")}</label>
+          <textarea id={`decline-${ticket.id}`} aria-label={t("stores.ticket.reason")} value={reason}
             onChange={(e) => { setReason(e.target.value); if (e.target.value.trim() !== "") setReasonMissing(false); }}
             style={{ width: "100%", boxSizing: "border-box", minHeight: 56 }} />
           {reasonMissing && <p role="alert" style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.reasonNeeded")}</p>}
@@ -227,6 +249,7 @@ function ApproveCard({ ticket, focused }: { ticket: WireTicket; focused: boolean
 
 export const StoresPick = withStoresDock(function StoresPick(): React.ReactElement {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const { ticket: focus } = useFocus();
   const q = useQuery({ queryKey: ["stores", "to-pick"], queryFn: ticketsToPick, retry: false });
   if (q.data === undefined && !q.isError) return <Loading testId="stores-pick" />;
@@ -235,8 +258,11 @@ export const StoresPick = withStoresDock(function StoresPick(): React.ReactEleme
   return (
     <div data-testid="stores-pick" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.toPickTitle")}</h1>
-      {tickets.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingToPick")}</p> : tickets.map((tk) => <PickRow key={tk.id} ticket={tk} focused={tk.id === focus} />)}
+      <StoresTitleRow screen="pick"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.toPickTitle")}</h1></StoresTitleRow>
+      {tickets.length === 0 ? (
+        <StoresEmpty text={t("stores.ticket.nothingToPick")} hint={t("stores.ticket.emptyPickHint")}
+          action={<Link to="/stores" className="gd-empty-act">{t(mayToday(can) ? "stores.ticket.emptyToday" : "stores.ticket.emptyHome")}</Link>} />
+      ) : tickets.map((tk) => <PickRow key={tk.id} ticket={tk} focused={tk.id === focus} />)}
       <TakeBack />
       <LateScans />
     </div>
@@ -378,16 +404,17 @@ function PickRow({ ticket, focused }: { ticket: WireTicket; focused: boolean }):
       ref={ref as React.RefObject<HTMLDivElement>} data-testid={`pick-${ticket.id}`} data-focused={focused ? "true" : undefined}
       style={{ display: "flex", flexDirection: "column", gap: 2, borderBottom: "1px solid var(--rule, #e3e3e3)", paddingBottom: 6 }}
     >
-      <div style={{ ...rowStyle, borderBottom: "none" }}>
+      {/* #1154 R5 (D7): the row wraps on a phone, so "Start picking" never pushes the ward's name off the card. */}
+      <div style={{ ...rowStyle, borderBottom: "none", flexWrap: "wrap", rowGap: 4 }}>
         <TicketNo id={ticket.id} no={ticket.indentNo} />
-        <span style={cell}>{ticket.department.name}</span>
+        <span style={{ ...cell, minWidth: 120 }}>{ticket.department.name}</span>
         <span style={{ flexShrink: 0, fontWeight: ticket.priority === "routine" ? 400 : 700 }}>{t(`stores.ticket.priority.${ticket.priority}`)}</span>
         <span style={{ ...num, minWidth: 40 }}>{ageOf(ticket.clockFrom, Date.now())}</span>
         {theirs
           ? null
           : !claimed
             ? <button type="button" style={primary} onClick={() => { claimTicket(ticket.id).then(() => { setMine(true); return refresh(); }).catch((e: unknown) => setNotice(refuse(e))); }}>{t("stores.ticket.claim")}</button>
-            : scan === null && <button type="button" style={primary} onClick={() => { issueTicket(ticket.id).then(() => { setNotice(t("stores.ticket.issued")); return refresh(); }).catch((e: unknown) => onIssueRefused(e)); }}>{t("stores.ticket.issue")}</button>}
+            : scan === null && <button type="button" style={primary} onClick={() => { issueTicket(ticket.id).then(() => { setNotice(t("stores.ticket.issued")); printSlip(ticket.id); return refresh(); }).catch((e: unknown) => onIssueRefused(e)); }}>{t("stores.ticket.issue")}</button>}
       </div>
       {theirs && <span style={{ fontSize: 13, fontWeight: 700 }}>{`${t("stores.ticket.claimedBy")} ${ticket.claim!.by.name}`}</span>}
       {ticket.lines.map((l) => (
@@ -406,7 +433,7 @@ function PickRow({ ticket, focused }: { ticket: WireTicket; focused: boolean }):
           <button type="button" style={primary} disabled={scan.units.length === 0}
             onClick={() => {
               issueTicket(ticket.id, [{ lineIdx: scan.lineIdx, qtyBase: scan.units.length, unitIds: scan.units.map((u) => u.id) }])
-                .then(() => { setScan(null); setNotice(t("stores.ticket.issued")); return refresh(); }).catch((e: unknown) => onIssueRefused(e));
+                .then(() => { setScan(null); setNotice(t("stores.ticket.issued")); printSlip(ticket.id); return refresh(); }).catch((e: unknown) => onIssueRefused(e));
             }}>{t("stores.assets.issueUnits")}</button>
         </div>
       )}
@@ -435,6 +462,7 @@ export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline
     return (
       <div data-testid="stores-timeline" className="stores-ui" style={page}>
         <Offline />
+        <StoresTitleRow screen="request"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.timelineTitle")}</h1></StoresTitleRow>
         {code === "not_permitted" ? <Refused at={{ indentId }} testId="timeline-refused" /> : (
           <div data-testid="timeline-refused" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <p style={{ margin: 0, fontWeight: 700 }}>{t(status === 404 ? "stores.ticket.notFound" : status === null ? "stores.ticket.offline" : "stores.err.loadFailed")}</p>
@@ -450,9 +478,11 @@ export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline
   return (
     <div data-testid="stores-timeline" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {`${requestLabel(ticket.indentNo, i18n.language)} · ${t(`stores.ticket.stage.${ticket.stage}`)}`}
-      </h1>
+      <StoresTitleRow screen="request">
+        <h1 style={{ margin: 0, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {`${requestLabel(ticket.indentNo, i18n.language)} · ${t(`stores.ticket.stage.${ticket.stage}`)}`}
+        </h1>
+      </StoresTitleRow>
       {/* #1154 (D6): the one place the full number shows — for the file, a phone call to another store, the auditor. */}
       <span data-testid="timeline-full-no" style={{ ...cell, fontSize: 12, color: "var(--dim, #5c6f66)", fontVariantNumeric: "tabular-nums" }}>
         {t("stores.ticket.fullNo", { no: ticket.indentNo })}
@@ -521,8 +551,11 @@ export const StoresReceive = withStoresDock(function StoresReceive(): React.Reac
   return (
     <div data-testid="stores-receive" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.receiveTitle")}</h1>
-      {tickets.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingToReceive")}</p> : tickets.map((tk) => <ReceiveCard key={tk.id} ticket={tk} focused={isFocus(tk)} />)}
+      <StoresTitleRow screen="arriving"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.receiveTitle")}</h1></StoresTitleRow>
+      {tickets.length === 0 ? (
+        <StoresEmpty text={t("stores.ticket.nothingToReceive")} hint={t("stores.ticket.emptyReceiveHint")}
+          action={<Link to="/stores/topup" className="gd-empty-act">{t("nav.storesAskStock")}</Link>} />
+      ) : tickets.map((tk) => <ReceiveCard key={tk.id} ticket={tk} focused={isFocus(tk)} />)}
     </div>
   );
 });
@@ -708,8 +741,9 @@ export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactE
   return (
     <div data-testid="stores-porter" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.porterTitle")}</h1>
-      {rows.length === 0 ? <p style={{ margin: 0 }}>{t("stores.ticket.nothingInHands")}</p> : rows.map((r) => (
+      <StoresTitleRow screen="porter"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.porterTitle")}</h1></StoresTitleRow>
+      <div data-tour="porter-list" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {rows.length === 0 ? <StoresEmpty text={t("stores.ticket.nothingInHands")} hint={t("stores.ticket.emptyPorterHint")} /> : rows.map((r) => (
         <div key={r.ticket.id} data-testid={`porter-${r.ticket.id}`} style={{ display: "flex", flexDirection: "column", gap: 2, borderBottom: "1px solid var(--rule, #e3e3e3)", paddingBottom: 6 }}>
           <div style={{ ...rowStyle, borderBottom: "none" }}>
             <strong data-testid="porter-to" style={cell}>{`→ ${r.to.name}`}</strong>
@@ -736,6 +770,7 @@ export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactE
           )}
         </div>
       ))}
+      </div>
       {found !== null ? (
         <section data-testid="porter-confirm" style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "2px solid var(--ink, #222)", paddingTop: 6 }}>
           <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("stores.ticket.takingFrom", { name: found.at.holder.name })}</strong>
@@ -754,8 +789,8 @@ export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactE
         />
       ) : (
         <>
-          {canScan && <button type="button" style={{ ...primary, minHeight: 48 }} disabled={busy} onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.ticket.scan")}</button>}
-          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          {canScan && <button type="button" data-tour="porter-scan" style={{ ...primary, minHeight: 48 }} disabled={busy} onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.ticket.scan")}</button>}
+          <label data-tour="porter-type" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span>{t("stores.ticket.typeLast4")}</span>
             <input
               inputMode="numeric" autoComplete="off" maxLength={4} aria-label={t("stores.ticket.typeLast4")} value={code} disabled={busy}
