@@ -354,7 +354,7 @@ const configSchema = z.object({
    * It answers the same closed-set question Jev does, behind the same `ChoiceClient`. Its key is the
    * FILE `HMIS_OPENAI_KEY_FILE` already names (the one voice notes use); these three say where and
    * which model. WHO ANSWERS FIRST is the two `*_CHOOSER_ORDER` lists, one per job. Both default to
-   * `gemini,openai,typesafe` (owner 2026-12-08, decision 0106, superseding 0066's `openai,typesafe`).
+   * `gemini,openai,typesafe` (owner 2026-12-08, decision 0108, superseding 0066's `openai,typesafe`).
    * A provider with no key is skipped. The chat model stays behind whichever list is chosen.
    *
    * TIMEOUT 1.5 s: measured from this box 2026-10-07 over 418 calls — p50 233 ms, p90 384 ms, p99
@@ -365,7 +365,7 @@ const configSchema = z.object({
   OPENAI_DECISIONS_MODEL: z.string().min(1).default("gpt-6-luna"),
   OPENAI_DECISIONS_TIMEOUT_MS: z.coerce.number().int().positive().default(1500),
   /**
-   * ═══ A THIRD CHOOSER, AND THE FIRST: GEMINI'S DECISIONS API (owner 2026-12-08, decision 0106) ═══
+   * ═══ A THIRD CHOOSER, AND THE FIRST: GEMINI'S DECISIONS API (owner 2026-12-08, decision 0108) ═══
    *
    * "Go ahead with your recommendations and keep using the current gemini key in production. Jev will
    * always be a fallback once all others fail." Its key is GEMINI_DECISIONS_API_KEY, deliberately NOT
@@ -409,7 +409,7 @@ const configSchema = z.object({
    * product reads an alias yet whatever this says.
    *
    * WHO CHOOSES is `ALIAS_CHOOSER_ORDER`; unset, it is `TRIAGE_CHOOSER_ORDER` when THAT is set, else
-   * `typesafe` alone (decision 0106 moved triage's default to Gemini first but measured no alias
+   * `typesafe` alone (decision 0108 moved triage's default to Gemini first but measured no alias
    * work, so the alias default did not move with it). The REVIEWER is always
    * OpenAI's Decisions endpoint (`OPENAI_DECISIONS_*`, the only client with `predicate()`), so an
    * order of `openai` alone makes chooser and reviewer one model and the pipeline refuses every
@@ -727,11 +727,11 @@ export type AppConfig = {
   copilotChoice: { baseUrl: string; apiKey: string | null; model: string; timeoutMs: number; minConfidence: number };
   /** OpenAI's Decisions API as a second chooser; its key is `openaiKeyFile`. */
   decisions: { baseUrl: string; model: string; timeoutMs: number };
-  /** Decision 0106 — Gemini's Decisions API, the first chooser. `apiKey` null ⇒ skipped. */
+  /** Decision 0108 — Gemini's Decisions API, the first chooser. `apiKey` null ⇒ skipped. */
   geminiDecisions: { baseUrl: string; apiKey: string | null; model: string; timeoutMs: number };
   /** #618 — the CRK formulary drafter; its key is `openaiKeyFile`. `model` null ⇒ not configured. */
   formularyDraft: { baseUrl: string; model: string | null; timeoutMs: number };
-  /** Who answers first, per job. Default `["gemini", "openai", "typesafe"]` (decision 0106); Jev always last. */
+  /** Who answers first, per job. Default `["gemini", "openai", "typesafe"]` (decision 0108); Jev always last. */
   triageChooserOrder: Chooser[];
   copilotChooserOrder: Chooser[];
   /** E0.5 — the daily cap in rupees and the owner's price overrides (₹ per 1M tokens), merged over `spend.ts`'s defaults. */
@@ -991,7 +991,7 @@ const CHOOSERS: readonly string[] = ["typesafe", "openai", "gemini"];
  * or an empty list REFUSES to boot: a typo here would otherwise silently run one job without its first
  * model, which looks exactly like the model being unsure.
  *
- * JEV IS ALWAYS LAST (owner 2026-12-08, decision 0106: "Jev will always be a fallback once all others
+ * JEV IS ALWAYS LAST (owner 2026-12-08, decision 0108: "Jev will always be a fallback once all others
  * fail"). `typesafe` listed before another chooser is moved to the end, the rest keep their order.
  */
 function chooserOrderFrom(name: string, raw: string): Chooser[] {

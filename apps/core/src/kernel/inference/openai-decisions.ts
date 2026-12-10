@@ -194,7 +194,7 @@ export function chooserFor(input: {
   order: ChooserProvider[];
   typesafe: ChoiceConfig;
   decisions: DecisionsConfig;
-  /** Decision 0106 — Google's Gemini Decisions API; its key is in its own config (null ⇒ skipped). */
+  /** Decision 0108 — Google's Gemini Decisions API; its key is in its own config (null ⇒ skipped). */
   gemini: GeminiDecisionsConfig;
   openaiKeyFile: string | null;
   minConfidence: number;

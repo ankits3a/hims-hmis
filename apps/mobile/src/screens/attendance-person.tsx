@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { NetworkError } from "../api";
 import { attendanceApi, type FullDay, type MarkView, type PersonRange, type SelfDay, type SelfMark } from "../attendance/api";
 import { MARK_COLOR, MarkLine } from "../attendance/mark-button";
-import { WORD_TONE, clampToToday, countWords, managerDay, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
+import { WORD_TONE, clampToToday, countWords, dayNotes, managerDay, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
 import {
-  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, periodTitle, step, wordText, type DayCell, type ViewKind,
+  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, periodTitle, step, wordText, type DayCell, type ViewKind,
 } from "../attendance/views";
 import { istDay } from "../doctor/rules";
 import { useI18n } from "../i18n";
@@ -23,6 +23,10 @@ import { Band, MONO, Note } from "../ui";
  * Committee; a head for their own team) — and when it answers with the words-only shape instead
  * (somebody opening their own pin without the right to see everything), this screen draws words.
  *
+ * #1175 — a YEAR view for a manager (twelve monthly totals, from one read of up to 366 days), and the
+ * minutes late and early beside the times. A manager never reads "Partial" (ruling 4): a short day shows
+ * its minutes or "One punch". The words-only shape is unchanged.
+ *
  * APP MARKS (decision 0061) show on the day, beside the machine's in / out: a manager sees each with
  * its time, place and metres; the words-only shape shows them as words. They never change the word.
  */
@@ -31,11 +35,12 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
   const router = useRouter();
   const { state, call } = useSession();
   const today = useMemo(() => istDay(new Date(nowMs()).toISOString()), [nowMs]);
-  const [view, setView] = useState<ViewKind>("month");
+  const [view, setView] = useState<ViewKind | "year">("month");
   const [anchor, setAnchor] = useState(today);
   const [got, setGot] = useState<PersonRange | null>(null);
   const [failed, setFailed] = useState<"offline" | "refused" | null>(null);
   const range = useMemo(() => {
+    if (view === "year") return { dates: [] as string[], read: clampToToday(`${anchor.slice(0, 4)}-01-01`, `${anchor.slice(0, 4)}-12-31`, today) };
     const dates = view === "day" ? [anchor] : view === "week" ? weekOf(anchor) : monthDays(monthOf(anchor));
     return { dates, read: clampToToday(dates[0]!, dates[dates.length - 1]!, today) };
   }, [view, anchor, today]);
@@ -55,13 +60,15 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
     const f = fullBy.get(date);
     if (f !== undefined) {
       const m = managerDay(f.status, f.firstIn !== null);
-      return { date, word: m.word, late: m.late, onePunch: m.onePunch, time: f.firstIn === null ? null : `${f.firstIn}${f.lastOut === null ? "" : `–${f.lastOut}`}` };
+      const notes = dayNotes({ word: m.word, status: f.status, lateMinutes: f.lateMinutes ?? null, earlyMinutes: f.earlyMinutes ?? null }).map((n) => noteLabel(t, n));
+      return { date, word: m.word, late: m.late, onePunch: m.onePunch, notes, time: f.firstIn === null ? null : `${f.firstIn}${f.lastOut === null ? "" : `–${f.lastOut}`}` };
     }
     return { date, word: selfBy.get(date)?.status ?? null };
   });
   const counts = countWords(cells.flatMap((c) => (c.word === null ? [] : [c.word])));
   const late = cells.filter((c) => c.late === true).length;
   const pick = (c: DayCell): void => { setAnchor(c.date); setView("day"); };
+  const yearStep = (by: -1 | 1): string => `${String(Number(anchor.slice(0, 4)) + by)}-01-01`;
   const day = view === "day" ? fullBy.get(anchor) ?? null : null;
   const dayCell = view === "day" ? cells[0] ?? null : null;
   const word: SelfWord | null = dayCell?.word ?? null;
@@ -78,14 +85,20 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
         </View>
         <Chips testID="att-view" value={view} onChange={setView} items={[
           { key: "day", label: t("attendance.view.day") }, { key: "week", label: t("attendance.view.week") }, { key: "month", label: t("attendance.view.month") },
+          ...(full || view === "year" ? [{ key: "year" as const, label: t("attendance.view.year") }] : []),
         ]} />
-        <PeriodNav t={t} title={periodTitle(t, view, anchor)} onPrev={() => setAnchor(step(view, anchor, -1))} onNext={() => setAnchor(step(view, anchor, 1))} canNext={canStepForward(view, anchor, today)} />
+        {view === "year"
+          ? <PeriodNav t={t} title={anchor.slice(0, 4)} onPrev={() => setAnchor(yearStep(-1))} onNext={() => setAnchor(yearStep(1))} canNext={yearStep(1) <= today} />
+          : <PeriodNav t={t} title={periodTitle(t, view, anchor)} onPrev={() => setAnchor(step(view, anchor, -1))} onNext={() => setAnchor(step(view, anchor, 1))} canNext={canStepForward(view, anchor, today)} />}
         {failed !== null && <Note tone="warn" testID="att-failed">{t(failed === "offline" ? "attendance.offline" : "attendance.cannotRead")}</Note>}
-        {got !== null && view !== "day" && (
+        {got !== null && view === "year" && full && (
+          <YearList t={t} year={anchor.slice(0, 4)} days={got.days as FullDay[]} today={today} onPick={(month) => { setAnchor(`${month}-01`); setView("month"); }} />
+        )}
+        {got !== null && view !== "day" && view !== "year" && (
           <Counts items={[
             { key: "present", label: t("attendance.word.present"), value: t("attendance.of", { n: counts.present, of: counts.days }), tone: "green", wide: true },
             ...(full ? [{ key: "late", label: t("attendance.manage.late"), value: String(late), tone: "amber" as const }] : []),
-            { key: "partial", label: t("attendance.word.partial"), value: String(counts.partial), tone: "amber" },
+            { key: "partial", label: t(full ? "attendance.manage.short" : "attendance.word.partial"), value: String(counts.partial), tone: "amber" },
             { key: "absent", label: t("attendance.word.absent"), value: String(counts.absent), tone: "red" },
             { key: "leave", label: t("attendance.word.leave"), value: String(counts.leave), tone: "blue" },
           ]} />
@@ -96,10 +109,11 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
           <View testID="att-day" style={{ backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: radius.lg, padding: space.lg, gap: space.md }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               <Text testID="att-day-word" numberOfLines={1} style={{ flex: 1, fontSize: 24, fontWeight: "700", color: word === null ? color.faint : TONE[WORD_TONE[word]].fg }}>
-                {word === null ? t("attendance.noRecord") : wordText(t, word)}
+                {word === null ? t("attendance.noRecord") : full && word === "partial" ? t("attendance.note.short") : wordText(t, word)}
               </Text>
-              {dayCell?.late === true && <ToneTag label={t("attendance.manage.late")} tone="amber" />}
-              {dayCell?.onePunch === true && <ToneTag label={t("attendance.manage.onePunch")} tone="warn" />}
+              {dayCell?.notes === undefined && dayCell?.late === true && <ToneTag label={t("attendance.manage.late")} tone="amber" />}
+              {dayCell?.notes === undefined && dayCell?.onePunch === true && <ToneTag label={t("attendance.manage.onePunch")} tone="warn" />}
+              {dayCell?.notes?.map((n, k) => <ToneTag key={String(k)} label={n} tone="amber" />)}
             </View>
             {day !== null && (
               <View testID="att-day-times" style={{ gap: 6 }}>
@@ -126,6 +140,36 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
           </View>
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+/** #1175 — twelve months of one person's year: present of recorded days, late days, short days, absent, leave. */
+function YearList({ t, year, days, today, onPick }: { t: ReturnType<typeof useI18n>["t"]; year: string; days: readonly FullDay[]; today: string; onPick: (month: string) => void }) {
+  return (
+    <View testID="att-year" style={{ backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: radius.lg, paddingHorizontal: space.md }}>
+      {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).map((month, i) => {
+        const inMonth = days.filter((d) => d.date.startsWith(month));
+        const words = inMonth.map((d) => managerDay(d.status, d.firstIn !== null).word);
+        const c = countWords(words);
+        const late = inMonth.filter((d) => (d.lateMinutes ?? 0) > 0 || d.status === "late").length;
+        const started = `${month}-01` <= today;
+        return (
+          <Pressable key={month} testID={`att-year-${month}`} accessibilityRole="button" disabled={!started} onPress={() => onPick(month)}
+            style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: color.line2 }}>
+            <Text numberOfLines={1} style={{ width: 92, fontSize: 14, fontWeight: "600", color: started ? color.ink : color.faint }}>{t(`attendance.month.${month.slice(5, 7)}`)}</Text>
+            {started && inMonth.length > 0 ? (
+              <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Text numberOfLines={1} style={{ fontFamily: MONO, fontSize: 13, color: TONE.green.fg }}>{`${t("attendance.of", { n: c.present, of: words.length })} ${t("attendance.word.present")}`}</Text>
+                {late > 0 && <Text numberOfLines={1} style={{ fontFamily: MONO, fontSize: 13, color: TONE.amber.fg }}>{`${String(late)} ${t("attendance.manage.late")}`}</Text>}
+                {c.partial > 0 && <Text numberOfLines={1} style={{ fontFamily: MONO, fontSize: 13, color: TONE.amber.fg }}>{`${String(c.partial)} ${t("attendance.manage.short")}`}</Text>}
+                {c.absent > 0 && <Text numberOfLines={1} style={{ fontFamily: MONO, fontSize: 13, color: TONE.red.fg }}>{`${String(c.absent)} ${t("attendance.word.absent")}`}</Text>}
+                {c.leave > 0 && <Text numberOfLines={1} style={{ fontFamily: MONO, fontSize: 13, color: TONE.blue.fg }}>{`${String(c.leave)} ${t("attendance.word.leave")}`}</Text>}
+              </View>
+            ) : <Text numberOfLines={1} style={{ flex: 1, color: color.faint }}>—</Text>}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

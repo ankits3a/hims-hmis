@@ -17,6 +17,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/admin/workflows` | `apps/web/src/screens/admin-workflows` |
 | `/appointment` | `apps/web/src/screens/desk-one/desk-one` |
 | `/approvals` | `apps/web/src/screens/approvals-inbox` |
+| `/attendance` | `apps/web/src/screens/attendance-register` |
 | `/attendance/links` | `apps/web/src/screens/attendance-links` |
 | `/billing` | `apps/web/src/screens/desk-one/seat-shell` |
 | `/billing/dues` | `apps/web/src/screens/billing-dues` |

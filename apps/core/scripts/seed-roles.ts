@@ -2594,6 +2594,13 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
     roleKey: "icu_incharge",
     permissions: ["icu.view", "icu.care", "icu.manage", "ipd.nursing.view", "ipd.vitals.record", "ipd.beds.view"],
   },
+  /**
+   * ATTENDANCE REGISTER (#1175, owner 2026-12-10) — HR & PAYROLL. Everyone's attendance with check-in
+   * and check-out times, the register and the year, and their downloads: `attendance.all.read` and
+   * NOTHING else. Meeting requests stay with the Attendance Committee (they go to that ROLE, not to the
+   * permission). The admin role does not get it automatically; an administrator assigns it.
+   */
+  { roleKey: "hr_payroll", permissions: ["attendance.all.read"] },
 ];
 
 /**
@@ -2889,6 +2896,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   student_nurse: "Student Nurse (paired with a registered nurse; reads the ward, records vitals)",
   // WM-2 (#983).
   agency_nurse: "Agency Nurse (beside Ward Nurse: no narcotic keys, no narcotic count)",
+  hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
   // ICU IC-1 (#984).
   intensivist: "Intensivist (ICU consultant: decides ICU requests, sets alarm limits, the alarm ladder's last rung, the family's daily update)",

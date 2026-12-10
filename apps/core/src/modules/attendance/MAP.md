@@ -46,6 +46,15 @@ stored as a place word and metres — evidence beside the machine's record, neve
   staff list has none). Web: `apps/web/src/screens/admin-user-attendance-map.tsx` inside `apps/web/src/screens/admin-user-drawer.tsx`.
 - `reads.ts` `todayByUser` — the Users list's ATTENDANCE column (`GET /admin/users/identity`, `today` per mapped
   login): only for a caller holding `attendance.all.read`, audited as `attendance.read` view `today`; times as `HH:MM`.
+- `register.ts` (#1175, decision 0109) — the attendance REGISTER for HR & payroll: `registerOf` (everyone's days with
+  check-in, check-out, hours, minutes late and early; at most `MAX_REGISTER_DAYS` = 31), `yearOf` (twelve register
+  months folded to totals, so the year cannot drift from the register), `registerCsvRows` / `yearCsvRows` (the house
+  CSV writer). Routes `GET /attendance/register`, `/attendance/year` and their `/csv` downloads in
+  `attendance.controller.ts`, all `attendance.all.read`, all audited. Web `apps/web/src/screens/attendance-register.tsx`
+  (`/attendance`); phone Year view in `apps/mobile/src/screens/attendance-person.tsx`. Role `hr_payroll` in
+  `scripts/seed-roles.ts` holds only `attendance.all.read`.
+- `reads.ts` `shiftGrace`, `rosterSlots`, `lateEarlyOf` — minutes late and early on every MANAGER day (`DayView`),
+  by `lateEarly` in `packages/contracts/src/attendance-view.ts`.
 - `aadhaar.ts` — `aadhaarHash`: bioattend's keyed hash, key HEX-DECODED. `webhook.ts` —
   `verifyBioattendWebhook`: secret used AS TEXT. Both are pinned by the guide's test vectors.
 - `reads.ts` — every read view, `dayWord` / `selfWord` (the words a person sees of their own day), `readRange`.
@@ -76,6 +85,12 @@ stored as a place word and metres — evidence beside the machine's record, neve
   A suggestion or a Map-panel row carries the matching mobile's last four digits only.
 - The Users list's today word goes only to `attendance.all.read` holders: for anyone else the `today` key is absent from
   `GET /admin/users/identity`, not hidden by the screen.
+- MINUTES LATE AND EARLY are for managers only (decision 0109): late counts from the rostered start and shows only
+  past the shift's grace (`att_shifts.grace_minutes`, by the roster's shift name, the person's department first);
+  early is before the rostered end. None for an overnight shift, off, leave, holiday or no roster. The self shape
+  carries neither. A manager never reads "Partial": `dayNotes` gives the minutes, "One punch" or "Short day".
+- READ LENGTHS: 92 days for one's own pages and a team; 366 for a manager reading one person (`MAX_PERSON_DAYS`,
+  decided AFTER the who-may check); 31 for the register. The year route reads twelve 31-day registers.
 - The pull's cursor (`att_sync_state`, stage `punches`) is moved only by the pull. The webhook never moves it.
 - A person's own attendance is words, not times, unless `ATTENDANCE_SELF_SHOWS_TIMES` is true — the times are
   absent from the payload, not hidden by the app. `/attendance/person/<own pin>` answers the same self shape
@@ -102,3 +117,5 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - The double-tap window (`REPEAT_WINDOW_MS`) is why the kind is the SERVER's: a client that chose
   In/Out could send two Ins. Tests move `marked_at` back to make the next tap a new mark.
 - A regenerated lane migration needs the lane's test databases dropped (drizzle skips on timestamp alone).
+- The roster is synced for yesterday … today+14 only, so minutes late exist from the day the sync first saw a date;
+  older days read no late mark, not zero.

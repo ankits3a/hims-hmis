@@ -7,7 +7,7 @@ approved: 2026-12-08
 
 **Owner, 2026-12-08:** *"Go ahead with your recommendations and keep using the current gemini key in production.
 Jev will always be a fallback once all others fail."* The recommendations came from the measurement in
-`docs/superpowers/plans/2026-12-08-chooser-evaluation-gemini.md`. The ruling is decision 0106.
+`docs/superpowers/plans/2026-12-08-chooser-evaluation-gemini.md`. The ruling is decision 0108.
 
 **What changes**
 

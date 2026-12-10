@@ -249,7 +249,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `ratelimit` | — | — | — |
 | `realtime` | emergency, ipd, lab, opd, radiology | auth, db, tokens | — |
 | `reminders` | — | alerts, auth, copilot, db, tokens | yes |
-| `report` | billing, bmw, lab, opd, pharmacy, radiology | db | — |
+| `report` | attendance, billing, bmw, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, housekeeping, icu, ipd, lab, linen, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
 | `search` | billing, formulary, membership, opd, patients, tariff | auth, config, db, events, modules, tokens | yes |

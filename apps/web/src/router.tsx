@@ -133,6 +133,7 @@ import { AdminWorkflows } from "./screens/admin-workflows";
 import { OpsMode } from "./screens/ops-mode";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
+import { AttendanceRegister } from "./screens/attendance-register";
 import { StoresDesk } from "./screens/stores-desk";
 import { CampsHome } from "./screens/camps";
 import { CampDay } from "./screens/camp-day";
@@ -357,6 +358,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/admin/users", label: "nav.adminUsers", permission: "auth.users.manage", group: "admin" },
   // #634 — who on the attendance machine's list is which login: the count and the unlinked list for the
   // owner and the Attendance Committee, the suggestions and the hand link for the Users administrator.
+  // #1175 — the register for HR & payroll (and the owner, the MS, the committee): day, week, month, year with times.
+  { to: "/attendance", label: "nav.attendanceRegister", permission: "attendance.all.read", group: "admin" },
   { to: "/attendance/links", label: "nav.attendanceLinks", permission: "attendance.all.read", anyOf: ["auth.users.manage"], group: "admin" },
   // STORES S1 (#1111, decision 0099) — the non-drug Stores desk, `storesManifest.menu`'s entry. A department's
   // own shelf (`/stores/shelf/$shelfId`) is opened from it; its grants are department-scoped, so it is no menu row.
@@ -2510,6 +2513,12 @@ const attendanceLinksRoute = createRoute({
   path: "/attendance/links",
   component: AttendanceLinks,
 });
+// #1175 — the attendance register (`attendance.all.read`, guarded by the server on every route it reads).
+const attendanceRegisterRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/attendance",
+  component: AttendanceRegister,
+});
 
 // STORES S1 (#1111) — the materials head's desk (`/stores`, 16:9) and a department's shelf on the phone. The
 // server asks every shelf act at the shelf's department; the screens show what it allows.
@@ -2733,7 +2742,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, erDeskRoute, erBoardRoute, erTriageRoute, erPatientRoute, erMlcRoute, erBillRoute, erCodesRoute, erMciRoute, icuHallsRoute, icuStationRoute, icuBedRoute, icuChartRoute, icuMyBedsRoute, icuNightRoute, icuRequestsRoute, icuInchargeRoute, ipdBedsRoute, ipdAdmitRoute, ipdBillRoute, ipdBillDeskRoute, ipdTpaRoute, ipdFamilyCallbacksRoute, ipdRoundsRoute, ipdRoundPatientRoute, ipdMarRoute, ipdPharmacyRoute, ipdNarcoticsRoute, ipdHandoversRoute, ipdWardRoute, ipdWardAssignRoute, ipdWardCockpitRoute, ipdWardSafetyRoute, ipdMyShiftRoute, ipdDischargeRoute, ipdPassesRoute, passesScanRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
-      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, campsRoute, campDayRoute, storesDeskRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
+      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, attendanceRegisterRoute, campsRoute, campDayRoute, storesDeskRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
       // GO-LIVE SCREENS — +1, `/admin/workflows`. `caddyfile-parity.test.ts` pins the count.
       adminWorkflowsRoute,
       counterInstrumentsRoute, instrumentReconcileRoute, partnerReceivablesRoute, partnerPnlRoute,

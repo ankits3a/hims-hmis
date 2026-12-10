@@ -6,7 +6,7 @@ import type { ChoiceAnswer, ChoiceClient, ChooseInput, ChooseResult } from "./ty
  * A THIRD `choose()` PROVIDER — GOOGLE'S GEMINI DECISIONS API (`POST /v1beta/decisions`)
  * ═══════════════════════════════════════════════════════════════════════════════════════════════
  *
- * Owner, 2026-12-08 (decision 0106, spec #1169): *"Go ahead with your recommendations and keep using
+ * Owner, 2026-12-08 (decision 0108, spec #1169): *"Go ahead with your recommendations and keep using
  * the current gemini key in production. Jev will always be a fallback once all others fail."* Measured
  * beside Jev and OpenAI on the same 209 questions (`docs/superpowers/plans/2026-12-08-chooser-
  * evaluation-gemini.md`): the most answers at the 0.6 line, the fewest confident mistakes after

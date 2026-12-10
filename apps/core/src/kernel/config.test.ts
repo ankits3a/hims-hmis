@@ -187,7 +187,7 @@ describe("loadConfig — copilotChoice", () => {
  * Decisions FIRST, TypeSafe when it is unsure — the order the copilot eval set (acceptance/) measures.
  */
 describe("loadConfig — the chooser order", () => {
-  // 2026-12-08 (owner, decision 0106): Gemini first, OpenAI second, Jev always last, for both jobs.
+  // 2026-12-08 (owner, decision 0108): Gemini first, OpenAI second, Jev always last, for both jobs.
   it("defaults to Gemini, then OpenAI Decisions, then typesafe, for triage and the copilot", () => {
     const cfg = loadConfig(base);
     expect(cfg.triageChooserOrder).toEqual(["gemini", "openai", "typesafe"]);
