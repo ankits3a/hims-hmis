@@ -1786,6 +1786,13 @@
       "when": 1796941204547,
       "tag": "0255_hr_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1796943016327,
+      "tag": "0256_hr_training",
+      "breakpoints": true
     }
   ]
 }

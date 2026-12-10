@@ -131,3 +131,6 @@ export * from "./hr-credentials";
 // HR-2 (#1180) — leave rules (dated) and the leave ledger. References `hr_staff` and roster's `staff_absences`;
 // read and written only by `modules/hr`.
 export * from "./hr-leave";
+// HR-3 (#1181) — the mandatory training register: courses, sessions and one record per person trained.
+// References `hr_staff`; read and written only by `modules/hr`.
+export * from "./hr-training";

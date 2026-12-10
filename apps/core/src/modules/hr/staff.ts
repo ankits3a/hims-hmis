@@ -6,6 +6,7 @@ import { credentialFilterIds, privilegeReviewDueIds } from "./credentials";
 import { addDays, defaultProbationEnd, isIsoDate, istDate, normaliseMobile, statusWord } from "./dates";
 import { HrError } from "./errors";
 import { creditOnJoin } from "./leave-jobs";
+import { trainingOverdueIds } from "./training";
 import { hrAttendancePinLinked, hrChecklistItemUpdated, hrStaffChanged, hrStaffConfirmed, hrStaffJoined } from "./events";
 import type {
   Actor, HrChangeBody, HrChecklist, HrChecklistItemView, HrChecklistStatus, HrDetailsBody, HrDuplicateMatch, HrEmploymentType,
@@ -289,6 +290,8 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
   // #1179 HR-1 — the credential and privilege-review filters, each one read for the whole list.
   const credentialHit = query.credentials === undefined ? null : await credentialFilterIds(db, staff, jobs, query.credentials, asOf);
   const reviewHit = query.privilegeReview === undefined ? null : await privilegeReviewDueIds(db, asOf);
+  // #1181 HR-3 — overdue on any active training course.
+  const trainingHit = query.training === undefined ? null : await trainingOverdueIds(db, staff, jobs, asOf);
   const rows = staff.filter((s) => {
     const job = jobs.get(s.id);
     const word = statusWord(s.lifecycle as HrLifecycle, s.joiningDate, asOf);
@@ -301,6 +304,7 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
     if (query.toConfirm === true && job?.employmentType !== "to_confirm") return false;
     if (credentialHit !== null && !credentialHit.has(s.id)) return false;
     if (reviewHit !== null && !reviewHit.has(s.id)) return false;
+    if (trainingHit !== null && !trainingHit.has(s.id)) return false;
     if (dueBy !== null && !(s.probationEndsOn !== null && s.confirmedOn === null && s.lifecycle !== "left" && s.probationEndsOn >= asOf && s.probationEndsOn <= dueBy)) return false;
     return true;
   });
@@ -363,6 +367,8 @@ const KIND_BY_EVENT: Record<string, HrHistoryItem["kind"]> = {
   // #1179 HR-1 — credentials and privileges.
   "hr.credential_recorded": "credential_recorded", "hr.credential_verified": "credential_verified",
   "hr.privilege_granted": "privilege_granted", "hr.privilege_withdrawn": "privilege_withdrawn",
+  // #1181 HR-3 — training.
+  "hr.training_recorded": "training_recorded", "hr.training_record_voided": "training_voided",
 };
 
 /**
