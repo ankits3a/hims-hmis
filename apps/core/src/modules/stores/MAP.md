@@ -335,6 +335,31 @@ department shelves every department (housekeeping included) receives from. Pharm
   phone shows "Not your department: ask <names>". A fault may carry a photo (document store key on the event).
 - Receive: a ticket line's `units` (still in transit) let the receiver scan what arrived; `unitIds` go with the line.
 
+## 10c+. Assets in the board's look (#1154 phase 2, slice R9; Assets.dc.html, Shelf.dc.html; surfaces + three additive reads)
+- Web files: `apps/web/src/screens/stores-assets-list.tsx` (`/stores/assets`: search, chips All · Service due · Not seen in a round ·
+  Under repair · Scrap to sign (· Scrap to finish when > 0) · Exports (only `stores.assets.export`), rows TAG · ITEM · WHERE · WHO HAS
+  IT · STATE, the passport drawer, Start a verification round drawer, Exports view), `apps/web/src/screens/stores-asset-passport.tsx` (the passport: the
+  drawer and the phone page share it; acts only as `can` allows: Move to another place, Log a repair, Ask to scrap, Report fault,
+  Accept; quiet: Add details, Print label, Withdraw / Back in use, Regulator paper; the open scrap's panel with Dispose / Write off),
+  `apps/web/src/screens/stores-assets-phone.tsx` (`/stores/asset`, `/stores/assets/round`, `/stores/assets/tag`, `/stores/condemn` = Scrap),
+  `apps/web/src/screens/stores-assets-kit.tsx` (words, tones, `ScanBox`, every act's sheet), `apps/web/src/screens/stores-assets.css` (`.pp.sw.sa` list on R3's `.sw`; `.pp.sap`
+  phone pages, 760 px column on a desk). `apps/web/src/screens/stores-assets.tsx` re-exports them for the router (`StoresAssetList` is the route).
+- LOCKED: #1114 D20 renders `StoresAssets` and reads the tabs Register · Due · Verification · Condemnation · Exports: that old desk
+  is `apps/web/src/screens/stores-assets-desk.tsx` (`AssetDeskTabs`), framed as `StoresAssets`, and reachable from the list's foot ("Desk by tab"), as R4
+  kept the buying desk by step. "Condemnation" survives only as that tab's English word (`stores.assets.tab.condemnation`); the
+  screen is "Scrap". #1114 D19 reads the phone page: root `stores-asset` with inline `overflowX: hidden`, the card `asset-passport`
+  (the last four in bold is the only "0001"; Where and Who has it are the only "ICU shelf" / "ICU"), `asset-name` inline nowrap,
+  and `asset-next` now sits on the fact the next due date belongs to (warranty, service contract or calibration).
+- Reads added (additive, optional on the wire): passport `life` (every event, newest first, at most 100; `events` stays the last
+  five) and `boughtOn` (the delivery's invoice date, else challan date; null for an opening unit); register `serial` (search);
+  `WireTagLine.place` (the GRN's store); round `seenUnits` (scanned units, first scan first, open or closed). Test: `assets.test.ts`
+  "#1154 R9". No intent, grant or audit write changed. Not surfaced: `openUnit` (opening units already in the wards) — still no UI.
+- Rules on the surface: a row's state = open scrap ("Scrap: n of m signed", objected red, approved gold) › Missing? › what falls due
+  (short words) › the status word. "Last seen" = the newest `verified_seen` in `life`. The round without `?roundId=` lists open
+  rounds (Carry on), lets whoever `verificationRounds` returns departments for start one, and the last five finished; Finish asks
+  once and then explains Not seen (nothing changes on the books; 30 days unseen → the loss proposal, §10c).
+- `data-tour` ids: `assets-list`, `asset-scan`, `round-title`, `tag-title`, `scrap-title` (no role's tour points at them yet).
+
 ## 10d. The buying desk's front (S5a #1115; ruling 0099 Q4, decision 0101)
 - Purchase request (`purchase-requests.ts`, migration 0244): `stores_purchase_requests` + `_lines` written once; the
   decision is ONE `stores_purchase_request_stamps` row (unique per request: approved / declined / cancelled), so the stamp

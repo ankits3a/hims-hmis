@@ -105,10 +105,10 @@ describe("F2 — the storekeeper's menu has a Stores entry", () => {
 });
 
 describe("F3 — a verification round opened without its id", () => {
-  it("says to pick a round from Assets, with the link, instead of loading forever", async () => {
-    mock({ "GET /stores/my-shelves": { body: { shelves: [] } } }, perms(["stores.assets.read"]));
+  it("lists the open rounds — none open says so, with the way to Assets — instead of loading forever (#1154 R9)", async () => {
+    mock({ "GET /stores/my-shelves": { body: { shelves: [] } }, "GET /stores/assets/verification": { body: { rounds: [], departments: [] } } }, perms(["stores.assets.read"]));
     renderWithRouter(<StoresVerificationRound />, "/stores/assets/round");
-    expect(await screen.findByText("Pick a round from Assets")).toBeInTheDocument();
+    expect(await screen.findByText("No round open")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Assets" })).toHaveAttribute("href", "/stores/assets");
     expect(screen.getByTestId("stores-round").querySelector("[aria-busy='true']")).toBeNull();
   });
