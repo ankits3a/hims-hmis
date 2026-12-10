@@ -82,7 +82,6 @@ import { StoresCounts } from "./screens/stores-counts";
 import { StoresTower } from "./screens/stores-tower";
 import { StoresAssetPassport, StoresAssets, StoresCondemnSign, StoresTagUnits, StoresVerificationRound } from "./screens/stores-assets";
 import { StoresBuy } from "./screens/stores-buy";
-import { StoresBuying } from "./screens/stores-buying";
 import { StoresPaying } from "./screens/stores-paying";
 import { StoresServices } from "./screens/stores-services";
 import { StoresTopUp } from "./screens/stores-topup";
@@ -353,7 +352,7 @@ const NAV: readonly NavEntry[] = [
   // STORES S6a (#1116) — "Service to confirm", the department's phone (a grant AT the department shows the row).
   { to: "/stores/services", label: "nav.storesServices", permission: "stores.ses.confirm", group: "stores", anyScope: ["stores.ses.confirm"] },
   // STORES S5a (#1115) — Buying, `storesManifest.menu`'s row; an HOD (department scope) reaches it too. ONE entry:
-  // the buying desk (`/stores/buying`, S5b) is a tap away on it until R4 makes the two one screen.
+  // #1154 (R4) made Buying and the buying desk one screen; `/stores/buying` forwards here.
   {
     to: "/stores/buy", label: "nav.storesBuy", permission: "stores.buying.manage", group: "stores",
     anyScope: ["stores.purchase.request", "stores.indents.approve", "stores.budget.manage", "stores.grn.qc"],
@@ -2070,20 +2069,30 @@ const storesRoundRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { roundId?: string } => ({ roundId: str(s.roundId) }),
   component: StoresVerificationRound,
 });
-// STORES S5a (#1115) — the front of the buying desk: ask to buy, approve (`?pr=` puts one first), hand over, budgets,
-// suppliers, non-drug QC. Department-scoped holders reach it too, so its menu row also shows for a grant at ANY scope.
+// STORES S5a (#1115) — the front of the buying desk; #1154 (R4, spec item 7) — BUYING AS ONE SCREEN: one line per purchase
+// through seven steps, a drawer per purchase. Old links keep landing: `?pr=` opens that ask, `?award=` / `?po=` /
+// `?exception=` the purchase (or the sheet) holding it, `?tab=` the view or chip it was (`?month=` for Budgets).
+// Department-scoped holders reach it too, so its menu row also shows for a grant at ANY scope.
 const storesBuyRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/buy",
   // #1154 R2: `?item=` opens Ask to buy with that item filled (Stock's drawer).
-  validateSearch: (s: Record<string, unknown>): { pr?: string; tab?: string; item?: string } => ({ pr: str(s.pr), tab: str(s.tab), item: str(s.item) }),
+  validateSearch: (s: Record<string, unknown>): { pr?: string; tab?: string; month?: string; award?: string; po?: string; exception?: string; view?: string; chip?: string; item?: string } => ({
+    pr: str(s.pr), tab: str(s.tab), month: str(s.month), award: str(s.award), po: str(s.po), exception: str(s.exception), view: str(s.view), chip: str(s.chip), item: str(s.item),
+  }),
   component: StoresBuy,
 });
-// STORES S5b (#1115) — the buying desk (16:9: Buy now, Grouping, RFQs, Comparisons, Awards, POs) and, from a notice, the
-// phone sheet that approves one award (`?award=`) or one PO (`?po=`). Committee members and the owner reach it by notice.
+// STORES S5b (#1115) — the buying desk; #1154 (R4): its address forwards to the one Buying screen, carrying what a notice
+// or a bookmark named — an award, a PO or a single-source request opens there in the drawer; a desk tab becomes its chip.
+const BUYING_TAB_CHIP: Record<string, string> = { buyNow: "needsMe", grouping: "all", rfqs: "quotesOut", comparisons: "ready", awards: "needsMe", pos: "ordered" };
 const storesBuyingRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/buying",
-  validateSearch: (s: Record<string, unknown>): { award?: string; po?: string; tab?: string } => ({ award: str(s.award), po: str(s.po), tab: str(s.tab) }),
-  component: StoresBuying,
+  validateSearch: (s: Record<string, unknown>): { award?: string; po?: string; exception?: string; tab?: string } => ({
+    award: str(s.award), po: str(s.po), exception: str(s.exception), tab: str(s.tab),
+  }),
+  beforeLoad: ({ search }) => {
+    const chip = search.tab === undefined ? undefined : BUYING_TAB_CHIP[search.tab];
+    throw redirect({ to: "/stores/buy", search: { award: search.award, po: search.po, exception: search.exception, chip } });
+  },
 });
 // STORES S6a (#1116) — the paying desk (16:9: To book, Holds, Due, Runs, Payments, Exports) and, from a notice, the owner's
 // phone sheet for one run (`?run=`) or one bill's hold cards (`?bill=`).

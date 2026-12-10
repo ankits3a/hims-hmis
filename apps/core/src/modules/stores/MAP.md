@@ -621,7 +621,7 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Menu: `apps/web/src/router.tsx` NAV group `stores` (after Pharmacy). Rows keep their grants (`apps/core/test/nav-parity.test.ts`); the shell's
   dedup keeps the FIRST row a person may see per path, so `/stores` reads Home (materials head, storekeeper) or My shelf
   (shelf grants at a department), and To approve sits above My shelf so an HOD meets it first. Paying desk is under
-  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`, which links the buying desk until R4).
+  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`; R4 made it the one Buying screen).
 - `/stores` is the home (each person's links, `apps/web/src/lib/stores-links.ts`); the six masters tabs are Setup,
   `/stores/setup` (`?tab=`, `?q=` filters Items), with Add items in bulk in its header.
 - F8 (`search-providers.ts`, on `storesManifest.search`): `stores.item` (`stores.masters.manage`, `searchStoresItems`),
@@ -634,6 +634,15 @@ department shelves every department (housekeeping included) receives from. Pharm
   screen (`apps/web/src/lib/stores-request.ts`). TRAP: copilot answer params keep the FULL number (it routes by it; S3's
   acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
 - The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
+- R4, Buying as one screen (spec item 7): `/stores/buy` (`apps/web/src/screens/stores-buy.tsx`) is the only Buying screen;
+  `/stores/buying` is a forwarding route (`?award=`, `?po=`, `?exception=` carried; a desk `?tab=` becomes a chip). One
+  line per purchase through 7 steps; the purchase is DERIVED on the web (`apps/web/src/screens/stores-buy-model.ts`): an ask until Start buying
+  (`groupRequests`), then its group (RFQ → award → POs → bills). Drawer (`apps/web/src/screens/stores-buy-drawer.tsx`) = the step's S5 act,
+  offered from the server's own answers (to-approve list, `can.buy`, award `mine.canSign`, PO row `mayApprove`). The desk
+  read (`buying-desk.ts`) adds, read-only: group `asks` (no, priority, source, department) and line `estimateSource`; PO
+  `expectedDate`, `billedOn` (newest bill not draft/cancelled) and `mayApprove` (`awards.ts` `holdsTier`, now exported).
+  "Late from supplier" = a sent PO past its expected date (IST). Budgets, Suppliers, QC, Hand over and the old six tabs
+  ("Buying desk by step", `BuyingDeskTabs`; spec #1115 D19/D20 render `StoresBuying` directly) sit under More.
 
 ## 10m. The redesign, slice R2 (#1154: Today, Stock, the central-store stock read; D2, D3)
 - `stock.ts` `centralStoreStock` is D3's read: per Stores item, the central store, the department shelves (in all and per
