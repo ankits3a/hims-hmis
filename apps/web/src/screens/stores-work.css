@@ -199,3 +199,169 @@
 }
 /* Today and Stock fill one viewport: the help beside them is as tall as the list, and scrolls inside. */
 @media (min-width: 641px) { .pp:has(> .gd-frame > .gd-work > .stw) .gd-help { position: static; max-height: 100%; margin-bottom: 0; } }
+/*
+  #1154 (slice R3) — Requests, Receive goods and Counts: the board's artboards (Request.dc.html, Receive.dc.html) in
+  paper-and-pine, inside the Stores frame (`StoresScreen`, the dock is the foot). `.sw` sits inside `.pp`, so the tokens
+  and primitives are the house's (`styles/paper-pine.css`, `desk-one.css`): search first, chips with live counts, one
+  compact list, one side drawer per record. At 900 px and below the drawer is the whole page; at 640 px a row is a card.
+*/
+.sw { background: var(--paper); color: var(--ink); font-family: "IBM Plex Sans", "IBM Plex Sans Devanagari", system-ui, sans-serif; font-size: 14px; flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+.sw .sw-body { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: stretch; min-width: 0; }
+.sw .sw-main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 22px 24px 16px; }
+.sw .sw-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sw .sw-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.sw .sw-head .sub { font-family: "IBM Plex Mono", monospace; color: var(--dim); }
+.sw .sw-head .grow { flex: 1 1 auto; }
+.sw .mo { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+.sw .dim { color: var(--dim); }
+.sw .tag { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; }
+.pp.sw[data-lang="hi"] .tag { letter-spacing: 0; text-transform: none; font-size: 12px; }
+
+/* The search: the loudest control on the page. */
+.sw .sw-search { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1.5px solid var(--green); border-radius: 8px; padding: 0 14px; min-height: 44px; }
+.sw .sw-search:focus-within { box-shadow: 0 0 0 3px var(--green-soft); }
+.pp.sw .sw-search input { flex: 1; min-width: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 15px; height: 40px; padding: 0; color: var(--ink); }
+.sw .sw-search .kb { font-family: "IBM Plex Mono", monospace; font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--dim); }
+
+/* Chips with live counts; a problem chip is gold while its count is above zero. */
+.sw .sw-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.pp.sw .sw-chip { font-size: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; min-height: 36px; color: var(--ink); white-space: nowrap; }
+.pp.sw .sw-chip b { font-family: "IBM Plex Mono", monospace; font-weight: 400; margin-left: 4px; }
+.pp.sw .sw-chip.warn { border-color: var(--gold-line); background: var(--gold-soft); color: #7a4c08; }
+.pp.sw .sw-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+/* One compact list. */
+.sw .sw-list { background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.pp.sw .sw-row { display: grid; grid-template-columns: 124px minmax(0, 1fr) 90px 128px; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line2); align-items: center; width: 100%; min-height: 58px; text-align: left; background: var(--card); }
+.pp.sw .sw-row:hover { background: var(--wash); }
+.pp.sw .sw-row[aria-current="true"] { background: rgba(14, 107, 78, .06); box-shadow: inset 3px 0 0 var(--green); }
+.sw .sw-row .no { font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; }
+.sw .sw-row .who { display: flex; flex-direction: column; min-width: 0; }
+.sw .sw-row .who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw .sw-row .who .w { font-weight: 500; }
+.sw .sw-row .who .i { font-size: 13px; color: var(--dim); }
+.sw .sw-row .age { font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.sw .sw-row .age.late { color: #7a4c08; }
+.sw .sw-foot { padding: 10px 16px; font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); }
+.sw .sw-empty { padding: 18px 16px; color: var(--dim); }
+
+/* State pills: always a word, tinted by state. */
+.sw .sw-pill { display: inline-block; width: max-content; max-width: 100%; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; background: var(--wash); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw .sw-pill.gd { background: rgba(221, 143, 28, .12); color: #7a4c08; }
+.sw .sw-pill.on { background: var(--green-soft); color: var(--green); }
+.sw .sw-pill.rd { background: var(--red-soft); color: var(--red); }
+
+/* The side drawer: one record and its actions. Not modal on a wide screen; the whole page at 900 px and below. */
+.sw .sw-drawer { flex: 1 1 480px; max-width: 540px; min-width: 0; background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+.sw .sw-drawer .dh { padding: 20px 22px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.sw .sw-drawer .dh .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sw .sw-drawer .dh h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.pp.sw .sw-drawer .x { font-size: 20px; width: 44px; height: 44px; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+.sw .sw-drawer .db { padding: 16px 22px; display: flex; flex-direction: column; }
+.sw .sw-drawer .df { margin-top: auto; padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* The courier timeline. */
+.sw .sw-step { display: grid; grid-template-columns: 26px minmax(0, 1fr) 56px; gap: 12px; align-items: start; }
+.sw .sw-step .rail { display: flex; flex-direction: column; align-items: center; align-self: stretch; }
+.sw .sw-step .dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 3px; box-sizing: border-box; background: var(--card); border: 2px solid #c9d6cf; }
+.sw .sw-step .dot.done { background: var(--green); border: 0; }
+.sw .sw-step .dot.now { border: 3px solid var(--gold); }
+.sw .sw-step .dot.refused { background: var(--red); border: 0; }
+.sw .sw-step .line { flex: 1; width: 2px; min-height: 28px; background: #c9d6cf; }
+.sw .sw-step .line.done { background: var(--green); }
+.sw .sw-step .line.toNow { background: var(--gold); }
+.sw .sw-step .line.end { background: transparent; }
+.sw .sw-step .txt { display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; min-width: 0; }
+.sw .sw-step .txt .what { font-weight: 600; }
+.sw .sw-step.now .txt .what { color: #7a4c08; }
+.sw .sw-step.next .txt .what { color: var(--faint); }
+.sw .sw-step.refused .txt .what { color: var(--red); }
+.sw .sw-step .txt .by { font-size: 13px; color: var(--dim); }
+.sw .sw-step .when { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); text-align: right; }
+
+/* What was asked, what was sent. */
+.sw .sw-lines { padding: 0 22px 16px; display: flex; flex-direction: column; gap: 6px; }
+.sw .sw-lines .g { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; gap: 8px; }
+.sw .sw-lines .g.h { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim); padding: 4px 0; }
+.sw .sw-lines .g.l { padding: 7px 0; border-bottom: 1px solid var(--line2); }
+.sw .sw-lines .n { font-family: "IBM Plex Mono", monospace; text-align: right; }
+.sw .sw-lines .n.short { color: #7a4c08; }
+.sw .sw-lines .n.none { color: var(--red); }
+.sw .sw-note { font-size: 13px; color: #7a4c08; }
+
+/* Buttons the board draws: white secondary at 44 px, the pine primary at 48 px. */
+.pp.sw .sw-btn { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 10px 14px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
+.pp.sw .sw-btn:hover:not(:disabled) { border-color: var(--faint); }
+.pp.sw .sw-btn:disabled { opacity: .45; }
+.pp.sw .sw-pri { font-size: 15px; font-weight: 600; border: 0; background: var(--green); color: #fff; border-radius: 6px; padding: 12px 18px; min-height: 48px; }
+.pp.sw .sw-pri:disabled { opacity: .4; }
+
+/* Forms: labels above boxes, units beside them. */
+.sw .sw-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.sw .sw-form { padding: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sw .sw-form label, .sw .sw-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; min-width: 0; }
+.sw .sw-form .span2 { grid-column: span 2; }
+.sw .sw-form .opt { font-weight: 400; color: var(--dim); }
+.pp.sw .sw-form input, .pp.sw .sw-form select, .pp.sw .sw-in { border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; height: 42px; font-weight: 400; font-size: 14px; background: var(--card); width: 100%; min-width: 0; }
+.pp.sw .sw-form .key { border: 1.5px solid var(--green); }
+.sw .sw-form .filled { color: var(--green); font-weight: 400; font-size: 12px; }
+
+.sw .sw-grid { display: grid; grid-template-columns: minmax(0, 1fr) 96px 120px 120px 150px 132px; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line2); align-items: center; }
+.sw .sw-grid.h { padding: 10px 16px; background: var(--wash); border-bottom: 1px solid var(--line); font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .06em; color: var(--dim); border-radius: 8px 8px 0 0; text-transform: uppercase; }
+.pp.sw[data-lang="hi"] .sw-grid.h { letter-spacing: 0; text-transform: none; font-size: 12px; }
+.sw .sw-grid .it { display: flex; flex-direction: column; min-width: 0; }
+.sw .sw-grid .it .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw .sw-grid .it .u { font-size: 12px; color: var(--dim); }
+.pp.sw .sw-grid input, .pp.sw .sw-grid select { border: 1px solid var(--line); border-radius: 6px; height: 40px; padding: 0 10px; font-family: "IBM Plex Mono", monospace; font-size: 14px; width: 100%; min-width: 0; background: var(--card); }
+.pp.sw .sw-grid input.off { border-color: rgba(221, 143, 28, .6); background: rgba(221, 143, 28, .06); }
+.pp.sw .sw-grid input.todo { border-color: var(--green); }
+.sw .sw-grid .rate { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sw .sw-grid .rate .note { font-size: 11px; color: var(--dim); }
+.sw .sw-grid .rate .note.up { color: #7a4c08; }
+.sw .sw-grid .exp { display: flex; flex-direction: column; gap: 4px; }
+.sw .sw-grid .nd { font-size: 13px; color: var(--faint); }
+.pp.sw .sw-check { display: inline-flex; align-items: center; gap: 6px; width: max-content; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 0 12px; min-height: 36px; background: var(--wash); color: var(--dim); border: 1px dashed var(--faint); }
+.pp.sw .sw-check[aria-checked="true"] { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-line); }
+.sw .sw-shorts { padding: 12px 16px; font-size: 13px; color: #7a4c08; background: rgba(221, 143, 28, .06); border-radius: 0 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+.sw .sw-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sw .sw-rail { position: fixed; left: 50%; transform: translateX(-50%); bottom: 72px; z-index: 55; max-width: min(560px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 8px; box-shadow: 0 10px 30px rgba(19, 36, 32, .18); font-size: 14px; }
+.sw .sw-rail.ok { background: var(--ink); color: #fff; }
+.sw .sw-rail.no { background: #fff; color: var(--red); border: 1px solid var(--red-line); }
+.sw .sw-add { position: relative; padding: 12px 16px; border-bottom: 1px solid var(--line2); }
+.sw .sw-menu { position: absolute; left: 16px; right: 16px; top: 100%; z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px rgba(19, 36, 32, .14); max-height: 280px; overflow-y: auto; }
+.pp.sw .sw-menu button { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 10px 14px; min-height: 44px; border-bottom: 1px solid var(--line2); }
+.pp.sw .sw-menu button:hover, .pp.sw .sw-menu button:focus-visible { background: var(--wash); }
+
+@media (max-width: 1100px) {
+  .sw .sw-grid { grid-template-columns: minmax(0, 1fr) 80px 104px 104px 132px 120px; }
+}
+@media (max-width: 900px) {
+  .sw .sw-drawer { position: fixed; inset: 0; z-index: 58; max-width: none; border-left: 0; overflow-y: auto; }
+  .sw .sw-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The delivery lines become cards: item on top, the boxes below in two columns. */
+  .sw .sw-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sw .sw-grid .it { grid-column: 1 / -1; }
+  .sw .sw-grid.h { display: none; }
+  .sw .sw-grid .cell-l { display: flex; flex-direction: column; gap: 4px; }
+}
+@media (min-width: 901px) { .sw .sw-grid .cell-l > .lbl { display: none; } }
+.sw .sw-grid .cell-l > .lbl { font-size: 11px; color: var(--dim); font-family: "IBM Plex Mono", monospace; }
+@media (max-width: 640px) {
+  .sw .sw-main { padding: 16px 16px 12px; }
+  .sw .sw-head h1 { font-size: 22px; }
+  .sw .sw-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .pp.sw .sw-chip { min-height: 44px; }
+  .pp.sw .sw-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "no pill" "who who" "age age"; row-gap: 4px; min-height: 64px; }
+  .sw .sw-row .no { grid-area: no; }
+  .sw .sw-row .sw-pill { grid-area: pill; justify-self: end; }
+  .sw .sw-row .who { grid-area: who; }
+  .sw .sw-row .age { grid-area: age; }
+  /* A row that is not a request (a delivery, a count): name and pill side by side, nothing in named areas. */
+  .pp.sw .sw-row.plain { grid-template-areas: none; grid-template-columns: minmax(0, 1fr) auto !important; }
+  .sw .sw-row.plain > * { grid-area: auto; }
+  .sw .sw-form { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .sw .sw-form .span2 { grid-column: auto; }
+  .sw .sw-drawer .dh, .sw .sw-drawer .db, .sw .sw-drawer .df { padding-left: 16px; padding-right: 16px; }
+  .sw .sw-lines { padding: 0 16px 16px; }
+}
+.pp.sw .sw-grid .rate select { height: 34px; font-family: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif; font-size: 12px; padding: 0 6px; border-color: var(--gold-line); }

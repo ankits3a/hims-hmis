@@ -1,0 +1,188 @@
+/*
+  #1154 (R4, spec item 7) — BUYING AS ONE SCREEN, the board's Buying artboard in the house tokens (paper and pine).
+  Desktop: one viewport; the purchase list scrolls inside its box and the Stores dock is the foot; a purchase opens in a
+  drawer beside the list (the list steps aside at 1200 px and up). At 900 px and below the drawer is the whole page; at
+  640 px and below a purchase is a card and the page scrolls as a page. Every control is a 44 px target. Colour is
+  state only: pine done, gold needs attention, red refused.
+*/
+@media (min-width: 641px) { .pp:has(> .bu) { height: var(--pp-h); min-height: 0; } }
+.bu { display: contents; }
+.bu .bu-grow { flex: 1 1 auto; }
+.bu .mo, .bu-drawer .mo { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+.bu .bu-dim, .bu-drawer .bu-dim { color: var(--dim); font-size: 13px; }
+
+.bu .bu-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; flex: none; }
+.bu .bu-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bu .bu-title h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.bu .bu-title span { color: var(--dim); }
+.bu .bu-new { height: 44px; padding: 0 16px; font-size: 14px; }
+.bu .bu-more { position: relative; }
+.bu .bu-more > .sec { height: 44px; padding: 0 14px; font-size: 13.5px; }
+.bu .bu-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 240px; display: flex; flex-direction: column; padding: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px rgba(19, 36, 32, .12);
+}
+.bu .bu-menu button { min-height: 44px; padding: 0 12px; border-radius: 6px; font-size: 14px; text-align: left; }
+.bu .bu-menu button:hover { background: var(--wash); }
+
+.bu .bu-search {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; background: var(--card);
+  border: 1.5px solid var(--green); border-radius: 8px;
+}
+.bu .bu-search svg { flex: none; color: var(--dim); }
+.pp .bu .bu-search input.in, .pp .bu .bu-search input.in:focus { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; padding: 0; font-size: 14.5px; box-shadow: none; }
+.pp .bu .bu-search input.in:focus-visible { outline: none; }
+.bu .bu-search:focus-within { box-shadow: 0 0 0 3px var(--green-soft); }
+.bu .bu-search .kb { flex: none; }
+
+.bu .bu-chips { display: flex; gap: 8px; flex-wrap: wrap; flex: none; min-width: 0; }
+.bu .bu-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; white-space: nowrap;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+}
+.bu .bu-chip b { font-family: "IBM Plex Mono", monospace; font-weight: 400; margin-left: 4px; }
+.bu .bu-chip.warn { border-color: var(--gold-line); background: var(--gold-soft); color: #7a4c08; }
+.bu .bu-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+.bu .bu-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.bu .bu-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.bu .bu-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px 130px; gap: 14px; align-items: center; padding: 0 16px; }
+.bu .bu-grid.tick { grid-template-columns: 30px minmax(0, 1fr) 260px 130px; }
+.bu .bu-colhead {
+  flex: none; height: 38px; background: var(--wash); border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0;
+  font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim);
+}
+.bu .bu-colhead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bu .bu-row { min-height: 60px; padding-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line2); cursor: pointer; background: var(--card); }
+.bu .bu-row:hover { background: #f7faf8; }
+.bu .bu-row.open { background: rgba(14, 107, 78, .06); box-shadow: inset 3px 0 0 var(--green); }
+.bu .bu-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; color: inherit; }
+.bu .bu-what .nm { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bu .bu-what .sub { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bu .bu-tick { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 44px; }
+.bu .bu-tick .box { width: 22px; height: 22px; border-radius: 5px; border: 1.5px solid var(--faint); background: var(--card); color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.bu .bu-tick[aria-checked="true"] .box { border-color: var(--green); background: var(--green); }
+.bu .bu-empty { margin: 0; padding: 18px 16px; color: var(--dim); font-size: 13.5px; }
+.bu .bu-foot { flex: none; padding: 10px 16px; font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); border-top: 1px solid var(--line2); }
+
+.bu-steps { display: flex; gap: 6px; align-items: center; }
+.bu-steps i { display: inline-block; width: 26px; height: 8px; border-radius: 4px; background: #e3ebe6; }
+.bu-steps i.done { background: var(--green); }
+.bu-steps i.now { background: var(--gold); }
+.bu-steps i.refused { background: var(--red); }
+.bu-pill { display: inline-block; width: max-content; max-width: 100%; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--wash); color: var(--dim); }
+.bu-pill.gd { background: rgba(221, 143, 28, .12); color: #7a4c08; }
+.bu-pill.rd { background: var(--red-soft); color: var(--red); }
+.bu-pill.gr { background: var(--green-soft); color: var(--green); }
+
+.bu .bu-bulk { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13.5px; }
+.bu .bu-bulk .pri { height: 40px; }
+.bu .bu-bulk .lnk { color: #fff; text-decoration: underline; min-height: 40px; padding: 0 8px; }
+
+.bu .bu-agent { flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; background: var(--agent); color: var(--agent-fg); }
+.bu .bu-agent .tg { font-family: "IBM Plex Mono", monospace; font-size: 12px; letter-spacing: .08em; color: var(--mint); }
+.bu .bu-agent .q { flex: 1 1 300px; font-size: 13px; min-width: 0; }
+.bu .bu-agent button { min-height: 36px; padding: 0 12px; border-radius: 6px; background: var(--mint); color: var(--ink); font-size: 13px; font-weight: 600; }
+
+.bu .bu-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.bu .bu-back { align-self: flex-start; min-height: 44px; color: var(--green); font-weight: 600; font-size: 14px; }
+
+/* ── the drawer: one purchase, beside the list ── */
+.bu-drawer {
+  position: fixed; right: 0; bottom: 0; top: calc(100vh - var(--pp-h, 100vh)); z-index: 50; width: 520px; max-width: 100%;
+  box-sizing: border-box; background: var(--card); border-left: 1px solid var(--line); box-shadow: -18px 0 40px rgba(19, 36, 32, .08);
+  display: flex; flex-direction: column;
+}
+.bu-drawer .dh { display: flex; flex-direction: column; gap: 6px; padding: 16px 22px 14px; border-bottom: 1px solid var(--line); }
+.bu-drawer .dh .t { display: flex; align-items: center; gap: 10px; }
+.bu-drawer .dh h2 { margin: 0; flex: 1; min-width: 0; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+.bu-drawer .x { flex: none; width: 44px; height: 44px; border-radius: 6px; color: var(--dim); font-size: 22px; text-align: center; }
+.bu-drawer .x:hover { background: var(--wash); }
+.bu-drawer .db { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 16px 22px; }
+.bu-drawer section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bu-drawer .sh { margin: 0; font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.bu-drawer .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line2); font-size: 13.5px; min-width: 0; }
+.bu-drawer .kv > span:first-child { color: var(--dim); flex-shrink: 0; }
+.bu-drawer .kv > span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; font-weight: 500; }
+.bu-drawer .line { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.bu-drawer .line .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bu-drawer .rule { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.5; }
+.bu-drawer .qgrid { display: grid; grid-template-columns: minmax(0, 1fr) 90px 60px 48px; gap: 8px; align-items: center; }
+.bu-drawer .qhead { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim); text-transform: uppercase; }
+.bu-drawer .qhead span:not(:first-child), .bu-drawer .quote > span:not(:first-child) { text-align: right; }
+.bu-drawer .quote { padding: 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); width: 100%; min-height: 44px; }
+.bu-drawer .quote[aria-checked="true"] { border-color: var(--green); background: rgba(14, 107, 78, .06); }
+.bu-drawer .quote:disabled { cursor: default; }
+.bu-drawer .quote .nm { display: flex; flex-direction: column; min-width: 0; }
+.bu-drawer .quote .nm b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bu-drawer .quote .nm small { font-size: 12px; color: var(--dim); }
+.bu-drawer .quote .nm small.gr { color: var(--green); }
+.bu-drawer .quote .nm small.gd { color: #7a4c08; }
+.bu-drawer .quote .mo.pr { font-weight: 600; }
+.bu-drawer .why { background: var(--agent); color: var(--agent-fg); border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+.bu-drawer .why .tg { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; color: var(--mint); text-transform: uppercase; }
+.bu-drawer .field { display: flex; flex-direction: column; gap: 6px; }
+.bu-drawer .lbl { font-size: 12.5px; font-weight: 600; }
+.bu-drawer .note { margin: 0; padding: 8px 12px; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: var(--green-soft); color: var(--green); }
+.bu-drawer .note.rd { background: var(--red-soft); color: var(--red); }
+.bu-drawer .df { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--line); }
+.bu-drawer .df .pri { height: 44px; padding: 0 16px; font-size: 14px; }
+.bu-drawer .df .sec { height: 44px; padding: 0 14px; font-size: 14px; }
+.bu-drawer .lnk { color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* the outcome of a tick-and-act follows the eye: just above the dock, centred */
+.bu-rail {
+  position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px;
+  max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 10px 10px 16px; border-radius: 8px;
+  background: #fbefed; border: 1px solid var(--red-line); color: var(--red); font-size: 13.5px; font-weight: 600;
+}
+.bu-rail.ok { background: #e9f3ee; border-color: var(--green-line); color: var(--green); }
+.bu-rail button { color: inherit; font-size: 20px; width: 44px; height: 44px; text-align: center; }
+
+@media (min-width: 1200px) {
+  .pp:has(> .bu-drawer) { padding-right: 542px !important; }
+}
+/* A laptop (1366 × 768): a tighter head so the list keeps its rows. */
+@media (min-width: 641px) and (max-height: 860px) {
+  .pp:has(> .bu) { gap: 10px !important; padding-top: 14px !important; }
+  .bu .bu-title h1 { font-size: 22px; }
+  .bu .bu-title span { font-size: 13px; }
+}
+/* A laptop with a purchase open: the chips keep one line (they scroll sideways) so the list keeps its rows. */
+@media (min-width: 1200px) and (max-height: 860px) {
+  .pp:has(> .bu-drawer) .bu .bu-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pp:has(> .bu-drawer) .bu .bu-chip { flex: none; }
+}
+@media (max-width: 1280px) {
+  .bu .bu-grid { grid-template-columns: minmax(0, 1fr) 222px 120px; gap: 10px; }
+  .bu .bu-grid.tick { grid-template-columns: 30px minmax(0, 1fr) 222px 120px; }
+  .bu-steps i { width: 26px; }
+  .bu-steps { gap: 5px; }
+}
+@media (max-width: 900px) {
+  .bu-drawer { top: 0; left: 0; width: 100%; border-left: 0; z-index: 58; }
+}
+/* the phone: a purchase is a card, the page scrolls as a page */
+@media (max-width: 640px) {
+  .pp:has(> .bu) { padding: 14px 16px 0 !important; }
+  .bu .bu-title h1 { font-size: 22px; }
+  .bu .bu-head .bu-new { flex: 1 1 auto; }
+  .bu .bu-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .bu .bu-chip { flex: none; min-height: 44px; }
+  .bu .bu-search .kb { display: none; }
+  .bu .bu-list, .bu .bu-rows { overflow: visible; }
+  .bu .bu-colhead { display: none; }
+  .bu .bu-grid, .bu .bu-grid.tick { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "w n" "s s"; row-gap: 8px; padding: 12px; }
+  .bu .bu-grid.tick { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "t w n" "t s s"; }
+  .bu .bu-row > .bu-tick { grid-area: t; align-self: start; }
+  .bu .bu-row > .bu-what { grid-area: w; }
+  .bu .bu-row > .bu-steps { grid-area: s; }
+  .bu .bu-row > .bu-pill { grid-area: n; justify-self: end; align-self: start; }
+  .bu .bu-what .nm, .bu .bu-what .sub { white-space: normal; overflow-wrap: anywhere; }
+  .bu-steps { gap: 4px; }
+  .bu-steps i { width: auto; flex: 1 1 0; max-width: 40px; }
+  .bu .bu-view { overflow: visible; padding: 12px; }
+  .bu-drawer .dh, .bu-drawer .db, .bu-drawer .df { padding-left: 16px; padding-right: 16px; }
+  .bu-drawer .df .pri { flex: 1 1 100%; }
+  .bu-drawer .qgrid { grid-template-columns: minmax(0, 1fr) 80px 44px 40px; gap: 6px; }
+}

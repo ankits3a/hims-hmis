@@ -621,7 +621,7 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Menu: `apps/web/src/router.tsx` NAV group `stores` (after Pharmacy). Rows keep their grants (`apps/core/test/nav-parity.test.ts`); the shell's
   dedup keeps the FIRST row a person may see per path, so `/stores` reads Home (materials head, storekeeper) or My shelf
   (shelf grants at a department), and To approve sits above My shelf so an HOD meets it first. Paying desk is under
-  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`, which links the buying desk until R4).
+  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`; R4 made it the one Buying screen).
 - `/stores` is the home (each person's links, `apps/web/src/lib/stores-links.ts`); the six masters tabs are Setup,
   `/stores/setup` (`?tab=`, `?q=` filters Items), with Add items in bulk in its header.
 - F8 (`search-providers.ts`, on `storesManifest.search`): `stores.item` (`stores.masters.manage`, `searchStoresItems`),
@@ -634,6 +634,15 @@ department shelves every department (housekeeping included) receives from. Pharm
   screen (`apps/web/src/lib/stores-request.ts`). TRAP: copilot answer params keep the FULL number (it routes by it; S3's
   acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
 - The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
+- R4, Buying as one screen (spec item 7): `/stores/buy` (`apps/web/src/screens/stores-buy.tsx`) is the only Buying screen;
+  `/stores/buying` is a forwarding route (`?award=`, `?po=`, `?exception=` carried; a desk `?tab=` becomes a chip). One
+  line per purchase through 7 steps; the purchase is DERIVED on the web (`apps/web/src/screens/stores-buy-model.ts`): an ask until Start buying
+  (`groupRequests`), then its group (RFQ → award → POs → bills). Drawer (`apps/web/src/screens/stores-buy-drawer.tsx`) = the step's S5 act,
+  offered from the server's own answers (to-approve list, `can.buy`, award `mine.canSign`, PO row `mayApprove`). The desk
+  read (`buying-desk.ts`) adds, read-only: group `asks` (no, priority, source, department) and line `estimateSource`; PO
+  `expectedDate`, `billedOn` (newest bill not draft/cancelled) and `mayApprove` (`awards.ts` `holdsTier`, now exported).
+  "Late from supplier" = a sent PO past its expected date (IST). Budgets, Suppliers, QC, Hand over and the old six tabs
+  ("Buying desk by step", `BuyingDeskTabs`; spec #1115 D19/D20 render `StoresBuying` directly) sit under More.
 
 ## 10m. The redesign, slice R2 (#1154: Today, Stock, the central-store stock read; D2, D3)
 - `stock.ts` `centralStoreStock` is D3's read: per Stores item, the central store, the department shelves (in all and per
@@ -653,9 +662,32 @@ department shelves every department (housekeeping included) receives from. Pharm
   `apps/web/src/components/stores/stores-landing.tsx` sends a Stores-only person (`apps/web/src/lib/stores-links.ts` `storesOnly`) from `/` to Today once
   per session (the doctor's Tower precedent). NAV: Today replaces Home for the masters/keeper; the Control tower row carries
   `notWith` (hidden from whoever has Today); the night store and the auditor keep a Home row. `/stores/buy?item=` fills Ask to buy.
-- TRAP: "+ Receive goods" and "Count the store" are not drawn: no web path receives into or counts a Stores place yet (R3).
+- Joined with R3: Today draws "+ Receive goods" (`/stores/receive-goods`) and "Count the store" (`/stores/counts`) for the
+  grants of those menu rows; a request row opens its drawer (`/stores/requests?r=<indentId>`) for `stores.tower.read`
+  holders, else the pick list / the timeline as before. Menu: Today, To pick, Requests, Stock, Receive goods, Counts.
 
-## 10n. The redesign, slice R5 pass 1 (#1154: onboarding and plain words; D8, D9)
+## 10n. The redesign, slice R3: Requests, Receive goods, Counts (#1154 items 5–6, D4; `request-board.ts`, `goods-in.ts`)
+- Requests (`GET request-board`, `stores.tower.read`) is NOT a new ticket read: it maps `tower.ts` `boardCards` (ticket +
+  lane, `under`, minutes, holder), so the list, the tower, Stuck and the chaser agree. The drawer reads `GET tickets/:id`
+  (ticket + timeline); the web builds the courier steps (`apps/web/src/screens/stores-requests-model.ts` `courierSteps`).
+  "Packed" vs "On the way" = `custody.legs` (0 = still with the issuer). `GET tickets/:id/slip` = `renderIssueVoucher`
+  behind the timeline's read rule (null before issue).
+- Places (DECIDED): receive into kinds `central`/`sub`; count at `central`/`sub`/`night`; never a shelf (receipt into a
+  shelf is only `receiveAtShelf`, decision 7) and never a pharmacy store: `not_stores_place`. A drug or non-Stores item
+  on a delivery: `not_stores_line`.
+- `receiveGoods` = materials `captureGrn` (source `challan`, base unit, cost per base) in OUR tx + one `grn_capture` act;
+  nothing moves until the second person's `signStoresQc` / `postStoresGrn` (`grn-qc.ts`), so the 2 % price check
+  (`price_reason_required`, detail `lines[].index`), the PO approver/receiver pair and the two-person setting are unchanged.
+  "Save and finish later" is a browser draft per user (localStorage), never a GRN.
+- Counts: `startStoresCount` = materials `scheduleCount` at a Stores place (it picks the counter: never the scheduler or the
+  store's keepers — GEN-MAIN's `storekeeper` role holders never count it). Sheet, submit, review, adjustment request and
+  post stay on `/materials/counts/*`. `storesCounts` filters materials' lists to Stores places; pharmacy's lists are
+  untouched (a pharmacist assigned a GEN-MAIN sheet still sees it in the office, as the engine always allowed).
+- Controller `goods-in.controller.ts` is its own class so R2–R4 can add theirs beside it. Web: `/stores/requests` (`?r=`),
+  `/stores/receive-goods`, `/stores/counts` (`stores-work.css`, `.pp.sw` on ONE element: write `.pp.sw x`, not `.pp .sw x`;
+  inputs carry `.in` or desk-one's `.pp input:not(.in)…` rule out-ranks the screen's).
+
+## 10o. The redesign, slice R5 (#1154: onboarding and plain words; D8, D9)
 - Shared, module-agnostic: `apps/web/src/components/walkthrough/` — `GuideFrame` (wraps a screen's work: the "?" help
   beside it on a desktop, a sheet at ≤ 900 px; hosts the walkthrough), `HelpButton` / `HelpTitleRow`, `EmptyState`,
   `Walkthrough` (spotlight on a `data-tour` element, coach card, dots, Skip/Back/Next, side list), `types.ts` (a tour
