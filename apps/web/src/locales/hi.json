@@ -17965,7 +17965,11 @@
       "needsLogin": "लॉगिन चाहिए",
       "noPin": "उपस्थिति PIN नहीं",
       "toConfirm": "प्रकार तय करना है",
-      "probation": "30 दिन में प्रोबेशन ख़त्म"
+      "probation": "30 दिन में प्रोबेशन ख़त्म",
+      "expired": "समाप्त",
+      "expiring": "जल्द समाप्त",
+      "missing": "पंजीकरण नहीं",
+      "reviewDue": "समीक्षा बाकी"
     },
     "col": {
       "name": "नाम",
@@ -18036,7 +18040,9 @@
       "links": "लिंक",
       "checklist": "चेकलिस्ट",
       "history": "इतिहास",
-      "person": "व्यक्ति"
+      "person": "व्यक्ति",
+      "credentials": "प्रमाणपत्र",
+      "privileges": "अधिकार"
     },
     "act": {
       "details": "विवरण बदलें",
@@ -18097,7 +18103,11 @@
       "notice_recorded": "नोटिस दर्ज",
       "left": "छोड़ा",
       "imported": "आयात हुआ",
-      "checklist_item_updated": "चेकलिस्ट बदली"
+      "checklist_item_updated": "चेकलिस्ट बदली",
+      "credential_recorded": "प्रमाणपत्र जोड़ा",
+      "credential_verified": "प्रमाणपत्र जाँचा",
+      "privilege_granted": "अधिकार दिया",
+      "privilege_withdrawn": "अधिकार वापस"
     },
     "from": "{{date}} से",
     "system": "सिस्टम",
@@ -18134,7 +18144,12 @@
       "staff_code_taken": "यह स्टाफ़ कोड पहले से है।",
       "pin_taken": "यह PIN किसी और का है।",
       "unknown_pin": "उपस्थिति मशीन पर यह PIN नहीं है।",
-      "not_found": "नहीं मिला।"
+      "not_found": "नहीं मिला।",
+      "needs_login": "प्रमाणपत्र के लिए लॉगिन चाहिए।",
+      "verifier_conflict": "इसे कोई और जाँचे।",
+      "already_verified": "पहले ही जाँचा गया।",
+      "already_withdrawn": "पहले ही वापस लिया गया।",
+      "bad_dates": "तारीख़ें जाँचें।"
     },
     "import": {
       "open": "आयात",
@@ -18146,6 +18161,50 @@
       "done_one": "{{count}} व्यक्ति जोड़ा।",
       "done_other": "{{count}} व्यक्ति जोड़े।",
       "counts": "{{total}} जोड़ने हैं: {{logins}} लॉगिन वाले, {{machine}} सिर्फ़ मशीन पर। {{held}} पहले से हैं।"
+    },
+    "cred": {
+      "add": "जोड़ें",
+      "verify": "जाँचें",
+      "needsLogin": "प्रमाणपत्र के लिए लॉगिन चाहिए",
+      "missing": "पंजीकरण नहीं",
+      "none": "अभी कोई प्रमाणपत्र नहीं।",
+      "until": "{{date}} तक",
+      "expiresIn_one": "{{count}} दिन में समाप्त",
+      "expiresIn_other": "{{count}} दिन में समाप्त",
+      "status": {
+        "valid": "मान्य",
+        "expired": "समाप्त",
+        "not_verified": "जाँचा नहीं",
+        "expiring": "जल्द समाप्त"
+      },
+      "kind": "प्रमाणपत्र",
+      "reference": "नंबर",
+      "validFrom": "कब से मान्य",
+      "validTo": "समाप्ति तारीख़",
+      "names": {
+        "nmr": "मेडिकल पंजीकरण (NMR)",
+        "smr": "राज्य मेडिकल पंजीकरण",
+        "nursing_council": "नर्सिंग काउंसिल पंजीकरण",
+        "pharmacy_council": "फ़ार्मेसी काउंसिल पंजीकरण",
+        "bls": "BLS",
+        "acls": "ACLS",
+        "nrp": "NRP",
+        "ventilator": "वेंटिलेटर प्रमाणपत्र",
+        "chemo": "कीमोथेरेपी प्रमाणपत्र",
+        "pcpndt_registered": "PC-PNDT पंजीकरण",
+        "aerb_rso": "AERB RSO"
+      }
+    },
+    "priv": {
+      "grant": "दें",
+      "withdraw": "वापस लें",
+      "none": "अभी कोई अधिकार नहीं।",
+      "procedure": "प्रक्रिया",
+      "grantedOnLabel": "कब दिया",
+      "grantedOn": "{{date}} को दिया",
+      "reviewOn": "समीक्षा {{date}}",
+      "withdrawnOn": "{{date}} को वापस",
+      "reviewDue": "समीक्षा बाकी"
     }
   }
 }

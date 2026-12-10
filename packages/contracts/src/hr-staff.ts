@@ -152,7 +152,9 @@ export type HrStaffRecord = HrStaffRow & {
 };
 
 export type HrHistoryItem = {
-  kind: "joined" | "job_changed" | "details_changed" | "confirmed" | "attendance_pin_linked" | "login_linked" | "notice_recorded" | "left" | "imported" | "checklist_item_updated";
+  kind: "joined" | "job_changed" | "details_changed" | "confirmed" | "attendance_pin_linked" | "login_linked" | "notice_recorded" | "left" | "imported" | "checklist_item_updated"
+    // #1179 HR-1
+    | "credential_recorded" | "credential_verified" | "privilege_granted" | "privilege_withdrawn";
   /** When it was recorded. */
   at: string;
   /** A job row's own date. */

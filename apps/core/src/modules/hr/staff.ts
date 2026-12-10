@@ -355,6 +355,9 @@ const KIND_BY_EVENT: Record<string, HrHistoryItem["kind"]> = {
   "hr.staff_joined": "joined", "hr.staff_confirmed": "confirmed", "hr.attendance_pin_linked": "attendance_pin_linked",
   "hr.login_linked": "login_linked", "hr.notice_recorded": "notice_recorded", "hr.staff_left": "left", "hr.staff_imported": "imported",
   "hr.checklist_item_updated": "checklist_item_updated",
+  // #1179 HR-1 — credentials and privileges.
+  "hr.credential_recorded": "credential_recorded", "hr.credential_verified": "credential_verified",
+  "hr.privilege_granted": "privilege_granted", "hr.privilege_withdrawn": "privilege_withdrawn",
 };
 
 /**

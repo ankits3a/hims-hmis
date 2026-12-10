@@ -1,6 +1,6 @@
 ---
 issue: 1179
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-1: credentials and privileges on the staff record, with expiry reminders (#1179)

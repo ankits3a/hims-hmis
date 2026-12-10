@@ -10,7 +10,7 @@ import { importHrStaff, listHrStaff } from "../lib/hr-api";
 import type { HrListFilters } from "../lib/hr-api";
 import { HrStaffDrawer } from "./hr-staff-drawer";
 import { NewStaffDrawer } from "./hr-staff-new";
-import { CHIP_TEST_ID, HR_CHIPS, HR_STATUSES, HR_TYPES, PROBATION_WINDOW_DAYS, initials, showDate } from "./hr-staff-model";
+import { CHIP_TEST_ID, CREDENTIAL_CHIPS, HR_CHIPS, HR_STATUSES, HR_TYPES, PROBATION_WINDOW_DAYS, initials, showDate } from "./hr-staff-model";
 import type { HrChip } from "./hr-staff-model";
 import type { HrImportReply, HrStaffRow } from "../../../../packages/contracts/src/hr-staff";
 import "./admin-users.css";
@@ -50,12 +50,19 @@ export function HrStaff(): React.ReactElement {
     q, type: type || undefined, status: status || undefined, departmentId: departmentId || undefined,
     needsLogin: chips.has("needsLogin"), noPin: chips.has("noPin"), toConfirm: chips.has("toConfirm"),
     probationDueDays: chips.has("probation") ? PROBATION_WINDOW_DAYS : undefined,
+    credentials: CREDENTIAL_CHIPS.find((c) => chips.has(c)), privilegeReview: chips.has("reviewDue"),
   };
   const list = useQuery({ queryKey: ["hr", "staff", filters], queryFn: () => listHrStaff(filters), placeholderData: keepPreviousData });
   const rows = list.data?.rows ?? [];
   const departments = list.data?.departments ?? [];
   const refresh = async (): Promise<void> => { await qc.invalidateQueries({ queryKey: ["hr"] }); };
-  const toggle = (c: HrChip): void => setChips((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
+  const toggle = (c: HrChip): void => setChips((s) => {
+    const n = new Set(s);
+    if (n.has(c)) { n.delete(c); return n; }
+    if ((CREDENTIAL_CHIPS as readonly HrChip[]).includes(c)) for (const o of CREDENTIAL_CHIPS) n.delete(o);
+    n.add(c);
+    return n;
+  });
 
   return (
     <PaperScreen testId="hr-staff" style={{ padding: "18px 22px 18px", gap: 16 }}>
