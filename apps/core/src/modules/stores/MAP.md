@@ -650,10 +650,38 @@ department shelves every department (housekeeping included) receives from. Pharm
   exported); "Delivered same shift" has no source (no shift end), so it is not on the wire. The setup card is the masters
   holder's, null once all five steps are done (shelves = active org departments with a shelf).
 - Web: `/stores` is `StoresHome` (Today when `mayToday`, else `StoresDesk`); `/stores/stock` (`?item=` opens the drawer).
-  `components/stores/stores-landing.tsx` sends a Stores-only person (`lib/stores-links.ts` `storesOnly`) from `/` to Today once
+  `apps/web/src/components/stores/stores-landing.tsx` sends a Stores-only person (`apps/web/src/lib/stores-links.ts` `storesOnly`) from `/` to Today once
   per session (the doctor's Tower precedent). NAV: Today replaces Home for the masters/keeper; the Control tower row carries
   `notWith` (hidden from whoever has Today); the night store and the auditor keep a Home row. `/stores/buy?item=` fills Ask to buy.
 - TRAP: "+ Receive goods" and "Count the store" are not drawn: no web path receives into or counts a Stores place yet (R3).
+
+## 10n. The redesign, slice R5 pass 1 (#1154: onboarding and plain words; D8, D9)
+- Shared, module-agnostic: `apps/web/src/components/walkthrough/` — `GuideFrame` (wraps a screen's work: the "?" help
+  beside it on a desktop, a sheet at ≤ 900 px; hosts the walkthrough), `HelpButton` / `HelpTitleRow`, `EmptyState`,
+  `Walkthrough` (spotlight on a `data-tour` element, coach card, dots, Skip/Back/Next, side list), `types.ts` (a tour
+  and a help entry are i18n keys), `apps/web/src/components/walkthrough/notice-memory.ts`. Chrome strings: top-level `guide.*`.
+- Memory ON THE SERVER, no new table: a walkthrough is a one-time notice in the copilot's `copilot_notice_acks`
+  (`GET`/`POST /copilot/notice?key=`; no key = the staff notice). Keys and numbers: `packages/contracts/src/one-time-notices.ts`
+  `ONE_TIME_NOTICES` (1001+; never reuse a number); any other key is a 400. Skip and Finish are the same fact. A failed or
+  odd read starts nothing (only `seen: false` does).
+- Start rule: once per page load, when the server says unseen AND the tour's FIRST step's element is on the screen
+  (each role's first Stores screen), after the page has settled (450 ms without DOM change: the data is in). It plays the
+  steps whose elements are present. "Show me the walkthrough again" replays here, or navigates to the tour's `home`.
+- Stores registry: `apps/web/src/components/stores/stores-guide-data.ts` (tours per role: manager, storekeeper (the board's
+  five), ward, hod, porter, guard; help per screen id) + `apps/web/src/components/stores/stores-guide.tsx` (`storesTourRole` from grants, first match:
+  masters, stock.issue, indents.approve, shelf.*, carry, gatepass.scan; `StoresGuideFrame`, `StoresHelp`, `StoresTitleRow`).
+  Strings `stores.guide.tour.<role>.<step>` and `stores.guide.help.<screen>` (w1–w4 drawn English · Hindi).
+  `StoresScreen` wraps every docked screen; Today, Stock and the tower's wall wrap themselves. The bulk screen keeps its
+  own "?" (#1165). The buying desks (R4) and R3's screens get their "?" in pass 2.
+- `data-tour` ids: `today-list`, `today-chip-<kind>`, `today-row-<kind>` (first of each kind), `today-setup`,
+  `stores-dock`, `help-button`, `stores-links`, `stores-link-<last path part>`, `stores-my-shelves`, `approve-list`,
+  `approve-card`, `porter-list`, `porter-scan`, `porter-type`, `gate-title`, `gate-scan`, `gate-type`, `stock-list`.
+  R3 adds `stores-receive-goods` (the storekeeper's step 5 already prefers it).
+- Plain words (D9): the board's glossary in every `stores.*` / `nav.stores*` string, both languages; the scan is the
+  acceptance test. Four English strings stay, pinned by approved tests: `stores.gate.typeLast4` (#1119, #1114),
+  `stores.assets.tab.condemnation` (#1114 D20), `stores.buying.tab.rfqs` / `tab.awards` (#1115 D19); their Hindi follows
+  the glossary. Home links (`apps/web/src/lib/stores-links.ts`) read as the menu rows. Server notice titles (S2a's locked "Indent to
+  approve") are outside the locale scan.
 
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
