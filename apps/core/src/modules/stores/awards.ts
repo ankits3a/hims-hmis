@@ -565,8 +565,11 @@ export async function sendStoresPo(db: Db, actor: Actor, poId: string, now: Date
   return po;
 }
 
-/** May this person decide this PO's tier (materials head ≤ ₹50,000, the owner above)? Never its drafter. */
-async function holdsTier(db: Db | Tx, actor: Actor, po: PoView): Promise<boolean> {
+/**
+ * May this person decide this PO's tier (materials head ≤ ₹50,000, the owner above)? Never its drafter. #1154 (R4): the
+ * desk read asks it too, per PO row, so the one Buying screen says "Approve the order" only to whoever the sheet would let.
+ */
+export async function holdsTier(db: Db | Tx, actor: Actor, po: { status: string; createdBy: string; approvalTier: string | null }): Promise<boolean> {
   if (actor.type !== "user" || po.status !== "pending_approval" || po.createdBy === actor.id) return false;
   return holdsRole(db, actor, po.approvalTier === "owner" ? "owner" : "materials_head");
 }

@@ -562,7 +562,11 @@ export const storesSupplierCategoryBody = z.object({ categoryId: id });
 
 /** Spec "Buying desk": the status words of a request on the desk, derived (never stored). */
 export type StoresBuyStage = "requested" | "approved" | "grouped" | "quoting" | "compared" | "awarded" | "ordered" | "received" | "declined" | "cancelled";
-export type WireBuyLine = { prId: string; lineIdx: number; itemId: string; itemName: string; qtyBase: number; baseUom: string; estimatePaise: number; groupId: string | null };
+export type WireBuyLine = {
+  prId: string; lineIdx: number; itemId: string; itemName: string; qtyBase: number; baseUom: string; estimatePaise: number; groupId: string | null;
+  /** #1154 (R4): where the frozen estimate came from (a rate contract, the last paid price, the asker's figure); the desk read's groups only. */
+  estimateSource?: "contract" | "last" | "requester";
+};
 export type WireBuyRow = {
   prId: string; prNo: string; priority: (typeof STORES_PR_PRIORITIES)[number]; department: { id: string; code: string; name: string } | null;
   band: StoresBand; estimatePaise: number; status: StoresBuyStage; lines: WireBuyLine[];
@@ -571,6 +575,8 @@ export type WireBuyGroup = {
   id: string; label: string | null; band: StoresBand; estimatePaise: number; equipment: boolean;
   /** Decision 3: one of its requests was summed over 30 days across a band edge — "Split? / टुकड़े?". */
   split: boolean; status: StoresBuyStage; lines: WireBuyLine[]; rfqId: string | null; awardId: string | null; quotes: number; createdAt: string;
+  /** #1154 (R4): the asks this group buys for — number, priority, who raised it (a department, the central store, the agent); the desk read only. */
+  asks?: { prId: string; prNo: string; priority: (typeof STORES_PR_PRIORITIES)[number]; source: WirePurchaseRequest["source"]; department: { id: string; code: string; name: string } | null }[];
 };
 export type StoresRfqStatus = "drafted" | "sent" | "compared" | "awarded" | "closed";
 export type StoresRfqChannel = "email" | "print" | "hand";
@@ -624,6 +630,12 @@ export type WireAward = {
 };
 export type WireStoresPoRow = {
   id: string; poNo: string; status: string; vendorName: string; totalPaise: number; tier: "head" | "owner" | null; awardId: string | null; createdAt: string;
+  /**
+   * #1154 (R4, spec item 7: one line per purchase, asked → billed): the delivery date the order carries (from its quote
+   * request), the newest bill booked against it (not cancelled), and whether the reader holds its tier now (the sheet's
+   * own `holdsTier`). Read beside the row; nothing is written.
+   */
+  expectedDate?: string | null; billedOn?: string | null; mayApprove?: boolean;
 };
 export type WireStoresPoSheet = {
   poId: string; poNo: string; status: string; tier: "head" | "owner" | null; totalPaise: number; vendorName: string; band: StoresBand | null; rank: number | null;
