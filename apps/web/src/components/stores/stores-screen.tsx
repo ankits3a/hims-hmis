@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDockTitle } from "../agent-dock";
 import { StoresCopilot } from "./stores-copilot";
+import { StoresGuideFrame } from "./stores-guide";
 
 /**
  * #1154 (owner 2026-12-08: "agent desk becomes the only footer") — EVERY STORES SCREEN ENDS IN THE STORES DOCK.
@@ -22,7 +23,7 @@ export function StoresDock({ children }: { children?: React.ReactNode } = {}): R
   // `children`; it gets the same house bar, place and stickiness. Every other Stores screen gets the S3 concierge.
   // #1154 (spec item 8b): either way the bar reads "STORES AGENT" — named here, once, for every Stores screen.
   return (
-    <div className="pp stores-dock" data-testid="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
+    <div className="pp stores-dock" data-testid="stores-dock" data-tour="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
       <AgentDockTitle.Provider value={t("agentDock.storesTitle")}>
         {children ?? <StoresCopilot variant="bar" />}
       </AgentDockTitle.Provider>
@@ -53,7 +54,8 @@ export function StoresScreen({ children }: { children: React.ReactNode }): React
   return (
     <div ref={ref} data-testid="stores-screen"
       style={{ display: "flex", flexDirection: "column", minHeight: top === null ? undefined : `calc(${VIEWPORT} - ${String(top)}px)`, minWidth: 0 }}>
-      <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}>{children}</div>
+      {/* #1154 (spec item 9): the "?" help beside the work and the role's walkthrough (`stores-guide.tsx`). */}
+      <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}><StoresGuideFrame>{children}</StoresGuideFrame></div>
       <StoresDock />
     </div>
   );

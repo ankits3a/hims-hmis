@@ -225,8 +225,8 @@ describe("MUST", () => {
     mock({ "GET /stores/my-shelves": { body: { shelves: [] } } }, { hospital: ["stores.carry"], scoped: { department: {}, floor: {} } });
     const p = renderWithRouter(<StoresDesk />);
     const porterLinks = await screen.findByTestId("stores-ticket-links");
-    await waitFor(() => expect(within(porterLinks).getByRole("link", { name: "Porter" })).toHaveAttribute("href", "/stores/porter"));
-    expect(within(porterLinks).queryByRole("link", { name: "Indents to approve" })).toBeNull();
+    await waitFor(() => expect(within(porterLinks).getByRole("link", { name: "In my hands" })).toHaveAttribute("href", "/stores/porter"));
+    expect(within(porterLinks).queryByRole("link", { name: "To approve" })).toBeNull();
     expect(screen.queryByTestId("stores-desk-denied")).toBeNull();
     p.unmount();
 
@@ -234,7 +234,7 @@ describe("MUST", () => {
     mock({ "GET /stores/my-shelves": { body: { shelves: [] } } }, INCHARGE);
     renderWithRouter(<StoresDesk />);
     const links = await screen.findByTestId("stores-ticket-links");
-    await waitFor(() => expect(within(links).getByRole("link", { name: "To receive" })).toHaveAttribute("href", "/stores/receive"));
+    await waitFor(() => expect(within(links).getByRole("link", { name: "Arriving" })).toHaveAttribute("href", "/stores/receive"));
     expect(within(links).queryByRole("link", { name: "To pick" })).toBeNull();
   });
 });
@@ -322,7 +322,7 @@ describe("SHOULD", () => {
     await user.click(within(row).getByRole("button", { name: "Yes, bring back" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/stores/tickets/t1/return-undelivered")).toBe(true));
 
-    await user.type(screen.getByLabelText("Type last 4"), "0001");
+    await user.type(screen.getByLabelText("Last 4 digits of request no."), "0001");
     const confirm = await screen.findByTestId("porter-confirm");
     expect(confirm).toHaveTextContent(/Wet mop refill 20/);
   });

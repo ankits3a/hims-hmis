@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
 import { StoresDock, StoresScreen } from "../components/stores/stores-screen";
+import { StoresGuideFrame, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 import { requestLabel } from "../lib/stores-request";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
@@ -122,13 +123,16 @@ function Wall(): React.ReactElement {
 
   return (
     <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
-      <header style={{ display: "flex", alignItems: "center", gap: 16, height: 40, flexShrink: 0 }}>
+      <StoresGuideFrame>
+      <header style={{ display: "flex", alignItems: "center", gap: 16, height: 44, flexShrink: 0 }}>
         <Link to="/stores" className="tw-dim" style={{ fontSize: 14, color: "var(--tw-dim)" }}>‹ {t("stores.tower.back")}</Link>
         <h1 style={{ margin: 0, fontSize: 22, letterSpacing: "0.04em", textTransform: "uppercase" }}>{t("stores.tower.title")}</h1>
         <span className="tw-dim" style={{ fontSize: 14 }}>
           {view === undefined ? "" : t("stores.tower.updated", { time: new Date(view.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) })}
         </span>
         {offline && <span data-testid="tower-offline" className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
+        <span style={{ flex: 1 }} />
+        <StoresHelp screen="tower" />
       </header>
 
       <RedStrip cards={view?.redCards} />
@@ -139,6 +143,7 @@ function Wall(): React.ReactElement {
       </div>
 
       <Numbers view={view} />
+      </StoresGuideFrame>
 
       {/* #1154: the Stores dock is the wall's last row (it replaced the Ask panel); asking opens its log above it. */}
       <StoresDock />
@@ -356,7 +361,7 @@ function OwnerSummary(): React.ReactElement {
   const s = sum.data;
   return (
     <div data-testid="stores-tower-summary" className="stores-ui stores-tower" style={root}>
-      <h1 style={{ margin: 0, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase" }} className="tw-dim">{t("stores.tower.title")}</h1>
+      <StoresTitleRow screen="tower"><h1 style={{ margin: 0, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase" }} className="tw-dim">{t("stores.tower.title")}</h1></StoresTitleRow>
       {sum.isError && refused(sum.error) && <p data-testid="tower-refused" style={{ margin: 0, fontSize: 18 }}>{t("stores.tower.refused")}</p>}
       {sum.isError && !refused(sum.error) && <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", alignSelf: "flex-start", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
       {s === undefined && !sum.isError && <div className="tw-ghost" style={{ height: 40 }} />}

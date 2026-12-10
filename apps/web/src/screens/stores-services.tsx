@@ -8,6 +8,8 @@ import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { WireServiceEntryRow, WireServiceToConfirm } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
+import { Link } from "@tanstack/react-router";
 
 /**
  * STORES S6a (#1116, spec "## Screens": Service to confirm) — `/stores/services`, the department's PHONE screen (390 px).
@@ -37,7 +39,7 @@ export const StoresServices = withStoresDock(function StoresServices(): React.Re
   const chosen = dept ?? depts[0]?.id ?? null;
   return (
     <div className="stores-ui" data-testid="stores-services" style={page}>
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.services.title")}</h1>
+      <StoresTitleRow screen="services"><h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.services.title")}</h1></StoresTitleRow>
       {depts.length > 1 && (
         <select aria-label={t("stores.services.department")} style={input} value={chosen ?? ""} onChange={(e) => setDept(e.target.value)}>
           {depts.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
@@ -56,7 +58,9 @@ function List({ departmentId }: { departmentId: string }): React.ReactElement {
   const q = useQuery({ queryKey: ["stores-services", departmentId], queryFn: () => servicesToConfirm(departmentId) });
   if (q.isPending) return <div aria-busy="true">{[0, 1].map((i) => <div key={i} aria-hidden="true" style={{ height: 60, background: "var(--rule, #eee)", borderRadius: 6, marginBottom: 6 }} />)}</div>;
   if (q.isError) return <p>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.services.notYourDept" : q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>;
-  if (q.data.length === 0) return <p>{t("stores.paying.empty")}</p>;
+  if (q.data.length === 0) {
+    return <StoresEmpty text={t("stores.services.empty")} hint={t("stores.services.emptyHint")} action={<Link to="/stores" className="gd-empty-act">{t("stores.ticket.emptyHome")}</Link>} />;
+  }
   return <>{q.data.map((s) => <Service key={s.purchaseOrderId} s={s} />)}</>;
 }
 
@@ -103,7 +107,7 @@ function Service({ s }: { s: WireServiceToConfirm }): React.ReactElement {
           <span>{l.baseUom}</span>
         </div>
       ))}
-      {short && <input aria-label={t("stores.services.why")} placeholder={t("stores.services.why")} style={input} value={why} onChange={(e) => setWhy(e.target.value)} />}
+      {short && <label className="gd-field"><span>{t("stores.services.why")}</span><input aria-label={t("stores.services.why")} style={input} value={why} onChange={(e) => setWhy(e.target.value)} /></label>}
       {note !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{note.text}</p>}
       {note?.ok !== true && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -157,7 +161,7 @@ function Sheet({ s }: { s: WireServiceEntryRow }): React.ReactElement {
       {note !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{note.text}</p>}
       {!s.reversed && s.billNo === null && note?.ok !== true && (open ? (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input aria-label={t("stores.paying.reason")} placeholder={t("stores.paying.reason")} style={{ ...input, flex: "1 1 180px" }} value={why} onChange={(e) => setWhy(e.target.value)} />
+          <label className="gd-field" style={{ flex: "1 1 180px" }}><span>{t("stores.paying.reason")}</span><input aria-label={t("stores.paying.reason")} style={{ ...input, width: "100%", boxSizing: "border-box" }} value={why} onChange={(e) => setWhy(e.target.value)} /></label>
           <button type="button" style={primary} disabled={busy || why.trim() === ""} onClick={() => void reverse()}>{t("stores.services.reverse")}</button>
         </div>
       ) : <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => setOpen(true)}>{t("stores.services.reverse")}</button>)}
