@@ -20,6 +20,7 @@ import { labManifest } from "../../modules/lab";
 import { pcpndtManifest } from "../../modules/pcpndt";
 import { aerbManifest } from "../../modules/aerb";
 import { storesManifest } from "../../modules/stores";
+import { hrManifest } from "../../modules/hr";
 import { radiologyManifest } from "../../modules/radiology";
 import { pharmacyManifest } from "../../modules/pharmacy";
 import { rosterManifest } from "../../modules/roster";
@@ -198,4 +199,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // at hospital scope; `stores.shelf.read` and `.work` asked at a shelf's department), one menu entry (`/stores`),
   // no subscription, no job — app-only, the `aerb` shape.
   storesManifest,
+  // HR-0 (#1178) — appended. A leaf: two permissions (`hr.staff.read`, `hr.staff.manage`), no menu yet
+  // (the `/hr/staff` screen is the web step), no subscription. App-only; the worker runs `closeAccessDue`.
+  hrManifest,
 ];

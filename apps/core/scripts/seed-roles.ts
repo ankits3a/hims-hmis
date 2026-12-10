@@ -968,11 +968,15 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "lab.metrics.read",
       // HOSPITAL NUMBERS (owner 2026-10-13, #777) — imaging's and the pharmacy's counts, amounts and times. Aggregate only.
       "radiology.metrics.read", "pharmacy.metrics.read",
+      // HR-0 (#1178, owner 2026-12-10) — reads every staff record (job, contact, links, checklist, history). Acts are HR's.
+      "hr.staff.read",
     ],
   },
   {
     roleKey: "medical_superintendent",
     permissions: [
+      // HR-0 (#1178, owner 2026-12-10) — reads every staff record. Joining, changes and exits are the HR head's.
+      "hr.staff.read",
       // STORES S2a (#1112, decision 3) — the HOD's STAND-IN for a ticket: held at hospital scope, so it approves for an
       // HOD on leave or a requester who is the department's only approver; the timeline reads "for HOD". And the audit pack.
       "stores.indents.approve", "stores.audit.read",
@@ -2127,6 +2131,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * permission). The admin role does not get it automatically; an administrator assigns it.
    */
   { roleKey: "hr_payroll", permissions: ["attendance.all.read"] },
+  /**
+   * HR-0 (#1178, owner 2026-12-10) — THE HR HEAD: staff records (`hr.staff.read`), joining, job changes,
+   * notice and exit (`hr.staff.manage`), and everyone's attendance (`attendance.all.read`). Login
+   * creation stays with the administrator; `hr_payroll` is unchanged. Seeded with no holders.
+   */
+  { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read"] },
 ];
 
 /**
@@ -2403,6 +2413,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   // STORES S5a (#1115) — the buyer of the non-drug store.
   purchase_officer: "Purchase Officer (the Stores buying desk: requests, quotes and suppliers; approves nothing)",
   hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
+  hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
 };
 

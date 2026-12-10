@@ -122,3 +122,6 @@ export * from "./doctor-desk"; // DOCTOR DESK DD-0 (#626) — briefs, nudges, ag
 // STORES S1 (#1111, decision 0099) — the non-drug Stores module's "Not in the list" requests. Downstream
 // of `materials` (`items`) and `resources` (the shelf), and nothing above reads it.
 export * from "./stores";
+// HR-0 (#1178) — one staff record per person, dated job rows, joining and exit checklists. References
+// `auth.users` (the optional login) and `org_departments`; read and written only by `modules/hr`.
+export * from "./hr";

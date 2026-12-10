@@ -57,6 +57,8 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     read_evidence: { user: "y", copilot: "n", agent: "n", system: "n", patient: "n" },
     // 2026-10-07 — the nightly roll-forward of a PUBLISHED cycle: a named job may, an assistant or agent may not.
     extend_published_windows: { user: "y", copilot: "n", agent: "n", system: "y", patient: "n" },
+    // #1178 — HR's exit job ends a leaver's team places; a person needs publish; no assistant or agent.
+    close_leaver_places: { user: "y", copilot: "n", agent: "n", system: "y", patient: "n" },
   };
 
   it("every act × every actor kind is DECLARED — no cell falls through", () => {
@@ -169,6 +171,7 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     closeTeam: { reaches: "requireRosterAct(", why: "as `createTeam`" },
     addMembership: { reaches: "requireRosterAct(", why: "who is in a unit decides who a resolver can return" },
     endMembership: { reaches: "requireRosterAct(", why: "as `addMembership`" },
+    endPlacesOfLeaver: { reaches: "requireRosterAct(", why: "#1178 — HR's exit job ends a leaver's places as `HR_EXIT_ACTOR`, act `close_leaver_places`" },
     importMemberships: { reaches: "addMembership(", why: "resolves and validates the whole file, then writes through the checked path" },
     recordOfficiating: { reaches: "requireRosterAct(", why: "who is standing in decides whose phone is rung" },
     endOfficiating: { reaches: "requireRosterAct(", why: "as `recordOfficiating`" },

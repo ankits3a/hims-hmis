@@ -1,0 +1,29 @@
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+
+/**
+ * Every refusal the hr module makes, by code. The controller answers 404 for the `not_found` family,
+ * 400 for a bad request and 409 for the rest. A `possible_duplicate` carries its matches (names and
+ * staff codes, never a mobile).
+ */
+export const HR_ERROR_CODES = [
+  "staff_not_found", "unknown_pin", "unknown_department", "unknown_manager",
+  "bad_grade", "bad_mobile", "contract_end_required", "bad_dates", "no_change", "last_day_in_future", "change_before_joining",
+  "staff_code_taken", "possible_duplicate", "pin_taken", "already_left", "not_on_notice_or_active", "change_date_taken",
+  "unknown_checklist_item",
+] as const;
+export type HrErrorCode = (typeof HR_ERROR_CODES)[number];
+
+const NOT_FOUND: readonly HrErrorCode[] = ["staff_not_found", "unknown_pin", "unknown_department", "unknown_manager", "unknown_checklist_item"];
+const BAD: readonly HrErrorCode[] = ["bad_grade", "bad_mobile", "contract_end_required", "bad_dates", "no_change", "last_day_in_future", "change_before_joining"];
+
+export class HrError extends Error {
+  constructor(readonly code: HrErrorCode, readonly detail: Record<string, unknown> = {}) { super(code); }
+}
+
+export function hrHttp(e: unknown): never {
+  if (!(e instanceof HrError)) throw e;
+  const body = { code: e.code, ...e.detail };
+  if (NOT_FOUND.includes(e.code)) throw new NotFoundException(body);
+  if (BAD.includes(e.code)) throw new BadRequestException(body);
+  throw new ConflictException(body);
+}
