@@ -192,10 +192,15 @@ function HelpPanel({ entry, sheet = false, onClose, onReplay }: { entry: HelpEnt
 }
 
 /** A screen's title row with its "?" at the right end (the board: h1 · … · ?). */
-export function HelpTitleRow({ screen, children, testId, tour }: { screen: string; children: React.ReactNode; testId?: string; tour?: string }): React.ReactElement {
+export function HelpTitleRow({ screen, children, testId, tour, extra }: {
+  screen: string; children: React.ReactNode; testId?: string; tour?: string;
+  /** Drawn between the title and the "?" (a module's search box); under the title on a phone. */
+  extra?: React.ReactNode;
+}): React.ReactElement {
   return (
-    <div className="gd-titlerow" data-testid={testId} data-tour={tour}>
+    <div className={extra === undefined ? "gd-titlerow" : "gd-titlerow has-extra"} data-testid={testId} data-tour={tour}>
       <div className="gd-titlemain">{children}</div>
+      {extra !== undefined && <div className="gd-titleextra">{extra}</div>}
       <HelpButton screen={screen} />
     </div>
   );

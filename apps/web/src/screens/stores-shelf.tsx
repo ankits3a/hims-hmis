@@ -11,7 +11,7 @@ import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresHelp } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { requestLabel } from "../lib/stores-request";
 
 /**
@@ -94,6 +94,7 @@ export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { sh
         {view.may.work && <button type="button" style={primary} onClick={() => setMode({ kind: "reorder" })}>{t("stores.shelf.reorder")}</button>}
         <StoresHelp screen="shelf" />
       </div>
+      <StoresFind block />
       {notice !== null && (
         <p role="status" data-testid={notice.ticket === undefined ? undefined : "shelf-sent"}
           style={{ margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", gap: 6 }}>

@@ -129,12 +129,14 @@ describe("Today (spec #1154 item 3)", () => {
     expect(po).toHaveTextContent("PO2612000042 · 3 lines · Sharma Traders");
     expect(po).toHaveTextContent("6 days late");
     expect(po).toHaveTextContent("Late");
-    expect(po).toHaveAttribute("href", "/stores/buying?po=po42");
+    // #1154 R5: an arriving order opens Receive goods with that order filled in.
+    expect(po).toHaveAttribute("href", "/stores/receive-goods?po=po42");
 
     const count = screen.getByTestId("today-row-count_due:c1");
     expect(count).toHaveTextContent("Central store · count");
     expect(count).toHaveTextContent("1 day");
-    expect(count.tagName).toBe("DIV");
+    // #1154 R5: a count due opens Counts.
+    expect(count).toHaveAttribute("href", "/stores/counts");
     // No full request number on Today (D6): only "Request 0019".
     expect(rowsBox()).not.toHaveTextContent("MIN2612070019");
   });

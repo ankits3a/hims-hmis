@@ -67,14 +67,16 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
   ]),
 };
 
-/** The Stores screens with a "?" (pass 1: every screen on this branch except the buying desks, which R4 rebuilds). */
+/** Every Stores screen's "?" (the bulk screen keeps its own, #1165). */
 const WORDS: Readonly<Record<string, number>> = {
   today: 4, stock: 4, home: 4, setup: 4, bulk: 4, shelf: 4, approve: 4, pick: 4, request: 4, arriving: 4, porter: 4, gate: 4,
   passes: 4, tower: 4, assets: 4, asset: 4, tag: 4, round: 4, scrap: 4, pay: 4, services: 4, topup: 4, usual: 4,
+  requests: 4, goods: 4, counts: 4, buy: 4,
 };
 export type StoresScreenId =
   | "today" | "stock" | "home" | "setup" | "bulk" | "shelf" | "approve" | "pick" | "request" | "arriving" | "porter" | "gate"
-  | "passes" | "tower" | "assets" | "asset" | "tag" | "round" | "scrap" | "pay" | "services" | "topup" | "usual";
+  | "passes" | "tower" | "assets" | "asset" | "tag" | "round" | "scrap" | "pay" | "services" | "topup" | "usual"
+  | "requests" | "goods" | "counts" | "buy";
 
 const entry = (screen: string, words: number): HelpEntry => {
   const k = `stores.guide.help.${screen}`;

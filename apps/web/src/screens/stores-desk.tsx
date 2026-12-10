@@ -12,7 +12,7 @@ import {
 import "./stores.css";
 import type { WireImportResult, WireItemRequest } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S1 (#1111) — the materials head's masters at 16:9 (fits 1366 × 768), spec "## Screens".
@@ -75,6 +75,7 @@ export const StoresSetup = withStoresDock(function StoresSetup(): React.ReactEle
         <Link to="/stores/bulk" data-testid="stores-bulk-link" className="stores-btn" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", fontWeight: 600 }}>
           {t("stores.bulk.title")}
         </Link>
+        <div style={{ flex: "0 1 420px", minWidth: 0 }}><StoresFind /></div>
         <StoresHelp screen="setup" />
       </div>
       <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

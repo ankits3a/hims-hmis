@@ -11,6 +11,7 @@ import {
 import { listCategories, searchItems, storesErrorCode } from "../lib/stores-api";
 import { PaperScreen } from "../components/paper-screen";
 import { StoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresGuideFrame, StoresHelp } from "../components/stores/stores-guide";
 import { SubmitButton } from "../components/submit-button";
 import { AgentGroups, BuyingDeskTabs, AwardSheet, ExceptionSheet, PoSheet } from "./stores-buying";
 import { CHIPS, WARN_CHIPS, buildPurchases, chipCounts, findPurchase, inChip, matches } from "./stores-buy-model";
@@ -197,6 +198,7 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
 
   return (
     <PaperScreen testId="stores-buy" style={{ padding: "22px clamp(16px, 2.4vw, 24px) 0", gap: 14, overflowX: "hidden", maxWidth: "100%", boxSizing: "border-box" }}>
+      <StoresGuideFrame>
       <div className="bu" data-testid="buy-main">
         <div className="bu-head">
           <div className="bu-title">
@@ -216,7 +218,8 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
               )}
             </div>
           )}
-          {canAsk && <button type="button" className="pri bu-new" data-testid="buy-new" onClick={() => setOpen({ kind: "ask" })}>{t("stores.purchase.ask")}</button>}
+          {canAsk && <button type="button" className="pri bu-new" data-testid="buy-new" data-tour="buy-new" onClick={() => setOpen({ kind: "ask" })}>{t("stores.purchase.ask")}</button>}
+          <StoresHelp screen="buy" />
         </div>
 
         {shownView !== null ? (
@@ -245,7 +248,7 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
                 </button>
               ))}
             </div>
-            <section className="bu-list" aria-label={t("stores.purchase.title")}>
+            <section className="bu-list" aria-label={t("stores.purchase.title")} data-tour="buy-list">
               <div className={`bu-grid bu-colhead${ticks ? " tick" : ""}`} aria-hidden="true">
                 {ticks && <span />}<span>{t("stores.purchase.col.purchase")}</span>
                 <span title={["asked", "approved", "quotes", "chosen", "ordered", "received", "billed"].map((k) => t(`stores.purchase.step.${k}`)).join(" · ")}>{t("stores.purchase.col.steps")}</span>
@@ -253,8 +256,14 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
               </div>
               <div className="bu-rows" data-testid="buy-rows">
                 {!loaded && <GreyRows n={4} />}
-                {loaded && list.length === 0 && <p className="bu-empty">{canAsk ? t("stores.purchase.empty") : t("stores.purchase.emptyNoAsk")}</p>}
-                {loaded && list.length > 0 && shown.length === 0 && <p className="bu-empty">{q.trim() === "" ? t("stores.purchase.noneInChip") : t("stores.purchase.noMatch")}</p>}
+                {loaded && list.length === 0 && (
+                  <StoresEmpty testId="buy-empty" text={canAsk ? t("stores.purchase.empty") : t("stores.purchase.emptyNoAsk")}
+                    action={canAsk ? <button type="button" className="gd-empty-act" onClick={() => setOpen({ kind: "ask" })}>{t("stores.purchase.ask")}</button> : undefined} />
+                )}
+                {loaded && list.length > 0 && shown.length === 0 && (
+                  <StoresEmpty testId="buy-empty" text={q.trim() === "" ? t("stores.purchase.noneInChip") : t("stores.purchase.noMatch")}
+                    action={<button type="button" className="gd-empty-act" onClick={() => { setQ(""); setChip(null); }}>{t("stores.today.showAll")}</button>} />
+                )}
                 {loaded && shown.map((p) => {
                   const on = open?.kind === "purchase" && open.key === p.key;
                   const can = tickable(p);
@@ -340,6 +349,7 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
         </div>
       )}
 
+      </StoresGuideFrame>
       <StoresDock />
     </PaperScreen>
   );

@@ -18,6 +18,12 @@ button.gd-help-btn.gd-help-btn:focus-visible { outline: 0; box-shadow: 0 0 0 3px
 /* ── a screen's title row with the "?" at its right end ── */
 .gd-titlerow { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .gd-titlerow > .gd-titlemain { flex: 1 1 auto; min-width: 0; }
+.gd-titlerow > .gd-titleextra { flex: 0 1 460px; min-width: 0; }
+@media (max-width: 640px) {
+  .gd-titlerow.has-extra { flex-wrap: wrap; }
+  .gd-titlerow.has-extra > .gd-titlemain { flex: 1 1 0; }
+  .gd-titlerow.has-extra > .gd-titleextra { order: 3; flex: 1 1 100%; }
+}
 
 /* ── the help panel: beside the work on a desktop, a sheet on a phone ── */
 .gd-help {

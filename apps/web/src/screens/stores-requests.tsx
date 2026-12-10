@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { getTicket, storesErrorCode } from "../lib/stores-api";
+import { StoresEmpty, StoresHelp } from "../components/stores/stores-guide";
+import { claimTicket, getTicket, storesErrorCode } from "../lib/stores-api";
+import { useAuth } from "../lib/auth";
 import { issueSlip, requestBoard } from "../lib/stores-goods-api";
 import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
 import { requestLabel } from "../lib/stores-request";
@@ -68,6 +70,8 @@ export const StoresRequests = withStoresDock(function StoresRequests(): React.Re
           <div className="sw-head">
             <h1>{t("stores.requests.title")}</h1>
             <span className="sub">{t("stores.requests.sub")}</span>
+            <span className="grow" />
+            <StoresHelp screen="requests" />
           </div>
           <label className="sw-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5c6f66" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -87,13 +91,19 @@ export const StoresRequests = withStoresDock(function StoresRequests(): React.Re
               );
             })}
           </div>
-          <section className="sw-list" aria-label={t("stores.requests.title")}>
+          <section className="sw-list" aria-label={t("stores.requests.title")} data-tour="requests-list">
             {q.isError ? (
               <div className="sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.requests.notYours" : "stores.err.loadFailed")}</div>
             ) : q.data === undefined ? (
               <div className="sw-empty">{t("stores.requests.loading")}</div>
             ) : shown.length === 0 ? (
-              <div className="sw-empty" data-testid="requests-empty">{t(rows.length === 0 ? "stores.requests.none" : "stores.requests.noMatch")}</div>
+              rows.length === 0 ? (
+                <StoresEmpty testId="requests-empty" text={t("stores.requests.none")} hint={t("stores.requests.noneHint")}
+                  action={<Link to="/stores/stock" className="gd-empty-act">{t("stores.today.emptyAct")}</Link>} />
+              ) : (
+                <StoresEmpty testId="requests-empty" text={t("stores.requests.noMatch")}
+                  action={<button type="button" className="gd-empty-act" onClick={() => { setQuery(""); setChip("all"); }}>{t("stores.today.showAll")}</button>} />
+              )
             ) : shown.map((r) => {
               const s = stateOf(r);
               const stuck = r.lane === "stuck";
@@ -132,6 +142,18 @@ function RequestDrawer({ row, indentId, onClose }: { row: WireRequestRow | null;
   const stuck = row?.lane === "stuck";
   const porter = row !== null && state === "onTheWay" ? (ticket?.custody?.holder ?? row.holder) : null;
   const sentences = ticket === null ? [] : shortSentences(ticket);
+  // #1154 R5 (coordinator): a storekeeper on an approved request starts picking from here — the pick list's own claim,
+  // then the pick list on this request (Issue prints the slip there), so the to-pick row is no tap longer than before.
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const [claiming, setClaiming] = useState<"idle" | "busy" | "refused">("idle");
+  const mayPick = state === "toPick" && can("materials.stock.issue");
+  const startPicking = (): void => {
+    setClaiming("busy");
+    claimTicket(id)
+      .then(() => navigate({ to: "/stores/pick", search: { ticket: id } }))
+      .catch(() => setClaiming("refused"));
+  };
 
   const print = (): void => {
     if (readPrintSetting().mode === "relay") return;
@@ -204,6 +226,10 @@ function RequestDrawer({ row, indentId, onClose }: { row: WireRequestRow | null;
       )}
 
       <div className="df">
+        {mayPick && (
+          <button type="button" className="sw-btn pri" data-testid="start-picking" disabled={claiming === "busy"} onClick={startPicking}>{t("stores.ticket.claim")}</button>
+        )}
+        {claiming === "refused" && <span className="dim" role="status">{t("stores.ticket.takenByAnother")}</span>}
         {ticket?.status === "issued" && (
           <button type="button" className="sw-btn" data-testid="print-slip" disabled={printing === "busy"} onClick={print}>{t("stores.requests.printSlip")}</button>
         )}

@@ -6,7 +6,7 @@ import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { StoresPar, WireParSuggestion } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresHelp } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { Link } from "@tanstack/react-router";
 
 /**
@@ -56,6 +56,7 @@ export const StoresParSuggestions = withStoresDock(function StoresParSuggestions
         )}
         <StoresHelp screen="usual" />
       </div>
+      <StoresFind block />
       {error !== null && <p role="alert" style={{ margin: 0 }}>{error}</p>}
       {q.isError ? <p style={{ margin: 0 }}>{storesErrorCode(q.error) === "not_permitted" ? t("stores.ticket.notYourDept") : t("stores.planner.failed")}</p>
         : q.data === undefined ? (

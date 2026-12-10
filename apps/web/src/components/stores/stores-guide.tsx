@@ -3,6 +3,7 @@ import { heldAnywhere, useAuthOptional } from "../../lib/auth";
 import { STORES_MASTERS } from "../../lib/stores-links";
 import { EmptyState, GuideFrame, HelpButton, HelpTitleRow } from "../walkthrough/help";
 import { STORES_HELP, STORES_TOURS } from "./stores-guide-data";
+import { StoresFind } from "./stores-find";
 import type { StoresScreenId, StoresTourRole } from "./stores-guide-data";
 
 /**
@@ -38,8 +39,10 @@ export function StoresHelp({ screen }: { screen: StoresScreenId }): React.ReactE
 }
 
 /** A plain Stores title (an h1 alone on its row) with the "?" at the right end. */
-export function StoresTitleRow({ screen, children, tour }: { screen: StoresScreenId; children: React.ReactNode; tour?: string }): React.ReactElement {
-  return <HelpTitleRow screen={screen} tour={tour}>{children}</HelpTitleRow>;
+export function StoresTitleRow({ screen, children, tour, find = true }: { screen: StoresScreenId; children: React.ReactNode; tour?: string; find?: boolean }): React.ReactElement {
+  // #1154 D7: search first — a screen with no list search of its own carries the Stores finder in its title row.
+  return <HelpTitleRow screen={screen} tour={tour} extra={find ? <StoresFind /> : undefined}>{children}</HelpTitleRow>;
 }
 
 export { EmptyState as StoresEmpty };
+export { StoresFind };

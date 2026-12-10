@@ -331,14 +331,17 @@ const NAV: readonly NavEntry[] = [
   { to: "/stores/porter", label: "nav.storesInHands", permission: "stores.carry", group: "stores", anyScope: ["stores.carry"] },
   // STORES S2c (#1119) — the guard's Gate, the only screen a guard has (`storesManifest.menu`'s row).
   { to: "/stores/gate", label: "nav.storesGate", permission: "stores.gatepass.scan", group: "stores" },
-  // The storekeeper's pick list (the night store's issuer picks there too).
-  { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores", anyScope: ["stores.nightstore.issue"] },
+  // The storekeeper's pick list (the night store's issuer picks there too). #1154 R5 (D1, coordinator's ruling): the store
+  // manager reads Requests before To pick, so this row is not theirs (`notWith`); their To pick is the row after Requests.
+  { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores", anyScope: ["stores.nightstore.issue"], notWith: ["stores.masters.manage"] },
   // #1154 (R3, spec items 5–6): Requests (the tower's readers: the store manager and the storekeeper), Receive goods (the
   // storekeeper's capture grant; the second person who checks it holds `stores.grn.qc`) and Counts (the manager starts one;
   // the storekeeper's `materials.stock.issue` marks the row for them, as on the home row; a pharmacist counts from the office).
   // The order (R2 + R3 joined): Today, To pick, Requests, Stock, Receive goods, Counts — the manager's is spec item 1's
   // (Today·Requests·Stock·Receive goods·Counts); the storekeeper keeps To pick second (D2) and Requests (coordinator).
   { to: "/stores/requests", label: "nav.storesRequests", permission: "stores.tower.read", group: "stores" },
+  // #1154 R5 (D1): the store manager's To pick (the seeded materials head holds `materials.stock.issue`), after Requests.
+  { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores" },
   // #1154 R2 — Stock: every Stores item, where it is.
   { to: "/stores/stock", label: "nav.storesStock", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   { to: "/stores/receive-goods", label: "nav.storesReceiveGoods", permission: "materials.grn.capture", group: "stores", anyOf: ["stores.grn.qc"] },
@@ -2039,7 +2042,12 @@ const storesRequestsRoute = createRoute({
   validateSearch: (q: Record<string, unknown>): { r?: string } => (typeof q.r === "string" && q.r !== "" ? { r: q.r } : {}),
   component: StoresRequests,
 });
-const storesGoodsInRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/receive-goods", component: StoresGoodsIn });
+// #1154 R5: `?po=` opens Receive goods with that order filled (Today's "Goods arriving" row).
+const storesGoodsInRoute = createRoute({
+  getParentRoute: () => authedRoute, path: "/stores/receive-goods",
+  validateSearch: (search: Record<string, unknown>): { po?: string } => (typeof search.po === "string" && search.po !== "" ? { po: search.po } : {}),
+  component: StoresGoodsIn,
+});
 const storesCountsRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/counts", component: StoresCounts });
 // STORES S4a (#1114) — the asset passport: the desk (16:9), the phone passport (scan, `?code=` / `?unit=`), tag units
 // after a GRN line (`?grnLineId=`), and the verification round (`?roundId=`). Each grant is asked by the server.

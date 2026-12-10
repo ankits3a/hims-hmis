@@ -12,7 +12,7 @@ import "./stores.css";
 import type { GatePassRaise } from "../lib/stores-api";
 import type { WireGatePass, WireGatePassLookup, WireGatePassSource } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S2c (#1119, spec "## Screens") — THE GATE (the guard, phone) AND THE PASSES TAB (the store).
@@ -220,6 +220,7 @@ export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactE
         <button type="button" style={primary} onClick={() => { setNotice(null); setMaking(true); }}>{t("stores.gate.newPass")}</button>
         <StoresHelp screen="passes" />
       </div>
+      <StoresFind block />
       {notice !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{notice}</p>}
       {q.data === undefined && !q.isError ? <div aria-busy="true"><GreyRows /></div>
         : q.isError ? <p role="status" style={{ margin: 0 }}>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.shelf.failed")}</p>

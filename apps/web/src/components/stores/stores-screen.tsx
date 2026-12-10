@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { AgentDockTitle } from "../agent-dock";
 import { StoresCopilot } from "./stores-copilot";
 import { StoresGuideFrame } from "./stores-guide";
+import "../../styles/paper-pine.css";
+import "../../screens/desk-one/desk-one.css";
+import "./stores-frame.css";
 
 /**
  * #1154 (owner 2026-12-08: "agent desk becomes the only footer") — EVERY STORES SCREEN ENDS IN THE STORES DOCK.
@@ -34,6 +37,7 @@ export function StoresDock({ children }: { children?: React.ReactNode } = {}): R
 const VIEWPORT = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("height", "100dvh") ? "100dvh" : "100vh";
 
 export function StoresScreen({ children }: { children: React.ReactNode }): React.ReactElement {
+  const { i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -52,7 +56,8 @@ export function StoresScreen({ children }: { children: React.ReactNode }): React
     return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
   }, []);
   return (
-    <div ref={ref} data-testid="stores-screen"
+    // #1154 D7: every framed Stores screen is a paper-and-pine screen (`.pp` + `data-lang`, as `PaperScreen` stamps them).
+    <div ref={ref} data-testid="stores-screen" className="pp stores-frame" data-lang={i18n.language.startsWith("hi") ? "hi" : "en"}
       style={{ display: "flex", flexDirection: "column", minHeight: top === null ? undefined : `calc(${VIEWPORT} - ${String(top)}px)`, minWidth: 0 }}>
       {/* #1154 (spec item 9): the "?" help beside the work and the role's walkthrough (`stores-guide.tsx`). */}
       <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}><StoresGuideFrame>{children}</StoresGuideFrame></div>

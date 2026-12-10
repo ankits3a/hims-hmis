@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AgentDock, logged } from "../components/agent-dock";
 import { PaperScreen } from "../components/paper-screen";
 import { StoresDock } from "../components/stores/stores-screen";
+import { StoresFind } from "../components/stores/stores-find";
 import { SubmitButton } from "../components/submit-button";
 import { useAuth } from "../lib/auth";
 import { parseDelimited, readXlsx } from "../lib/sheet-read";
@@ -363,6 +364,7 @@ export function StoresBulk(): React.ReactElement {
             <span>{t("stores.bulk.sub")}</span>
           </div>
           <div className="sb-grow" />
+          <div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div>
           <button type="button" className="sb-help" style={{ ...TAP, minWidth: 44 }} aria-label={t("stores.bulk.help")} aria-expanded={help} onClick={() => setHelp((h) => !h)}>?</button>
         </div>
         {help && (

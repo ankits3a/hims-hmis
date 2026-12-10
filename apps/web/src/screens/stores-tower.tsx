@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
 import { StoresDock, StoresScreen } from "../components/stores/stores-screen";
-import { StoresGuideFrame, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { StoresFind, StoresGuideFrame, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 import { requestLabel } from "../lib/stores-request";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
@@ -132,6 +132,7 @@ function Wall(): React.ReactElement {
         </span>
         {offline && <span data-testid="tower-offline" className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
         <span style={{ flex: 1 }} />
+        <div style={{ width: 380, maxWidth: "40%" }}><StoresFind /></div>
         <StoresHelp screen="tower" />
       </header>
 

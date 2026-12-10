@@ -1,0 +1,28 @@
+/*
+  #1154 (spec item 2, D7) — THE STORES FRAME. Every Stores screen sits in paper and pine (`.pp`, stamped by `StoresScreen`
+  or `PaperScreen`), searches first, and on a phone every control is a 44 px target. The older screens style their
+  buttons inline (`style={primary}` and friends), so the phone floor is set here with !important: an inline min-height of
+  34–40 px would otherwise win.
+*/
+.stores-frame { background: var(--paper, #f4f7f4); color: var(--ink, #132420); }
+
+/* ── the Stores finder (a search box that opens F8's Stores finder) ── */
+.sf-find {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; box-sizing: border-box; width: 100%; min-width: 0;
+  background: var(--card, #fff); border: 1.5px solid var(--green, #0e6b4e); border-radius: 8px; color: var(--dim, #5c6f66); cursor: text;
+}
+.sf-find.block { margin: 0 0 4px; }
+.sf-find:focus-within { box-shadow: 0 0 0 3px rgba(14, 107, 78, .18); }
+.pp .sf-find input.in, .sf-find input.in {
+  flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; padding: 0; background: transparent; box-shadow: none; font-size: 15px; color: var(--ink, #132420);
+}
+.sf-find .kb { font-family: "IBM Plex Mono", monospace; font-size: 11px; border: 1px solid var(--line, #dfe7e1); border-radius: 4px; padding: 1px 6px; color: var(--dim, #5c6f66); }
+
+/* ── a phone: every control a 44 px target, nothing wider than the screen ── */
+@media (max-width: 640px) {
+  .stores-frame button, .stores-frame a.stores-btn, .stores-frame select,
+  .stores-frame input:not([type="checkbox"]):not([type="radio"]), .stores-frame [role="tab"] { min-height: 44px !important; }
+  .stores-frame a.stores-no { display: inline-flex; align-items: center; min-height: 44px; }
+  .stores-frame input[type="checkbox"], .stores-frame input[type="radio"] { width: 24px; height: 24px; }
+  .stores-frame table { display: block; max-width: 100%; overflow-x: auto; }
+}

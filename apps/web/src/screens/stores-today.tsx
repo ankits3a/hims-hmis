@@ -58,7 +58,8 @@ type LinkTo =
   | { to: "/stores/pick"; search: { ticket: string } }
   | { to: "/stores/tickets/$indentId"; params: { indentId: string } }
   | { to: "/stores/stock"; search: { item: string } }
-  | { to: "/stores/buying"; search: { po: string } }
+  | { to: "/stores/receive-goods"; search: { po: string } }
+  | { to: "/stores/counts" }
   | { to: "/stores/pay"; search: { bill: string } };
 
 /** `board`: the person reads the Requests board (`stores.tower.read`), so a request opens its drawer there. */
@@ -105,13 +106,13 @@ function rowOf(t: TFunction, lang: string, j: WireTodayJob, board: boolean): Row
       sub: p.daysLate > 0 ? t("stores.today.late", { count: p.daysLate }) : date === null ? t("stores.today.noDate") : today ? t("stores.today.dueToday") : t("stores.today.dueOn", { date }),
       age: today ? t("stores.today.today") : (date ?? "—"), ageGold: p.daysLate > 0,
       state: t(p.daysLate > 0 ? "stores.today.state.late" : "stores.today.state.expected"), tone: p.daysLate > 0 ? "gd" : "", hot: false,
-      to: { to: "/stores/buying", search: { po: j.refId } }, find: `${p.poNo} ${p.vendor}`,
+      to: { to: "/stores/receive-goods", search: { po: j.refId } }, find: `${p.poNo} ${p.vendor}`,
     };
   }
   if (j.kind === "count_due") {
     return {
       kind, what: t("stores.today.countWhat", { place: j.count.place }), sub: t(`stores.today.${j.count.status}`), age: waitWords(t, j.minutes), ageGold: false,
-      state: t(j.count.status === "submitted" ? "stores.today.state.toReview" : "stores.today.state.due"), tone: "gd", hot: false, to: null, find: j.count.place,
+      state: t(j.count.status === "submitted" ? "stores.today.state.toReview" : "stores.today.state.due"), tone: "gd", hot: false, to: { to: "/stores/counts" }, find: j.count.place,
     };
   }
   const h = j.hold;

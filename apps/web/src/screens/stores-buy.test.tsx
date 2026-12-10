@@ -325,8 +325,8 @@ describe("the drawer holds the step's act, for whoever may take it (spec #1154 R
     expect(await screen.findByTestId("buy-view-budgets")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: /Back to buying/ }));
     await user.click(await screen.findByTestId("buy-more"));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Budgets", "Suppliers", "Buying desk by step"]);
-    await user.click(screen.getByRole("menuitem", { name: "Buying desk by step" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Budgets", "Suppliers", "Buying, step by step"]);
+    await user.click(screen.getByRole("menuitem", { name: "Buying, step by step" }));
     const tabs = await within(await screen.findByTestId("buy-view-desk")).findByRole("tablist");
     expect(within(tabs).getAllByRole("tab").map((x) => x.textContent)).toEqual(["Buy now", "Grouping", "RFQs", "Comparisons", "Awards", "POs"]);
   });
