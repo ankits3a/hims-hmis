@@ -165,6 +165,10 @@ export {
 export type {
   DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
 } from "./doc-reader";
+// #1154 (spec items 3 and 4, slice R2): Today (one work list composed from the tower, the planner's levels, the POs,
+// the counts and the holds) and Stock (every Stores item: central store, departments, on the way — D3, from the ledger).
+export { ARRIVING_WITHIN_DAYS, storesToday } from "./today";
+export { EXPIRING_DAYS, NOT_MOVED_DAYS, STOCK_READ, USE_WINDOW_DAYS, centralStoreStock, stockItem, stockList } from "./stock";
 // #1154 (R3): Requests (the board's own read, the slip from the browser), Receive goods and Counts for Stores places only.
 export { goodsInView, goodsItems, receiveGoods, startStoresCount, storesCounts, storesPlacesFor } from "./goods-in";
 export type { GoodsInInput, StoresPlaceUse } from "./goods-in";

@@ -31,3 +31,24 @@ export function storesRoleLinks(can: (p: string) => boolean, anywhere: (p: strin
   if (can(STORES_MASTERS)) out.push({ to: "/stores/setup", label: "nav.storesSetup" });
   return out;
 }
+
+/**
+ * #1154 (spec item 3, slice R2) — Today is the first Stores screen of the materials head and the storekeeper (`/stores`);
+ * everyone else's `/stores` stays their own shelves and links.
+ */
+export function mayToday(can: (p: string) => boolean): boolean {
+  return can(STORES_MASTERS) || can("materials.stock.issue");
+}
+
+/**
+ * #1154 D2 — "a storekeeper with only Stores grants lands on Today". Only Stores grants: every grant this person holds,
+ * at any scope, is a Stores or a materials (the one ledger Stores posts through) grant, or the store fridge's reading
+ * that rides on the seeded storekeeper role (`scripts/seed-roles.ts`, PHARMACY STAGE D3). A person with any other job
+ * (a pharmacist, an accountant) keeps the desk as their front door.
+ */
+const STORE_FAMILY = /^(stores|materials)\./;
+const STORE_ROLE_EXTRAS: ReadonlySet<string> = new Set(["pharmacy.coldchain.record"]);
+export function storesOnly(p: { hospital: readonly string[]; scoped: { department: Record<string, readonly string[]>; floor: Record<string, readonly string[]> } }): boolean {
+  const all = [...p.hospital, ...Object.values(p.scoped.department).flat(), ...Object.values(p.scoped.floor).flat()];
+  return all.length > 0 && all.every((x) => STORE_FAMILY.test(x) || STORE_ROLE_EXTRAS.has(x));
+}
