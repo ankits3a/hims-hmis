@@ -714,6 +714,17 @@ department shelves every department (housekeeping included) receives from. Pharm
   `stores.assets.tab.condemnation` (#1114 D20), `stores.buying.tab.rfqs` / `tab.awards` (#1115 D19); their Hindi follows
   the glossary. Home links (`apps/web/src/lib/stores-links.ts`) read as the menu rows. Server notice titles (S2a's locked "Indent to
   approve") are outside the locale scan.
+- Pass 2 (after R3/R4 joined): help, empty states and ids on Requests (`requests-list`), Receive goods (`goods-lines`),
+  Counts (`counts-list`) and Buying (`buy-list`, `buy-new`); Today's "+ Receive goods" is `stores-receive-goods`. The
+  Requests drawer's "Start picking" (state toPick + `materials.stock.issue`) claims and opens `/stores/pick?ticket=`.
+  Today: goods-arriving rows open `/stores/receive-goods?po=` (the order filled once, never over another saved draft);
+  count-due rows open `/stores/counts`. Menu (D1, coordinator's ruling): the To pick row before Requests carries
+  `notWith: stores.masters.manage`, a second To pick row after Requests is the manager's (the shell keeps the first per path).
+- D7: `StoresScreen` stamps `.pp stores-frame` + `data-lang` (paper-and-pine for every docked screen; the wall wears `.pp`
+  too). `apps/web/src/components/stores/stores-find.tsx` `StoresFind` = the search box on screens with no list search of
+  their own (in `StoresTitleRow` by default; typing or `/` opens F8's Stores finder). `stores-frame.css`: 44 px phone
+  targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
+  `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
 
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native

@@ -26,3 +26,15 @@
   .stores-frame input[type="checkbox"], .stores-frame input[type="radio"] { width: 24px; height: 24px; }
   .stores-frame table { display: block; max-width: 100%; overflow-x: auto; }
 }
+
+/* ── a phone: a name is never cut — it wraps (older screens set the ellipsis inline) ── */
+@media (max-width: 640px) {
+  .stores-frame [style*="text-overflow: ellipsis"]:not(.stores-dock *) { white-space: normal !important; overflow-wrap: anywhere; }
+  .pp.sw .sw-row .who > span { white-space: normal; overflow-wrap: anywhere; }
+  .stores-frame a[style*="min-height"] { min-height: 44px !important; }
+  /* The finder takes its own line under a heading on a phone. */
+  .sw-head, .sb-head { flex-wrap: wrap; }
+  .sw-head > div:has(> .sf-find), .sb-head > div:has(> .sf-find), .stores-frame div:has(> .sf-find):not(.gd-titleextra) { order: 5; flex: 1 1 100% !important; }
+  /* The Stores agent at the foot: its controls are targets too. */
+  .stores-dock button, .stores-dock input { min-height: 44px; }
+}

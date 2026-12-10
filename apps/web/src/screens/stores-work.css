@@ -366,3 +366,4 @@
 }
 .pp.sw .sw-grid .rate select { height: 34px; font-family: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif; font-size: 12px; padding: 0 6px; border-color: var(--gold-line); }
 .pp.sw .sw-btn.pri { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+@media (max-width: 640px) { .stw .stw-step { min-height: 44px; } }

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDockTitle } from "../agent-dock";
+import { usePaletteOptional } from "../command-palette";
 import { StoresCopilot } from "./stores-copilot";
 import { StoresGuideFrame } from "./stores-guide";
 import "../../styles/paper-pine.css";
@@ -22,6 +23,15 @@ import "./stores-frame.css";
  */
 export function StoresDock({ children }: { children?: React.ReactNode } = {}): React.ReactElement {
   const { t } = useTranslation();
+  // #1154 (D5, D10 job "Where is item X / request Y": F8, one step) — on every Stores screen F8 opens the finder, as the
+  // header's search button advertises (the shell leaves F8 to each seat: on a billing seat it takes payment).
+  const palette = usePaletteOptional();
+  useEffect(() => {
+    if (palette === null) return undefined;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === "F8" && !palette.isOpen) { e.preventDefault(); palette.open(); } };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); };
+  }, [palette]);
   // #1164: a screen with its own agent (the bulk screen answers about the lines it read) passes that dock as
   // `children`; it gets the same house bar, place and stickiness. Every other Stores screen gets the S3 concierge.
   // #1154 (spec item 8b): either way the bar reads "STORES AGENT" — named here, once, for every Stores screen.

@@ -19,6 +19,8 @@ import { withStoresDock } from "../components/stores/stores-screen";
 import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
 import { mayToday } from "../lib/stores-links";
 import { requestLabel } from "../lib/stores-request";
+import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
+import { issueSlip } from "../lib/stores-goods-api";
 
 /**
  * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
@@ -101,6 +103,15 @@ export const when = (iso: string, now: Date = new Date()): string => {
  * fallback, what a porter and a keeper say aloud), and the number is always a link to its timeline.
  * #1154 (D6): in the one format, "Request 0019" (`lib/stores-request.ts`); the full number is on the timeline alone.
  */
+/**
+ * #1154 R5 (D10 job "Pick and issue": 3 taps + print) — Issue prints the slip for the bag in this browser, as the
+ * Requests drawer's "Print slip" does; a counter on the print relay gets it from the relay instead (`tickets.ts` queues it).
+ */
+function printSlip(indentId: string): void {
+  if (readPrintSetting().mode === "relay") return;
+  void issueSlip(indentId).then((doc) => { if (doc !== null) void printDocumentHere(doc); }).catch(() => { /* the slip can be reprinted from Requests */ });
+}
+
 export function TicketNo({ id, no }: { id: string; no: string }): React.ReactElement {
   const { i18n } = useTranslation();
   return <Link to="/stores/tickets/$indentId" params={{ indentId: id }} className="stores-no" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{requestLabel(no, i18n.language)}</Link>;
@@ -393,16 +404,17 @@ function PickRow({ ticket, focused }: { ticket: WireTicket; focused: boolean }):
       ref={ref as React.RefObject<HTMLDivElement>} data-testid={`pick-${ticket.id}`} data-focused={focused ? "true" : undefined}
       style={{ display: "flex", flexDirection: "column", gap: 2, borderBottom: "1px solid var(--rule, #e3e3e3)", paddingBottom: 6 }}
     >
-      <div style={{ ...rowStyle, borderBottom: "none" }}>
+      {/* #1154 R5 (D7): the row wraps on a phone, so "Start picking" never pushes the ward's name off the card. */}
+      <div style={{ ...rowStyle, borderBottom: "none", flexWrap: "wrap", rowGap: 4 }}>
         <TicketNo id={ticket.id} no={ticket.indentNo} />
-        <span style={cell}>{ticket.department.name}</span>
+        <span style={{ ...cell, minWidth: 120 }}>{ticket.department.name}</span>
         <span style={{ flexShrink: 0, fontWeight: ticket.priority === "routine" ? 400 : 700 }}>{t(`stores.ticket.priority.${ticket.priority}`)}</span>
         <span style={{ ...num, minWidth: 40 }}>{ageOf(ticket.clockFrom, Date.now())}</span>
         {theirs
           ? null
           : !claimed
             ? <button type="button" style={primary} onClick={() => { claimTicket(ticket.id).then(() => { setMine(true); return refresh(); }).catch((e: unknown) => setNotice(refuse(e))); }}>{t("stores.ticket.claim")}</button>
-            : scan === null && <button type="button" style={primary} onClick={() => { issueTicket(ticket.id).then(() => { setNotice(t("stores.ticket.issued")); return refresh(); }).catch((e: unknown) => onIssueRefused(e)); }}>{t("stores.ticket.issue")}</button>}
+            : scan === null && <button type="button" style={primary} onClick={() => { issueTicket(ticket.id).then(() => { setNotice(t("stores.ticket.issued")); printSlip(ticket.id); return refresh(); }).catch((e: unknown) => onIssueRefused(e)); }}>{t("stores.ticket.issue")}</button>}
       </div>
       {theirs && <span style={{ fontSize: 13, fontWeight: 700 }}>{`${t("stores.ticket.claimedBy")} ${ticket.claim!.by.name}`}</span>}
       {ticket.lines.map((l) => (
@@ -421,7 +433,7 @@ function PickRow({ ticket, focused }: { ticket: WireTicket; focused: boolean }):
           <button type="button" style={primary} disabled={scan.units.length === 0}
             onClick={() => {
               issueTicket(ticket.id, [{ lineIdx: scan.lineIdx, qtyBase: scan.units.length, unitIds: scan.units.map((u) => u.id) }])
-                .then(() => { setScan(null); setNotice(t("stores.ticket.issued")); return refresh(); }).catch((e: unknown) => onIssueRefused(e));
+                .then(() => { setScan(null); setNotice(t("stores.ticket.issued")); printSlip(ticket.id); return refresh(); }).catch((e: unknown) => onIssueRefused(e));
             }}>{t("stores.assets.issueUnits")}</button>
         </div>
       )}

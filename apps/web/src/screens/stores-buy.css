@@ -187,3 +187,5 @@
   .bu-drawer .qgrid { grid-template-columns: minmax(0, 1fr) 80px 44px 40px; gap: 6px; }
 }
 .pp > .gd-frame > .gd-work:has(> .bu) { gap: 14px; }
+/* #1154 D7: every Buying control a 44 px target on a phone. */
+@media (max-width: 640px) { .pp .bu button, .pp .bu a, .pp .bu-drawer button, .pp .bu .bu-search { min-height: 44px; } }

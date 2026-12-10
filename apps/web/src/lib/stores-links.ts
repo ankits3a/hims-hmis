@@ -48,7 +48,12 @@ export function mayToday(can: (p: string) => boolean): boolean {
  * (a pharmacist, an accountant) keeps the desk as their front door.
  */
 const STORE_FAMILY = /^(stores|materials)\./;
-const STORE_ROLE_EXTRAS: ReadonlySet<string> = new Set(["pharmacy.coldchain.record"]);
+// #1154 R5 (D10 job 1): and the seeded materials head's own extras — the approvals inbox, the store fridges and the
+// stock reports its seat carries (`scripts/seed-roles.ts` materials_head) — so the store manager lands on Today too.
+const STORE_ROLE_EXTRAS: ReadonlySet<string> = new Set([
+  "pharmacy.coldchain.record", "pharmacy.coldchain.manage", "pharmacy.ndps.witness", "pharmacy.reports.margin", "pharmacy.reports.read",
+  "approvals.requests.decide", "approvals.requests.read",
+]);
 export function storesOnly(p: { hospital: readonly string[]; scoped: { department: Record<string, readonly string[]>; floor: Record<string, readonly string[]> } }): boolean {
   const all = [...p.hospital, ...Object.values(p.scoped.department).flat(), ...Object.values(p.scoped.floor).flat()];
   return all.length > 0 && all.every((x) => STORE_FAMILY.test(x) || STORE_ROLE_EXTRAS.has(x));
