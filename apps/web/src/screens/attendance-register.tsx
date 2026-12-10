@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { addDays, addMonths, dayNotes, dayWord, monthDays, monthOf, weekOf } from "@hmis/contracts";
+import { addDays, addMonths, dayNotes, dayWord, monthDays, monthOf, weekOf } from "../../../../packages/contracts/src/attendance-view";
 import { PaperScreen } from "../components/paper-screen";
 import { todayIst } from "../lib/opd-api";
 import { downloadRegister, downloadYear, readPerson, readRegister, readYear } from "../lib/attendance-register-api";
-import type { DayNote, DayWord } from "@hmis/contracts";
+import type { DayNote, DayWord } from "../../../../packages/contracts/src/attendance-view";
 import type { TFunction } from "i18next";
 import type { RegisterFilter, WireRegisterDay, WireRegisterPerson, WireTotals, WireYearPerson } from "../lib/attendance-register-api";
 
