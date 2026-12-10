@@ -1,37 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearch } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  storesErrorCode, whoToAsk,
-} from "../lib/stores-api";
+import { whoToAsk } from "../lib/stores-api";
 import "./stores.css";
-import { ScanOrType } from "./stores-assets";
-import type { WireTicket } from "@hmis/contracts";
-import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
 import { requestLabel } from "../lib/stores-request";
 
 /**
- * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
- * store; a 16:9 desk as well as a phone) and the Timeline (read-only). Each fits 390 px with no sideways
- * scroll: one row per line, the name gives way with an ellipsis before the numbers do. Every status is a
- * WORD. Loading is grey rows with no text; "No connection" shows whenever the browser goes offline. The
- * server asks every grant at the ticket's department; a refusal reads as the spec's few words.
+ * STORES S2a (#1112) — THE TICKET SCREENS' OLD ADDRESS. #1154 phase 2 moved every screen out (R6: To approve,
+ * Arriving; R7: To pick, a request's page, In my hands); this file keeps the small shared pieces (`useOnline`,
+ * `when`, `ageOf`, `TicketNo`, `Refused`) and re-exports the screens, because the routes and the locked
+ * acceptance tests import them from here.
  */
 
-const page: React.CSSProperties = {
-  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
-  background: "var(--paper, #fff)", minHeight: "100%",
-};
-const rowStyle: React.CSSProperties = {
-  display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", overflow: "hidden", minHeight: 44,
-  borderBottom: "1px solid var(--rule, #e3e3e3)", padding: "4px 0",
-};
-const cell: React.CSSProperties = { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" };
-const num: React.CSSProperties = { flexShrink: 0, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" };
 const btn: React.CSSProperties = { minHeight: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
 
 /** True while the browser says it is online; the screens say "No connection" otherwise. */
 export function useOnline(): boolean {
@@ -44,35 +26,6 @@ export function useOnline(): boolean {
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
   }, []);
   return online;
-}
-
-function Offline(): React.ReactElement | null {
-  const { t } = useTranslation();
-  return useOnline() ? null : <p role="alert" data-testid="stores-offline" style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.offline")}</p>;
-}
-
-function Loading({ testId }: { testId: string }): React.ReactElement {
-  return (
-    <div data-testid={testId} className="stores-ui" style={page} aria-busy="true">
-      {[0, 1, 2].map((i) => <div key={i} style={{ ...rowStyle, background: "var(--rule, #eee)", borderRadius: 4 }} />)}
-    </div>
-  );
-}
-
-/** The spec's refusal words for a server code; anything else is "Could not save". */
-function useRefusal(): (e: unknown) => string {
-  const { t } = useTranslation();
-  return (e) => {
-    const code = storesErrorCode(e);
-    const known: Record<string, string> = {
-      own_ticket: "stores.ticket.ownTicket", not_permitted: "stores.ticket.notYourDept", claimed_by_another: "stores.ticket.takenByAnother",
-      not_approved: "stores.ticket.notApprovedYet", indent_not_approved: "stores.ticket.notApprovedYet", reason_required: "stores.ticket.reasonNeeded",
-      more_than_asked: "stores.ticket.onlyDown", not_store_keeper: "stores.ticket.notYourDept",
-      you_issued_it: "stores.ticket.youIssued", you_carried_it: "stores.ticket.youCarried", not_in_your_hands: "stores.ticket.notInHands",
-      transfer_self_receipt: "stores.ticket.youIssued", unknown_ticket: "stores.ticket.notInHands", ambiguous_code: "stores.ticket.scan",
-    };
-    return t(code !== null && known[code] !== undefined ? known[code] : "stores.shelf.failed");
-  };
 }
 
 const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -96,18 +49,6 @@ export const when = (iso: string, now: Date = new Date()): string => {
 export function TicketNo({ id, no }: { id: string; no: string }): React.ReactElement {
   const { i18n } = useTranslation();
   return <Link to="/stores/tickets/$indentId" params={{ indentId: id }} className="stores-no" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{requestLabel(no, i18n.language)}</Link>;
-}
-
-/** The deep link a Now card or the shelf carries (`?ticket=` / `?transfer=`, walk finding 6). */
-function useFocus(): { ticket?: string; transfer?: string } {
-  return useSearch({ strict: false }) as { ticket?: string; transfer?: string };
-}
-
-/** Scrolls the focused card into view once, on arrival. */
-function useScrollTo(focused: boolean): React.RefObject<HTMLElement | null> {
-  const ref = useRef<HTMLElement | null>(null);
-  useEffect(() => { if (focused) ref.current?.scrollIntoView?.({ block: "center" }); }, [focused]);
-  return ref;
 }
 
 /**

@@ -728,10 +728,10 @@ department shelves every department (housekeeping included) receives from. Pharm
 
 ## 10p. The redesign, phase 2 slice R6: the ward and department screens (#1154; surfaces only, no server change)
 - My shelf (`/stores/shelf/$shelfId`, and a department person's `/stores`: one shelf opens it, several list first,
-  `stores-shelf.tsx` `MyShelfHome`), Arriving (`/stores/receive`, `stores-arriving.tsx`), Ask for stock (`/stores/topup` and My
-  shelf's pinned button, `stores-topup.tsx` `AskForStock`), Service to confirm (`stores-services.tsx`), To approve
-  (`stores-approve.tsx`) — the board's Shelf.dc.html in `stores-ward.css` (`.pp.swd` on the root) with the shared pieces in
-  `stores-ward-kit.tsx`. `stores-tickets.tsx` re-exports `StoresApprove` / `StoresReceive` (their old import path).
+  `apps/web/src/screens/stores-shelf.tsx` `MyShelfHome`), Arriving (`/stores/receive`, `apps/web/src/screens/stores-arriving.tsx`), Ask for stock (`/stores/topup` and My
+  shelf's pinned button, `apps/web/src/screens/stores-topup.tsx` `AskForStock`), Service to confirm (`apps/web/src/screens/stores-services.tsx`), To approve
+  (`apps/web/src/screens/stores-approve.tsx`) — the board's Shelf.dc.html in `stores-ward.css` (`.pp.swd` on the root) with the shared pieces in
+  `apps/web/src/screens/stores-ward-kit.tsx`. `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresApprove` / `StoresReceive` (their old import path).
 - Reads beside the old ones, all existing: My shelf names the arriving request and porter from `tickets/to-receive` (matched by
   transfer) and "Out · asked" from `shelves/:id/tickets`; Arriving's minutes come from each of my shelves' `arriving[].issuedAt`.
 - DECIDED: "Count due" = not counted at that shelf in 30 days (a shelf check's `lastCheckAt`), never-counted included.
