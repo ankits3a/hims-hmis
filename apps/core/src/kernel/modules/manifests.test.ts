@@ -66,7 +66,7 @@ const SELF = resolve(SRC_ROOT, "kernel", "modules", "manifests.test.ts");
 const NUMBER_WORDS = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
-  "nineteen", "twenty",
+  "nineteen", "twenty", "twenty-one",
 ];
 
 /**
