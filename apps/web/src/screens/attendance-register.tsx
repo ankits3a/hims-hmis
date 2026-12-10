@@ -211,8 +211,8 @@ function DayTable({ people, date, shown, onMore, onOpen }: { people: WireRegiste
           <thead><tr>
             <th style={{ ...th, left: 0, zIndex: 1 }}>{t("attendanceRegister.col.name")}</th>
             <th style={th}>{t("attendanceRegister.col.day")}</th>
-            <th style={th}>{t("attendanceRegister.col.in")}</th>
-            <th style={th}>{t("attendanceRegister.col.out")}</th>
+            <th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.in")}</th>
+            <th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.out")}</th>
             <th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.hours")}</th>
           </tr></thead>
           <tbody>
@@ -373,7 +373,7 @@ function PersonPanel({ pin, name, today, onClose }: { pin: string; name: string;
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead><tr>
               <th style={th}>{t("attendanceRegister.col.date")}</th><th style={th}>{t("attendanceRegister.col.day")}</th>
-              <th style={th}>{t("attendanceRegister.col.in")}</th><th style={th}>{t("attendanceRegister.col.out")}</th><th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.hours")}</th>
+              <th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.in")}</th><th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.out")}</th><th style={{ ...th, textAlign: "right" }}>{t("attendanceRegister.col.hours")}</th>
             </tr></thead>
             <tbody>
               {days.map((d) => (
