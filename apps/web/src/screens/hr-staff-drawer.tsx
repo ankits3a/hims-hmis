@@ -1,24 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { SubmitButton } from "../components/submit-button";
 import { adminErrorCode, adminErrorMessage } from "../lib/admin-api";
 import {
-  changeHrJob, confirmHrStaff, getHrStaff, hrExitNow, hrHistory, recordHrNotice, setHrChecklistItem, setHrPin,
+  changeHrDetails, changeHrJob, confirmHrStaff, getHrStaff, listHrStaff, hrExitNow, hrHistory, recordHrNotice, setHrChecklistItem, setHrPin,
 } from "../lib/hr-api";
 import { CloseIcon } from "./admin-user-drawer";
-import { HR_EXIT_NOW_REASONS, HR_GRADES, HR_NOTICE_REASONS, HR_TYPES, initials, istToday, showDate } from "./hr-staff-model";
-import type { HrChecklistItemView, HrJobView, HrStaffRecord } from "../../../../packages/contracts/src/hr-staff";
+import { HR_EXIT_NOW_REASONS, HR_GENDERS_WEB, HR_GRADES, HR_NOTICE_REASONS, HR_TYPES, initials, istToday, showDate } from "./hr-staff-model";
+import type { HrChecklistItemView, HrDetailsBody, HrJobView, HrStaffRecord } from "../../../../packages/contracts/src/hr-staff";
 
-type Act = "change" | "confirm" | "pin" | "notice" | "exitNow" | null;
+type Act = "change" | "details" | "confirm" | "pin" | "notice" | "exitNow" | null;
+type Dept = { id: string; name: string };
 
 /**
  * #1178 HR-0 — ONE PERSON, IN A DRAWER: Job, Contact, Links, Checklist and History, and the acts.
  * Every act answers the record as it now reads; the drawer redraws from that reply. A refusal renders
  * here, where the eye is. Without `hr.staff.manage` (`manage` false) there are no act buttons at all.
  */
-export function HrStaffDrawer({ id, manage, onClose, onChanged }: {
-  id: string; manage: boolean; onClose: () => void; onChanged: () => Promise<void>;
+export function HrStaffDrawer({ id, manage, departments = [], onClose, onChanged }: {
+  id: string; manage: boolean; departments?: readonly Dept[]; onClose: () => void; onChanged: () => Promise<void>;
 }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -81,18 +82,22 @@ export function HrStaffDrawer({ id, manage, onClose, onChanged }: {
               {r.contractEndsOn !== null && <KV k={t("hrStaff.contractEnds")} v={showDate(r.contractEndsOn)} />}
               {r.lastWorkingDay !== null && <KV k={t("hrStaff.lastWorkingDay")} v={showDate(r.lastWorkingDay)} />}
               {r.exitReason !== null && <KV k={t("hrStaff.exitReason")} v={t(`hrStaff.reasons.${r.exitReason}`)} />}
-              {act === "change" && <ChangeForm onSubmit={(b) => run(() => changeHrJob(id, b))} onCancel={() => setAct(null)} />}
+              {act === "change" && <ChangeForm departments={departments} selfId={id} onSubmit={(b) => run(() => changeHrJob(id, b))} onCancel={() => setAct(null)} />}
               {act === "confirm" && <DateForm label={t("hrStaff.confirmedOn")} testId="hr-confirm" onSubmit={(d) => run(() => confirmHrStaff(id, d))} onCancel={() => setAct(null)} />}
             </section>
 
             <section data-testid="hr-section-contact">
-              <h3 className="sh">{t("hrStaff.section.contact")}</h3>
+              <div className="shrow">
+                <h3 className="sh">{t("hrStaff.section.contact")}</h3>
+                {manage && open && <button type="button" className="link" data-testid="hr-act-details" onClick={() => { setError(null); setAct("details"); }}>{t("hrStaff.act.details")}</button>}
+              </div>
               {r.mobile !== null && <KV k={t("hrStaff.mobile")} v={r.mobile} />}
               {r.email !== null && <KV k={t("hrStaff.email")} v={r.email} />}
               {r.dateOfBirth !== null && <KV k={t("hrStaff.dateOfBirth")} v={showDate(r.dateOfBirth)} />}
               {r.gender !== null && <KV k={t("hrStaff.gender")} v={t(`hrStaff.genders.${r.gender}`)} />}
               {r.emergencyName !== null && <KV k={t("hrStaff.emergency")} v={[r.emergencyName, r.emergencyPhone].filter(Boolean).join(" · ")} />}
               {r.mobile === null && r.email === null && <p className="hint" style={{ margin: 0 }}>{t("hrStaff.noContact")}</p>}
+              {act === "details" && <DetailsForm r={r} onSubmit={(b) => run(() => changeHrDetails(id, b))} onCancel={() => setAct(null)} />}
             </section>
 
             <section data-testid="hr-section-links">
@@ -241,13 +246,17 @@ function PinForm({ onSubmit, onCancel }: { onSubmit: (pin: string) => Promise<vo
   );
 }
 
-function ChangeForm({ onSubmit, onCancel }: { onSubmit: (b: Parameters<typeof changeHrJob>[1]) => Promise<void>; onCancel: () => void }): React.ReactElement {
+function ChangeForm({ departments, selfId, onSubmit, onCancel }: {
+  departments: readonly Dept[]; selfId: string; onSubmit: (b: Parameters<typeof changeHrJob>[1]) => Promise<void>; onCancel: () => void;
+}): React.ReactElement {
   const { t } = useTranslation();
   const [from, setFrom] = useState(istToday());
   const [reason, setReason] = useState("");
   const [designation, setDesignation] = useState("");
   const [grade, setGrade] = useState("");
   const [type, setType] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [manager, setManager] = useState<{ id: string; name: string } | null>(null);
   return (
     <form className="hr-form" data-testid="hr-change-form" onSubmit={(e) => {
       e.preventDefault();
@@ -256,10 +265,19 @@ function ChangeForm({ onSubmit, onCancel }: { onSubmit: (b: Parameters<typeof ch
         ...(designation.trim() === "" ? {} : { designation: designation.trim() }),
         ...(grade === "" ? {} : { grade }),
         ...(type === "" ? {} : { employmentType: type as (typeof HR_TYPES)[number] }),
+        ...(departmentId === "" ? {} : { departmentId }),
+        ...(manager === null ? {} : { managerStaffId: manager.id }),
       });
     }}>
       <p className="hint" style={{ margin: 0 }}>{t("hrStaff.changeHint")}</p>
       <label className="lbl">{t("hrStaff.effectiveFrom")}<input type="date" className="in" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label className="lbl">{t("hrStaff.department")}
+        <select className="in" data-testid="hr-change-department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <option value="">{t("hrStaff.unchanged")}</option>
+          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </label>
+      <ManagerPicker selfId={selfId} picked={manager} onPick={setManager} />
       <label className="lbl">{t("hrStaff.designation")}<input className="in" value={designation} onChange={(e) => setDesignation(e.target.value)} /></label>
       <label className="lbl">{t("hrStaff.grade")}
         <select className="in" value={grade} onChange={(e) => setGrade(e.target.value)}>
@@ -303,6 +321,87 @@ function ExitForm({ kind, onSubmit, onCancel }: { kind: "notice" | "exitNow"; on
       {sure && <p role="status" className="err" style={{ margin: 0 }}>{t("hrStaff.exitNowSure")}</p>}
       <Buttons onCancel={onCancel} danger={kind === "exitNow"} testId={`hr-${kind}-save`}
         label={kind === "exitNow" ? (sure ? t("hrStaff.exitNowConfirm") : t("hrStaff.act.exitNow")) : t("hrStaff.save")} />
+    </form>
+  );
+}
+
+/** "Reports to": a search over `GET /hr/staff?q=`, showing name and staff code. Nothing picked = no change. */
+function ManagerPicker({ selfId, picked, onPick }: {
+  selfId: string; picked: { id: string; name: string } | null; onPick: (m: { id: string; name: string } | null) => void;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const h = setTimeout(() => setQ(typed.trim()), 200);
+    return () => clearTimeout(h);
+  }, [typed]);
+  const found = useQuery({ queryKey: ["hr", "staff", "manager", q], queryFn: () => listHrStaff({ q }), enabled: q.length >= 2 });
+  const rows = (found.data?.rows ?? []).filter((m) => m.id !== selfId && m.status !== "left").slice(0, 8);
+  return (
+    <div className="lbl" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <span>{t("hrStaff.manager")}</span>
+      {picked !== null ? (
+        <span className="shrow" data-testid="hr-manager-picked">
+          <span style={{ flex: 1, fontWeight: 500 }}>{picked.name}</span>
+          <button type="button" className="link" onClick={() => onPick(null)}>{t("hrStaff.unchanged")}</button>
+        </span>
+      ) : (
+        <>
+          <input className="in" data-testid="hr-manager-search" type="search" autoComplete="off" placeholder={t("hrStaff.managerSearch")}
+            value={typed} onChange={(e) => setTyped(e.target.value)} />
+          {q.length >= 2 && rows.map((m) => (
+            <button key={m.id} type="button" className="sec sm" style={{ justifyContent: "flex-start" }} data-testid={`hr-manager-option-${m.id}`}
+              onClick={() => { onPick({ id: m.id, name: `${m.fullName} · ${m.staffCode}` }); setTyped(""); setQ(""); }}>
+              {m.fullName} · {m.staffCode}
+            </button>
+          ))}
+          {q.length >= 2 && found.data !== undefined && rows.length === 0 && <span className="hint">{t("hrStaff.noMatch")}</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The person's own details (`PATCH /hr/staff/:id`). Sends only what changed; a cleared box is sent as none. */
+function DetailsForm({ r, onSubmit, onCancel }: { r: HrStaffRecord; onSubmit: (b: HrDetailsBody) => Promise<void>; onCancel: () => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const start = {
+    fullName: r.fullName, mobile: r.mobile ?? "", email: r.email ?? "", gender: r.gender ?? "", dateOfBirth: r.dateOfBirth ?? "",
+    emergencyName: r.emergencyName ?? "", emergencyPhone: r.emergencyPhone ?? "",
+  };
+  const [f, setF] = useState(start);
+  const [needsLogin, setNeedsLogin] = useState(r.needsLogin);
+  const set = (k: keyof typeof start) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>): void => setF((o) => ({ ...o, [k]: e.target.value }));
+  const submit = (): void => {
+    const body: Record<string, unknown> = {};
+    for (const k of Object.keys(start) as (keyof typeof start)[]) {
+      const v = f[k].trim();
+      if (v === start[k]) continue;
+      body[k] = k === "fullName" ? v : v === "" ? null : v;
+    }
+    if (needsLogin !== r.needsLogin) body.needsLogin = needsLogin;
+    if (Object.keys(body).length === 0) { onCancel(); return; }
+    void onSubmit(body as HrDetailsBody);
+  };
+  return (
+    <form className="hr-form" data-testid="hr-details-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <label className="lbl">{t("hrStaff.fullName")}<input className="in" data-testid="hr-details-name" required maxLength={120} value={f.fullName} onChange={set("fullName")} /></label>
+      <label className="lbl">{t("hrStaff.mobile")}<input className="in mo" data-testid="hr-details-mobile" inputMode="tel" maxLength={14} value={f.mobile} onChange={set("mobile")} /></label>
+      <label className="lbl">{t("hrStaff.email")}<input className="in" type="email" data-testid="hr-details-email" maxLength={120} value={f.email} onChange={set("email")} /></label>
+      <label className="lbl">{t("hrStaff.gender")}
+        <select className="in" value={f.gender} onChange={set("gender")}>
+          <option value="">{t("hrStaff.none")}</option>
+          {HR_GENDERS_WEB.map((g) => <option key={g} value={g}>{t(`hrStaff.genders.${g}`)}</option>)}
+        </select>
+      </label>
+      <label className="lbl">{t("hrStaff.dateOfBirth")}<input className="in" type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} /></label>
+      <label className="lbl">{t("hrStaff.emergencyName")}<input className="in" maxLength={120} value={f.emergencyName} onChange={set("emergencyName")} /></label>
+      <label className="lbl">{t("hrStaff.emergencyPhone")}<input className="in mo" inputMode="tel" maxLength={14} value={f.emergencyPhone} onChange={set("emergencyPhone")} /></label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5 }}>
+        <input type="checkbox" checked={needsLogin} onChange={(e) => setNeedsLogin(e.target.checked)} />{t("hrStaff.needsLoginBox")}
+      </label>
+      <Buttons onCancel={onCancel} label={t("hrStaff.save")} testId="hr-details-save" />
     </form>
   );
 }

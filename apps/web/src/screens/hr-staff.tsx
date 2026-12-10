@@ -128,7 +128,7 @@ export function HrStaff(): React.ReactElement {
       </div>
 
       {openId !== null && !creating && (
-        <HrStaffDrawer id={openId} manage={manage} onClose={() => setOpenId(null)} onChanged={refresh} />
+        <HrStaffDrawer id={openId} manage={manage} departments={departments} onClose={() => setOpenId(null)} onChanged={refresh} />
       )}
       {creating && (
         <NewStaffDrawer departments={departments} onClose={() => setCreating(false)}

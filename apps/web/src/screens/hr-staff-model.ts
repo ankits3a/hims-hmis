@@ -4,6 +4,7 @@
  */
 export const HR_TYPES = ["permanent", "fixed_term", "resident", "intern", "guest_consultant", "outsourced", "to_confirm"] as const;
 export const HR_STATUSES = ["joining", "active", "on_notice", "left"] as const;
+export const HR_GENDERS_WEB = ["male", "female", "other"] as const;
 export const HR_NOTICE_REASONS = ["resigned", "retired", "contract_ended", "terminated"] as const;
 export const HR_EXIT_NOW_REASONS = ["death", "dismissal", "absconded"] as const;
 export const HR_GRADES = [

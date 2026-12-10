@@ -18039,6 +18039,7 @@
       "person": "Person"
     },
     "act": {
+      "details": "Edit details",
       "change": "Change",
       "confirm": "Confirm",
       "setPin": "Set PIN",
@@ -18102,6 +18103,9 @@
     "system": "System",
     "designation": "Designation",
     "grade": "Grade",
+    "managerSearch": "Search name or staff code",
+    "emergencyName": "Emergency contact name",
+    "emergencyPhone": "Emergency contact phone",
     "manager": "Reports to",
     "reason": "Why",
     "changeHint": "Fill only what changes. It applies from the date you pick.",
