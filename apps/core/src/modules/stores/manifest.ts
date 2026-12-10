@@ -87,6 +87,8 @@ export const storesManifest: ModuleManifest = {
   title: "Stores",
   menu: [
     { label: "Stores", path: "/stores", permission: "stores.masters.manage" },
+    // #1154 (R2): Stock — every Stores item, where it is (the storekeeper reaches it too: the web row's `anyOf`).
+    { label: "Stock", path: "/stores/stock", permission: "stores.masters.manage" },
     { label: "Gate passes", path: "/stores/passes", permission: "stores.gatepass.raise" },
     { label: "Gate", path: "/stores/gate", permission: "stores.gatepass.scan" },
     { label: "Control tower", path: "/stores/tower", permission: "stores.tower.read" },
