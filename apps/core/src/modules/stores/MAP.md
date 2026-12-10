@@ -650,7 +650,7 @@ department shelves every department (housekeeping included) receives from. Pharm
   exported); "Delivered same shift" has no source (no shift end), so it is not on the wire. The setup card is the masters
   holder's, null once all five steps are done (shelves = active org departments with a shelf).
 - Web: `/stores` is `StoresHome` (Today when `mayToday`, else `StoresDesk`); `/stores/stock` (`?item=` opens the drawer).
-  `components/stores/stores-landing.tsx` sends a Stores-only person (`lib/stores-links.ts` `storesOnly`) from `/` to Today once
+  `apps/web/src/components/stores/stores-landing.tsx` sends a Stores-only person (`apps/web/src/lib/stores-links.ts` `storesOnly`) from `/` to Today once
   per session (the doctor's Tower precedent). NAV: Today replaces Home for the masters/keeper; the Control tower row carries
   `notWith` (hidden from whoever has Today); the night store and the auditor keep a Home row. `/stores/buy?item=` fills Ask to buy.
 - TRAP: "+ Receive goods" and "Count the store" are not drawn: no web path receives into or counts a Stores place yet (R3).
