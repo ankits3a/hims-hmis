@@ -2070,10 +2070,22 @@
       "confirm": "Confirm",
       "unknown": "—"
     },
+    "note": {
+      "lateM": "{{m}} Min late",
+      "lateH": "{{h}} hr late",
+      "lateHM": "{{h}} hr {{m}} Min late",
+      "earlyM": "{{m}} Min early",
+      "earlyH": "{{h}} hr early",
+      "earlyHM": "{{h}} hr {{m}} Min early",
+      "lateFlag": "Late",
+      "onePunch": "One punch",
+      "short": "Short day"
+    },
     "view": {
       "day": "Day",
       "week": "Week",
-      "month": "Month"
+      "month": "Month",
+      "year": "Year"
     },
     "previous": "Previous",
     "next": "Next",
@@ -2113,6 +2125,7 @@
       "close": "Close"
     },
     "manage": {
+      "short": "Short days",
       "open": "Staff attendance",
       "hintAll": "Everyone today · requests",
       "hintTeam": "My team today",
