@@ -149,6 +149,19 @@ export const rosterAbsenceRefused = defineEvent("roster.absence_refused", MODULE
 }));
 
 /**
+ * HR-2 (#1180) — AN APPROVED ABSENCE WAS CANCELLED. Raised by `cancelAbsence` only when the row was
+ * `approved` before the cancel (`wasApproved` is therefore always true today; it is in the payload so
+ * a later widening cannot be mistaken for this meaning). `modules/hr` consumes it and returns the
+ * leave days its `roster.absence_approved` took. No reason: V9.
+ */
+export const rosterAbsenceCancelled = defineEvent("roster.absence_cancelled", MODULE, z.object({
+  absenceId: id(),
+  userId: id(),
+  kind: code(STAFF_ABSENCE_KINDS),
+  wasApproved: z.boolean(),
+}));
+
+/**
  * PHASE R (R8) — **THE OVERRIDE, EVENTED.**
  *
  * Doc 10 §3.9 rules post-night rest a hard block with an *evented* HOD override, and R-067 makes a
@@ -246,6 +259,7 @@ export const ROSTER_EVENTS = [
   rosterPeriodDrafted, rosterPeriodPublished, rosterPeriodSuperseded,
   rosterDutyChanged, rosterAmendmentApplied, rosterAbsenceRequested, rosterAbsenceApproved, rosterAbsenceRefused,
   rosterFindingAccepted,
+  rosterAbsenceCancelled,
   rosterCoverRequested, rosterCoverAnswered, rosterCoverDecided, rosterFlagRaised,
   rosterHolidayDeclared, rosterModeDeclared, rosterModeWithdrawn,
 ] as const;

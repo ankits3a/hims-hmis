@@ -39,6 +39,7 @@ import {
 import { PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER, pharmacyManifest, pharmacyMessagesConsumer, rxIssuedConsumer } from "../../modules/pharmacy";
 import { ABDM_CARE_CONTEXT_CONSUMER, abdmManifest, careContextConsumer } from "../../modules/abdm";
 import { ORDERING_FREE_TESTS_CONSUMER, freeTestsConsumer, orderingManifest } from "../../modules/ordering";
+import { HR_LEAVE_CONSUMER, hrLeaveConsumer, hrManifest } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import { collectOrderKinds } from "../orders/kinds";
 import type { Handler } from "../events/subscriptions";
@@ -200,6 +201,9 @@ const DB_BUNDLE = Symbol("DB_BUNDLE");
         // install and the `workerConsumers` entry are ONE edit (`buildSubscriptionBus`).
         registry.install(abdmManifest);
         registry.install(orderingManifest);
+        // HR-2 (#1180) — `hrManifest` declares roster.absence_approved / absence_cancelled -> `hr.leave`;
+        // its handler is `hrLeaveConsumer` in `workerConsumers` below. ONE edit (`buildSubscriptionBus`).
+        registry.install(hrManifest);
         // ══ PLAN 13 CLOSE / M2's CARRY-FORWARD, CLOSED HERE (Plan 14 DD2, Spike Q6) ══
         //
         // This is `app.module.ts:73`'s line, in the process that did not have it. Plan 13's close
@@ -317,6 +321,8 @@ export function workerConsumers(db: Db, cfg: AppConfig | null = null): Record<st
     // Decision 0067 — the other half of `orderingManifest`'s `consultation.completed` /
     // `prescription.paper_transcribed` declaration: free tests order themselves. One without the other is a boot error.
     [ORDERING_FREE_TESTS_CONSUMER]: freeTestsConsumer(db),
+    // HR-2 (#1180) — the other half of `hrManifest`'s roster absence declarations: the leave ledger's taken / returned rows.
+    [HR_LEAVE_CONSUMER]: hrLeaveConsumer(db),
     [PHARMACY_RX_ISSUED_CONSUMER]: rxIssuedConsumer(db),
     // PHARMACY P6 (patient messages) — the bill's message, once per invoice. `pharmacyManifest` declares
     // `dispense.handed_over` and `retail.sold` -> `pharmacy.patient_messages` in the commit that adds this

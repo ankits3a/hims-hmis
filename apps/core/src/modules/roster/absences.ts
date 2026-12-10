@@ -7,7 +7,7 @@ import { hasPermission } from "../../kernel/auth/permissions";
 import { RosterError } from "./errors";
 import { ROSTER_MANAGE, requireRosterAct } from "./access";
 import type { RosterVia } from "./policy";
-import { rosterAbsenceApproved, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";
+import { rosterAbsenceApproved, rosterAbsenceCancelled, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";
 import type { Db, Tx } from "../../kernel/db/client";
 import type { Actor } from "@hmis/contracts";
 import type { StaffAbsenceKind } from "../../kernel/db/schema/roster";
@@ -195,6 +195,13 @@ export async function cancelAbsence(
   await tx.update(staffAbsences)
     .set({ status: "cancelled", updatedBy: actor.id, updatedAt: now })
     .where(eq(staffAbsences.id, absenceId));
+  // HR-2 (#1180) — only an APPROVED absence took leave days (hr's ledger), so only its cancel is told.
+  if (row.status === "approved") {
+    await appendEvent(tx, rosterAbsenceCancelled.make({
+      payload: { absenceId, userId: row.userId, kind: row.kind, wasApproved: true },
+      actor, correlationId: absenceId,
+    }));
+  }
 }
 
 /**
