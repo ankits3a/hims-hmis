@@ -90,3 +90,30 @@ Spec: `docs/specs/1179-hr-credentials.md` (D1..D6).
   job's department. A notice raised after the spend commits; a crash between the two loses that reminder.
 - Trap: `sendCredentialReminders` needs its name in `docker/prod/prometheus/alerts.yml` (daily leg 1b and an
   `absent()` term); until then `test/alerts-parity.test.ts` is red on that file alone.
+
+## 6. HR-2 (#1180) — leave balances
+Spec: `docs/specs/1180-hr-leave-balances.md` (D1..D7).
+- `kernel/db/schema/hr-leave.ts` — `hr_leave_rules` (dated; HR adds a row, never edits) and `hr_leave_ledger`
+  (signed days in 0.5 steps; never updated or deleted; balance = sum of rows). Contracts: `packages/contracts/src/hr-leave.ts`.
+- `leave.ts` — `DEFAULT_LEAVE_RULES` / `seedLeaveRules` (idempotent; run by `HrModule.onModuleInit` and by each job),
+  `ruleFor` (greatest `effective_from` ≤ date), `writeEntry` (the ONLY writer: insert on conflict do nothing + one
+  `hr.leave_entry_written`), `countLeaveDays`, `balancesOf`, `belowZeroByTaken`, `beyondFor`.
+- `leave-jobs.ts` — `accrueLeave` (dailyIst 01:00, works on the 1st; period 'YYYY-MM'), `closeLeaveYear` (dailyIst
+  02:00, works on 1 Jan; close rows period = the closed year, credits period = the new year), `creditOnJoin`
+  (called from `joinStaff` and from `changeJob` when the type changes), and `hrLeaveConsumer` (`hr.leave`).
+- `leave-desk.ts` + `leave.controller.ts` — the routes (`/hr/staff/:id/leave…`, `/hr/leave/…`, `/hr/me/leave…`).
+- Invariants: one `taken` and one `returned` per absence (unique `(absence_id, source)`); one row per person, kind,
+  source and period (unique, period not null); one `opening` per person and kind (period `'opening'`).
+- Counting: calendar days − `roster_holidays` (not `restricted`, only those with empty `applies_to`; the table has no
+  department) − days rostered `off` in EFFECTIVE assignments (roster's `dutiesOf`). Counted when the approval is
+  consumed, not when filed.
+- Year end: a capped kind lapses the excess (EL also gets an `encash_list` row of 0 days; the encash list reads the
+  EL `lapse` row beside it); an uncapped kind lapses all; a NEGATIVE balance is cleared by a positive `lapse`
+  (its days were already on that month's unpaid list). Kinds with no rule for the type are left alone.
+- Join credits only for a joining year ≥ the current year; earlier joiners come in through opening balances.
+- Unpaid: per `taken` row dated in the month, the days it pushed below zero (credits before leave on one date;
+  returned leave left out; EL before 6 months of service draws on at most zero).
+- Traps: roster cannot import hr, so every "beyond balance" figure is hr's (`/hr/me/leave/preview`,
+  `/hr/leave/beyond-balance`). `accrueLeave` and `closeLeaveYear` need their names in
+  `docker/prod/prometheus/alerts.yml` (leg 1b and `absent()`); until then `test/alerts-parity.test.ts` is red there.
+  The worker now installs `hrManifest` (the consumer); its cursor is seeded at `max(seq)`.

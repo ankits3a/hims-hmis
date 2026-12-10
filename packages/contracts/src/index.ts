@@ -36,3 +36,4 @@ export * from "./stores-request-no";
 export * from "./stores-today";
 export * from "./hr-staff";
 export * from "./hr-credentials";
+export * from "./hr-leave";

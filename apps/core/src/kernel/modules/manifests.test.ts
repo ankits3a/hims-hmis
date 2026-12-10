@@ -26,6 +26,7 @@ import { pharmacyManifest } from "../../modules/pharmacy";
 import { labManifest } from "../../modules/lab";
 import { abdmManifest } from "../../modules/abdm";
 import { orderingManifest } from "../../modules/ordering";
+import { hrManifest } from "../../modules/hr";
 import { doctorDeskManifest } from "../../modules/doctor-desk";
 
 /**
@@ -94,6 +95,7 @@ const MANIFEST_BY_IDENTIFIER: Record<string, ModuleManifest> = {
   abdmManifest, // ABDM S2 — worker-only, the `notify` shape
   orderingManifest, // DECISION 0067 — both processes
   doctorDeskManifest, // DOCTOR DESK DD-0 — app-only
+  hrManifest, // HR-2 (#1180) — both processes: the leave consumer
 };
 
 /** The argument of every `registry.install(<identifier>)` call, in source order. Throws if there are none. */
@@ -226,7 +228,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     expect(manifestKeys(extras, "app.module.ts")).toEqual([]);
   });
 
-  it("the worker's registry differs from ALL_MANIFESTS in exactly twelve enumerated, intentional ways", () => {
+  it("the worker's registry differs from ALL_MANIFESTS in exactly eleven enumerated, intentional ways", () => {
     const workerKeys = manifestKeys(
       installArguments(readFileSync(WORKER_MODULE, "utf8"), "worker.module.ts"),
       "worker.module.ts",
@@ -354,7 +356,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     //      no subscription, no job (S3's chaser and S7's planner will be the first worker reasons).
     // (1n) HR-0 (#1178) — the TWENTY-EIGHTH, `hr`, APP-ONLY on the attendance terms: two permissions, no
     //      subscription; the worker runs its exit job (`closeAccessDue`) and needs no permission to.
-    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "doctor-desk", "stores", "hr"]);
+    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "doctor-desk", "stores"]);
 
     /**
      * ═══ THE COUNT IS THE FRICTION, AND UNTIL NOW NOTHING ENFORCED IT ═══
@@ -436,7 +438,9 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
       "pharmacy",
       // DECISION 0067 — the free-test consumer (`ordering.free_tests`); installed in both processes.
       "ordering",
+      // HR-2 (#1180) — the leave ledger's roster consumer (`hr.leave`); installed in both processes.
+      "hr",
     ]);
-    expect(workerKeys).toHaveLength(20); // DECISION 0067: 19 -> 20, `ordering`; // PHASE O T1: 16 -> 17, `obligations`; ABDM S2: 17 -> 18, `abdm`; MOBILE M6b: 18 -> 19, `phone_push`
+    expect(workerKeys).toHaveLength(21); // HR-2 #1180: 20 -> 21, `hr`; DECISION 0067: 19 -> 20, `ordering`; // PHASE O T1: 16 -> 17, `obligations`; ABDM S2: 17 -> 18, `abdm`; MOBILE M6b: 18 -> 19, `phone_push`
   });
 });

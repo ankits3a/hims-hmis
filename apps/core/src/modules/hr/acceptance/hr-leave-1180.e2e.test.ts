@@ -7,7 +7,7 @@ import { setupTestDb, truncateAll } from "../../../../test/helpers/db";
 import { seedConfirmedUnits } from "../../../../test/helpers/units";
 import { events, roles, rosterHolidays } from "../../../kernel/db/schema";
 import { requireEnv } from "../../../kernel/config";
-import { createUser } from "../../../kernel/auth/identity";
+import { createUser, setPassword } from "../../../kernel/auth/identity";
 import { assignRole, grantPermissionToRole, syncPermissions } from "../../../kernel/auth/permissions";
 import { authManifest } from "../../../kernel/auth/manifest";
 import { ModuleRegistry } from "../../../kernel/modules/loader";
@@ -116,6 +116,8 @@ describe("HR-2 leave balances (spec #1180)", () => {
     const id = await join(person(n, over));
     const username = `person.${n}`;
     const userId = (await http().post("/admin/users").set(admin).send({ username, fullName: username, password: STRONG, hrStaffId: id }).expect(201)).body.id as string;
+    // A new login must change its password first; the person has done so.
+    await setPassword(db, userId, STRONG, { mustChangePassword: false });
     return { id, userId, auth: await token(username, STRONG) };
   }
   const leaveOf = async (staffId: string, asOf?: string): Promise<LeaveReply> =>

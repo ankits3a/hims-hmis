@@ -27,6 +27,8 @@ Source: `apps/core/src/modules/hr/`
   - `hrChecklistItemUpdated`
   - `hrCredentialRecorded`
   - `hrCredentialVerified`
+  - `hrLeaveEntryWritten`
+  - `hrLeaveRuleAdded`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
   - `hrPrivilegeGranted`
@@ -42,6 +44,16 @@ Source: `apps/core/src/modules/hr/`
   - `closeAccessDue(db: Db, now: Date = new Date()): Promise<{ closed: number; refused: number }>`
 - `hr.module.ts`
   - `class HrModule`
+- `leave-jobs.ts`
+  - `HR_LEAVE_CONSUMER`
+  - `accrueLeave(db: Db, now: Date = new Date()): Promise<{ ran: boolean; credited: number }>`
+  - `closeLeaveYear(db: Db, now: Date = new Date()): Promise<{ ran: boolean; people: number }>`
+  - `hrLeaveConsumer(db: Db): Handler`
+- `leave.ts`
+  - `HR_LEAVE_ACTOR: Actor`
+  - `LEAVE_RULES_FROM`
+  - `countLeaveDays(exec: Db | Tx, userId: string | null, from: string, to: string): Promise<number>`
+  - `seedLeaveRules(exec: Db | Tx): Promise<number>`
 - `manifest.ts`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
@@ -59,6 +71,7 @@ Foreign keys into: `auth`, `org`
 ## HTTP routes
 
 - `hr.controller.ts` — `/hr/staff`
+- `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
 - `waiting.controller.ts` — `/admin/users`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/hr`

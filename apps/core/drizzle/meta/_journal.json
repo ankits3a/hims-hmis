@@ -1779,6 +1779,13 @@
       "when": 1796938750132,
       "tag": "0254_hr_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1796941204547,
+      "tag": "0255_hr_leave",
+      "breakpoints": true
     }
   ]
 }

@@ -66,7 +66,24 @@ export const hrPrivilegeWithdrawn = defineEvent("hr.privilege_withdrawn", MODULE
   staffId: id, privilegeId: id, withdrawnOn: isoDate,
 }).strict());
 
+/**
+ * #1180 HR-2 — one leave ledger row written: by HR (opening, adjustment), by the jobs (accrual, year_credit,
+ * lapse, encash_list) or by the roster consumer (taken, returned). Numbers, codes and dates; the reason
+ * stays on the row and is never in the log.
+ */
+export const hrLeaveEntryWritten = defineEvent("hr.leave_entry_written", MODULE, z.object({
+  staffId: id, entryId: id, kind: z.enum(["EL", "CL", "ML", "academic"]),
+  source: z.enum(["opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list"]),
+  days: z.number(), onDate: isoDate, period: z.string().max(16).nullable(), absenceId: id.nullable(),
+}).strict());
+
+/** #1180 HR-2 — a dated leave rule added by HR. */
+export const hrLeaveRuleAdded = defineEvent("hr.leave_rule_added", MODULE, z.object({
+  ruleId: id, employmentType: z.string().min(1).max(32), kind: z.enum(["EL", "CL", "ML", "academic"]), effectiveFrom: isoDate,
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
+  hrLeaveEntryWritten, hrLeaveRuleAdded,
 ] as const;

@@ -3,8 +3,9 @@ import { HR_JOINING_ITEMS, newId } from "@hmis/contracts";
 import { ROSTER_GRADES, attStaff, events, hrChecklistItems, hrStaff, hrStaffJobs, orgDepartments, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
 import { credentialFilterIds, privilegeReviewDueIds } from "./credentials";
-import { addDays, defaultProbationEnd, isIsoDate, normaliseMobile, statusWord } from "./dates";
+import { addDays, defaultProbationEnd, isIsoDate, istDate, normaliseMobile, statusWord } from "./dates";
 import { HrError } from "./errors";
+import { creditOnJoin } from "./leave-jobs";
 import { hrAttendancePinLinked, hrChecklistItemUpdated, hrStaffChanged, hrStaffConfirmed, hrStaffJoined } from "./events";
 import type {
   Actor, HrChangeBody, HrChecklist, HrChecklistItemView, HrChecklistStatus, HrDetailsBody, HrDuplicateMatch, HrEmploymentType,
@@ -88,7 +89,7 @@ export async function linkPin(tx: Tx, actor: Actor, staffId: string, rawPin: str
 }
 
 /** JOIN: one record, its first job row (from the joining date), seven joining items, optionally a pin — one act. */
-export async function joinStaff(tx: Tx, actor: Actor, body: HrJoinBody): Promise<string> {
+export async function joinStaff(tx: Tx, actor: Actor, body: HrJoinBody, today: string = istDate(new Date())): Promise<string> {
   const mobile = phone(body.mobile, "mobile");
   const emergencyPhone = phone(body.emergencyPhone, "emergencyPhone");
   if (!isIsoDate(body.joiningDate)) throw new HrError("bad_dates", { field: "joiningDate" });
@@ -129,13 +130,15 @@ export async function joinStaff(tx: Tx, actor: Actor, body: HrJoinBody): Promise
     actor, payload: { staffId: id, staffCode: body.staffCode, joiningDate: body.joiningDate, employmentType: body.employmentType, needsLogin: body.needsLogin ?? false, attendancePin: null },
   }));
   if (body.attendancePin !== undefined) await linkPin(tx, actor, id, body.attendancePin);
+  // HR-2 (#1180) — a joiner of this year or later gets the year's yearly leave, pro rata from joining.
+  await creditOnJoin(tx, actor, id, body.joiningDate, today);
   return id;
 }
 
 const JOB_FIELDS = ["employmentType", "departmentId", "grade", "designation", "managerStaffId"] as const;
 
 /** A DATED job change: a new row from `effectiveFrom`, copying every field the change does not name from the row then in force. */
-export async function changeJob(tx: Tx, actor: Actor, staffId: string, body: HrChangeBody): Promise<string> {
+export async function changeJob(tx: Tx, actor: Actor, staffId: string, body: HrChangeBody, today: string = istDate(new Date())): Promise<string> {
   const staff = await staffFor(tx, staffId, true);
   if (staff.lifecycle === "left") throw new HrError("already_left");
   if (!isIsoDate(body.effectiveFrom)) throw new HrError("bad_dates", { field: "effectiveFrom" });
@@ -161,6 +164,8 @@ export async function changeJob(tx: Tx, actor: Actor, staffId: string, body: HrC
     throw e;
   }
   await appendEvent(tx, hrStaffChanged.make({ actor, payload: { staffId, kind: "job", jobId, effectiveFrom: body.effectiveFrom, fields: [...fields] } }));
+  // HR-2 (#1180) — a type that first brings yearly leave credits the rest of that year (once per year: period).
+  if (fields.includes("employmentType")) await creditOnJoin(tx, actor, staffId, body.effectiveFrom, today);
   return jobId;
 }
 

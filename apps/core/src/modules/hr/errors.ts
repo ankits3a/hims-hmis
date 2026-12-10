@@ -13,6 +13,8 @@ export const HR_ERROR_CODES = [
   // #1179 HR-1 — credentials and privileges.
   "needs_login", "login_inactive", "verifier_conflict", "already_verified", "credential_not_found",
   "privilege_not_found", "already_withdrawn",
+  // #1180 HR-2 — leave.
+  "opening_exists", "opening_invalid", "rule_date_taken",
 ] as const;
 export type HrErrorCode = (typeof HR_ERROR_CODES)[number];
 
