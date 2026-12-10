@@ -1,4 +1,5 @@
-import { storesRequestLabel } from "@hmis/contracts";
+// A runtime value, so the source file itself (the house way: `components/waiting-for-me.tsx`); the package entry is built CJS.
+import { storesRequestLabel } from "../../../../packages/contracts/src/stores-request-no";
 
 /**
  * #1154 (D6) — a Stores request is named one way on every screen: "Request 0019" / "अनुरोध 0019", in the reader's
