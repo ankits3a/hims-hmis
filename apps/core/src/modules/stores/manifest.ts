@@ -2,6 +2,7 @@ import { STORES_DESK_PROVIDERS } from "./desk";
 import { storesCopilotIntents } from "./copilot-intents";
 import { storesCopilotReadTools } from "./copilot-tools";
 import { reorderTool } from "./copilot-acts";
+import { STORES_SEARCH_PROVIDERS } from "./search-providers";
 import type { ModuleManifest } from "../../kernel/modules/manifest";
 
 /**
@@ -86,12 +87,14 @@ export const storesManifest: ModuleManifest = {
   title: "Stores",
   menu: [
     { label: "Stores", path: "/stores", permission: "stores.masters.manage" },
+    // #1154 (R2): Stock — every Stores item, where it is (the storekeeper reaches it too: the web row's `anyOf`).
+    { label: "Stock", path: "/stores/stock", permission: "stores.masters.manage" },
     { label: "Gate passes", path: "/stores/passes", permission: "stores.gatepass.raise" },
     { label: "Gate", path: "/stores/gate", permission: "stores.gatepass.scan" },
     { label: "Control tower", path: "/stores/tower", permission: "stores.tower.read" },
     { label: "Assets", path: "/stores/assets", permission: "stores.assets.read" },
     { label: "Buying", path: "/stores/buy", permission: "stores.buying.manage" },
-    { label: "Buying desk", path: "/stores/buying", permission: "stores.buying.manage" },
+    { label: "Buying, step by step", path: "/stores/buying", permission: "stores.buying.manage" },
     { label: "Paying desk", path: "/stores/pay", permission: "materials.bills.manage" },
   ],
   permissions: [
@@ -129,4 +132,6 @@ export const storesManifest: ModuleManifest = {
    */
   copilotTools: [...storesCopilotReadTools, reorderTool],
   copilotIntents: storesCopilotIntents,
+  /** #1154 (D5) — F8 finds an item, a request, a gate pass and an asset; each opens its Stores screen (`search-providers.ts`). */
+  search: [...STORES_SEARCH_PROVIDERS],
 };

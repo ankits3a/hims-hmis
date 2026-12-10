@@ -6,6 +6,8 @@ import { storesErrorCode } from "../lib/stores-api";
 import "./stores.css";
 import type { StoresPar, WireParSuggestion } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
+import { Link } from "@tanstack/react-router";
 
 /**
  * STORES S7 (#1117, flow 5; spec "## Screens", D15) — PAR SUGGESTIONS, the materials head's 16:9 desk.
@@ -46,20 +48,25 @@ export const StoresParSuggestions = withStoresDock(function StoresParSuggestions
   return (
     <div data-testid="stores-par" className="stores-ui" style={page}>
       <div style={{ display: "flex", gap: 16, alignItems: "baseline", whiteSpace: "nowrap", overflow: "hidden" }}>
-        <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.planner.parTitle")}</h1>
+        <h1 style={{ margin: 0, fontSize: 20, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{t("stores.planner.parTitle")}</h1>
         {m !== undefined && (
           <span data-testid="planner-monthly" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
             {`${t("stores.planner.outs", { n: m.stockOutsWithoutWarning })} · ${m.unchangedPct === null ? t("stores.planner.unchangedNone") : t("stores.planner.unchanged", { pct: m.unchangedPct })}`}
           </span>
         )}
+        <StoresHelp screen="usual" />
       </div>
+      <StoresFind block />
       {error !== null && <p role="alert" style={{ margin: 0 }}>{error}</p>}
       {q.isError ? <p style={{ margin: 0 }}>{storesErrorCode(q.error) === "not_permitted" ? t("stores.ticket.notYourDept") : t("stores.planner.failed")}</p>
         : q.data === undefined ? (
           <div aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} style={{ height: 22, background: "var(--rule, #eee)", borderRadius: 4 }} />)}
           </div>
-        ) : q.data.length === 0 ? <p style={{ margin: 0 }}>{t("stores.planner.none")}</p> : (
+        ) : q.data.length === 0 ? (
+          <StoresEmpty text={t("stores.planner.none")} hint={t("stores.planner.noneHint")}
+            action={<Link to="/stores/setup" search={{ tab: "par" }} className="gd-empty-act">{t("stores.desk.setPar")}</Link>} />
+        ) : (
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 13 }}>
               <colgroup>

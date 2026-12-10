@@ -252,7 +252,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `report` | attendance, billing, bmw, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, housekeeping, icu, ipd, lab, linen, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
-| `search` | billing, formulary, membership, opd, patients, tariff | auth, config, db, events, modules, tokens | yes |
+| `search` | billing, formulary, membership, opd, patients, stores, tariff | auth, config, db, events, modules, tokens | yes |
 | `tokens` | abdm, aerb, attendance, billing, bmw, camps, canteen, diet, doctor-desk, emergency, formulary, housekeeping, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | — | — |
 | `worker` | — | alerts, approvals, auth, config, copilot, db, desk, documents, events, modules, notify, obligations, ops, orders, push, reminders, resources, retention, tokens, workflow | — |
 | `workflow` | attendance, billing, bmw, canteen, emergency, housekeeping, ipd, lab, maintenance, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff, tasks, transport | auth, db, events, modules, tokens | yes |

@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
 import { StoresDock, StoresScreen } from "../components/stores/stores-screen";
+import { StoresFind, StoresGuideFrame, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { requestLabel } from "../lib/stores-request";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
 
@@ -92,7 +94,9 @@ export function StoresTower(): React.ReactElement {
 /* ═══════════════════════════════ the wall ═══════════════════════════════ */
 
 function Wall(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // #1154 D7: the wall is a paper-and-pine screen too (`.pp` + `data-lang`), dark tokens and all.
+  const lang = i18n.language.startsWith("hi") ? "hi" : "en";
   const { h } = useViewport();
   const q = useQuery({ queryKey: ["stores", "tower"], queryFn: getTower, refetchInterval: REFRESH_MS, retry: false });
   // Anti burn-in: a few pixels each hour, in a small square.
@@ -110,7 +114,7 @@ function Wall(): React.ReactElement {
 
   if (q.isError && refused(q.error)) {
     return (
-      <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
+      <div data-testid="stores-tower" className="pp stores-ui stores-tower" data-lang={lang} style={root}>
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <p data-testid="tower-refused" style={{ fontSize: 24, margin: 0 }}>{t("stores.tower.refused")}</p>
         </div>
@@ -120,14 +124,18 @@ function Wall(): React.ReactElement {
   }
 
   return (
-    <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
-      <header style={{ display: "flex", alignItems: "center", gap: 16, height: 40, flexShrink: 0 }}>
+    <div data-testid="stores-tower" className="pp stores-ui stores-tower" data-lang={lang} style={root}>
+      <StoresGuideFrame>
+      <header style={{ display: "flex", alignItems: "center", gap: 16, height: 44, flexShrink: 0 }}>
         <Link to="/stores" className="tw-dim" style={{ fontSize: 14, color: "var(--tw-dim)" }}>‹ {t("stores.tower.back")}</Link>
         <h1 style={{ margin: 0, fontSize: 22, letterSpacing: "0.04em", textTransform: "uppercase" }}>{t("stores.tower.title")}</h1>
         <span className="tw-dim" style={{ fontSize: 14 }}>
           {view === undefined ? "" : t("stores.tower.updated", { time: new Date(view.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) })}
         </span>
         {offline && <span data-testid="tower-offline" className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
+        <span style={{ flex: 1 }} />
+        <div style={{ width: 380, maxWidth: "40%" }}><StoresFind /></div>
+        <StoresHelp screen="tower" />
       </header>
 
       <RedStrip cards={view?.redCards} />
@@ -138,6 +146,7 @@ function Wall(): React.ReactElement {
       </div>
 
       <Numbers view={view} />
+      </StoresGuideFrame>
 
       {/* #1154: the Stores dock is the wall's last row (it replaced the Ask panel); asking opens its log above it. */}
       <StoresDock />
@@ -160,13 +169,16 @@ function RedStrip({ cards }: { cards: WireRedCard[] | undefined }): React.ReactE
 }
 
 function RedCard({ card }: { card: WireRedCard }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // #1154 (D6): a request (stuck, short) reads "Request 0019"; a pass or an asset keeps its last four digits.
+  const what = card.indentId !== null && /^MIN\d+$/.test(card.what) ? requestLabel(card.what, i18n.language)
+    : /^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what;
   const body = (
     <>
       {/* Audit fix F7 (#1154): the word is never cut ("O…" at 1366); the title row wraps to a second line instead. */}
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0 }}>
         <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", whiteSpace: "nowrap", flexShrink: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
-        <b title={card.what} style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{/^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what}</b>
+        <b style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{what}</b>
       </div>
       <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.where}</div>
       <div className="tw-dim" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
@@ -208,7 +220,8 @@ function Lane({ lane, cards, fit }: { lane: StoresTowerLane; cards: WireTowerCar
 }
 
 function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const no = requestLabel(card.indentNo, i18n.language);
   const when = card.clock === null ? spanWords(card.minutes, t) : `${t(`stores.tower.clock.${card.clock.kind}`)} ${spanWords(card.clock.minutes, t)}`;
   // Audit fix F7 (#1154): a card grows past its slot when its title wraps, rather than cutting "Emergency" to "Emer…".
   const style: React.CSSProperties = { minHeight: CARD_PX - 6, boxSizing: "border-box", padding: "4px 8px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
@@ -218,14 +231,17 @@ function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
     }}>{t(`stores.tower.prio.${card.priority}`)}</span>
   );
   return (
-    <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${card.indentNo} · ${card.department.name}`}>
+    <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${no} · ${card.department.name}`}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, fontSize: 15 }}>
-        <b style={{ whiteSpace: "nowrap" }}>{last4(card.indentNo)} · {card.department.code}</b>
+        {/* #1154 (D6): "Request 0019", then the department on its own — never the "0019 · OT" shape. */}
+        <b style={{ whiteSpace: "nowrap" }}>{no}</b>
+        <span className="tw-dim" style={{ whiteSpace: "nowrap" }}>{card.department.code}</span>
         {/* A Stuck card's second line carries its clock, so its priority rides on the first line, beside the number. */}
         {card.clock !== null && badgeEl}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0 }} className="tw-dim">
-        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1, minWidth: 0 }}>{card.holder?.name ?? card.department.name}</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0, flexWrap: "wrap" }} className="tw-dim">
+        {/* #1154 D7: at 1366 a lane is narrow — the name wraps (two lines at most) instead of being cut. */}
+        <span style={{ flex: "1 1 48px", minWidth: 0, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.holder?.name ?? card.department.name}</span>
         {card.clock === null && badgeEl}
         <span style={{ whiteSpace: "nowrap", flexShrink: 0, color: card.clock === null ? undefined : "var(--tw-red)", fontWeight: card.clock === null ? 400 : 700 }}>{when}</span>
       </div>
@@ -349,7 +365,7 @@ function OwnerSummary(): React.ReactElement {
   const s = sum.data;
   return (
     <div data-testid="stores-tower-summary" className="stores-ui stores-tower" style={root}>
-      <h1 style={{ margin: 0, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase" }} className="tw-dim">{t("stores.tower.title")}</h1>
+      <StoresTitleRow screen="tower"><h1 style={{ margin: 0, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase" }} className="tw-dim">{t("stores.tower.title")}</h1></StoresTitleRow>
       {sum.isError && refused(sum.error) && <p data-testid="tower-refused" style={{ margin: 0, fontSize: 18 }}>{t("stores.tower.refused")}</p>}
       {sum.isError && !refused(sum.error) && <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", alignSelf: "flex-start", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
       {s === undefined && !sum.isError && <div className="tw-ghost" style={{ height: 40 }} />}

@@ -12,7 +12,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 
 | path | screen |
 |---|---|
-| `/` | `apps/web/src/screens/doctor-desk-landing` |
+| `/` | `apps/web/src/components/stores/stores-landing` |
 | `/admin/users` | `apps/web/src/screens/admin-users` |
 | `/admin/workflows` | `apps/web/src/screens/admin-workflows` |
 | `/appointment` | `apps/web/src/screens/desk-one/desk-one` |
@@ -190,7 +190,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/roster/my-duties` | `apps/web/src/screens/roster-my-duties` |
 | `/roster/on-now` | `apps/web/src/screens/roster-on-now` |
 | `/staff` | `apps/web/src/screens/staff-reports` |
-| `/stores` | `apps/web/src/screens/stores-desk` |
+| `/stores` | `apps/web/src/screens/stores-today` |
 | `/stores/approve` | `apps/web/src/screens/stores-tickets` |
 | `/stores/asset` | `apps/web/src/screens/stores-assets` |
 | `/stores/assets` | `apps/web/src/screens/stores-assets` |
@@ -198,8 +198,9 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/stores/assets/tag` | `apps/web/src/screens/stores-assets` |
 | `/stores/bulk` | `apps/web/src/screens/stores-bulk` |
 | `/stores/buy` | `apps/web/src/screens/stores-buy` |
-| `/stores/buying` | `apps/web/src/screens/stores-buying` |
+| `/stores/buying` | `(redirect)` |
 | `/stores/condemn` | `apps/web/src/screens/stores-assets` |
+| `/stores/counts` | `apps/web/src/screens/stores-counts` |
 | `/stores/gate` | `apps/web/src/screens/stores-gate` |
 | `/stores/par` | `apps/web/src/screens/stores-par` |
 | `/stores/passes` | `apps/web/src/screens/stores-gate` |
@@ -207,8 +208,12 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/stores/pick` | `apps/web/src/screens/stores-tickets` |
 | `/stores/porter` | `apps/web/src/screens/stores-tickets` |
 | `/stores/receive` | `apps/web/src/screens/stores-tickets` |
+| `/stores/receive-goods` | `apps/web/src/screens/stores-goods-in` |
+| `/stores/requests` | `apps/web/src/screens/stores-requests` |
 | `/stores/services` | `apps/web/src/screens/stores-services` |
+| `/stores/setup` | `apps/web/src/screens/stores-desk` |
 | `/stores/shelf/$shelfId` | `apps/web/src/screens/stores-shelf` |
+| `/stores/stock` | `apps/web/src/screens/stores-stock` |
 | `/stores/tickets/$indentId` | `apps/web/src/screens/stores-tickets` |
 | `/stores/topup` | `apps/web/src/screens/stores-topup` |
 | `/stores/tower` | `apps/web/src/screens/stores-tower` |

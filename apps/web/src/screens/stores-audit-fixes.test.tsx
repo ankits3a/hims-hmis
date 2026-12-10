@@ -92,13 +92,15 @@ describe("F1 — the home desk counts department-scoped Stores grants", () => {
 });
 
 describe("F2 — the storekeeper's menu has a Stores entry", () => {
-  it("materials.stock.issue (the To pick grant) shows the one Stores row; the keeper keeps Gate passes and Control tower", async () => {
+  // #1154 R2: the keeper's `/stores` row is Today, which carries the control tower's lanes, so the tower row is gone for them.
+  it("materials.stock.issue (the To pick grant) shows the one Stores row; the keeper keeps Gate passes, and Today carries the tower", async () => {
     mock({ "GET /stores/my-shelves": { body: { shelves: [] } } }, STOREKEEPER);
     renderApp("/merge");
     await waitFor(() => expect(screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/stores")).toHaveLength(1));
     const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/stores/passes");
-    expect(hrefs).toContain("/stores/tower");
+    expect(hrefs).toContain("/stores/stock");
+    expect(hrefs).not.toContain("/stores/tower");
   });
 });
 
@@ -175,7 +177,7 @@ describe("F5 — Assets › Exports only for the export grant", () => {
   });
 });
 
-describe("F6 — the shelf's status words carry the house tones; a used-on-receipt item is not '0 OK'", () => {
+describe("F6 — the shelf's status words carry the house tones; a used-straight-away item is not '0 OK'", () => {
   const item = (itemId: string, name: string, trackMode: "shelf" | "expensed" | "durable", onHand: number, status: "ok" | "low" | "out") => ({
     itemId, code: `C-${itemId}`, name, baseUom: "piece", trackMode, onHand, status, par: null, lastCheckAt: null, usePerDay30: 0, usePerOpdVisit: null, usePerBedDay: null,
   });
@@ -205,11 +207,11 @@ describe("F6 — the shelf's status words carry the house tones; a used-on-recei
     expect(css()).toMatch(/\.stores-status\.out\s*\{[^}]*var\(--red/);
   });
 
-  it("an item used on receipt shows a dash and 'Used on receipt', never a count with OK or Out, and no dead Used button", async () => {
+  it("an item used straight away shows a dash and 'Used straight away', never a count with OK or Out, and no dead Used button", async () => {
     mock({ "GET /stores/shelves/s1": { body: VIEW } }, INCHARGE);
     renderWithRouter(<StoresShelf shelfId="s1" />);
     const row = await screen.findByTestId("shelf-row-i4");
-    expect(within(row).getByText("Used on receipt")).toBeInTheDocument();
+    expect(within(row).getByText("Used straight away")).toBeInTheDocument();
     expect(within(row).getByText("—")).toBeInTheDocument();
     expect(within(row).queryByText("0")).toBeNull();
     expect(within(row).queryByText("OK")).toBeNull();

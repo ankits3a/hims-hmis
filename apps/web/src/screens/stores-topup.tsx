@@ -8,6 +8,7 @@ import { Refused } from "./stores-tickets";
 import "./stores.css";
 import type { WireSlowStockCard, WireTopUpLine, WireTopUpProposal, WireTopUpSection } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S7 (#1117, flow 2; spec "## Screens", D14) — THE PLANNER'S TOP-UP, on the department in-charge's 390 px phone.
@@ -37,7 +38,12 @@ export const StoresTopUp = withStoresDock(function StoresTopUp(): React.ReactEle
   const { t } = useTranslation();
   const q = useQuery({ queryKey: KEY, queryFn: myTopUps, retry: false });
   if (q.isError) {
-    return <div data-testid="stores-topup" className="stores-ui" style={page}><p style={{ margin: 0 }}>{t("stores.planner.failed")}</p></div>;
+    return (
+      <div data-testid="stores-topup" className="stores-ui" style={page}>
+        <StoresTitleRow screen="topup"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.planner.title")}</h1></StoresTitleRow>
+        <p style={{ margin: 0 }}>{t("stores.planner.failed")}</p>
+      </div>
+    );
   }
   if (q.data === undefined) {
     return (
@@ -48,8 +54,11 @@ export const StoresTopUp = withStoresDock(function StoresTopUp(): React.ReactEle
   }
   return (
     <div data-testid="stores-topup" className="stores-ui" style={page}>
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.planner.title")}</h1>
-      {q.data.length === 0 ? <p style={{ margin: 0 }}>{t("stores.planner.empty")}</p> : q.data.map((p) => <Proposal key={p.departmentId} p={p} />)}
+      <StoresTitleRow screen="topup"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.planner.title")}</h1></StoresTitleRow>
+      {q.data.length === 0 ? (
+        <StoresEmpty text={t("stores.planner.empty")} hint={t("stores.planner.emptyHint")}
+          action={<Link to="/stores" className="gd-empty-act">{t("nav.storesMyShelf")}</Link>} />
+      ) : q.data.map((p) => <Proposal key={p.departmentId} p={p} />)}
     </div>
   );
 });

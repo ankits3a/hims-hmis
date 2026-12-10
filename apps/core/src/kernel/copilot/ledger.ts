@@ -239,18 +239,21 @@ function percentile(sorted: number[], p: number): number | null {
   return Math.round(sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (pos - lo));
 }
 
-/** Has this user dismissed the current staff notice? */
-export async function noticeSeen(db: Db, userId: string): Promise<boolean> {
+/**
+ * Has this user dismissed the current staff notice — or, with `version`, another one-time notice (#1154 D8: a role's
+ * walkthrough is a notice number of its own, `@hmis/contracts` `ONE_TIME_NOTICES`, 1001 and up)?
+ */
+export async function noticeSeen(db: Db, userId: string, version: number = COPILOT_NOTICE_VERSION): Promise<boolean> {
   const rows = await db
     .select({ userId: copilotNoticeAcks.userId })
     .from(copilotNoticeAcks)
-    .where(and(eq(copilotNoticeAcks.userId, userId), eq(copilotNoticeAcks.version, COPILOT_NOTICE_VERSION)));
+    .where(and(eq(copilotNoticeAcks.userId, userId), eq(copilotNoticeAcks.version, version)));
   return rows.length > 0;
 }
 
 /** Records the dismissal. First write wins; a second tap is a no-op. */
-export async function acknowledgeNotice(db: Db, userId: string): Promise<void> {
-  await db.insert(copilotNoticeAcks).values({ userId, version: COPILOT_NOTICE_VERSION }).onConflictDoNothing();
+export async function acknowledgeNotice(db: Db, userId: string, version: number = COPILOT_NOTICE_VERSION): Promise<void> {
+  await db.insert(copilotNoticeAcks).values({ userId, version }).onConflictDoNothing();
 }
 
 /**

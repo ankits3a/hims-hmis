@@ -1,46 +1,69 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import {
-  approvePr, approveSupplierCategory, budgetsForMonth, overBudget, bulkApprovePrs, buyContext, declinePr, delegate, delegationCandidates, grnsForQc, myDelegations,
-  myPrs, postQcGrn, previewLine, prsToApprove, raisePr, setBudget, setSupplierFields, signQc, suppliers,
+  approveSupplierCategory, budgetsForMonth, bulkApprovePrs, buyContext, buyingDesk, delegate, delegationCandidates, grnsForQc, groupLines, myDelegations,
+  myPrs, overBudget, postQcGrn, previewLine, prsToApprove, raisePr, setBudget, setSupplierFields, signQc, suppliers,
 } from "../lib/buying-api";
 import { listCategories, searchItems, storesErrorCode } from "../lib/stores-api";
-import { useOnline } from "./stores-tickets";
+import { PaperScreen } from "../components/paper-screen";
+import { StoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresGuideFrame, StoresHelp } from "../components/stores/stores-guide";
+import { SubmitButton } from "../components/submit-button";
+import { AgentGroups, BuyingDeskTabs, AwardSheet, ExceptionSheet, PoSheet } from "./stores-buying";
+import { CHIPS, WARN_CHIPS, buildPurchases, chipCounts, findPurchase, inChip, matches } from "./stores-buy-model";
+import { Drawer, PurchaseDrawer, Steps, nextWord, pillTone, subOf, titleOf } from "./stores-buy-drawer";
 import "./stores.css";
+import "./stores-buy.css";
+import type { Chip, Purchase } from "./stores-buy-model";
 import type { BuyContext, LinePreview, PrLineBody } from "../lib/buying-api";
-import type { StoresBand, WirePurchaseRequest, WireStoresGrnForQc, WireStoresSupplier, WireSupplierKyc } from "@hmis/contracts";
-import { withStoresDock } from "../components/stores/stores-screen";
+import type { StoresBand, WireBuyingDesk, WireStoresGrnForQc, WireStoresSupplier, WireSupplierKyc } from "@hmis/contracts";
 
 /**
- * STORES S5a (#1115, spec "## Screens") — `/stores/buy`, THE FRONT OF THE BUYING DESK.
+ * #1154 (R4, spec item 7; the board's Buying artboard) — `/stores/buy`, BUYING AS ONE SCREEN. It replaces the two the
+ * audit found side by side: "Buying" (Ask to buy · To approve · My requests · Hand over · Budgets · Suppliers · QC, S5a)
+ * and "Buying desk" (`/stores/buying`: Buy now · Grouping · RFQs · Comparisons · Awards · POs, S5b/S5c).
  *
- * Phone (390 px, no sideways scroll): Ask to buy (item from the list, quantity, the estimate that fills itself, the three
- * answers for equipment; Send), To approve (item · quantity · estimate, band word, "Split?", the budget line; Approve in
- * one tap, Decline with a reason; the materials head and the owner tick several and Approve all), My requests (status
- * words), Hand over (an HOD's approval to a colleague, at most 30 days). Desk (16:9): Budgets (finance), Suppliers (KYC
- * words, MSME activity, e-invoice, category approval) and QC (a non-drug delivery's QC and post, no pharmacist).
- * A notice opens here with `?pr=`, that request first. Every status is a word; loading is grey rows with no text.
+ * One line per purchase through seven steps (Asked → Approved → Quotes → Supplier chosen → Ordered → Received → Billed),
+ * search first (`/`), chips with live counts, "+ Ask to buy" the one primary. A purchase opens in a side drawer with what
+ * its next step needs and that step's act (`stores-buy-drawer.tsx`); the derivation is `stores-buy-model.ts`. Ticking
+ * asks on the list approves several in one tap (the materials head, the owner) or starts buying them together (the
+ * buyer). Budgets, Suppliers, Quality check, Hand over and the old desk's six tabs ("Buying desk by step", which spec
+ * #1115's locked D19 pins) are views under More. Old links land here: `?pr=` opens that ask, `?award=` / `?po=` /
+ * `?exception=` the purchase holding it (or its sheet, for a reader who sees no purchases), `?tab=` the view or chip it
+ * was. Every act is the S5 intent it was; the screen only moved.
  */
-type Tab = "ask" | "approve" | "mine" | "handover" | "budgets" | "suppliers" | "qc";
+type View = "budgets" | "suppliers" | "qc" | "handover" | "desk";
+const VIEWS: readonly View[] = ["budgets", "suppliers", "qc", "handover", "desk"];
+type Opened = { kind: "purchase"; key: string; po?: string | undefined } | { kind: "sheet"; sheet: "award" | "po" | "exception"; id: string } | { kind: "ask" } | { kind: "agent" };
+export type BuySearch = { pr?: string; tab?: string; month?: string; award?: string; po?: string; exception?: string; view?: string; chip?: string; item?: string };
 
-const page: React.CSSProperties = {
-  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
-  background: "var(--paper, #fff)", minHeight: "100%",
+/** Old tabs of `/stores/buy`: the view or chip each one is now. */
+const TAB_TO: Record<string, { view?: View; chip?: Chip; ask?: true }> = {
+  ask: { ask: true }, approve: { chip: "needsMe" }, mine: { chip: "all" }, handover: { view: "handover" }, budgets: { view: "budgets" },
+  suppliers: { view: "suppliers" }, qc: { view: "qc" },
 };
-const btn: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", color: "var(--ink, #222)", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
-const word: React.CSSProperties = { flexShrink: 0, fontWeight: 600, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--ink, #222)", fontSize: 13, whiteSpace: "nowrap" };
+
+// The house buttons and pills (paper and pine): these pieces open inside the one Buying screen's drawer and views.
+const btn: React.CSSProperties = {
+  minHeight: 44, padding: "0 14px", borderRadius: 6, border: "1px solid var(--line, #dfe7e1)", background: "var(--card, #fff)", color: "var(--ink, #132420)",
+  fontWeight: 500, flexShrink: 0,
+};
+const primary: React.CSSProperties = { ...btn, background: "var(--green, #0e6b4e)", borderColor: "var(--green, #0e6b4e)", color: "#fff", fontWeight: 600 };
+const word: React.CSSProperties = {
+  flexShrink: 0, fontWeight: 600, padding: "2px 10px", borderRadius: 999, border: "1px solid var(--line, #dfe7e1)", background: "var(--wash, #eef3ef)",
+  color: "var(--dim, #5c6f66)", fontSize: 12, whiteSpace: "nowrap",
+};
 const stack: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 };
 const input: React.CSSProperties = { width: "100%", minHeight: 44 };
-const card: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, borderTop: "2px solid var(--ink, #222)", paddingTop: 8 };
+const card: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, border: "1px solid var(--line, #dfe7e1)", borderRadius: 8, padding: "10px 12px" };
 const line: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, minHeight: 32, overflow: "hidden" };
 const cell: React.CSSProperties = { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-const th: React.CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "2px solid var(--ink, #222)", whiteSpace: "nowrap", fontSize: 14 };
-const td: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid var(--rule, #e3e3e3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 260 };
+const th: React.CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line, #dfe7e1)", whiteSpace: "nowrap", fontSize: 12, color: "var(--dim, #5c6f66)" };
+const td: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid var(--line2, #ecf1ed)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 260 };
 
 const money = (paise: number): string => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const thisMonth = (): string => {
@@ -51,15 +74,15 @@ const dayOf = (iso: string, lang: string): string =>
   new Date(iso).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 function GreyRows({ n = 3 }: { n?: number }): React.ReactElement {
-  return <div aria-busy="true">{Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" style={{ height: 44, background: "var(--rule, #eee)", borderRadius: 4, marginBottom: 6 }} />)}</div>;
+  return <div aria-busy="true">{Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" style={{ height: 44, background: "var(--line2, #eee)", borderRadius: 4, marginBottom: 6 }} />)}</div>;
 }
 
 function Notice({ n }: { n: { text: string; ok: boolean } | null }): React.ReactElement | null {
   if (n === null) return null;
   return (
     <p role="status" data-tone={n.ok ? "ok" : "refused"} style={{
-      margin: 0, fontWeight: 700, fontSize: 17, padding: "8px 12px", borderRadius: 6,
-      borderLeft: `6px solid ${n.ok ? "var(--state-settled, #1a7f37)" : "var(--state-danger, #b42318)"}`, background: "var(--line, #eef2ef)",
+      margin: 0, fontWeight: 600, fontSize: 14, padding: "8px 12px", borderRadius: 6,
+      background: n.ok ? "var(--green-soft, #e9f3ee)" : "var(--red-soft, #fbefed)", color: n.ok ? "var(--green, #0e6b4e)" : "var(--red, #b23a30)",
     }}>{n.text}</p>
   );
 }
@@ -75,80 +98,268 @@ function useRefusal(): (e: unknown) => string {
   };
 }
 
-function BandWord({ band }: { band: StoresBand }): React.ReactElement {
+export function BandWord({ band }: { band: StoresBand }): React.ReactElement {
   const { t } = useTranslation();
-  return <span data-band={band} style={{ ...word, borderStyle: band === "C" ? "double" : "solid", borderWidth: band === "C" ? 3 : 1 }}>{t(`stores.buy.band.${band}`)}</span>;
-}
-
-function StatusWord({ status }: { status: WirePurchaseRequest["status"] }): React.ReactElement {
-  const { t } = useTranslation();
-  return <span data-status={status} style={{ ...word, borderStyle: status === "declined" || status === "cancelled" ? "dashed" : "solid" }}>{t(`stores.buy.status.${status}`)}</span>;
-}
-
-function BudgetLine({ b }: { b: WirePurchaseRequest["budget"] }): React.ReactElement | null {
-  const { t } = useTranslation();
-  if (b === null) return null;
-  const text = b.noBudget ? t("stores.buy.noBudget") : b.over ? t("stores.buy.overBudget") : t("stores.buy.budgetUsed", { pct: b.pct ?? 0 });
-  return <span data-testid="budget-line" style={{ ...word, fontWeight: b.over ? 800 : 600, borderStyle: b.over ? "dashed" : "solid" }}>{text}</span>;
+  return <span data-band={band} style={word}>{t(`stores.buy.band.${band}`)}</span>;
 }
 
 /* ═══════════════════════════════ the screen ═══════════════════════════════ */
 
-export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement {
-  const { t } = useTranslation();
-  const search = useSearch({ strict: false }) as { pr?: string; tab?: string; month?: string };
-  const ctx = useQuery({ queryKey: ["stores", "buy", "context"], queryFn: buyContext, retry: false });
-  const tabs = tabsOf(ctx.data);
-  const [tab, setTab] = useState<Tab | null>(null);
-  const first: Tab | null = search.pr !== undefined && tabs.includes("approve") ? "approve"
-    : (search.tab !== undefined && (tabs as string[]).includes(search.tab) ? search.tab as Tab : tabs[0] ?? null);
-  const shown = tab !== null && tabs.includes(tab) ? tab : first;
-  const online = useOnline();
-  return (
-    <div data-testid="stores-buy" className="stores-ui" style={page}>
-      {!online && <p role="alert" style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.offline")}</p>}
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.buy.title")}</h1>
-      {ctx.data === undefined && !ctx.isError ? <GreyRows n={4} />
-        : shown === null ? <p data-testid="buy-denied" style={{ margin: 0, fontWeight: 700 }}>{t("stores.buy.nothingToAsk")}</p>
-        : (
-          <>
-            <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {tabs.map((k) => (
-                <button key={k} type="button" role="tab" aria-selected={shown === k} style={shown === k ? primary : btn} onClick={() => setTab(k)}>{t(`stores.buy.tab.${k}`)}</button>
-              ))}
-            </div>
-            {shown === "ask" && <AskTab ctx={ctx.data!} />}
-            {shown === "approve" && <ApproveTab ctx={ctx.data!} focus={search.pr} />}
-            {shown === "mine" && <MineTab />}
-            {shown === "handover" && <HandoverTab ctx={ctx.data!} />}
-            {shown === "budgets" && <BudgetsTab initialMonth={search.month} />}
-            {shown === "suppliers" && <SuppliersTab masters={ctx.data!.can.masters} />}
-            {shown === "qc" && <QcTab />}
-          </>
-        )}
-    </div>
-  );
-});
+const SEARCH_ICON = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
 
-function tabsOf(c: BuyContext | undefined): Tab[] {
-  if (c === undefined) return [];
-  const out: Tab[] = [];
-  const ask = c.departments.some((d) => d.canAsk) || c.can.buying;
-  if (ask) out.push("ask");
-  if (c.departments.some((d) => d.canApprove) || c.can.masters) out.push("approve");
-  if (ask) out.push("mine");
-  if (c.departments.some((d) => d.ownHod)) out.push("handover");
-  if (c.can.budget) out.push("budgets");
-  if (c.can.buying) out.push("suppliers");
-  if (c.can.qc) out.push("qc");
-  return out;
+export function StoresBuy(): React.ReactElement {
+  const search = useSearch({ strict: false }) as BuySearch;
+  // A notice opened while this screen is already up is a new link: start from it (the drawer it names, its view or chip).
+  const link = [search.pr, search.award, search.po, search.exception, search.tab, search.view, search.chip, search.month, search.item].join("|");
+  return <BuyScreen key={link} search={search} />;
 }
 
-/* ─────────────── Ask to buy (phone) ─────────────── */
+function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const ctx = useQuery({ queryKey: ["stores", "buy", "context"], queryFn: buyContext, retry: false });
+  const c = ctx.data;
+  const canAsk = c !== undefined && (c.departments.some((d) => d.canAsk) || c.can.buying);
+  const canApprove = c !== undefined && (c.departments.some((d) => d.canApprove) || c.can.masters);
+  const toApprove = useQuery({ queryKey: ["stores", "buy", "to-approve"], queryFn: prsToApprove, enabled: canApprove, retry: false });
+  const mine = useQuery({ queryKey: ["stores", "buy", "mine"], queryFn: myPrs, enabled: canAsk, retry: false });
+  const desk = useQuery({ queryKey: ["stores-buying", "desk"], queryFn: buyingDesk, retry: false });
+  const d: WireBuyingDesk | null = desk.data ?? null;
+  const now = new Date();
+  const list = useMemo(
+    () => buildPurchases({ toApprove: toApprove.data?.requests ?? [], mine: mine.data?.requests ?? [], desk: d, now: new Date() }),
+    [toApprove.data, mine.data, d],
+  );
+  const loaded = c !== undefined && !desk.isPending && !toApprove.isLoading && !mine.isLoading;
+  const tabTo = search.tab === undefined ? undefined : TAB_TO[search.tab];
+  const views = VIEWS.filter((v) => (v === "budgets" ? c?.can.budget === true : v === "suppliers" ? c?.can.buying === true : v === "qc" ? c?.can.qc === true
+    : v === "handover" ? (c?.departments.some((x) => x.ownHod) ?? false) : d?.can.buy === true));
+  const listRole = canAsk || canApprove || d?.can.buy === true || list.length > 0;
+
+  const [view, setView] = useState<View | null>(() => (VIEWS.includes(search.view as View) ? search.view as View : tabTo?.view ?? null));
+  const [chip, setChip] = useState<Chip | null>(() => (CHIPS.includes(search.chip as Chip) ? search.chip as Chip : tabTo?.chip ?? null));
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<Opened | null>(() => (
+    search.award !== undefined ? { kind: "sheet", sheet: "award", id: search.award }
+      : search.po !== undefined ? { kind: "sheet", sheet: "po", id: search.po }
+      : search.exception !== undefined ? { kind: "sheet", sheet: "exception", id: search.exception }
+      // #1154 R2: Stock's "Ask to buy" arrives with `?item=` — the Ask to buy drawer, the item filled.
+      : tabTo?.ask === true || search.item !== undefined ? { kind: "ask" } : null));
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
+  const [rail, setRail] = useState<{ text: string; ok: boolean } | null>(null);
+  const refusal = useRefusal();
+  const searchBox = useRef<HTMLInputElement>(null);
+  const linked = useRef(false);
+
+  // An old link names an ask, a choice or an order: once the reads are in, open the purchase that holds it.
+  useEffect(() => {
+    if (!loaded || linked.current) return;
+    linked.current = true;
+    const p = findPurchase(list, { pr: search.pr, award: search.award, po: search.po });
+    if (p !== undefined) setOpen({ kind: "purchase", key: p.key, po: search.po });
+  }, [loaded, list, search.pr, search.award, search.po]);
+
+  // `/` puts the cursor in the search box (unless the person is typing somewhere); Escape clears it.
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      const el = e.target as HTMLElement | null;
+      const typing = el !== null && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (e.key === "/" && !typing && open === null) { e.preventDefault(); searchBox.current?.focus(); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open]);
+
+  const found = list.filter((p) => matches(p, q));
+  const counts = chipCounts(found, now);
+  const shownChip: Chip = chip ?? (counts.needsMe > 0 ? "needsMe" : "all");
+  const shown = found.filter((p) => inChip(p, shownChip, now));
+  const shownView: View | null = view ?? (loaded && !listRole ? views[0] ?? null : null);
+  const tickable = (p: Purchase): boolean => (p.next === "approve" && c?.can.bulk === true) || (p.next === "start" && d?.can.buy === true);
+  const ticks = c?.can.bulk === true || d?.can.buy === true;
+  const tickedRows = list.filter((p) => ticked.includes(p.key));
+  const drafts = (d?.proposals ?? []).filter((x) => x.kind === "grouping" && x.status === "open");
+  const openPurchase = open?.kind === "purchase" ? list.find((p) => p.key === open.key) : undefined;
+  const close = (): void => setOpen(null);
+
+  const bulk = async (f: () => Promise<string>): Promise<void> => {
+    try {
+      const text = await f();
+      setTicked([]);
+      setRail({ text, ok: true });
+    } catch (e) {
+      setRail({ text: refusal(e), ok: false });
+    }
+    await Promise.all([qc.invalidateQueries({ queryKey: ["stores", "buy"] }), qc.invalidateQueries({ queryKey: ["stores-buying"] })]);
+  };
+
+  return (
+    <PaperScreen testId="stores-buy" style={{ padding: "22px clamp(16px, 2.4vw, 24px) 0", gap: 14, overflowX: "hidden", maxWidth: "100%", boxSizing: "border-box" }}>
+      <StoresGuideFrame>
+      <div className="bu" data-testid="buy-main">
+        <div className="bu-head">
+          <div className="bu-title">
+            <h1>{t("stores.purchase.title")}</h1>
+            <span>{t("stores.purchase.sub")}</span>
+          </div>
+          <div className="bu-grow" />
+          {views.length > 0 && (
+            <div className="bu-more">
+              <button type="button" className="sec" aria-expanded={more} aria-haspopup="menu" data-testid="buy-more" onClick={() => setMore(!more)}>{t("stores.purchase.more")} ▾</button>
+              {more && (
+                <div className="bu-menu" role="menu">
+                  {views.map((v) => (
+                    <button key={v} type="button" role="menuitem" onClick={() => { setView(v); setMore(false); setOpen(null); }}>{t(`stores.purchase.view.${v}`)}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {canAsk && <button type="button" className="pri bu-new" data-testid="buy-new" data-tour="buy-new" onClick={() => setOpen({ kind: "ask" })}>{t("stores.purchase.ask")}</button>}
+          <StoresHelp screen="buy" />
+        </div>
+
+        {shownView !== null ? (
+          <section className="bu-view" data-testid={`buy-view-${shownView}`} aria-label={t(`stores.purchase.view.${shownView}`)}>
+            {listRole && <button type="button" className="bu-back" onClick={() => setView(null)}>{`← ${t("stores.purchase.back")}`}</button>}
+            <h2 style={{ margin: 0, fontSize: 18 }}>{t(`stores.purchase.view.${shownView}`)}</h2>
+            {shownView === "budgets" && <BudgetsTab initialMonth={search.month} />}
+            {shownView === "suppliers" && <SuppliersTab masters={c?.can.masters === true} />}
+            {shownView === "qc" && <QcTab />}
+            {shownView === "handover" && c !== undefined && <HandoverTab ctx={c} />}
+            {shownView === "desk" && <BuyingDeskTabs />}
+          </section>
+        ) : (
+          <>
+            <label className="bu-search">
+              {SEARCH_ICON}
+              <input ref={searchBox} type="search" className="in" autoFocus aria-label={t("stores.purchase.search")} placeholder={t("stores.purchase.search")} value={q}
+                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} />
+              <span className="kb">/</span>
+            </label>
+            <div className="bu-chips" role="group" aria-label={t("stores.purchase.chipsLabel")}>
+              {CHIPS.map((k) => (
+                <button key={k} type="button" className={`bu-chip${WARN_CHIPS.includes(k) && counts[k] > 0 && shownChip !== k ? " warn" : ""}`} aria-pressed={shownChip === k}
+                  data-testid={`chip-${k}`} onClick={() => setChip(k)}>
+                  {t(`stores.purchase.chip.${k}`)} <b>{counts[k]}</b>
+                </button>
+              ))}
+            </div>
+            <section className="bu-list" aria-label={t("stores.purchase.title")} data-tour="buy-list">
+              <div className={`bu-grid bu-colhead${ticks ? " tick" : ""}`} aria-hidden="true">
+                {ticks && <span />}<span>{t("stores.purchase.col.purchase")}</span>
+                <span title={["asked", "approved", "quotes", "chosen", "ordered", "received", "billed"].map((k) => t(`stores.purchase.step.${k}`)).join(" · ")}>{t("stores.purchase.col.steps")}</span>
+                <span>{t("stores.purchase.col.next")}</span>
+              </div>
+              <div className="bu-rows" data-testid="buy-rows">
+                {!loaded && <GreyRows n={4} />}
+                {loaded && list.length === 0 && (
+                  <StoresEmpty testId="buy-empty" text={canAsk ? t("stores.purchase.empty") : t("stores.purchase.emptyNoAsk")}
+                    action={canAsk ? <button type="button" className="gd-empty-act" onClick={() => setOpen({ kind: "ask" })}>{t("stores.purchase.ask")}</button> : undefined} />
+                )}
+                {loaded && list.length > 0 && shown.length === 0 && (
+                  <StoresEmpty testId="buy-empty" text={q.trim() === "" ? t("stores.purchase.noneInChip") : t("stores.purchase.noMatch")}
+                    action={<button type="button" className="gd-empty-act" onClick={() => { setQ(""); setChip(null); }}>{t("stores.today.showAll")}</button>} />
+                )}
+                {loaded && shown.map((p) => {
+                  const on = open?.kind === "purchase" && open.key === p.key;
+                  const can = tickable(p);
+                  const isTicked = ticked.includes(p.key);
+                  return (
+                    <div key={p.key} className={`bu-grid bu-row${ticks ? " tick" : ""}${on ? " open" : ""}`} data-testid={`buy-row-${p.key}`} onClick={() => setOpen({ kind: "purchase", key: p.key })}>
+                      {ticks && (can ? (
+                        <button type="button" role="checkbox" className="bu-tick" aria-checked={isTicked} aria-label={t("stores.purchase.tick", { name: titleOf(t, p) })}
+                          onClick={(e) => { e.stopPropagation(); setTicked(isTicked ? ticked.filter((x) => x !== p.key) : [...ticked, p.key]); }}>
+                          <span className="box">{isTicked ? "✓" : ""}</span>
+                        </button>
+                      ) : <span />)}
+                      <button type="button" className="bu-what" onClick={(e) => { e.stopPropagation(); setOpen({ kind: "purchase", key: p.key }); }}>
+                        <span className="nm">{titleOf(t, p)}</span>
+                        <span className="sub">{subOf(t, p)}</span>
+                      </button>
+                      <Steps p={p} />
+                      <span className={`bu-pill ${pillTone(p)}`} data-testid={`next-${p.key}`}>{nextWord(t, p)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {loaded && list.length > 0 && <div className="bu-foot">{t("stores.purchase.shown", { shown: shown.length, total: list.length })}</div>}
+            </section>
+
+            {tickedRows.length > 0 && (
+              <div className="bu-bulk" data-testid="buy-bulk">
+                <span>{t("stores.purchase.selected", { count: tickedRows.length })}</span>
+                <div className="bu-grow" />
+                {tickedRows.every((p) => p.next === "approve") && (
+                  <SubmitButton plain type="button" className="pri" data-testid="buy-approve-all" onClick={() => bulk(async () => {
+                    const r = await bulkApprovePrs(tickedRows.flatMap((p) => p.prIds));
+                    return t("stores.buy.approvedAll", { n: r.requests.length });
+                  })}>{t("stores.buy.approveAll")}</SubmitButton>
+                )}
+                {tickedRows.every((p) => p.next === "start") && (
+                  <SubmitButton plain type="button" className="pri" data-testid="buy-together" onClick={() => bulk(async () => {
+                    const g = await groupLines(tickedRows.flatMap((p) => (p.row?.lines ?? []).map((l) => ({ prId: l.prId, lineIdx: l.lineIdx }))));
+                    setOpen({ kind: "purchase", key: `group:${g.id}` });
+                    return t("stores.purchase.started");
+                  })}>{t("stores.purchase.together")}</SubmitButton>
+                )}
+                <button type="button" className="lnk" onClick={() => setTicked([])}>{t("stores.purchase.clear")}</button>
+              </div>
+            )}
+
+            {d?.can.buy === true && drafts.length > 0 && (
+              <div className="bu-agent" data-testid="buy-agent">
+                <span className="tg">{t("stores.purchase.agentTag")}</span>
+                <span className="q">{t("stores.purchase.agentLine", { count: drafts.length })}</span>
+                <button type="button" onClick={() => setOpen({ kind: "agent" })}>{t("stores.purchase.review")}</button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {open?.kind === "purchase" && openPurchase !== undefined && (
+        <PurchaseDrawer key={openPurchase.key} p={openPurchase} desk={d} focusPo={open.po} onClose={close} onOpen={(key) => setOpen({ kind: "purchase", key })} />
+      )}
+      {open?.kind === "sheet" && (
+        <Drawer title={t(`stores.purchase.sheet.${open.sheet}`)} onClose={close} testId="buy-sheet">
+          {open.sheet === "award" && <AwardSheet id={open.id} heading={false} />}
+          {open.sheet === "po" && <PoSheet id={open.id} heading={false} />}
+          {open.sheet === "exception" && <ExceptionSheet id={open.id} heading={false} />}
+        </Drawer>
+      )}
+      {open?.kind === "ask" && c !== undefined && (
+        <Drawer title={t("stores.buy.askTitle")} sub={t("stores.purchase.askSub")} onClose={close} testId="buy-ask-drawer">
+          <AskTab ctx={c} initialItem={search.item} />
+        </Drawer>
+      )}
+      {open?.kind === "agent" && (
+        <Drawer title={t("stores.purchase.agentTitle")} onClose={close} testId="buy-agent-drawer">
+          <AgentGroups drafts={drafts} />
+        </Drawer>
+      )}
+
+      {rail !== null && (
+        <div className={`bu-rail${rail.ok ? " ok" : ""}`} role={rail.ok ? "status" : "alert"} data-testid="buy-rail">
+          <span>{rail.text}</span>
+          <button type="button" aria-label={t("stores.purchase.close")} onClick={() => setRail(null)}>×</button>
+        </div>
+      )}
+
+      </StoresGuideFrame>
+      <StoresDock />
+    </PaperScreen>
+  );
+}
+
+/* ─────────────── Ask to buy (the "+ Ask to buy" drawer; a phone at 390 px) ─────────────── */
 
 type Draft = { preview: LinePreview; qty: string; estimate: string; why: string; replacesTag: string; usePerDay: string };
 
-function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
+export function AskTab({ ctx, initialItem }: { ctx: BuyContext; initialItem?: string }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const refusal = useRefusal();
@@ -171,6 +382,13 @@ function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
       setLines([...lines, { preview: p, qty: "1", estimate: "", why: "", replacesTag: "", usePerDay: "" }]);
     }).catch((e: unknown) => setNotice({ text: refusal(e), ok: false }));
   };
+  // #1154 R2: an item named by the link (Stock's "Ask to buy") is put on the request once, as if picked from the list.
+  const filled = useRef<string | null>(null);
+  useEffect(() => {
+    if (initialItem === undefined || filled.current === initialItem) return;
+    filled.current = initialItem;
+    pick(initialItem);
+  });
   const set = (i: number, patch: Partial<Draft>): void => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const ready = lines.length > 0 && lines.every((l) => Number(l.qty) > 0 && Number.isInteger(Number(l.qty))
     && (l.preview.unitEstimatePaise !== null || Number(l.estimate) > 0)
@@ -261,118 +479,6 @@ function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
         </div>
       )}
       <button type="button" data-testid="buy-send" style={{ ...primary, minHeight: 52 }} disabled={!ready || busy} onClick={send}>{t("stores.buy.send")}</button>
-    </section>
-  );
-}
-
-/* ─────────────── To approve (phone; bulk for the materials head and the owner) ─────────────── */
-
-function ApproveTab({ ctx, focus }: { ctx: BuyContext; focus?: string }): React.ReactElement {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const refusal = useRefusal();
-  const q = useQuery({ queryKey: ["stores", "buy", "to-approve"], queryFn: prsToApprove, retry: false });
-  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
-  const [ticked, setTicked] = useState<string[]>([]);
-  const rows = [...(q.data?.requests ?? [])].sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
-  const after = (text: string): void => { setNotice({ text, ok: true }); setTicked([]); void qc.invalidateQueries({ queryKey: ["stores", "buy"] }); };
-  const failed = (e: unknown): void => { setNotice({ text: refusal(e), ok: false }); void qc.invalidateQueries({ queryKey: ["stores", "buy"] }); };
-  return (
-    <section data-testid="buy-approve" style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 640 }}>
-      <Notice n={notice} />
-      {ctx.can.bulk && rows.length > 1 && (
-        <button type="button" data-testid="buy-approve-all" style={{ ...primary, minHeight: 48 }} disabled={ticked.length === 0}
-          onClick={() => bulkApprovePrs(ticked).then((r) => after(t("stores.buy.approvedAll", { n: r.requests.length }))).catch(failed)}>
-          {`${t("stores.buy.approveAll")}${ticked.length > 0 ? ` (${String(ticked.length)})` : ""}`}
-        </button>
-      )}
-      {q.data === undefined && !q.isError ? <GreyRows n={3} />
-        : q.isError ? <p style={{ margin: 0, fontWeight: 700 }}>{refusal(q.error)}</p>
-        : rows.length === 0 ? <p style={{ margin: 0 }}>{t("stores.buy.nothingToApprove")}</p>
-        : rows.map((pr) => (
-          <PrCard key={pr.id} pr={pr} bulk={ctx.can.bulk && rows.length > 1} ticked={ticked.includes(pr.id)}
-            onTick={(on) => setTicked(on ? [...ticked, pr.id] : ticked.filter((x) => x !== pr.id))}
-            onDone={after} onFail={failed} />
-        ))}
-    </section>
-  );
-}
-
-function PrCard({ pr, bulk, ticked, onTick, onDone, onFail }: {
-  pr: WirePurchaseRequest; bulk: boolean; ticked: boolean; onTick: (on: boolean) => void; onDone: (text: string) => void; onFail: (e: unknown) => void;
-}): React.ReactElement {
-  const { t } = useTranslation();
-  const [declining, setDeclining] = useState(false);
-  const [why, setWhy] = useState("");
-  return (
-    <article data-testid={`pr-${pr.id}`} style={card}>
-      <div style={line}>
-        {bulk && <input type="checkbox" aria-label={pr.prNo} checked={ticked} onChange={(e) => onTick(e.target.checked)} style={{ width: 24, height: 24, flexShrink: 0 }} />}
-        <strong style={cell}>{pr.department?.name ?? pr.prNo}</strong>
-        <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 13 }}>{pr.prNo.slice(-4)}</span>
-      </div>
-      {pr.lines.map((l) => (
-        <div key={l.lineIdx} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <div style={{ ...line, alignItems: "flex-start" }}>
-            {/* The HOD reads the whole name: it wraps to a second line rather than being cut. */}
-            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{l.itemName}</span>
-            <span style={{ fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{`× ${String(l.qtyBase)}`}</span>
-            <span style={{ fontVariantNumeric: "tabular-nums", flexShrink: 0, minWidth: 80, textAlign: "right" }}>{money(l.qtyBase * l.unitEstimatePaise)}</span>
-          </div>
-          {l.answers !== null && (
-            <span data-testid="equipment-answers" style={{ fontSize: 14, color: "var(--dim, #5c6f66)", overflowWrap: "anywhere" }}>
-              {[l.answers.why, l.answers.replacesTag === null ? null : `${t("stores.buy.replacesTag")} ${l.answers.replacesTag}`, `${t("stores.buy.usePerDay")}: ${l.answers.usePerDay}`]
-                .filter((x): x is string => x !== null && x !== "").join(" · ")}
-            </span>
-          )}
-        </div>
-      ))}
-      <div style={{ ...line, flexWrap: "wrap", minHeight: 0 }}>
-        <BandWord band={pr.band} />
-        {pr.split !== null && <span data-testid="split" style={{ ...word, borderStyle: "dashed" }}>{t("stores.buy.split")}</span>}
-        {pr.lines.some((l) => l.equipment) && <span style={word}>{t("stores.buy.equipment")}</span>}
-        <BudgetLine b={pr.budget} />
-      </div>
-      {declining ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <label style={stack}><span>{t("stores.buy.reason")}</span>
-            <input aria-label={t("stores.buy.reason")} maxLength={300} value={why} onChange={(e) => setWhy(e.target.value)} style={input} autoFocus /></label>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" style={{ ...primary, flex: 1, minHeight: 48 }} disabled={why.trim() === ""}
-              onClick={() => declinePr(pr.id, why.trim()).then(() => onDone(t("stores.buy.declined"))).catch(onFail)}>{t("stores.buy.decline")}</button>
-            <button type="button" style={btn} onClick={() => setDeclining(false)}>{t("stores.assets.cancel")}</button>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" data-testid={`approve-${pr.id}`} style={{ ...primary, flex: 1, minHeight: 48 }}
-            onClick={() => approvePr(pr.id).then(() => onDone(t("stores.buy.approved"))).catch(onFail)}>{t("stores.buy.approve")}</button>
-          <button type="button" style={{ ...btn, minHeight: 48 }} onClick={() => setDeclining(true)}>{t("stores.buy.decline")}</button>
-        </div>
-      )}
-    </article>
-  );
-}
-
-/* ─────────────── My requests ─────────────── */
-
-function MineTab(): React.ReactElement {
-  const { t } = useTranslation();
-  const refusal = useRefusal();
-  const q = useQuery({ queryKey: ["stores", "buy", "mine"], queryFn: myPrs, retry: false });
-  const rows = q.data?.requests ?? [];
-  return (
-    <section data-testid="buy-mine" style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 640 }}>
-      {q.data === undefined && !q.isError ? <GreyRows n={3} />
-        : q.isError ? <p style={{ margin: 0, fontWeight: 700 }}>{refusal(q.error)}</p>
-        : rows.length === 0 ? <p style={{ margin: 0 }}>{t("stores.buy.nothingYet")}</p>
-        : rows.map((pr) => (
-          <div key={pr.id} style={{ ...line, minHeight: 44, borderBottom: "1px solid var(--rule, #e3e3e3)" }}>
-            <span style={cell}>{pr.lines.map((l) => l.itemName).join(", ")}</span>
-            <BandWord band={pr.band} />
-            <StatusWord status={pr.status} />
-          </div>
-        ))}
     </section>
   );
 }

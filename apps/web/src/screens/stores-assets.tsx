@@ -22,6 +22,7 @@ import type {
 } from "@hmis/contracts";
 import type { DisposeBody } from "../lib/assets-api";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S4a (#1114, spec "## Screens") — THE ASSET PASSPORT.
@@ -177,7 +178,7 @@ export const StoresAssetPassport = withStoresDock(function StoresAssetPassport()
   return (
     <div data-testid="stores-asset" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.title")}</h1>
+      <StoresTitleRow screen="asset"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.title")}</h1></StoresTitleRow>
       <Notice n={notice} />
       {busy ? <GreyRows n={4} />
         : found?.access === "full" ? <FullPassport p={found} onChange={setFound} onDone={() => setFound(null)} />
@@ -613,7 +614,7 @@ function DepartmentAssets({ onOpen }: { onOpen: (unitId: string) => void }): Rea
       </div>
       {q.data === undefined && !q.isError ? <GreyRows />
         : q.isError ? <p style={{ margin: 0 }}>{t(q.error instanceof ApiError ? "stores.err.failed" : "stores.ticket.offline")}</p>
-        : rows.length === 0 ? <p style={{ margin: 0 }}>{t("stores.assets.empty")}</p>
+        : rows.length === 0 ? <StoresEmpty text={t("stores.assets.empty")} hint={t("stores.assets.emptyHint")} />
         : rows.map((r) => (
           <button key={r.unitId} type="button" data-testid={`asset-row-${r.unitId}`} onClick={() => onOpen(r.unitId)}
             style={{ ...rowStyle, border: "none", borderBottom: "1px solid var(--rule, #e3e3e3)", background: "transparent", textAlign: "left", width: "100%", color: "inherit", font: "inherit" }}>
@@ -638,7 +639,7 @@ export const StoresTagUnits = withStoresDock(function StoresTagUnits(): React.Re
   return (
     <div data-testid="stores-tag-units" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.tagUnits")}</h1>
+      <StoresTitleRow screen="tag"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.tagUnits")}</h1></StoresTitleRow>
       {line !== null ? <TagForm line={line} onDone={() => setPicked(null)} />
         : (search.grnLineId !== undefined ? one : lines).isLoading ? <GreyRows />
         : (lines.data?.lines ?? []).length === 0 ? <p style={{ margin: 0 }}>{t("stores.assets.noLines")}</p>
@@ -710,8 +711,8 @@ export const StoresVerificationRound = withStoresDock(function StoresVerificatio
   if (search.roundId === undefined) {
     return (
       <div data-testid="stores-round" className="stores-ui" style={page}>
-        <p style={{ margin: 0 }}>{t("stores.assets.pickRound")}</p>
-        <Link to="/stores/assets" className="stores-btn" style={{ alignSelf: "flex-start" }}>{t("nav.storesAssets")}</Link>
+        <StoresTitleRow screen="round"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.roundTitle")}</h1></StoresTitleRow>
+        <StoresEmpty text={t("stores.assets.pickRound")} action={<Link to="/stores/assets" className="gd-empty-act">{t("nav.storesAssets")}</Link>} />
       </div>
     );
   }
@@ -720,7 +721,7 @@ export const StoresVerificationRound = withStoresDock(function StoresVerificatio
   return (
     <div data-testid="stores-round" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{`${round.department.name} · ${t("stores.assets.seenOf", { seen: round.seen, expected: round.expected })}`}</h1>
+      <StoresTitleRow screen="round"><h1 style={{ margin: 0, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{`${round.department.name} · ${t("stores.assets.seenOf", { seen: round.seen, expected: round.expected })}`}</h1></StoresTitleRow>
       <Notice n={notice} />
       {!closed && (
         <>
@@ -783,7 +784,7 @@ export const StoresAssets = withStoresDock(function StoresAssets(): React.ReactE
   return (
     <div data-testid="stores-assets" className="stores-ui" style={desk}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.assets.deskTitle")}</h1>
+      <StoresTitleRow screen="assets"><h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.assets.deskTitle")}</h1></StoresTitleRow>
       <div role="tablist" aria-label={t("stores.assets.deskTitle")} style={{ display: "flex", gap: 4, borderBottom: "2px solid var(--ink, #222)" }}>
         {tabs.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -809,7 +810,7 @@ function QueryState({ q, empty, children }: { q: { data: unknown; isError: boole
   if (q.isError) {
     return <p style={{ margin: 0, fontWeight: 700 }}>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.assets.noPermission" : q.error instanceof ApiError ? "stores.err.failed" : "stores.ticket.offline")}</p>;
   }
-  if (empty) return <p style={{ margin: 0 }}>{t("stores.assets.nothingYet")}</p>;
+  if (empty) return <StoresEmpty text={t("stores.assets.nothingYet")} hint={t("stores.assets.nothingYetHint")} />;
   return <>{children}</>;
 }
 
@@ -1122,11 +1123,11 @@ export const StoresCondemnSign = withStoresDock(function StoresCondemnSign(): Re
   return (
     <div data-testid="stores-condemn" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.cond.signTitle")}</h1>
+      <StoresTitleRow screen="scrap"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.assets.cond.signTitle")}</h1></StoresTitleRow>
       <Notice n={notice} />
       {q.data === undefined && !q.isError ? <GreyRows n={4} />
         : q.isError ? <p style={{ margin: 0, fontWeight: 700 }}>{refusal(q.error)}</p>
-        : rows.length === 0 ? <p style={{ margin: 0 }}>{t("stores.assets.nothingYet")}</p>
+        : rows.length === 0 ? <StoresEmpty text={t("stores.assets.nothingYet")} hint={t("stores.assets.nothingToSignHint")} />
         : rows.map((c) => <SignCard key={c.id} c={c} onDone={after} onFail={refused} />)}
     </div>
   );

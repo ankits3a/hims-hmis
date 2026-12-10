@@ -11,6 +11,8 @@ import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { requestLabel } from "../lib/stores-request";
 
 /**
  * STORES S1 (#1111) — THE DEPARTMENT SHELF, on a 390 px phone (spec "## Screens").
@@ -54,6 +56,7 @@ export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { sh
     const status = shelf.error instanceof ApiError ? shelf.error.status : null;
     return (
       <div data-testid="stores-shelf" className="stores-ui" style={page}>
+        <StoresTitleRow screen="shelf"><h1 style={{ margin: 0, fontSize: 18 }}>{t("nav.storesMyShelf")}</h1></StoresTitleRow>
         {code === "not_permitted"
           ? <Refused at={{ shelfId }} testId="shelf-refused" title={t("stores.shelf.cannotOpen")} />
           : (
@@ -90,7 +93,9 @@ export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { sh
       <div style={{ display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", overflow: "hidden" }}>
         <h1 style={{ margin: 0, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", flex: 1, minWidth: 0 }}>{head}</h1>
         {view.may.work && <button type="button" style={primary} onClick={() => setMode({ kind: "reorder" })}>{t("stores.shelf.reorder")}</button>}
+        <StoresHelp screen="shelf" />
       </div>
+      <StoresFind block />
       {notice !== null && (
         <p role="status" data-testid={notice.ticket === undefined ? undefined : "shelf-sent"}
           style={{ margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", gap: 6 }}>
@@ -112,9 +117,12 @@ export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { sh
       {/*
         Audit fix F6 (#1154): Low wears the gold attention tone and Out the red one (`stores.css` `.stores-status`), the
         word kept. An item used on receipt (`track_mode = 'expensed'`, consumed in the receipt's own transaction, MAP §5)
-        always reads 0 on hand, so it shows a dash and "Used on receipt" — never "0 OK" — and no Used button it can't use.
+        always reads 0 on hand, so it shows a dash and "Used straight away" — never "0 OK" — and no Used button it can't use.
       */}
-      {view.items.length === 0 ? <p style={{ margin: 0 }}>{t("stores.shelf.empty")}</p> : view.items.map((i) => (
+      {view.items.length === 0 ? (
+        <StoresEmpty text={t("stores.shelf.empty")} hint={t("stores.shelf.emptyHint")}
+          action={view.may.work ? <button type="button" className="gd-empty-act" onClick={() => setMode({ kind: "reorder" })}>{t("stores.shelf.reorder")}</button> : undefined} />
+      ) : view.items.map((i) => (
         <div key={i.itemId} data-testid={`shelf-row-${i.itemId}`} style={rowStyle}>
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{i.name}</span>
           <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>{i.trackMode === "expensed" ? "—" : String(i.onHand)}</span>
@@ -247,7 +255,7 @@ function TicketsScreen({ shelfId, onBack }: { shelfId: string; onBack: () => voi
 }
 
 function ReorderScreen({ shelfId, onDone, onBack }: { shelfId: string; onDone: (notice: Notice) => void; onBack: () => void }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const draft = useQuery({ queryKey: ["stores", "reorder", shelfId], queryFn: () => reorderDraft(shelfId), retry: false });
   const [extra, setExtra] = useState<WireReorderLine[]>([]);
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -299,14 +307,14 @@ function ReorderScreen({ shelfId, onDone, onBack }: { shelfId: string; onDone: (
         ))}
       </div>
       {priority === "emergency" && (
-        <input aria-label={t("stores.ticket.reason")} placeholder={t("stores.ticket.reason")} value={reason} onChange={(e) => setReason(e.target.value)}
-          style={{ minHeight: 40, width: "100%", boxSizing: "border-box" }} />
+        <label className="gd-field"><span>{t("stores.ticket.reason")}</span><input aria-label={t("stores.ticket.reason")} value={reason} onChange={(e) => setReason(e.target.value)}
+          style={{ minHeight: 40, width: "100%", boxSizing: "border-box" }} /></label>
       )}
       {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
       {/* UX pass (walk finding 15): a ticket still waiting for its HOD is said once, plainly, with adding to it as the primary. */}
       {openTicket !== null && (
         <div data-testid="reorder-open-ticket" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--rule, #e3e3e3)", paddingTop: 8 }}>
-          <span style={{ flex: 1, minWidth: 0 }}>{t("stores.ux.waitsForHod", { no: openTicket.indentNo.slice(-4) })}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{t("stores.ux.waitsForHod", { no: requestLabel(openTicket.indentNo, i18n.language) })}</span>
           <button type="button" style={primary} data-primary="true" disabled={lines.length === 0} onClick={() => {
             const out = lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(qty[l.itemId] ?? String(l.proposed)) })).filter((l) => l.qtyBase > 0);
             if (out.length === 0) return;

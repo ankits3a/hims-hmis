@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { QrScan, cameraScanPossible } from "../components/qr-scan";
 import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
@@ -11,6 +12,7 @@ import "./stores.css";
 import type { GatePassRaise } from "../lib/stores-api";
 import type { WireGatePass, WireGatePassLookup, WireGatePassSource } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S2c (#1119, spec "## Screens") — THE GATE (the guard, phone) AND THE PASSES TAB (the store).
@@ -124,7 +126,7 @@ export const StoresGate = withStoresDock(function StoresGate(): React.ReactEleme
   return (
     <div data-testid="stores-gate" className="stores-ui" style={page}>
       <Offline />
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.gate.title")}</h1>
+      <StoresTitleRow screen="gate" tour="gate-title"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.gate.title")}</h1></StoresTitleRow>
       {notice !== null && (
         <p role="status" data-tone={notice.ok ? "ok" : "refused"} style={{
           margin: 0, fontWeight: 700, fontSize: 18, padding: "8px 12px", borderRadius: 6,
@@ -176,9 +178,9 @@ export const StoresGate = withStoresDock(function StoresGate(): React.ReactEleme
             />
           )}
           {!scanning && !noCamera && cameraScanPossible() && (
-            <button type="button" style={{ ...primary, minHeight: 48 }} onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.gate.scan")}</button>
+            <button type="button" data-tour="gate-scan" style={{ ...primary, minHeight: 48 }} onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.gate.scan")}</button>
           )}
-          <label style={stack}>
+          <label data-tour="gate-type" style={stack}>
             <span>{t("stores.gate.typeLast4")}</span>
             <input
               inputMode="numeric" autoComplete="off" maxLength={4} aria-label={t("stores.gate.typeLast4")} value={code}
@@ -202,9 +204,12 @@ export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactE
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
   const [making, setMaking] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  // #1154 (D5): an F8 hit opens one pass (`?pass=<id>`) and brings it to the top.
+  const linked = (useSearch({ strict: false }) as { pass?: string }).pass;
+  const [open, setOpen] = useState<string | null>(linked ?? null);
   const [notice, setNotice] = useState<string | null>(null);
-  const passes = q.data?.passes ?? [];
+  const all = q.data?.passes ?? [];
+  const passes = linked === undefined ? all : [...all.filter((p) => p.id === linked), ...all.filter((p) => p.id !== linked)];
 
   if (making) return <NewPass onDone={(msg) => { setMaking(false); setNotice(msg); }} />;
   return (
@@ -213,11 +218,16 @@ export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactE
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <h1 style={{ margin: 0, fontSize: 18, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("stores.gate.passesTitle")}</h1>
         <button type="button" style={primary} onClick={() => { setNotice(null); setMaking(true); }}>{t("stores.gate.newPass")}</button>
+        <StoresHelp screen="passes" />
       </div>
+      <StoresFind block />
       {notice !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{notice}</p>}
       {q.data === undefined && !q.isError ? <div aria-busy="true"><GreyRows /></div>
         : q.isError ? <p role="status" style={{ margin: 0 }}>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.shelf.failed")}</p>
-        : passes.length === 0 ? <p style={{ margin: 0 }}>{t("stores.gate.empty")}</p>
+        : passes.length === 0 ? (
+          <StoresEmpty text={t("stores.gate.empty")} hint={t("stores.gate.emptyHint")}
+            action={<button type="button" className="gd-empty-act" onClick={() => { setNotice(null); setMaking(true); }}>{t("stores.gate.newPass")}</button>} />
+        )
         : passes.map((p) => <PassRow key={p.id} pass={p} open={open === p.id} onToggle={() => setOpen((o) => (o === p.id ? null : p.id))} />)}
     </div>
   );
@@ -270,7 +280,7 @@ function PassRow({ pass, open, onToggle }: { pass: WireGatePass; open: boolean; 
           {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
           {closing ? (
             <div style={{ display: "flex", gap: 8 }}>
-              <input aria-label={t("stores.gate.reason")} placeholder={t("stores.gate.reason")} value={reason} onChange={(e) => setReason(e.target.value)} style={{ ...input, flex: 1, minWidth: 0 }} />
+              <label className="gd-field"><span>{t("stores.gate.reason")}</span><input aria-label={t("stores.gate.reason")} value={reason} onChange={(e) => setReason(e.target.value)} style={{ ...input, flex: 1, minWidth: 0 }} /></label>
               <button type="button" style={primary} onClick={() => {
                 closeGatePass(pass.id, reason).then(() => qc.invalidateQueries({ queryKey: ["stores", "gate-passes"] })).catch((e: unknown) => setNotice(refusal(e)));
               }}>{t("stores.gate.closePass")}</button>
