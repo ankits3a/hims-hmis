@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { storesRequestLabel, storesRequestNo } from "@hmis/contracts";
 import { items, orgDepartments, resources, storeIndentLines, storeIndents, storesTicketDetails, users } from "../../kernel/db/schema";
 import { HOSPITAL, esc, registerDocumentRenderer } from "../../kernel/printing/document-kit";
 import { qrSvg } from "../../kernel/printing/qr";
@@ -13,6 +14,8 @@ import type { Db } from "../../kernel/db/client";
  * lines as issued, who asked, who approved and who issued, the two signature boxes the Indian indent voucher
  * carries (issued by / received by), and a LABEL with the QR the porter scans. The QR carries the ticket number
  * only (decision 7); its last four digits are printed large under it, for the typed fallback.
+ * #1154 (D6): the slip names the request the one way, "Issue slip · Request 0019"; the full number is in the QR and on
+ * the request's timeline, not printed.
  *
  * Queued by `issueTicket` in the issue's own transaction; the renderer reads the rows at print time (a job's
  * params are the indent id only). An indent that is not issued renders nothing.
@@ -53,7 +56,7 @@ export async function renderIssueVoucher(db: Db, params: Record<string, unknown>
   const kv = (k: string, v: string): string => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`;
   const body = `
     <div class="hd"><div class="nm">${HOSPITAL.nameTitleCase}</div><div>Stores</div></div>
-    <h1>Issue voucher · ${esc(i.indentNo)}</h1>
+    <h1>Issue slip · ${esc(storesRequestLabel(i.indentNo))}</h1>
     <table class="kv">
       ${kv("From", await place(i.toResourceId))}
       ${kv("To", `${await place(i.fromResourceId)} · ${dept?.name ?? ""}${d.deliverTo === null ? "" : ` · ${d.deliverTo}`}`)}
@@ -72,12 +75,12 @@ export async function renderIssueVoucher(db: Db, params: Record<string, unknown>
     </div>
     <div class="label">
       ${qrSvg(i.indentNo, 120)}
-      <div><div class="no">${esc(i.indentNo)}</div><div class="last4">${esc(i.indentNo.slice(-4))}</div><div>${esc(dept?.name ?? "")}</div></div>
+      <div><div class="no">Request</div><div class="last4">${esc(storesRequestNo(i.indentNo))}</div><div>${esc(dept?.name ?? "")}</div></div>
     </div>`;
   return {
-    title: `Issue voucher ${i.indentNo}`,
+    title: `Issue slip · ${storesRequestLabel(i.indentNo)}`,
     page: { widthMm: 210, heightMm: 297 },
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Issue voucher</title><style>${CSS}</style></head><body>${body}</body></html>`,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Issue slip</title><style>${CSS}</style></head><body>${body}</body></html>`,
   };
 }
 

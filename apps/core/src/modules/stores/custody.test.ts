@@ -207,7 +207,9 @@ describe("Stores S2b: the paths beside the done-means", () => {
       const jobs = (await db.execute(sql`select document, params from print_jobs`)).rows as { document: string; params: { indentId: string } }[];
       expect(jobs).toEqual([{ document: "stores_issue_voucher", params: { indentId: t.id } }]);
       const doc = await renderDocument(db, "stores_issue_voucher", { indentId: t.id }, at(5), null);
-      expect(doc!.html).toContain(t.indentNo);
+      // #1154 (D6): the slip names "Request 0019"; the full number rides in the QR only.
+      expect(doc!.html).toContain(`Request ${t.indentNo.slice(-4)}`);
+      expect(doc!.html).not.toContain(t.indentNo);
       expect(doc!.html).toContain(`>${t.indentNo.slice(-4)}<`);
       expect(doc!.html).toContain("<svg");
       expect(doc!.html).toContain("Wet mop refill");

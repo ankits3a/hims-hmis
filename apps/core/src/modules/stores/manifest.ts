@@ -2,6 +2,7 @@ import { STORES_DESK_PROVIDERS } from "./desk";
 import { storesCopilotIntents } from "./copilot-intents";
 import { storesCopilotReadTools } from "./copilot-tools";
 import { reorderTool } from "./copilot-acts";
+import { STORES_SEARCH_PROVIDERS } from "./search-providers";
 import type { ModuleManifest } from "../../kernel/modules/manifest";
 
 /**
@@ -129,4 +130,6 @@ export const storesManifest: ModuleManifest = {
    */
   copilotTools: [...storesCopilotReadTools, reorderTool],
   copilotIntents: storesCopilotIntents,
+  /** #1154 (D5) — F8 finds an item, a request, a gate pass and an asset; each opens its Stores screen (`search-providers.ts`). */
+  search: [...STORES_SEARCH_PROVIDERS],
 };

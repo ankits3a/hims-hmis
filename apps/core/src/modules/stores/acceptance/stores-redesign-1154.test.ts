@@ -185,10 +185,10 @@ describe("Stores redesign R1: F8 finds Stores things, one request number (spec #
 
       // The Now cards: the storekeeper's To pick card and the manager's Stuck card (the HOD has not answered in 2 hours).
       const stuck = await storesStuckDesk.load({ db, actor: head.actor, now: at(240) } as Parameters<typeof storesStuckDesk.load>[0]);
-      expect(stuck.flatMap((c) => c.rows.map((r) => r.title))).toEqual([`Request ${four}`]);
+      expect(stuck.flatMap((c) => (c.rows ?? []).map((r) => r.title))).toEqual([`Request ${four}`]);
       await approveTicket(db, hodA.actor, t.id, {}, at(241));
       const toPick = await storesPickDesk.load({ db, actor: keeper.actor, now: at(242) } as Parameters<typeof storesPickDesk.load>[0]);
-      expect(toPick.flatMap((c) => c.rows.map((r) => r.title))).toEqual([`Request ${four}`]);
+      expect(toPick.flatMap((c) => (c.rows ?? []).map((r) => r.title))).toEqual([`Request ${four}`]);
 
       await claimPicking(db, keeper.actor, t.id, at(243));
       await issueTicket(db, keeper.actor, t.id, {}, at(244));
