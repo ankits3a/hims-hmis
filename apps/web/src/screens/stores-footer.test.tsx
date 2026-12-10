@@ -19,9 +19,14 @@ import * as par from "./stores-par";
 import * as paying from "./stores-paying";
 import * as services from "./stores-services";
 import * as shelf from "./stores-shelf";
+import * as stock from "./stores-stock";
 import * as tickets from "./stores-tickets";
+import * as today from "./stores-today";
 import * as topup from "./stores-topup";
 import * as tower from "./stores-tower";
+import * as requests from "./stores-requests";
+import * as goodsIn from "./stores-goods-in";
+import * as counts from "./stores-counts";
 import type { WireTowerView } from "@hmis/contracts";
 
 /**
@@ -101,6 +106,9 @@ describe("every Stores route mounts the Stores dock and draws no legend", () => 
   const MODULES: Record<string, Record<string, unknown>> = {
     "stores-assets": assets, "stores-bulk": bulk, "stores-buy": buy, "stores-buying": buying, "stores-desk": desk, "stores-gate": gate, "stores-par": par,
     "stores-paying": paying, "stores-services": services, "stores-shelf": shelf, "stores-tickets": tickets, "stores-topup": topup, "stores-tower": tower,
+    "stores-today": today, "stores-stock": stock,
+    // #1154 (R3): Requests, Receive goods, Counts.
+    "stores-requests": requests, "stores-goods-in": goodsIn, "stores-counts": counts,
   };
   const routes: { file: string; name: string }[] = [];
   for (const m of readFileSync(join(__dirname, "..", "router.tsx"), "utf8").matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/screens\/(stores-[a-z-]+)"/g)) {
@@ -139,7 +147,9 @@ describe("every Stores route mounts the Stores dock and draws no legend", () => 
     mock({ "GET /stores/categories": { categories: [] }, "GET /stores/items": { items: [] } }, perms(["stores.masters.manage", ...DESK_GRANTS]));
     renderApp("/stores");
     const docked = await screen.findByTestId("stores-dock");
-    expect(screen.getByTestId("stores-desk").compareDocumentPosition(docked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // #1154 R2: the materials head's `/stores` is Today.
+    expect(screen.getByTestId("stores-today").contains(docked)).toBe(true);
+    expect(within(screen.getByTestId("stores-today")).getByRole("heading", { level: 1, name: "Today" }).compareDocumentPosition(docked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(docked.nextElementSibling).toBeNull();
     expect(docked.style.position).toBe("sticky");
     expect(docked.style.bottom).toBe("0px");

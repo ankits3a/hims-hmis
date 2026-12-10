@@ -38,7 +38,7 @@ import type { StoresBand, WireBuyingDesk, WireStoresGrnForQc, WireStoresSupplier
 type View = "budgets" | "suppliers" | "qc" | "handover" | "desk";
 const VIEWS: readonly View[] = ["budgets", "suppliers", "qc", "handover", "desk"];
 type Opened = { kind: "purchase"; key: string; po?: string | undefined } | { kind: "sheet"; sheet: "award" | "po" | "exception"; id: string } | { kind: "ask" } | { kind: "agent" };
-export type BuySearch = { pr?: string; tab?: string; month?: string; award?: string; po?: string; exception?: string; view?: string; chip?: string };
+export type BuySearch = { pr?: string; tab?: string; month?: string; award?: string; po?: string; exception?: string; view?: string; chip?: string; item?: string };
 
 /** Old tabs of `/stores/buy`: the view or chip each one is now. */
 const TAB_TO: Record<string, { view?: View; chip?: Chip; ask?: true }> = {
@@ -111,7 +111,7 @@ const SEARCH_ICON = (
 export function StoresBuy(): React.ReactElement {
   const search = useSearch({ strict: false }) as BuySearch;
   // A notice opened while this screen is already up is a new link: start from it (the drawer it names, its view or chip).
-  const link = [search.pr, search.award, search.po, search.exception, search.tab, search.view, search.chip, search.month].join("|");
+  const link = [search.pr, search.award, search.po, search.exception, search.tab, search.view, search.chip, search.month, search.item].join("|");
   return <BuyScreen key={link} search={search} />;
 }
 
@@ -144,7 +144,8 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
     search.award !== undefined ? { kind: "sheet", sheet: "award", id: search.award }
       : search.po !== undefined ? { kind: "sheet", sheet: "po", id: search.po }
       : search.exception !== undefined ? { kind: "sheet", sheet: "exception", id: search.exception }
-      : tabTo?.ask === true ? { kind: "ask" } : null));
+      // #1154 R2: Stock's "Ask to buy" arrives with `?item=` — the Ask to buy drawer, the item filled.
+      : tabTo?.ask === true || search.item !== undefined ? { kind: "ask" } : null));
   const [ticked, setTicked] = useState<string[]>([]);
   const [more, setMore] = useState(false);
   const [rail, setRail] = useState<{ text: string; ok: boolean } | null>(null);
@@ -323,7 +324,7 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
       )}
       {open?.kind === "ask" && c !== undefined && (
         <Drawer title={t("stores.buy.askTitle")} sub={t("stores.purchase.askSub")} onClose={close} testId="buy-ask-drawer">
-          <AskTab ctx={c} />
+          <AskTab ctx={c} initialItem={search.item} />
         </Drawer>
       )}
       {open?.kind === "agent" && (
@@ -348,7 +349,7 @@ function BuyScreen({ search }: { search: BuySearch }): React.ReactElement {
 
 type Draft = { preview: LinePreview; qty: string; estimate: string; why: string; replacesTag: string; usePerDay: string };
 
-export function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
+export function AskTab({ ctx, initialItem }: { ctx: BuyContext; initialItem?: string }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const refusal = useRefusal();
@@ -371,6 +372,13 @@ export function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
       setLines([...lines, { preview: p, qty: "1", estimate: "", why: "", replacesTag: "", usePerDay: "" }]);
     }).catch((e: unknown) => setNotice({ text: refusal(e), ok: false }));
   };
+  // #1154 R2: an item named by the link (Stock's "Ask to buy") is put on the request once, as if picked from the list.
+  const filled = useRef<string | null>(null);
+  useEffect(() => {
+    if (initialItem === undefined || filled.current === initialItem) return;
+    filled.current = initialItem;
+    pick(initialItem);
+  });
   const set = (i: number, patch: Partial<Draft>): void => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const ready = lines.length > 0 && lines.every((l) => Number(l.qty) > 0 && Number.isInteger(Number(l.qty))
     && (l.preview.unitEstimatePaise !== null || Number(l.estimate) > 0)

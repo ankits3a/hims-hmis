@@ -70,6 +70,9 @@ export const STORES_ACTS = [
   // discarded; `after` names its source files, who confirmed and who signed. Its items come in through the `import` act
   // and its quantities through the `open` act, as they would by hand.
   "bulk_batch",
+  // #1154 (R3): a supplier's delivery received into a Stores place from Receive goods (refId = the GRN; storeId the place).
+  // The count a manager starts at a Stores place is recorded by materials' own `stock_count.scheduled` event.
+  "grn_capture",
 ] as const;
 export type StoresAct = (typeof STORES_ACTS)[number];
 

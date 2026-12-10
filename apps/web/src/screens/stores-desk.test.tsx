@@ -59,7 +59,8 @@ describe("the Stores desk", () => {
     await waitFor(() => expect(calls.find((c) => c.path === "/stores/items/import")?.body).toMatchObject({ dryRun: true }));
   });
 
-  it("#1154 R1: the materials head's /stores is the home — their own screens, Setup among them — and no masters tab", async () => {
+  // #1154 R2: the materials head's `/stores` route is Today now (`stores-today.test.tsx`); `StoresDesk` is the links home.
+  it("#1154 R1: StoresDesk for the materials head is their own screens, Setup among them, and no masters tab", async () => {
     mock(["stores.masters.manage"]);
     renderWithRouter(<StoresDesk />);
     const links = await screen.findByTestId("stores-ticket-links");

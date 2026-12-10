@@ -91,6 +91,17 @@ describe("Stores S5a acts on the one Buying screen (spec #1115, #1154 R4)", () =
     await waitFor(() => expect(within(drawer).getByRole("status")).toHaveTextContent("Stock item, ask the store"));
   });
 
+  it("#1154 R2 + R4: Stock's \"Ask to buy\" (`?item=`) opens the Ask drawer with that item already on the request", async () => {
+    const calls = mock({
+      "GET /stores/buy/context": CTX(),
+      "GET /stores/purchase-requests/preview": { itemId: "i9", name: "Patient monitor", baseUom: "piece", unitEstimatePaise: 12_000_000, estimateSource: "last", equipment: true, stockItem: false },
+    });
+    renderWithRouter(<StoresBuy />, "/stores/buy?item=i9");
+    const drawer = await screen.findByTestId("buy-ask-drawer");
+    expect(await within(drawer).findByTestId("ask-line-0")).toHaveTextContent("Patient monitor");
+    expect(calls.filter((c) => c.path === "/stores/purchase-requests/preview")).toHaveLength(1);
+  });
+
   it("the HOD's ask (`?pr=` opens it): item · quantity · estimate, the band and budget in words; Approve in one tap; an over-budget ask says so", async () => {
     const calls = mock({
       "GET /stores/buy/context": CTX(),

@@ -92,13 +92,15 @@ describe("F1 — the home desk counts department-scoped Stores grants", () => {
 });
 
 describe("F2 — the storekeeper's menu has a Stores entry", () => {
-  it("materials.stock.issue (the To pick grant) shows the one Stores row; the keeper keeps Gate passes and Control tower", async () => {
+  // #1154 R2: the keeper's `/stores` row is Today, which carries the control tower's lanes, so the tower row is gone for them.
+  it("materials.stock.issue (the To pick grant) shows the one Stores row; the keeper keeps Gate passes, and Today carries the tower", async () => {
     mock({ "GET /stores/my-shelves": { body: { shelves: [] } } }, STOREKEEPER);
     renderApp("/merge");
     await waitFor(() => expect(screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/stores")).toHaveLength(1));
     const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/stores/passes");
-    expect(hrefs).toContain("/stores/tower");
+    expect(hrefs).toContain("/stores/stock");
+    expect(hrefs).not.toContain("/stores/tower");
   });
 });
 

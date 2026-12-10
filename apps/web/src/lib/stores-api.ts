@@ -3,7 +3,7 @@ import type {
   WireImportResult, WireItemRequest, WireOverBookCard, WireReorderLine, WireShelfView, WireStoresCategory, WireStoresItem, WireStoresPickers,
   WireStoresShelf, WireStoresStore, WireTicket, WireTicketTimeline, WireCustodyResult, WirePorterRow, WireCustodyLookup, WireReturnTicket, WireLateScan,
   WireGatePass, WireGatePassForm, WireGatePassLookup, WireGatePassScanResult, WireTowerSummary, WireTowerView,
-  WireBulkBatch, WireBulkMatch, WireBulkSetup, WireBulkSummary,
+  WireBulkBatch, WireBulkMatch, WireBulkSetup, WireBulkSummary, WireStockItem, WireStoresStock, WireStoresToday,
 } from "@hmis/contracts";
 import type { WireRenderedDocument } from "./print-api";
 
@@ -159,3 +159,10 @@ export function storesErrorDetail(e: unknown): Record<string, unknown> | null {
   const body = e.body as { detail?: unknown } | null;
   return body !== null && typeof body === "object" && typeof body.detail === "object" && body.detail !== null ? body.detail as Record<string, unknown> : null;
 }
+
+/* ── #1154 (R2): Today and Stock ── */
+export const getToday = (): Promise<WireStoresToday> => api("GET", "/stores/today");
+export const getStock = (storeId?: string): Promise<WireStoresStock> =>
+  api("GET", storeId === undefined ? "/stores/stock" : `/stores/stock?store=${enc(storeId)}`);
+export const getStockItem = (itemId: string, storeId?: string): Promise<WireStockItem> =>
+  api("GET", `/stores/stock/${enc(itemId)}${storeId === undefined ? "" : `?store=${enc(storeId)}`}`);
