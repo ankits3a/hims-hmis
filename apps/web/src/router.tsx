@@ -66,6 +66,7 @@ import { BillingDues } from "./screens/billing-dues";
 import { BillingSession } from "./screens/billing-session";
 import { BillingOffice } from "./screens/billing-office";
 import { OpsMode } from "./screens/ops-mode";
+import { AttendanceRegister } from "./screens/attendance-register";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
 import { StoresSetup } from "./screens/stores-desk";
@@ -307,6 +308,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/admin/users", label: "nav.adminUsers", permission: "auth.users.manage", group: "admin" },
   // #634 — who on the attendance machine's list is which login: the count and the unlinked list for the
   // owner and the Attendance Committee, the suggestions and the hand link for the Users administrator.
+  // #1175 — the register for HR & payroll (and the owner, the MS, the committee): day, week, month, year with times.
+  { to: "/attendance", label: "nav.attendanceRegister", permission: "attendance.all.read", group: "admin" },
   { to: "/attendance/links", label: "nav.attendanceLinks", permission: "attendance.all.read", anyOf: ["auth.users.manage"], group: "admin" },
   /*
    * ═══ #1154 (spec item 1, slice R1) — ONE STORES MENU, FILTERED BY ROLE ═══
@@ -1965,6 +1968,12 @@ const attendanceLinksRoute = createRoute({
   path: "/attendance/links",
   component: AttendanceLinks,
 });
+// #1175 — the attendance register (`attendance.all.read`, guarded by the server on every route it reads).
+const attendanceRegisterRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/attendance",
+  component: AttendanceRegister,
+});
 
 // STORES S1 (#1111) — the materials head's desk (`/stores`, 16:9) and a department's shelf on the phone. The
 // server asks every shelf act at the shelf's department; the screens show what it allows.
@@ -2224,6 +2233,8 @@ export const router = createRouter({
     loginRoute,
     changePasswordRoute,
     authedRoute.addChildren([
+      // #1175 — the attendance register, on its own line so the Stores lines above and below merge cleanly.
+      attendanceRegisterRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
       billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute, storesRequestsRoute, storesGoodsInRoute, storesCountsRoute,

@@ -168,7 +168,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `ratelimit` | — | — | — |
 | `realtime` | lab, opd, radiology | auth, db, tokens | — |
 | `reminders` | — | alerts, auth, copilot, db, tokens | yes |
-| `report` | billing, lab, opd, pharmacy, radiology | db | — |
+| `report` | attendance, billing, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, lab, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
 | `search` | billing, formulary, membership, opd, patients, stores, tariff | auth, config, db, events, modules, tokens | yes |

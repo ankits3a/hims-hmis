@@ -1,9 +1,9 @@
 import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import { attDays, attHolidays, attLeaves, attOnDuty, attPunches, attRoster, attStaff, attSyncState, users } from "../../kernel/db/schema";
-import { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, selfWord } from "@hmis/contracts";
+import { attDays, attHolidays, attLeaves, attOnDuty, attPunches, attRoster, attShifts, attStaff, attSyncState, users } from "../../kernel/db/schema";
+import { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, lateEarly, selfWord } from "@hmis/contracts";
 import { addDays, daysInclusive, isIsoDate } from "./ist";
 import { linkStates, normaliseMobile } from "./linking";
-import type { ConfirmReason, DayWord, SelfWord } from "@hmis/contracts";
+import type { ConfirmReason, DayWord, RosterSlot, SelfWord } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
 /**
@@ -28,19 +28,21 @@ const KNOWN: ReadonlySet<string> = new Set(KNOWN_STATUSES);
 export const isKnownStatus = (s: string): boolean => KNOWN.has(s);
 
 export const MAX_READ_DAYS = 92;
+/** One person's page for a manager (#1175): a whole year. */
+export const MAX_PERSON_DAYS = 366;
 export const MAX_DAYS_AHEAD = 14;
 
 export class AttendanceRangeError extends Error {
   constructor(readonly code: "bad_date" | "range_reversed" | "range_too_long" | "too_far_ahead") { super(code); }
 }
 
-/** `from…to` inclusive, at most 92 days, nothing after today+14. Absent ends default to the last seven days. */
-export function readRange(q: { from?: string; to?: string }, today: string): { from: string; to: string } {
+/** `from…to` inclusive, at most `maxDays` (92 unless a route says otherwise), nothing after today+14. Absent ends default to the last seven days. */
+export function readRange(q: { from?: string; to?: string }, today: string, maxDays: number = MAX_READ_DAYS): { from: string; to: string } {
   const to = q.to ?? (q.from !== undefined && q.from > today ? q.from : today);
   const from = q.from ?? addDays(to, -6);
   if (!isIsoDate(from) || !isIsoDate(to)) throw new AttendanceRangeError("bad_date");
   if (from > to) throw new AttendanceRangeError("range_reversed");
-  if (daysInclusive(from, to) > MAX_READ_DAYS) throw new AttendanceRangeError("range_too_long");
+  if (daysInclusive(from, to) > maxDays) throw new AttendanceRangeError("range_too_long");
   if (to > addDays(today, MAX_DAYS_AHEAD)) throw new AttendanceRangeError("too_far_ahead");
   return { from, to };
 }
@@ -48,6 +50,8 @@ export function readRange(q: { from?: string; to?: string }, today: string): { f
 export type DayView = {
   date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null;
   status: string; known: boolean; shiftName: string | null; locked: boolean;
+  /** #1175 — past the shift's grace / before its end, for a day shift on the roster; else null. Managers only. */
+  lateMinutes: number | null; earlyMinutes: number | null;
 };
 export type PersonView = { pin: string; name: string; dept: string | null; post: string | null };
 export type TodayView = {
@@ -65,9 +69,39 @@ const dayCols = {
   pin: attDays.pin, date: attDays.date, firstIn: attDays.firstIn, lastOut: attDays.lastOut, hoursWorked: attDays.hoursWorked,
   status: attDays.status, shiftName: attDays.shiftName, locked: attDays.locked,
 };
-const toDay = (r: { date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; shiftName: string | null; locked: boolean }): DayView => ({
+type DayRow = { date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; shiftName: string | null; locked: boolean };
+const toDay = (r: DayRow, le: { lateMinutes: number | null; earlyMinutes: number | null }): DayView => ({
   date: r.date, firstIn: r.firstIn, lastOut: r.lastOut, hoursWorked: r.hoursWorked, status: r.status, known: isKnownStatus(r.status), shiftName: r.shiftName, locked: r.locked,
+  lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes,
 });
+
+/* ═══ #1175 — THE SHIFT'S GRACE AND THE DAY'S PLAN, FOR MINUTES LATE AND EARLY ═══ */
+
+/** The grace of a shift BY NAME (the roster names it): the person's department's shift first, then the hospital-wide one, then any. */
+export type GraceOf = (shiftName: string | null, dept: string | null) => number | null;
+export async function shiftGrace(db: Db): Promise<GraceOf> {
+  const rows = await db.select({ id: attShifts.id, name: attShifts.name, dept: attShifts.dept, grace: attShifts.graceMinutes }).from(attShifts).orderBy(asc(attShifts.id));
+  return (name, dept) => {
+    if (name === null) return null;
+    const named = rows.filter((r) => r.name === name);
+    return (named.find((r) => r.dept !== null && r.dept === dept) ?? named.find((r) => r.dept === null) ?? named[0])?.grace ?? null;
+  };
+}
+type SlotRow = RosterSlot & { pin: string; date: string; shiftName: string | null };
+/** The roster rows of these pins in the range, keyed `pin|date`. */
+export async function rosterSlots(db: Db, pins: readonly string[], from: string, to: string): Promise<Map<string, SlotRow>> {
+  const out = new Map<string, SlotRow>();
+  if (pins.length === 0) return out;
+  const rows = await db.select({ pin: attRoster.pin, date: attRoster.date, shiftName: attRoster.shiftName, start: attRoster.startTime, end: attRoster.endTime, off: attRoster.off, leave: attRoster.leave, holiday: attRoster.holiday })
+    .from(attRoster).where(and(inArray(attRoster.pin, [...pins]), gte(attRoster.date, from), lte(attRoster.date, to)));
+  for (const r of rows) out.set(`${r.pin}|${r.date}`, r);
+  return out;
+}
+/** Late and early for one stored day: the roster's shift name first (the plan), the day's own second. */
+export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null): { lateMinutes: number | null; earlyMinutes: number | null } {
+  const slot = slots.get(`${day.pin}|${day.date}`);
+  return lateEarly(day, slot, grace(slot?.shiftName ?? day.shiftName, dept));
+}
 
 export async function personOf(db: Db, pin: string): Promise<(PersonView & { userId: string | null }) | null> {
   const rows = await db.select({ pin: attStaff.pin, name: attStaff.name, dept: attStaff.dept, post: attStaff.post, userId: attStaff.userId }).from(attStaff).where(eq(attStaff.pin, pin));
@@ -99,7 +133,9 @@ export async function personRange(db: Db, person: PersonView, from: string, to: 
   const holidays = await db.select({ date: attHolidays.date, name: attHolidays.name, cancelled: attHolidays.cancelled }).from(attHolidays)
     .where(and(gte(attHolidays.date, from), lte(attHolidays.date, to), person.dept === null ? isNull(attHolidays.dept) : or(isNull(attHolidays.dept), eq(attHolidays.dept, person.dept))))
     .orderBy(asc(attHolidays.date), asc(attHolidays.name));
-  return { days: days.map(toDay), leaves, roster, holidays };
+  const grace = await shiftGrace(db);
+  const slots = new Map(roster.map((r) => [`${person.pin}|${r.date}`, { ...r, pin: person.pin }] as const));
+  return { days: days.map((r) => toDay(r, lateEarlyOf(r, slots, grace, person.dept))), leaves, roster, holidays };
 }
 
 export async function todayOf(db: Db, pin: string, today: string): Promise<TodayView> {
@@ -237,7 +273,10 @@ export async function daysOfPins(db: Db, pins: readonly string[], from: string, 
   const out = new Map<string, DayView[]>(pins.map((p) => [p, []]));
   if (pins.length === 0) return out;
   const rows = await db.select(dayCols).from(attDays).where(and(inArray(attDays.pin, [...pins]), gte(attDays.date, from), lte(attDays.date, to))).orderBy(asc(attDays.date));
-  for (const r of rows) out.get(r.pin)!.push(toDay(r));
+  const grace = await shiftGrace(db);
+  const slots = await rosterSlots(db, pins, from, to);
+  const depts = new Map((await db.select({ pin: attStaff.pin, dept: attStaff.dept }).from(attStaff).where(inArray(attStaff.pin, [...pins]))).map((r) => [r.pin, r.dept] as const));
+  for (const r of rows) out.get(r.pin)!.push(toDay(r, lateEarlyOf(r, slots, grace, depts.get(r.pin) ?? null)));
   return out;
 }
 
