@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "../text";
 import { color, radius, space, TOUCH, type } from "../theme";
 import { MONO } from "../ui";
-import { WORD_TONE, addDays, addMonths, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type SelfWord } from "./rules";
+import { WORD_TONE, addDays, addMonths, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type DayNote, type SelfWord } from "./rules";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type ViewKind = "day" | "week" | "month";
@@ -20,7 +20,18 @@ export const TONE: Record<AttendanceTone, { fg: string; bg: string; line: string
 };
 
 /** One day as a screen draws it. `word: null` is a day with nothing to say: ahead of today, or no record. */
-export type DayCell = { date: string; word: SelfWord | null; late?: boolean; onePunch?: boolean; time?: string | null };
+/** `notes` (#1175, managers only): "12 Min late", "One punch"… drawn INSTEAD of the Late / One punch tags, and a
+ * short day's word is not drawn at all — a manager never reads "Partial" (owner 2026-12-10, ruling 4). */
+export type DayCell = { date: string; word: SelfWord | null; late?: boolean; onePunch?: boolean; time?: string | null; notes?: readonly string[] };
+
+/** One note as words: "12 Min late", "1 hr 5 Min late", "4 hr early", "Late", "One punch", "Short day". */
+export function noteLabel(t: T, n: DayNote): string {
+  if (n.kind === "late_flag") return t("attendance.note.lateFlag");
+  if (n.kind === "one_punch") return t("attendance.note.onePunch");
+  if (n.kind === "short") return t("attendance.note.short");
+  const k = n.hours === 0 ? "M" : n.minutes === 0 ? "H" : "HM";
+  return t(`attendance.note.${n.kind}${k}`, { h: n.hours, m: n.minutes });
+}
 
 /** "Thu 9" */
 export function dayLabel(t: T, date: string): string {
@@ -125,10 +136,11 @@ export function WeekList({ t, cells, today, onPick }: { t: T; cells: readonly Da
           <Pressable key={c.date} testID={`att-day-${c.date}`} accessibilityRole="button" disabled={!live} onPress={() => onPick(c)}
             style={{ minHeight: TOUCH, flexDirection: "row", alignItems: "center", gap: space.sm, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: color.line2 }}>
             <Text numberOfLines={1} style={{ width: 64, fontFamily: MONO, fontSize: 13, fontWeight: c.date === today ? "700" : "400", color: c.date === today ? color.ink : color.dim }}>{dayLabel(t, c.date)}</Text>
-            <Text numberOfLines={1} testID={`att-word-${c.date}`} style={{ flex: 1, fontSize: 15, fontWeight: "700", color: TONE[tone].fg }}>{wordText(t, c.word)}</Text>
+            <Text numberOfLines={1} testID={`att-word-${c.date}`} style={{ flex: 1, fontSize: 15, fontWeight: "700", color: TONE[tone].fg }}>{c.notes !== undefined && c.word === "partial" ? "" : wordText(t, c.word)}</Text>
             {c.time != null && <Text numberOfLines={1} testID={`att-time-${c.date}`} style={{ fontFamily: MONO, fontSize: 13, color: color.ink }}>{c.time}</Text>}
-            {c.late === true && <Tag label={t("attendance.manage.late")} tone="amber" />}
-            {c.onePunch === true && <Tag label={t("attendance.manage.onePunch")} tone="warn" />}
+            {c.notes === undefined && c.late === true && <Tag label={t("attendance.manage.late")} tone="amber" />}
+            {c.notes === undefined && c.onePunch === true && <Tag label={t("attendance.manage.onePunch")} tone="warn" />}
+            {c.notes?.map((n, k) => <Tag key={String(k)} label={n} tone="amber" />)}
           </Pressable>
         );
       })}

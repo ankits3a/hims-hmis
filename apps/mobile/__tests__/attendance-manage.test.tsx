@@ -266,7 +266,7 @@ describe("one person, for a manager (board frame 5)", () => {
     expect(screen.getByTestId("att-day-2026-10-13")).toHaveTextContent(/^Tue 13Present08:50–17:05$/);
     expect(screen.getByTestId("att-day-2026-10-14")).toHaveTextContent(/^Wed 14Present08:58$/);
     await fireEvent.press(screen.getByTestId("att-prev"));
-    expect(await screen.findByTestId("att-day-2026-10-06")).toHaveTextContent(/^Tue 6Partial08:59One punch$/); // the machine's own word, not "Confirm"
+    expect(await screen.findByTestId("att-day-2026-10-06")).toHaveTextContent(/^Tue 608:59One punch$/); // #1175 ruling 4: a manager reads "One punch", never "Partial" (and not "Confirm")
     await fireEvent.press(screen.getByTestId("att-next"));
     await fireEvent.press(await screen.findByTestId("att-day-2026-10-12"));
     expect(await screen.findByTestId("att-day-times")).toHaveTextContent(/^In09:20Out17:00Hours7\.5 h$/);
