@@ -1,6 +1,6 @@
 ---
 issue: 1180
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-2: leave balances by policy (#1180)

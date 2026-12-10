@@ -102,6 +102,8 @@ Spec: `docs/specs/1180-hr-leave-balances.md` (D1..D7).
   02:00, works on 1 Jan; close rows period = the closed year, credits period = the new year), `creditOnJoin`
   (called from `joinStaff` and from `changeJob` when the type changes), and `hrLeaveConsumer` (`hr.leave`).
 - `leave-desk.ts` + `leave.controller.ts` — the routes (`/hr/staff/:id/leave…`, `/hr/leave/…`, `/hr/me/leave…`).
+- Web: `apps/web/src/screens/hr-leave.tsx` (drawer Leave section, Opening balances modal, My leave balances and
+  the beyond-balance line) over `apps/web/src/lib/hr-leave-api.ts`; phone: `apps/mobile/src/screens/my-leave.tsx`.
 - Invariants: one `taken` and one `returned` per absence (unique `(absence_id, source)`); one row per person, kind,
   source and period (unique, period not null); one `opening` per person and kind (period `'opening'`).
 - Counting: calendar days − `roster_holidays` (not `restricted`, only those with empty `applies_to`; the table has no
