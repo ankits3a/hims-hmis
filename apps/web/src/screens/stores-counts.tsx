@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { withStoresDock } from "../components/stores/stores-screen";
 import { SubmitButton } from "../components/submit-button";
+import { dateLocale } from "../lib/date-locale";
 import {
   cancelCount, closeCount, fetchAdjustments, fetchCount, fetchCountSheet, materialsErrorCode, postAdjustment, requestAdjustment, submitCount,
 } from "../lib/materials-api";
@@ -25,7 +26,7 @@ import "./stores-work.css";
 type Chip = "all" | "counting" | "submitted" | "closed";
 const CHIPS: readonly Chip[] = ["all", "counting", "submitted", "closed"];
 const REASONS: readonly AdjustmentReason[] = ["shrinkage", "damage", "expiry", "entry_error", "found"];
-const when = (iso: string): string => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const when = (iso: string): string => new Date(iso).toLocaleString(dateLocale(), { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const inChip = (c: WireStoresCount, chip: Chip): boolean => chip === "all" || (chip === "closed" ? c.status === "closed" || c.status === "cancelled" : c.status === chip);
 
 export const StoresCounts = withStoresDock(function StoresCounts(): React.ReactElement {
