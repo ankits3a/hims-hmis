@@ -635,6 +635,27 @@ department shelves every department (housekeeping included) receives from. Pharm
   acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
 - The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
 
+## 10m. The redesign, slice R3: Requests, Receive goods, Counts (#1154 items 5–6, D4; `request-board.ts`, `goods-in.ts`)
+- Requests (`GET request-board`, `stores.tower.read`) is NOT a new ticket read: it maps `tower.ts` `boardCards` (ticket +
+  lane, `under`, minutes, holder), so the list, the tower, Stuck and the chaser agree. The drawer reads `GET tickets/:id`
+  (ticket + timeline); the web builds the courier steps (`apps/web/src/screens/stores-requests-model.ts` `courierSteps`).
+  "Packed" vs "On the way" = `custody.legs` (0 = still with the issuer). `GET tickets/:id/slip` = `renderIssueVoucher`
+  behind the timeline's read rule (null before issue).
+- Places (DECIDED): receive into kinds `central`/`sub`; count at `central`/`sub`/`night`; never a shelf (receipt into a
+  shelf is only `receiveAtShelf`, decision 7) and never a pharmacy store: `not_stores_place`. A drug or non-Stores item
+  on a delivery: `not_stores_line`.
+- `receiveGoods` = materials `captureGrn` (source `challan`, base unit, cost per base) in OUR tx + one `grn_capture` act;
+  nothing moves until the second person's `signStoresQc` / `postStoresGrn` (`grn-qc.ts`), so the 2 % price check
+  (`price_reason_required`, detail `lines[].index`), the PO approver/receiver pair and the two-person setting are unchanged.
+  "Save and finish later" is a browser draft per user (localStorage), never a GRN.
+- Counts: `startStoresCount` = materials `scheduleCount` at a Stores place (it picks the counter: never the scheduler or the
+  store's keepers — GEN-MAIN's `storekeeper` role holders never count it). Sheet, submit, review, adjustment request and
+  post stay on `/materials/counts/*`. `storesCounts` filters materials' lists to Stores places; pharmacy's lists are
+  untouched (a pharmacist assigned a GEN-MAIN sheet still sees it in the office, as the engine always allowed).
+- Controller `goods-in.controller.ts` is its own class so R2–R4 can add theirs beside it. Web: `/stores/requests` (`?r=`),
+  `/stores/receive-goods`, `/stores/counts` (`stores-work.css`, `.pp.sw` on ONE element: write `.pp.sw x`, not `.pp .sw x`;
+  inputs carry `.in` or desk-one's `.pp input:not(.in)…` rule out-ranks the screen's).
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another

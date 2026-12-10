@@ -56,15 +56,21 @@ describe("the Stores menu per role (spec #1154 item 1)", () => {
       "stores.masters.manage", "stores.audit.read", "stores.gatepass.raise", "stores.tower.read", "stores.spend.read", "stores.assets.manage",
       "stores.assets.read", "stores.assets.condemn", "stores.buying.manage", "stores.grn.qc", "stores.award.sign", "stores.holds.release", "stores.planner.manage",
     ] });
+    // #1154 (R3): Requests (the tower's readers) and Receive goods (the second person who checks a delivery holds `stores.grn.qc`).
     expect(await storesMenu()).toEqual([
-      "Home → /stores", "Buying → /stores/buy", "Assets → /stores/assets", "Gate passes → /stores/passes", "Control tower → /stores/tower", "Setup → /stores/setup",
+      "Home → /stores", "Requests → /stores/requests", "Receive goods → /stores/receive-goods", "Buying → /stores/buy", "Assets → /stores/assets",
+      "Gate passes → /stores/passes", "Control tower → /stores/tower", "Setup → /stores/setup",
     ]);
     expect(strayStoresLinks()).toEqual(["shell-nav-billing: /stores/pay"]);
   });
 
   it("the storekeeper: Home, then To pick, then Gate passes — a Stores entry and To pick in the menu, not only on the home card", async () => {
-    renderShell({ hospital: ["materials.stock.read", "materials.stock.issue", "materials.stock.receive", "stores.gatepass.raise", "stores.tower.read"] });
-    expect(await storesMenu()).toEqual(["Home → /stores", "To pick → /stores/pick", "Gate passes → /stores/passes", "Control tower → /stores/tower"]);
+    // #1154 (R3): the storekeeper's capture grant (`materials.grn.capture`, seed-roles) shows Receive goods; Requests and Counts follow To pick.
+    renderShell({ hospital: ["materials.stock.read", "materials.stock.issue", "materials.stock.receive", "materials.grn.capture", "materials.counts.perform", "stores.gatepass.raise", "stores.tower.read"] });
+    expect(await storesMenu()).toEqual([
+      "Home → /stores", "To pick → /stores/pick", "Requests → /stores/requests", "Receive goods → /stores/receive-goods", "Counts → /stores/counts",
+      "Gate passes → /stores/passes", "Control tower → /stores/tower",
+    ]);
     expect(strayStoresLinks()).toEqual([]);
   });
 
@@ -91,6 +97,14 @@ describe("the Stores menu per role (spec #1154 item 1)", () => {
     renderShell({ hospital: ["stores.gatepass.scan"] });
     expect(await storesMenu()).toEqual(["Gate → /stores/gate"]);
     expect(strayStoresLinks()).toEqual([]);
+  });
+
+  it("#1154 R3: a pharmacist (counts and GRN QC at the pharmacy) gets no Stores Receive goods or Counts row", async () => {
+    renderShell({ hospital: ["pharmacy.dispense.read", "materials.counts.perform", "materials.grn.qc", "materials.stock.read", "materials.items.read"] });
+    await waitFor(() => expect(screen.getAllByRole("link").length).toBeGreaterThan(0));
+    expect(screen.queryByRole("link", { name: "Receive goods" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Counts" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Requests" })).toBeNull();
   });
 
   it("the group reads Stores and sits after Pharmacy, before Billing", async () => {

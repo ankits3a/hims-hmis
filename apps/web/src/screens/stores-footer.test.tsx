@@ -22,6 +22,9 @@ import * as shelf from "./stores-shelf";
 import * as tickets from "./stores-tickets";
 import * as topup from "./stores-topup";
 import * as tower from "./stores-tower";
+import * as requests from "./stores-requests";
+import * as goodsIn from "./stores-goods-in";
+import * as counts from "./stores-counts";
 import type { WireTowerView } from "@hmis/contracts";
 
 /**
@@ -101,6 +104,8 @@ describe("every Stores route mounts the Stores dock and draws no legend", () => 
   const MODULES: Record<string, Record<string, unknown>> = {
     "stores-assets": assets, "stores-bulk": bulk, "stores-buy": buy, "stores-buying": buying, "stores-desk": desk, "stores-gate": gate, "stores-par": par,
     "stores-paying": paying, "stores-services": services, "stores-shelf": shelf, "stores-tickets": tickets, "stores-topup": topup, "stores-tower": tower,
+    // #1154 (R3): Requests, Receive goods, Counts.
+    "stores-requests": requests, "stores-goods-in": goodsIn, "stores-counts": counts,
   };
   const routes: { file: string; name: string }[] = [];
   for (const m of readFileSync(join(__dirname, "..", "router.tsx"), "utf8").matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/screens\/(stores-[a-z-]+)"/g)) {
