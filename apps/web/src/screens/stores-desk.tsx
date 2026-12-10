@@ -8,6 +8,7 @@ import { myShelves } from "../lib/stores-api";
 import "./stores.css";
 import { withStoresDock } from "../components/stores/stores-screen";
 import { StoresTitleRow } from "../components/stores/stores-guide";
+import { MyShelfHome } from "./stores-shelf";
 
 // #1154 (R8): Setup is its own screen now (`stores-setup.tsx`); the router still imports it from here.
 export { StoresSetup } from "./stores-setup";
@@ -38,7 +39,7 @@ function MyShelves(): React.ReactElement {
   const { t } = useTranslation();
   const links = useRoleLinks();
   const mine = useQuery({ queryKey: ["stores", "my-shelves"], queryFn: myShelves });
-  if (mine.data !== undefined && mine.data.shelves.length === 0) {
+  if (mine.isError || (mine.data !== undefined && mine.data.shelves.length === 0)) {
     return (
       <div className="stores-ui" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
         <StoresTitleRow screen="home"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.desk.title")}</h1></StoresTitleRow>
@@ -47,20 +48,8 @@ function MyShelves(): React.ReactElement {
       </div>
     );
   }
-  return (
-    <div data-testid="stores-my-shelves" className="stores-ui" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
-      <StoresTitleRow screen="home"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.desk.title")}</h1></StoresTitleRow>
-      <TicketLinks />
-      <div data-tour="stores-my-shelves" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("stores.shelf.pickShelf")}</h2>
-        {(mine.data?.shelves ?? []).map((s) => (
-          <Link key={s.id} to="/stores/shelf/$shelfId" params={{ shelfId: s.id }} style={{ minHeight: 44, display: "flex", alignItems: "center" }}>
-            {`${s.departmentName ?? ""} · ${s.floorName ?? s.name}`}
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+  // #1154 R6: a department person's /stores is My shelf (the board's ward phone); several shelves list them first.
+  return <MyShelfHome shelves={mine.data?.shelves} />;
 }
 
 /** UX pass (walk finding 13) — each person's own Stores screens; the list lives in `lib/stores-links.ts` (the home desk reads it too). */

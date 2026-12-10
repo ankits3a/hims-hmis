@@ -726,7 +726,53 @@ department shelves every department (housekeeping included) receives from. Pharm
   targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
   `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
 
-## 10p. The redesign, phase 2 slice R8: Setup (#1154; board `Setup.dc.html`; surfaces only)
+## 10p. The redesign, phase 2 slice R6: the ward and department screens (#1154; surfaces only, no server change)
+- My shelf (`/stores/shelf/$shelfId`, and a department person's `/stores`: one shelf opens it, several list first,
+  `apps/web/src/screens/stores-shelf.tsx` `MyShelfHome`), Arriving (`/stores/receive`, `apps/web/src/screens/stores-arriving.tsx`), Ask for stock (`/stores/topup` and My
+  shelf's pinned button, `apps/web/src/screens/stores-topup.tsx` `AskForStock`), Service to confirm (`apps/web/src/screens/stores-services.tsx`), To approve
+  (`apps/web/src/screens/stores-approve.tsx`) — the board's Shelf.dc.html in `stores-ward.css` (`.pp.swd` on the root) with the shared pieces in
+  `apps/web/src/screens/stores-ward-kit.tsx`. `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresApprove` / `StoresReceive` (their old import path).
+- Reads beside the old ones, all existing: My shelf names the arriving request and porter from `tickets/to-receive` (matched by
+  transfer) and "Out · asked" from `shelves/:id/tickets`; Arriving's minutes come from each of my shelves' `arriving[].issuedAt`.
+- DECIDED: "Count due" = not counted at that shelf in 30 days (a shelf check's `lastCheckAt`), never-counted included.
+  Ask for stock: the planner's draft for the shelf, else the shelf's reorder draft; sent as the planner's Send only when the
+  draft goes exactly as drawn (every line ticked, nothing added, Routine; quantities may change), otherwise as the shelf's
+  own `raiseTicket` (the planner's draft stays until the night withdraws it). "Add to it" for a request waiting for the HOD
+  is offered on the reorder path only (as before). To approve shows no money (no read carries it); "Over budget" is a word.
+  Service to confirm: "Less was done" is the engine's short (quantity + one-line why); there is no query act.
+- Locked words kept (approved tests read them): Arriving's primary "Confirm", "Accept" / "Short" / "Wrong", the row on one
+  line inline (#1112 D24, #1154 D10 job 5); Ask's "Send" / "Sent" (#1117 D14); the shelf row's inline nowrap and "Used"
+  (#1111 D20). The rows keep the inline style; `stores-ward.css` lets the name wrap inside it.
+- Tours: ward `shelf-list` / `shelf-ask` / `shelf-arriving` (old ids as fallbacks), HOD `approve-list` / `approve-title`.
+
+## 10q. The redesign, phase 2 slice R7: the store floor (#1154; `floor.ts`, `floor.controller.ts`; surfaces + two reads)
+- Two READS, no write, no migration (`floor.ts`, controller `floor.controller.ts`, its own class like `goods-in.controller.ts`):
+  `GET tickets/:indentId/pick` = `pickList` (per line what the supplying store can issue now — materials' `sellableBatchesByItem`,
+  the same "available" and FEFO order `issueIndent` takes — at most 3 batches + `batchCount`; gate = `keepsStore`, as the claim);
+  `GET custody/done-today` = `porterDoneToday` (the reader's own carrier legs whose next hand-off or receipt is since IST midnight:
+  delivered / handed_on / taken_over / brought_back, with who and minutes carried; legs looked up one day back). Wire types
+  `packages/contracts/src/stores-floor.ts`; web client `apps/web/src/lib/stores-floor-api.ts`. Every act is the S2a/S2b/S2c intent it was.
+- Web (each screen its own file; `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresPick`, `StoresTicketTimeline`, `StoresPorter` because the
+  routes and the locked D6 test import them from there): `apps/web/src/screens/stores-pick.tsx` (To pick = Pick.dc.html: chips To pick ·
+  Urgent · I am picking · Packed, waiting for porter (request board, `stores.tower.read`) · Night store; rows emergency → urgent →
+  routine, oldest first; the pick drawer: lines by item code (no bin master exists: DECIDED, the code orders the walk), the oldest
+  batch named when there are two or more, a send box capped at min(approved, available), one sentence per short line, "Issue" (the
+  locked D10 name; " and print slip" is aria-hidden) prints the slip as before, then "Hand to porter (scan)" shows the request's QR
+  (the slip's own payload, the indent number) + its last 4 on screen, "Stop picking" only closes: there is NO release intent, the
+  claim lapses at `lapsesAt` (said in a sentence); To take back and Late scans below the list, one tap each),
+  `apps/web/src/screens/stores-porter.tsx` (In my hands, phone-first like Shelf.dc.html: Scan to take — the lookup says take or hand_over; "Hand over"
+  shows the bag's QR for the next porter; Done today), `apps/web/src/screens/stores-gate.tsx` (Gate: opens on the camera (#1119 D6), the typed number in
+  its own card with a hint, a failed camera is a red LINE there and the Scan button retries; the pass card names to whom / from /
+  raised by / due back. Gate passes: search, chips All · Out now · Due back today · Overdue · Returned · Non-returnable, column heads,
+  drawer per pass (items, the gate's scans, Print pass, Close pass before it leaves), New pass as a drawer with labels above),
+  `apps/web/src/screens/stores-request-page.tsx` (`/stores/tickets/$indentId`: the Requests drawer's courier timeline and lines from
+  `apps/web/src/screens/stores-courier.tsx` (shared with `apps/web/src/screens/stores-requests.tsx`), then every step in full; times IST 24 h as the drawer's; no h1 while
+  loading — the locked D6 test reads the first h1). Pure half: `apps/web/src/screens/stores-floor-model.ts`; styles `apps/web/src/screens/stores-floor.css` (`.pk-*`, `.flr`,
+  `.gp-*`, `.rq-*`; `.flrw` sticks a drawer's foot 46 px above the Stores agent on a desk).
+- `data-tour` ids added: `pick-list`, `pick-row`, `pick-drawer`, `pick-porter`, `pick-chip-packed`, `passes-list` (storekeeper steps 3–4
+  also stand on To pick). Locale: `stores.floor.*` (one line after `stores.gate`, en/hi); `stores.guide.help.porter.s1b` names "Scan to take".
+
+## 10r. The redesign, phase 2 slice R8: Setup (#1154; board `Setup.dc.html`; surfaces only)
 - Web `/stores/setup` is `apps/web/src/screens/stores-setup.tsx` (+ `apps/web/src/screens/stores-setup-drawers.tsx`, `apps/web/src/screens/stores-setup-model.ts`, `apps/web/src/screens/stores-setup.css`);
   `apps/web/src/screens/stores-desk.tsx` re-exports `StoresSetup` so `apps/web/src/router.tsx` did not move. Lists are Stock's `.stw` (search, chips, rows); drawers
   are the Users screen's `.au-drawer wide` (`apps/web/src/screens/admin-users.css`, `CloseIcon`). Tabs keep R1's `?tab=` keys (`items`, `categories`,

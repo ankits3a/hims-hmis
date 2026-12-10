@@ -29,8 +29,9 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
   storekeeper: tour("storekeeper", "/stores", [
     ["today", ["today-list"]],
     ["pick", ["today-chip-to_pick"]],
-    ["pack", ["today-row-to_pick", "today-chip-to_pick"]],
-    ["porter", ["today-chip-on_the_way"]],
+    // #1154 R7: steps 3–4 also stand on To pick itself (the open pick drawer or the first row; Hand to porter, Packed).
+    ["pack", ["today-row-to_pick", "today-chip-to_pick", "pick-drawer", "pick-row"]],
+    ["porter", ["today-chip-on_the_way", "pick-porter", "pick-chip-packed"]],
     ["receive", ["stores-receive-goods", "today-chip-arriving"]],
   ]),
   manager: tour("manager", "/stores", [
@@ -42,15 +43,17 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
     ["low", ["today-chip-running_low"]],
     ["agent", DOCK],
   ]),
+  // #1154 R6: a ward's /stores is My shelf (the board's Shelf.dc.html): its list, the pinned "Ask for stock", the gold
+  // "Arriving now" card; the shelf picker and the role links stay as the fallbacks for several shelves or none.
   ward: tour("ward", "/stores", [
-    ["shelf", ["stores-my-shelves", "stores-links"]],
-    ["ask", ["stores-link-topup"]],
-    ["arriving", ["stores-link-receive"]],
+    ["shelf", ["shelf-list", "shelf-title", "stores-my-shelves", "stores-links"]],
+    ["ask", ["shelf-ask", "ask-list", "stores-link-topup"]],
+    ["arriving", ["shelf-arriving", "arriving-list", "stores-link-receive"]],
     ["help", HELP],
     ["agent", DOCK],
   ]),
   hod: tour("hod", "/stores/approve", [
-    ["list", ["approve-list", "stores-link-approve"]],
+    ["list", ["approve-list", "approve-title", "stores-link-approve"]],
     ["decide", ["approve-card"]],
     ["help", HELP],
     ["agent", DOCK],
