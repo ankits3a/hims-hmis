@@ -27,6 +27,7 @@ import * as tower from "./stores-tower";
 import * as requests from "./stores-requests";
 import * as goodsIn from "./stores-goods-in";
 import * as counts from "./stores-counts";
+import * as pay from "./stores-pay";
 import type { WireTowerView } from "@hmis/contracts";
 
 /**
@@ -109,6 +110,8 @@ describe("every Stores route mounts the Stores dock and draws no legend", () => 
     "stores-today": today, "stores-stock": stock,
     // #1154 (R3): Requests, Receive goods, Counts.
     "stores-requests": requests, "stores-goods-in": goodsIn, "stores-counts": counts,
+    // #1154 (R10): the board's Paying desk (`/stores/pay`).
+    "stores-pay": pay,
   };
   const routes: { file: string; name: string }[] = [];
   for (const m of readFileSync(join(__dirname, "..", "router.tsx"), "utf8").matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/screens\/(stores-[a-z-]+)"/g)) {
