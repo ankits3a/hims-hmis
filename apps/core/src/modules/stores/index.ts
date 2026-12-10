@@ -165,3 +165,7 @@ export {
 export type {
   DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
 } from "./doc-reader";
+// #1154 (R3): Requests (the board's own read, the slip from the browser), Receive goods and Counts for Stores places only.
+export { goodsInView, goodsItems, receiveGoods, startStoresCount, storesCounts, storesPlacesFor } from "./goods-in";
+export type { GoodsInInput, StoresPlaceUse } from "./goods-in";
+export { issueSlip, requestBoard } from "./request-board";
