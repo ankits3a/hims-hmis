@@ -124,6 +124,9 @@ const SITES: { file: string; expr: string }[] = [
   // #618 / #884 — the CRK formulary's signing date and its 12-month review due date are IST calendar
   // days (`crk-formulary.ts` istDate/dueOn; the controller imports istDate). The mwl shape.
   { file: "src/modules/formulary/crk-formulary.ts", expr: "IST_UTC_OFFSET_MINUTES * 60_000" },
+  // #1178 HR-0 — HR dates (joining, notice, last working day, probation) are IST calendar days end to end
+  // (`modules/hr/dates.ts` istDate); derived from the kernel's export, the mwl shape.
+  { file: "src/modules/hr/dates.ts", expr: "IST_UTC_OFFSET_MINUTES * 60_000" },
 ];
 
 /** A product of number literals, with `IST_UTC_OFFSET_MINUTES` resolved. No eval, no Function. */

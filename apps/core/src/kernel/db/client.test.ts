@@ -104,7 +104,7 @@ describe("createDb — the pool's two limits", () => {
     // module here would drag in the queue. The deploy-parity shape applies: read the seam's text.
     const source = readFileSync(join(__dirname, "../worker/worker.module.ts"), "utf8");
     expect(source).toMatch(/createDb\(cfg\.databaseUrl, \{ defaultMax: DEFAULT_WORKER_POOL_MAX \}\)/);
-    expect(DEFAULT_WORKER_POOL_MAX).toBe(26); // 18 interval jobs + 8 (E3.2 lab critical ladder, 2026-10-12; read off the red run)
+    expect(DEFAULT_WORKER_POOL_MAX).toBe(27); // 19 interval jobs + 8 (HR-0 #1178 closeAccessDue, 2026-12-10); 18 + 8 (E3.2 lab critical ladder, 2026-10-12; read off the red run)
   });
 
   /**

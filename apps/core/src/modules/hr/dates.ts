@@ -1,10 +1,11 @@
 import type { HrEmploymentType, HrLifecycle, HrStatusWord } from "@hmis/contracts";
+import { IST_UTC_OFFSET_MINUTES } from "../../kernel/approvals/cumulative";
 
 /**
  * HR dates are IST CALENDAR DATES as `YYYY-MM-DD` strings, end to end. "Now" becomes an IST date once
  * (`istDate`), and every comparison after that is between strings of one shape.
  */
-const IST_OFFSET_MS = 330 * 60_000;
+const IST_OFFSET_MS = IST_UTC_OFFSET_MINUTES * 60_000;
 
 export function istDate(now: Date): string {
   return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);

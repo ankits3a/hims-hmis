@@ -433,6 +433,7 @@ describe("roster — periods, the publication gate and amendments (R2)", () => {
       dutiesOf: "a window",
       endMembership: "the date a posting ends",
       endOfficiating: "the date somebody stops standing in",
+      endPlacesOfLeaver: "an `at` — the instant a leaver's places end (00:00 IST after the last working day), HR-0 #1178",
       dutyManagersAt: "an `at` — whose duty-manager answer to page for a \"this is wrong\" flag; a read",
       escalationRecipients: "an `at` — who to ring THEN",
       expandCycle: "PURE: dates in, windows out, no database and no clock of its own (V15)",
