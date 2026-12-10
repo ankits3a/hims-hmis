@@ -1,3 +1,4 @@
+import { dateLocale } from "../lib/date-locale";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -151,7 +152,7 @@ export function HrStaffDrawer({ id, manage, departments = [], onClose, onChanged
                       <b>{t(`hrStaff.history.${h.kind}`)}</b>
                       {h.effectiveFrom !== undefined && <span> · {t("hrStaff.from", { date: showDate(h.effectiveFrom) })}</span>}
                       {h.job !== undefined && h.kind === "job_changed" && <span> · {jobWords(h.job, t)}</span>}
-                      <span className="hint"> — {h.who?.name ?? t("hrStaff.system")}, {new Date(h.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      <span className="hint"> — {h.who?.name ?? t("hrStaff.system")}, {new Date(h.at).toLocaleString(dateLocale(), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                       {h.why !== null && h.why !== "joined" && h.why !== "import" && <span className="hr-why">“{h.why}”</span>}
                     </li>
                   ))}

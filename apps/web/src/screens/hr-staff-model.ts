@@ -1,3 +1,4 @@
+import { dateLocale } from "../lib/date-locale";
 /**
  * #1178 HR-0 — the Staff screen's words and small pure helpers. The server filters (every chip is a
  * query parameter of `GET /hr/staff`); nothing here decides who is who.
@@ -39,7 +40,7 @@ export function istToday(now: Date = new Date()): string {
 /** "2 Jan 2026" from `2026-01-02`; empty for none. */
 export function showDate(d: string | null | undefined): string {
   if (d === null || d === undefined || d === "") return "";
-  return new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(undefined, "en-GB"), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export function initials(name: string): string {
