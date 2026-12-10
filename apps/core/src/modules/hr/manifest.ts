@@ -8,7 +8,7 @@ import type { ModuleManifest } from "../../kernel/modules/manifest";
  * and `attendance.all.read`; the owner and the Medical Superintendent read (`scripts/seed-roles.ts`).
  * The administrator's "Waiting for a login" list is under `auth.users.manage`, not here.
  *
- * No menu yet (the `/hr/staff` screen is the web step of #1178), no subscription. The exit job
+ * One menu entry, the `/hr/staff` screen (`apps/web/src/screens/hr-staff.tsx`); no subscription. The exit job
  * (`closeAccessDue`) is the worker's (`kernel/worker/jobs.ts`) and needs no permission.
  */
 export const HR_STAFF_READ = "hr.staff.read";
@@ -17,7 +17,7 @@ export const HR_STAFF_MANAGE = "hr.staff.manage";
 export const hrManifest: ModuleManifest = {
   key: "hr",
   title: "HR",
-  menu: [],
+  menu: [{ label: "Staff", path: "/hr/staff", permission: HR_STAFF_READ }],
   permissions: [HR_STAFF_READ, HR_STAFF_MANAGE],
   subscriptions: [],
 };

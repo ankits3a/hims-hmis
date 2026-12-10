@@ -15,6 +15,11 @@ Hand-written notes: the WHY and the traps. Signatures, routes and tables are gen
 module name, `kernel/`, `scripts/` or `apps/`. Citations name a file and a symbol, never a line number.
 Update this file in the same PR when you change a flow, an invariant or a trap below.
 The spec this module implements: `docs/specs/1178-hr-staff-record.md` (D1..D10).
+Web: `apps/web/src/screens/hr-staff.tsx` (`HrStaff`, route `/hr/staff`) with `apps/web/src/screens/hr-staff-drawer.tsx`,
+`apps/web/src/screens/hr-staff-new.tsx`, `apps/web/src/screens/hr-staff-model.ts` and `apps/web/src/lib/hr-api.ts`; every chip and the search are query parameters of `GET /hr/staff`,
+so the list's filtering lives only in `staff.ts`. Admin → Users shows "Waiting for a login" (`apps/web/src/screens/admin-users.tsx`) and
+sends `hrStaffId` with `POST /admin/users`. The list reply's `departments` are the ACTIVE org departments (for the
+filter and the New staff picker), not only the ones in use.
 
 ## 1. Purpose
 One record per person who works here, with or without a login and with or without an attendance pin: college

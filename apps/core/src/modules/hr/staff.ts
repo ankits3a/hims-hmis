@@ -276,7 +276,8 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
   const asOf = query.asOf ?? today;
   const staff = await db.select().from(hrStaff).orderBy(asc(hrStaff.fullName), asc(hrStaff.staffCode));
   const jobs = await jobsForReading(db, null, asOf);
-  const depts = new Map((await db.select({ id: orgDepartments.id, name: orgDepartments.name }).from(orgDepartments)).map((d) => [d.id, d.name]));
+  const deptRows = await db.select({ id: orgDepartments.id, name: orgDepartments.name, active: orgDepartments.active }).from(orgDepartments);
+  const depts = new Map(deptRows.map((d) => [d.id, d.name]));
   const q = (query.q ?? "").toLowerCase();
   const digits = q.replace(/\D/g, "");
   const dueBy = query.probationDueDays === undefined ? null : addDays(asOf, query.probationDueDays);
@@ -298,11 +299,10 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
     if (dueBy !== null && !(s.probationEndsOn !== null && s.confirmedOn === null && s.lifecycle !== "left" && s.probationEndsOn >= asOf && s.probationEndsOn <= dueBy)) return false;
     return true;
   });
-  const used = new Set([...jobs.values()].map((j) => j.departmentId).filter((d): d is string => d !== null));
   return {
     asOf, total: rows.length,
     rows: rows.slice(0, LIST_LIMIT).map((s) => rowOf(s, jobs.get(s.id), depts, asOf)),
-    departments: [...depts.entries()].filter(([id]) => used.has(id)).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    departments: deptRows.filter((d) => d.active).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
