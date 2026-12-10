@@ -55,11 +55,13 @@ describe("phone: a year and the minutes late for a manager (spec #1175)", () => 
     await fireEvent.press(screen.getByTestId("att-year-2026-10"));
     expect(await screen.findByTestId("att-month")).toBeTruthy();
 
+    // The month opened on the 1st, so Week starts at 28 Sep – 4 Oct; two steps forward reach the 12th.
     await fireEvent.press(screen.getByTestId("att-view-week"));
-    expect(await screen.findByTestId("att-day-2026-10-12")).toHaveTextContent(/09:12–16:20.*12 Min late.*40 Min early/);
-    await fireEvent.press(screen.getByTestId("att-prev"));
+    await fireEvent.press(await screen.findByTestId("att-next"));
     expect(await screen.findByTestId("att-day-2026-10-06")).toHaveTextContent(/One punch/);
     expect(screen.getByTestId("att-day-2026-10-07")).toHaveTextContent(/1 hr 5 Min late.*4 hr early/);
+    await fireEvent.press(screen.getByTestId("att-next"));
+    expect(await screen.findByTestId("att-day-2026-10-12")).toHaveTextContent(/09:12–16:20.*12 Min late.*40 Min early/);
     expect(screen.getByTestId("attendance-person")).not.toHaveTextContent(/Partial/);
 
     const own = server([], { "GET /attendance/me": meRoute() });
