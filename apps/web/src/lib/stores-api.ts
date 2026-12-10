@@ -3,7 +3,7 @@ import type {
   WireImportResult, WireItemRequest, WireOverBookCard, WireReorderLine, WireShelfView, WireStoresCategory, WireStoresItem, WireStoresPickers,
   WireStoresShelf, WireStoresStore, WireTicket, WireTicketTimeline, WireCustodyResult, WirePorterRow, WireCustodyLookup, WireReturnTicket, WireLateScan,
   WireGatePass, WireGatePassForm, WireGatePassLookup, WireGatePassScanResult, WireTowerSummary, WireTowerView,
-  WireBulkBatch, WireBulkMatch, WireBulkSetup, WireBulkSummary, WireStockItem, WireStoresStock, WireStoresToday,
+  WireBulkBatch, WireBulkMatch, WireBulkSetup, WireBulkSummary, WireStockItem, WireStoresStock, WireStoresToday, StoresTrackMode,
 } from "@hmis/contracts";
 import type { WireRenderedDocument } from "./print-api";
 
@@ -46,8 +46,11 @@ export const addCategory = (b: { code: string; name: string; nameHi?: string | n
   api("POST", "/stores/categories", b);
 export const listItems = (): Promise<{ items: WireStoresItem[] }> => api("GET", "/stores/items");
 export const addItem = (b: {
-  code: string; name: string; class: string; baseUom: string; categoryId: string | null; trackMode: "expensed" | "shelf" | "durable" | null; searchAliases?: string[];
+  code: string; name: string; class: string; baseUom: string; categoryId: string | null; trackMode: StoresTrackMode | null; searchAliases?: string[];
 }): Promise<{ itemId: string }> => api("POST", "/stores/items", b);
+/** #1154 (R8, Setup's item drawer): the group, how it is kept and the other names — each its own audited act (decision 11). */
+export const editItem = (itemId: string, b: { categoryId?: string; trackMode?: string; searchAliases?: string[]; reason?: string | null }): Promise<{ ok: true }> =>
+  api("POST", `/stores/items/${enc(itemId)}`, b);
 export const importItems = (rows: { code: string; name: string; class: string; baseUom: string; category: string; trackMode: string; aliases?: string | null }[], dryRun: boolean): Promise<WireImportResult> =>
   api("POST", "/stores/items/import", { rows, dryRun });
 export const listStores = (): Promise<{ stores: WireStoresStore[] }> => api("GET", "/stores/stores");

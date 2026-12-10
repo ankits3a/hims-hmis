@@ -10,7 +10,8 @@ import { router } from "../router";
 import { renderWithRouter } from "../test-utils";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./stores-tickets";
 import { StoresShelf } from "./stores-shelf";
-import { StoresDesk, StoresSetup } from "./stores-desk";
+import { StoresDesk } from "./stores-desk";
+import { StoresSetup } from "./stores-setup";
 import type { WireTicket, WireTimelineStep } from "@hmis/contracts";
 
 /**
@@ -360,30 +361,35 @@ describe("SHOULD", () => {
   });
 
   it("#16 materials head: create an item from the request in place; the over-book card opens the shelf check; class names are words", async () => {
+    // #1154 (R8): Setup's lists are drawers now — the ask's "Create item" opens the + New item drawer with the asked
+    // name, and one Save makes the item and answers the ask; the shelf's drawer carries its over-book card.
     const calls = mock({
-      "GET /stores/categories": { body: { categories: [] } },
-      "GET /stores/items": { body: { items: [{ id: "i1", code: "HK-MOP-0001", name: "Wet mop refill", class: "consumable_dated", baseUom: "piece", categoryId: null, categoryName: null, trackMode: "shelf", searchAliases: [], active: true, issuePack: { uom: "piece", multiplier: 1 } }] } },
+      "GET /stores/categories": { body: { categories: [{ id: "c1", code: "HSK", name: "Housekeeping and sanitation", nameHi: null, parentId: null, active: true }] } },
+      "GET /stores/items": { body: { items: [{ id: "i1", code: "HK-MOP-0001", name: "Wet mop refill", class: "consumable_dated", baseUom: "piece", categoryId: "c1", categoryName: "Housekeeping and sanitation", trackMode: "shelf", searchAliases: [], active: true, issuePack: { uom: "piece", multiplier: 1 } }] } },
       "GET /stores/requests": { body: { requests: [{ id: "r1", name: "Toilet brush long handle", note: null, status: "open", requestedBy: "u2", shelfId: "s1", departmentId: "d1", resolvedItemId: null, createdAt: ago(300), similar: [] }] } },
       "POST /stores/items": { body: { itemId: "i99" } },
       "POST /stores/requests/r1/resolve": { body: { ok: true } },
-      "GET /stores/shelves": { body: { shelves: [] } },
+      "GET /stores/shelves": { body: { shelves: [{ id: "s1", code: "HSK-F1", name: "Housekeeping F1", kind: "shelf", parentId: "f1", departmentId: "d1", suppliedBy: null, custodianRoles: [], departmentCode: "HSK", departmentName: "Housekeeping", floorName: "1st floor" }] } },
       "GET /stores/stores": { body: { stores: [] } },
       "GET /stores/pickers": { body: { floors: [], departments: [] } },
       "GET /stores/cards": { body: { cards: [{ cardId: "k1", shelfId: "s1", shelfName: "Housekeeping F1", checkId: "c", at: ago(60), lines: [{ itemId: "i3", name: "Dustbin 20 L", book: 6, counted: 7 }] }] } },
     }, { hospital: ["stores.masters.manage"], scoped: { department: {}, floor: {} } });
     const user = userEvent.setup();
     renderWithRouter(<StoresSetup />);
-    await user.click(await screen.findByRole("tab", { name: "Items" }));
-    expect(await screen.findByRole("cell", { name: "Consumable, dated" })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "New items" }));
-    await user.click(await screen.findByRole("button", { name: "Create item" }));
-    const form = await screen.findByTestId("request-create-r1");
+    await user.click(await screen.findByTestId("setup-item-HK-MOP-0001"));
+    expect(within(await screen.findByTestId("setup-item-drawer")).getByText("Consumable, dated")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^New item asks/ }));
+    await user.click(await screen.findByTestId("setup-ask-r1"));
+    await user.click(within(await screen.findByTestId("setup-ask-drawer")).getByRole("button", { name: "Create item" }));
+    const form = await screen.findByTestId("setup-new-item");
     expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("Toilet brush long handle");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Group" }), "c1");
     await user.type(within(form).getByRole("textbox", { name: "Code" }), "HK-BRS-0009");
-    await user.click(within(form).getByRole("button", { name: "Add item" }));
+    await user.click(within(form).getByRole("button", { name: "Save item" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/stores/requests/r1/resolve")?.body).toEqual({ outcome: "created", itemId: "i99" }));
     expect(calls.find((c) => c.method === "POST" && c.path === "/stores/items")?.body).toMatchObject({ name: "Toilet brush long handle", code: "HK-BRS-0009" });
-    await user.click(screen.getByRole("tab", { name: "Shelves" }));
+    await user.click(screen.getByRole("tab", { name: /^Department shelves/ }));
+    await user.click(await screen.findByTestId("setup-shelf-HSK-F1"));
     const card = await screen.findByTestId("stores-over-book");
     expect(within(card).getByRole("link", { name: "Open shelf check" })).toHaveAttribute("href", "/stores/shelf/s1?check=1");
   });

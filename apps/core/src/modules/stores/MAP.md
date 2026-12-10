@@ -726,6 +726,29 @@ department shelves every department (housekeeping included) receives from. Pharm
   targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
   `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
 
+## 10p. The redesign, phase 2 slice R8: Setup (#1154; board `Setup.dc.html`; surfaces only)
+- Web `/stores/setup` is `apps/web/src/screens/stores-setup.tsx` (+ `apps/web/src/screens/stores-setup-drawers.tsx`, `apps/web/src/screens/stores-setup-model.ts`, `apps/web/src/screens/stores-setup.css`);
+  `apps/web/src/screens/stores-desk.tsx` re-exports `StoresSetup` so `apps/web/src/router.tsx` did not move. Lists are Stock's `.stw` (search, chips, rows); drawers
+  are the Users screen's `.au-drawer wide` (`apps/web/src/screens/admin-users.css`, `CloseIcon`). Tabs keep R1's `?tab=` keys (`items`, `categories`,
+  `stores`, `shelves`, `par`, `requests`); `?q=` opens Items filtered. Default tab is Items (the board's).
+- Items chips: "No usual stock" = kept as counted stock with no usual stock at the CENTRAL store (`GET stores/stock`, as Stock
+  reads it; refused ⇒ the chip and column are left out). "Possible duplicates" = the merge agent's own pairs (`GET
+  pharmacy/office/items`, `materials.items.merge`; without it, no chip). Tab "Usual stock N" counts the central store's lines.
+- Item drawer: group / how it is kept / other names → `POST stores/items/:id` (`updateStoresItem`, an act each); name and
+  "Stop using" / "Use again" → materials `PATCH /materials/items/:id` (`materials.items.manage`); usual stock per store →
+  `POST stores/par`; "Merge into another item" → the existing item merge (preview, raise for the MS's approval, Merge now).
+- "+ New item": the name goes to `POST stores/bulk/match` (`matchDocumentNames`: matched / near `similarNames` ⇒ the gold
+  "looks like" card; new ⇒ group, unit, kept-as, type, code filled into boxes nobody typed in). Save = `POST stores/items`;
+  from an ask it also answers it `created`. "Type" (class) is shown though the board omits it: `class` is required.
+- Usual stock: ONE table per store or shelf (`GET stores/stock?store=` or `GET stores/shelves/:id`), edited in place, saved
+  together as one `POST stores/par` per changed line (a refused line keeps its typing and shows the server's reason).
+  "Suggestions" embeds `apps/web/src/screens/stores-par.tsx` `ParSuggestionsList`; `/stores/par` still renders it in its own page.
+- New item asks read `requestedByName` and `departmentName` (added to `listNewItemRequests`, a read). "Decline" is NOT
+  built: `stores_item_requests` CHECKs status in (open, created, use_existing) with a resolved item, so it owes a migration.
+- Help: `setup` (Items) + `setupGroups|Stores|Shelves|Usual|Asks`; the "?" follows the open tab. Tour ids `setup-tabs`,
+  `setup-new`, `setup-bulk`, `setup-list`, `setup-usual`; the manager tour's `setup` step also points at `setup-tabs` and a new
+  `items` step at `setup-new` (both skipped on Today).
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another
