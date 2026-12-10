@@ -1,6 +1,6 @@
 ---
 issue: 1178
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-0: staff record, joining and leaving in one step (#1178)
