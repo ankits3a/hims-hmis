@@ -68,7 +68,10 @@ import { BillingOffice } from "./screens/billing-office";
 import { OpsMode } from "./screens/ops-mode";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
-import { StoresDesk, StoresSetup } from "./screens/stores-desk";
+import { StoresSetup } from "./screens/stores-desk";
+import { StoresHome } from "./screens/stores-today";
+import { StoresStock } from "./screens/stores-stock";
+import { StoresLanding } from "./components/stores/stores-landing";
 import { StoresShelf } from "./screens/stores-shelf";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./screens/stores-tickets";
 import { StoresGate, StoresPasses } from "./screens/stores-gate";
@@ -171,11 +174,17 @@ const NAV_GROUPS: readonly NavGroup[] = ["desk", "patients", "opd", "imaging", "
  * a department's HOD had no way into Stores but a typed URL. Presentation only: the server asks each grant at the
  * department it acts on.
  */
+/**
+ * #1154 (R2) — `notWith`: a row NOT shown to a holder (hospital scope) of any of these, because a screen they have
+ * carries its work already (the control tower's lanes are the materials head's and the storekeeper's Today).
+ */
 type NavEntry = {
   to: string; label: string; permission: string; group: NavGroup; anyOf?: readonly string[]; anyScope?: readonly string[]; labMode?: LabMode | "never";
+  notWith?: readonly string[];
 };
 const navVisible = (e: NavEntry, can: (p: string) => boolean, anywhere: (p: string) => boolean = can): boolean =>
-  can(e.permission) || (e.anyOf ?? []).some((p) => can(p)) || (e.anyScope ?? []).some((p) => anywhere(p));
+  (can(e.permission) || (e.anyOf ?? []).some((p) => can(p)) || (e.anyScope ?? []).some((p) => anywhere(p)))
+  && !(e.notWith ?? []).some((p) => can(p));
 /**
  * Past this many places the bar stops being a row and becomes a wall: an owner-shaped grant drew
  * fifty links over seven lines, 250 px of menu above every screen (measured at 1280 px, 2026-10-01).
@@ -305,24 +314,25 @@ const NAV: readonly NavEntry[] = [
    * Receive goods, Counts and the single Buying screen arrive with R2–R4, each slice adding its own row. Every row
    * keeps the grant it had (`nav-parity.test.ts` pairs a manifest path with its permission); no permission is new.
    * Row order is the order a person meets them: the dedup in `ShellChrome` keeps the FIRST row a person may see for
-   * a path, so `/stores` reads "Home" to the materials head and the storekeeper and "My shelf" to a ward.
+   * a path, so `/stores` reads "Today" to the materials head and the storekeeper (R2) and "My shelf" to a ward.
    */
   // STORES S1 (#1111, decision 0099) — the Stores home, `storesManifest.menu`'s entry; audit fix F2 (#1154): the
-  // storekeeper (`materials.stock.issue`) sees it too. The night store and the auditor keep their way in.
-  {
-    to: "/stores", label: "nav.storesHome", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"],
-    anyScope: ["stores.nightstore.issue", "stores.audit.read"],
-  },
+  // storekeeper (`materials.stock.issue`) sees it too. #1154 R2: it is Today (one work list) for both.
+  { to: "/stores", label: "nav.storesToday", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   // The HOD's approvals (department scope; the medical superintendent stands in at hospital scope).
   { to: "/stores/approve", label: "nav.storesToApprove", permission: "stores.indents.approve", group: "stores", anyScope: ["stores.indents.approve"] },
   // A ward's or a department's own shelf (`/stores` lists their shelves; the phone shelf is one tap on).
   { to: "/stores", label: "nav.storesMyShelf", permission: "stores.masters.manage", group: "stores", anyScope: ["stores.shelf.read", "stores.shelf.work"] },
+  // The night store's keeper and the stores auditor keep their way in to `/stores` (their own links).
+  { to: "/stores", label: "nav.storesHome", permission: "stores.masters.manage", group: "stores", anyScope: ["stores.nightstore.issue", "stores.audit.read"] },
   // The porter's one screen.
   { to: "/stores/porter", label: "nav.storesInHands", permission: "stores.carry", group: "stores", anyScope: ["stores.carry"] },
   // STORES S2c (#1119) — the guard's Gate, the only screen a guard has (`storesManifest.menu`'s row).
   { to: "/stores/gate", label: "nav.storesGate", permission: "stores.gatepass.scan", group: "stores" },
   // The storekeeper's pick list (the night store's issuer picks there too).
   { to: "/stores/pick", label: "nav.storesToPick", permission: "materials.stock.issue", group: "stores", anyScope: ["stores.nightstore.issue"] },
+  // #1154 R2 — Stock: every Stores item, where it is (the materials head's third row, the storekeeper's after To pick).
+  { to: "/stores/stock", label: "nav.storesStock", permission: "stores.masters.manage", group: "stores", anyOf: ["materials.stock.issue"] },
   // A department asks for stock (the planner's top-up, S7 #1117) and receives what is arriving (S2b #1112).
   { to: "/stores/topup", label: "nav.storesAskStock", permission: "stores.shelf.work", group: "stores", anyScope: ["stores.shelf.work"] },
   { to: "/stores/receive", label: "nav.storesArriving", permission: "stores.shelf.work", group: "stores", anyScope: ["stores.shelf.work"] },
@@ -339,8 +349,9 @@ const NAV: readonly NavEntry[] = [
   { to: "/stores/assets", label: "nav.storesAssets", permission: "stores.assets.read", group: "stores", anyScope: ["stores.assets.manage", "stores.assets.export"] },
   // STORES S2c (#1119) — the store's gate passes, `storesManifest.menu`'s row.
   { to: "/stores/passes", label: "nav.storesPasses", permission: "stores.gatepass.raise", group: "stores" },
-  // STORES S3 (#1113) — the control tower, `storesManifest.menu`'s row, until Today (R2) carries its work list.
-  { to: "/stores/tower", label: "nav.storesTower", permission: "stores.tower.read", group: "stores" },
+  // STORES S3 (#1113) — the control tower, `storesManifest.menu`'s row. #1154 R2: Today carries its lanes for the materials
+  // head and the storekeeper, so the row stays for the tower's other readers (the owner, the superintendent, the duty manager).
+  { to: "/stores/tower", label: "nav.storesTower", permission: "stores.tower.read", group: "stores", notWith: ["stores.masters.manage", "materials.stock.issue"] },
   // Setup: item groups, items, stores, shelves, usual stock levels, new items, and Add items in bulk — out of the daily path.
   { to: "/stores/setup", label: "nav.storesSetup", permission: "stores.masters.manage", group: "stores" },
   // Decision 0067 — the outside-test list (ECG, echo …), `orderingManifest.menu`'s entry.
@@ -815,7 +826,8 @@ const indexRoute = createRoute({
   path: "/",
   // DD-0 (#626, owner R5 2026-09-18) — a doctor of a unit lands on the Tower once per browser
   // session; everybody else (and the doctor's next visit to `/`) gets the Desk, unchanged.
-  component: function HomeScreen() { return <DoctorLanding><Desk /></DoctorLanding>; },
+  // #1154 D2 — a storekeeper (or materials head) with only Stores grants lands on Today, once per session.
+  component: function HomeScreen() { return <StoresLanding><DoctorLanding><Desk /></DoctorLanding></StoresLanding>; },
 });
 
 /**
@@ -1946,7 +1958,18 @@ const attendanceLinksRoute = createRoute({
 const storesDeskRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/stores",
-  component: StoresDesk,
+  // #1154 R2: Today for the materials head and the storekeeper; a department's shelves and links for everyone else.
+  component: StoresHome,
+});
+// #1154 R2 — Stock: every Stores item, where it is; `?item=` opens its drawer (Today's "Running low" rows), `?q=` searches.
+const storesStockRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/stores/stock",
+  validateSearch: (s: Record<string, unknown>): { item?: string; q?: string } => ({
+    ...(typeof s.item === "string" && s.item !== "" ? { item: s.item } : {}),
+    ...((typeof s.q === "string" && s.q !== "") || typeof s.q === "number" ? { q: String(s.q) } : {}),
+  }),
+  component: StoresStock,
 });
 // #1154 (R1) — Setup: the masters' six lists moved off `/stores` (now the home), plus Add items in bulk. `?tab=` opens a
 // list and `?q=` filters Items (an F8 item hit lands here with its code).
@@ -2023,7 +2046,8 @@ const storesRoundRoute = createRoute({
 // suppliers, non-drug QC. Department-scoped holders reach it too, so its menu row also shows for a grant at ANY scope.
 const storesBuyRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/buy",
-  validateSearch: (s: Record<string, unknown>): { pr?: string; tab?: string } => ({ pr: str(s.pr), tab: str(s.tab) }),
+  // #1154 R2: `?item=` opens Ask to buy with that item filled (Stock's drawer).
+  validateSearch: (s: Record<string, unknown>): { pr?: string; tab?: string; item?: string } => ({ pr: str(s.pr), tab: str(s.tab), item: str(s.item) }),
   component: StoresBuy,
 });
 // STORES S5b (#1115) — the buying desk (16:9: Buy now, Grouping, RFQs, Comparisons, Awards, POs) and, from a notice, the
@@ -2166,7 +2190,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
-      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
+      billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,
       counterInstrumentsRoute, instrumentReconcileRoute, partnerReceivablesRoute, partnerPnlRoute,
       // FD-2 — 47 -> 46. `/counter/seat` is GONE, the seat serves `counterDeskRoute` above, and
       // `/counter/seat/figures` follows it to `/counter/figures`. `caddyfile-parity.test.ts` pins

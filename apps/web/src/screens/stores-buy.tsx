@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -97,11 +97,13 @@ function BudgetLine({ b }: { b: WirePurchaseRequest["budget"] }): React.ReactEle
 export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const search = useSearch({ strict: false }) as { pr?: string; tab?: string; month?: string };
+  const search = useSearch({ strict: false }) as { pr?: string; tab?: string; month?: string; item?: string };
   const ctx = useQuery({ queryKey: ["stores", "buy", "context"], queryFn: buyContext, retry: false });
   const tabs = tabsOf(ctx.data);
   const [tab, setTab] = useState<Tab | null>(null);
+  // #1154 R2: Stock's "Ask to buy" arrives with `?item=` — the Ask to buy tab, the item filled.
   const first: Tab | null = search.pr !== undefined && tabs.includes("approve") ? "approve"
+    : search.item !== undefined && tabs.includes("ask") ? "ask"
     : (search.tab !== undefined && (tabs as string[]).includes(search.tab) ? search.tab as Tab : tabs[0] ?? null);
   const shown = tab !== null && tabs.includes(tab) ? tab : first;
   const online = useOnline();
@@ -122,7 +124,7 @@ export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement
                 <button key={k} type="button" role="tab" aria-selected={shown === k} style={shown === k ? primary : btn} onClick={() => setTab(k)}>{t(`stores.buy.tab.${k}`)}</button>
               ))}
             </div>
-            {shown === "ask" && <AskTab ctx={ctx.data!} />}
+            {shown === "ask" && <AskTab ctx={ctx.data!} initialItem={search.item} />}
             {shown === "approve" && <ApproveTab ctx={ctx.data!} focus={search.pr} />}
             {shown === "mine" && <MineTab />}
             {shown === "handover" && <HandoverTab ctx={ctx.data!} />}
@@ -153,7 +155,7 @@ function tabsOf(c: BuyContext | undefined): Tab[] {
 
 type Draft = { preview: LinePreview; qty: string; estimate: string; why: string; replacesTag: string; usePerDay: string };
 
-function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
+function AskTab({ ctx, initialItem }: { ctx: BuyContext; initialItem?: string }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const refusal = useRefusal();
@@ -176,6 +178,13 @@ function AskTab({ ctx }: { ctx: BuyContext }): React.ReactElement {
       setLines([...lines, { preview: p, qty: "1", estimate: "", why: "", replacesTag: "", usePerDay: "" }]);
     }).catch((e: unknown) => setNotice({ text: refusal(e), ok: false }));
   };
+  // #1154 R2: an item named by the link (Stock's "Ask to buy") is put on the request once, as if picked from the list.
+  const filled = useRef<string | null>(null);
+  useEffect(() => {
+    if (initialItem === undefined || filled.current === initialItem) return;
+    filled.current = initialItem;
+    pick(initialItem);
+  });
   const set = (i: number, patch: Partial<Draft>): void => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const ready = lines.length > 0 && lines.every((l) => Number(l.qty) > 0 && Number.isInteger(Number(l.qty))
     && (l.preview.unitEstimatePaise !== null || Number(l.estimate) > 0)
