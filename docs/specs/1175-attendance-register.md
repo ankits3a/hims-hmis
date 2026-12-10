@@ -1,11 +1,15 @@
 ---
 issue: 1175
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — Attendance register: day, week, month and year with check-in/out times, for HR & payroll (#1175)
 
-Status: APPROVED 2026-12-10 by the owner ("yes execute the spec file"), with ruling 4 added at approval.
+Status: APPROVED 2026-12-10 by the owner ("yes execute the spec file"), with ruling 4 added at approval. BUILT
+2026-12-10; rulings recorded as decision 0109. D1–D9 were red against `main` before the build. Changed against the
+text below: the downloads are `/attendance/register/csv` and `/attendance/year/csv` (the house path, as the OPD
+reports), not `register.csv`; D8's test was corrected before the first push (the month opens on the 1st, so the 12th
+is two weeks forward). The web person panel offers Week, Month and Year (Day is the register's own tab).
 
 ## What the owner asked (2026-12-10)
 
