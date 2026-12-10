@@ -139,6 +139,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/stores/porter` | `apps/web/src/screens/stores-tickets` |
 | `/stores/receive` | `apps/web/src/screens/stores-tickets` |
 | `/stores/services` | `apps/web/src/screens/stores-services` |
+| `/stores/setup` | `apps/web/src/screens/stores-desk` |
 | `/stores/shelf/$shelfId` | `apps/web/src/screens/stores-shelf` |
 | `/stores/tickets/$indentId` | `apps/web/src/screens/stores-tickets` |
 | `/stores/topup` | `apps/web/src/screens/stores-topup` |

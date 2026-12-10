@@ -87,9 +87,8 @@ describe("one request number format on every Stores screen (spec #1154)", () => 
     // The request's own timeline: the heading names it the one way, and the full number is there for whoever needs it.
     window.innerWidth = 1366;
     renderWithRouter(<StoresTicketTimeline indentId="t1" />);
-    const timeline = await screen.findByTestId("stores-timeline");
-    expect(await within(timeline).findByRole("heading", { level: 1 })).toHaveTextContent("Request 0001");
-    expect(timeline).toHaveTextContent("MIN2611100001");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Request 0001");
+    expect(screen.getByTestId("stores-timeline")).toHaveTextContent("MIN2611100001");
     cleanup();
 
     // Hindi: the same format, in the reader's language.

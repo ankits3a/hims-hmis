@@ -10,7 +10,7 @@ import { router } from "../router";
 import { renderWithRouter } from "../test-utils";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./stores-tickets";
 import { StoresShelf } from "./stores-shelf";
-import { StoresDesk } from "./stores-desk";
+import { StoresDesk, StoresSetup } from "./stores-desk";
 import type { WireTicket, WireTimelineStep } from "@hmis/contracts";
 
 /**
@@ -127,7 +127,7 @@ describe("MUST", () => {
     expect(within(screen.getByTestId("pick-t6")).getByRole("button", { name: "Issue" })).toBeInTheDocument();
   });
 
-  it("#4 a ticket shows its last four everywhere; the full number only on the timeline", async () => {
+  it("#4 a ticket shows its last four everywhere (#1154 D6: as \"Request 0001\"); the full number only on the timeline", async () => {
     mock({
       "GET /stores/tickets/to-approve": { body: { tickets: [ticket()] } },
       "GET /stores/tickets/to-receive": { body: { tickets: [inTransit()] } },
@@ -135,12 +135,12 @@ describe("MUST", () => {
     });
     const a = renderWithRouter(<StoresApprove />);
     const card = await screen.findByTestId("approve-t1");
-    expect(within(card).getByText("0001")).toBeInTheDocument();
+    expect(within(card).getByText("Request 0001")).toBeInTheDocument();
     expect(card.textContent).not.toContain("MIN2611100001");
     a.unmount();
     const b = renderWithRouter(<StoresReceive />);
     const rc = await screen.findByTestId("receive-t1");
-    expect(within(rc).getByText("0001")).toBeInTheDocument();
+    expect(within(rc).getByText("Request 0001")).toBeInTheDocument();
     expect(rc.textContent).not.toContain("MIN2611100001");
     b.unmount();
     renderWithRouter(<StoresTicketTimeline indentId="t1" />);
@@ -344,7 +344,7 @@ describe("SHOULD", () => {
     expect(calls.find((c) => c.path === "/stores/who-to-ask")?.query).toBe("shelfId=s1");
   });
 
-  it("#15 an open ticket reads 'Ticket 0001 waits for HOD' with Add to it as the primary", async () => {
+  it("#15 an open ticket reads 'Request 0001 waits for HOD' (#1154 D6) with Add to it as the primary", async () => {
     mock({
       "GET /stores/shelves/s1": { body: SHELF },
       "GET /stores/shelves/s1/reorder": { body: { lines: [{ itemId: "i1", code: "M", name: "Wet mop refill", onHand: 2, proposed: 10, packUom: "piece", packSize: 1 }] } },
@@ -353,7 +353,7 @@ describe("SHOULD", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresShelf shelfId="s1" />);
     await user.click(await screen.findByRole("button", { name: "Reorder" }));
-    expect(await screen.findByText("Ticket 0001 waits for HOD")).toBeInTheDocument();
+    expect(await screen.findByText("Request 0001 waits for HOD")).toBeInTheDocument();
     const add = screen.getByRole("button", { name: "Add to it" });
     expect(add).toHaveAttribute("data-primary", "true");
     expect(screen.getByRole("button", { name: "Send" })).not.toHaveAttribute("data-primary", "true");
@@ -372,7 +372,7 @@ describe("SHOULD", () => {
       "GET /stores/cards": { body: { cards: [{ cardId: "k1", shelfId: "s1", shelfName: "Housekeeping F1", checkId: "c", at: ago(60), lines: [{ itemId: "i3", name: "Dustbin 20 L", book: 6, counted: 7 }] }] } },
     }, { hospital: ["stores.masters.manage"], scoped: { department: {}, floor: {} } });
     const user = userEvent.setup();
-    renderWithRouter(<StoresDesk />);
+    renderWithRouter(<StoresSetup />);
     await user.click(await screen.findByRole("tab", { name: "Items" }));
     expect(await screen.findByRole("cell", { name: "Consumable, dated" })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "New items" }));

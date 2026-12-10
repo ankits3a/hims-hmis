@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDock, logged } from "../agent-dock";
 import { useCopilot } from "../../lib/use-copilot";
+import { requestLabel } from "../../lib/stores-request";
 import type { AgentLine } from "../agent-dock";
 import type { CopilotProposal } from "../../lib/copilot-api";
 import type { CopilotStoresPlaces, CopilotStoresReorderPick, CopilotStoresTickets } from "@hmis/contracts";
@@ -19,7 +20,7 @@ import type { CopilotStoresPlaces, CopilotStoresReorderPick, CopilotStoresTicket
 const isKind = (p: unknown, kind: string): boolean => typeof p === "object" && p !== null && (p as { kind?: unknown }).kind === kind;
 
 export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar" }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [log, setLog] = useState<AgentLine[]>([]);
   const onNote = useCallback((text: string) => { setLog((l) => logged(l, text)); }, []);
   const terms = useCallback((): string[] => [], []);
@@ -52,7 +53,7 @@ export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar"
       )}
       {tickets !== null && tickets.tickets.length > 0 && (
         <p data-testid="stores-copilot-tickets" className="m-0 text-xs" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {tickets.tickets.join(" · ")}
+          {tickets.tickets.map((no) => requestLabel(no, i18n.language)).join(" · ")}
         </p>
       )}
       {pick !== null && !copilot.busy && (

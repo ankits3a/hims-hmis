@@ -16,6 +16,7 @@ import { ScanOrType } from "./stores-assets";
 import type { DeliverLine } from "../lib/stores-api";
 import type { WireCustodyLookup, WireLateScan, WireTicket, WireTimelineStep } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { requestLabel } from "../lib/stores-request";
 
 /**
  * STORES S2a (#1112) — THE TICKET SCREENS (spec "## Screens"): Approve (phone, from the notice), To pick (the
@@ -95,11 +96,12 @@ export const when = (iso: string, now: Date = new Date()): string => {
 
 /**
  * UX pass (walk findings 4, 5) — a ticket is named by its last four digits on every screen (the label's typed
- * fallback, what a porter and a keeper say aloud), and the number is always a link to its timeline. The full
- * number is the timeline's heading alone.
+ * fallback, what a porter and a keeper say aloud), and the number is always a link to its timeline.
+ * #1154 (D6): in the one format, "Request 0019" (`lib/stores-request.ts`); the full number is on the timeline alone.
  */
 export function TicketNo({ id, no }: { id: string; no: string }): React.ReactElement {
-  return <Link to="/stores/tickets/$indentId" params={{ indentId: id }} className="stores-no" style={{ flexShrink: 0 }}>{no.slice(-4)}</Link>;
+  const { i18n } = useTranslation();
+  return <Link to="/stores/tickets/$indentId" params={{ indentId: id }} className="stores-no" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{requestLabel(no, i18n.language)}</Link>;
 }
 
 /** The deep link a Now card or the shelf carries (`?ticket=` / `?transfer=`, walk finding 6). */
@@ -423,7 +425,7 @@ const NEXT_STEP: Partial<Record<WireTicket["stage"], { to: "/stores/approve" | "
 };
 
 export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline({ indentId }: { indentId: string }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "ticket", indentId], queryFn: () => getTicket(indentId), retry: false });
   if (q.isError) {
     // Audit fix F4 (#1154): "Not your department" only for the server's 403 (`timeline.ts` `not_permitted`); an unknown
@@ -449,8 +451,12 @@ export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline
     <div data-testid="stores-timeline" className="stores-ui" style={page}>
       <Offline />
       <h1 style={{ margin: 0, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {`${ticket.indentNo} · ${t(`stores.ticket.stage.${ticket.stage}`)}`}
+        {`${requestLabel(ticket.indentNo, i18n.language)} · ${t(`stores.ticket.stage.${ticket.stage}`)}`}
       </h1>
+      {/* #1154 (D6): the one place the full number shows — for the file, a phone call to another store, the auditor. */}
+      <span data-testid="timeline-full-no" style={{ ...cell, fontSize: 12, color: "var(--dim, #5c6f66)", fontVariantNumeric: "tabular-nums" }}>
+        {t("stores.ticket.fullNo", { no: ticket.indentNo })}
+      </span>
       <div style={{ display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", overflow: "hidden" }}>
         <span style={cell}>{`${ticket.department.name} · ${ticket.shelf.name}`}</span>
         {next !== undefined && <Link to={next.to} search={{ ticket: ticket.id }} className="stores-btn">{t(next.label)}</Link>}
@@ -665,7 +671,7 @@ const itemsOf = (tk: WireTicket): string =>
  * end-of-shift red card rather than shouting all day.
  */
 export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["stores", "custody-mine"], queryFn: myCustody, retry: false });
   const [code, setCode] = useState("");
@@ -734,7 +740,7 @@ export const StoresPorter = withStoresDock(function StoresPorter(): React.ReactE
         <section data-testid="porter-confirm" style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "2px solid var(--ink, #222)", paddingTop: 6 }}>
           <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("stores.ticket.takingFrom", { name: found.at.holder.name })}</strong>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 700 }}>{`→ ${found.at.ticket.shelf.name}`}</span>
-          <span style={small}>{`${found.at.ticket.indentNo.slice(-4)} · ${t("stores.ux.from", { name: found.at.ticket.source.name })}`}</span>
+          <span style={small}>{`${requestLabel(found.at.ticket.indentNo, i18n.language)} · ${t("stores.ux.from", { name: found.at.ticket.source.name })}`}</span>
           <span style={small}>{itemsOf(found.at.ticket)}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" style={{ ...primary, flex: 1 }} disabled={busy} onClick={take}>{t("stores.ticket.take")}</button>

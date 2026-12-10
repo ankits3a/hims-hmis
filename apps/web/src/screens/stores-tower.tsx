@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { getTower, getTowerSummary } from "../lib/stores-api";
 import { StoresDock, StoresScreen } from "../components/stores/stores-screen";
+import { requestLabel } from "../lib/stores-request";
 import "./stores.css";
 import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from "@hmis/contracts";
 
@@ -160,13 +161,16 @@ function RedStrip({ cards }: { cards: WireRedCard[] | undefined }): React.ReactE
 }
 
 function RedCard({ card }: { card: WireRedCard }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // #1154 (D6): a request (stuck, short) reads "Request 0019"; a pass or an asset keeps its last four digits.
+  const what = card.indentId !== null && /^MIN\d+$/.test(card.what) ? requestLabel(card.what, i18n.language)
+    : /^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what;
   const body = (
     <>
       {/* Audit fix F7 (#1154): the word is never cut ("O…" at 1366); the title row wraps to a second line instead. */}
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0 }}>
         <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", whiteSpace: "nowrap", flexShrink: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
-        <b title={card.what} style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{/^[A-Z]{1,4}\d{10}$/.test(card.what) ? last4(card.what) : card.what}</b>
+        <b style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{what}</b>
       </div>
       <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.where}</div>
       <div className="tw-dim" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
@@ -208,7 +212,8 @@ function Lane({ lane, cards, fit }: { lane: StoresTowerLane; cards: WireTowerCar
 }
 
 function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const no = requestLabel(card.indentNo, i18n.language);
   const when = card.clock === null ? spanWords(card.minutes, t) : `${t(`stores.tower.clock.${card.clock.kind}`)} ${spanWords(card.clock.minutes, t)}`;
   // Audit fix F7 (#1154): a card grows past its slot when its title wraps, rather than cutting "Emergency" to "Emer…".
   const style: React.CSSProperties = { minHeight: CARD_PX - 6, boxSizing: "border-box", padding: "4px 8px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
@@ -218,9 +223,11 @@ function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
     }}>{t(`stores.tower.prio.${card.priority}`)}</span>
   );
   return (
-    <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${card.indentNo} · ${card.department.name}`}>
+    <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${no} · ${card.department.name}`}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, fontSize: 15 }}>
-        <b style={{ whiteSpace: "nowrap" }}>{last4(card.indentNo)} · {card.department.code}</b>
+        {/* #1154 (D6): "Request 0019", then the department on its own — never the "0019 · OT" shape. */}
+        <b style={{ whiteSpace: "nowrap" }}>{no}</b>
+        <span className="tw-dim" style={{ whiteSpace: "nowrap" }}>{card.department.code}</span>
         {/* A Stuck card's second line carries its clock, so its priority rides on the first line, beside the number. */}
         {card.clock !== null && badgeEl}
       </div>
