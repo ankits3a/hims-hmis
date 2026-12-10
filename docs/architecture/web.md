@@ -129,7 +129,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/stores/assets/tag` | `apps/web/src/screens/stores-assets` |
 | `/stores/bulk` | `apps/web/src/screens/stores-bulk` |
 | `/stores/buy` | `apps/web/src/screens/stores-buy` |
-| `/stores/buying` | `apps/web/src/screens/stores-buying` |
+| `/stores/buying` | `(redirect)` |
 | `/stores/condemn` | `apps/web/src/screens/stores-assets` |
 | `/stores/gate` | `apps/web/src/screens/stores-gate` |
 | `/stores/par` | `apps/web/src/screens/stores-par` |
