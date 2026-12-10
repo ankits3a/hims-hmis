@@ -38,7 +38,12 @@ export const StoresTopUp = withStoresDock(function StoresTopUp(): React.ReactEle
   const { t } = useTranslation();
   const q = useQuery({ queryKey: KEY, queryFn: myTopUps, retry: false });
   if (q.isError) {
-    return <div data-testid="stores-topup" className="stores-ui" style={page}><p style={{ margin: 0 }}>{t("stores.planner.failed")}</p></div>;
+    return (
+      <div data-testid="stores-topup" className="stores-ui" style={page}>
+        <StoresTitleRow screen="topup"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.planner.title")}</h1></StoresTitleRow>
+        <p style={{ margin: 0 }}>{t("stores.planner.failed")}</p>
+      </div>
+    );
   }
   if (q.data === undefined) {
     return (

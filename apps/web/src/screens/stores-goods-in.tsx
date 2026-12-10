@@ -77,10 +77,10 @@ export const StoresGoodsIn = withStoresDock(function StoresGoodsIn(): React.Reac
       <div className="sw-body">
         <main className="sw-main" style={{ gap: 16 }}>
           {q.isError ? (
-            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1></div>
+            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div>
               <div className="sw-card sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.goodsIn.notYours" : "stores.err.loadFailed")}</div></>
           ) : q.data === undefined ? (
-            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></>
+            <><div className="sw-head"><h1>{t("stores.goodsIn.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></>
           ) : <GoodsIn view={q.data} />}
         </main>
       </div>

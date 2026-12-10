@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresHelp } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { SubmitButton } from "../components/submit-button";
 import {
   cancelCount, closeCount, fetchAdjustments, fetchCount, fetchCountSheet, materialsErrorCode, postAdjustment, requestAdjustment, submitCount,
@@ -36,10 +36,10 @@ export const StoresCounts = withStoresDock(function StoresCounts(): React.ReactE
     <div className="pp sw" data-lang={i18n.language.startsWith("hi") ? "hi" : "en"} data-testid="stores-counts">
       <div className="sw-body">
         {q.isError ? (
-          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1></div>
+          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div>
             <div className="sw-card sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.counts.notYours" : "stores.err.loadFailed")}</div></main>
         ) : q.data === undefined ? (
-          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></main>
+          <main className="sw-main"><div className="sw-head"><h1>{t("stores.counts.title")}</h1><span className="grow" /><div style={{ flex: "0 1 360px", minWidth: 0 }}><StoresFind /></div></div><div className="sw-card sw-empty">{t("stores.requests.loading")}</div></main>
         ) : <Counts view={q.data} />}
       </div>
     </div>

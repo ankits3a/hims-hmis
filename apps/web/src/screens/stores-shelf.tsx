@@ -11,7 +11,7 @@ import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
 import { requestLabel } from "../lib/stores-request";
 
 /**
@@ -56,6 +56,7 @@ export const StoresShelf = withStoresDock(function StoresShelf({ shelfId }: { sh
     const status = shelf.error instanceof ApiError ? shelf.error.status : null;
     return (
       <div data-testid="stores-shelf" className="stores-ui" style={page}>
+        <StoresTitleRow screen="shelf"><h1 style={{ margin: 0, fontSize: 18 }}>{t("nav.storesMyShelf")}</h1></StoresTitleRow>
         {code === "not_permitted"
           ? <Refused at={{ shelfId }} testId="shelf-refused" title={t("stores.shelf.cannotOpen")} />
           : (

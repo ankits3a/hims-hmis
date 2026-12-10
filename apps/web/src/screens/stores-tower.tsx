@@ -94,7 +94,9 @@ export function StoresTower(): React.ReactElement {
 /* ═══════════════════════════════ the wall ═══════════════════════════════ */
 
 function Wall(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // #1154 D7: the wall is a paper-and-pine screen too (`.pp` + `data-lang`), dark tokens and all.
+  const lang = i18n.language.startsWith("hi") ? "hi" : "en";
   const { h } = useViewport();
   const q = useQuery({ queryKey: ["stores", "tower"], queryFn: getTower, refetchInterval: REFRESH_MS, retry: false });
   // Anti burn-in: a few pixels each hour, in a small square.
@@ -112,7 +114,7 @@ function Wall(): React.ReactElement {
 
   if (q.isError && refused(q.error)) {
     return (
-      <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
+      <div data-testid="stores-tower" className="pp stores-ui stores-tower" data-lang={lang} style={root}>
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <p data-testid="tower-refused" style={{ fontSize: 24, margin: 0 }}>{t("stores.tower.refused")}</p>
         </div>
@@ -122,7 +124,7 @@ function Wall(): React.ReactElement {
   }
 
   return (
-    <div data-testid="stores-tower" className="stores-ui stores-tower" style={root}>
+    <div data-testid="stores-tower" className="pp stores-ui stores-tower" data-lang={lang} style={root}>
       <StoresGuideFrame>
       <header style={{ display: "flex", alignItems: "center", gap: 16, height: 44, flexShrink: 0 }}>
         <Link to="/stores" className="tw-dim" style={{ fontSize: 14, color: "var(--tw-dim)" }}>‹ {t("stores.tower.back")}</Link>

@@ -450,6 +450,7 @@ export const StoresTicketTimeline = withStoresDock(function StoresTicketTimeline
     return (
       <div data-testid="stores-timeline" className="stores-ui" style={page}>
         <Offline />
+        <StoresTitleRow screen="request"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.ticket.timelineTitle")}</h1></StoresTitleRow>
         {code === "not_permitted" ? <Refused at={{ indentId }} testId="timeline-refused" /> : (
           <div data-testid="timeline-refused" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <p style={{ margin: 0, fontWeight: 700 }}>{t(status === 404 ? "stores.ticket.notFound" : status === null ? "stores.ticket.offline" : "stores.err.loadFailed")}</p>
