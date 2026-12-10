@@ -157,7 +157,7 @@ describe("MUST", () => {
     expect(await screen.findByText(/MIN2611100001/)).toBeInTheDocument();
   });
 
-  it("#5 every ticket number is a link to its timeline; the shelf has My tickets; Sent links to the new ticket", async () => {
+  it("#5 every ticket number is a link to its timeline; the shelf has My requests; Sent links to the new ticket", async () => {
     const calls = mock({
       "GET /stores/tickets/to-approve": { body: { tickets: [ticket()] } },
     });
@@ -176,12 +176,13 @@ describe("MUST", () => {
     }, INCHARGE);
     const user = userEvent.setup();
     renderWithRouter(<StoresShelf shelfId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "My tickets" }));
+    await user.click(await screen.findByRole("button", { name: "My requests" }));
     const list = await screen.findByTestId("shelf-tickets");
     expect(within(list).getByRole("link", { name: /0007/ })).toHaveAttribute("href", "/stores/tickets/t7");
     expect(within(list).getByText("On the way")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    await user.click(await screen.findByRole("button", { name: "Reorder" }));
+    // #1154 R6: the board's big "Ask for stock" above the agent (it was "Reorder" in the title row).
+    await user.click(await screen.findByRole("button", { name: "Ask for stock" }));
     await screen.findByLabelText(/Quantity · Wet mop refill/);
     await user.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByTestId("shelf-sent");
@@ -285,7 +286,7 @@ describe("SHOULD", () => {
     expect(within(appr).getByTestId("step-line-i1")).toHaveTextContent(/Wet mop refill.*Asked 20.*Approved 18/);
   });
 
-  it("#9 Receive: Issued/Got headings, From <porter>, a one-tap −1, and a visible three-way choice", async () => {
+  it("#9 Receive: Asked/Sent/Received headings, the porter named, a one-tap −1, and a visible three-way choice", async () => {
     const calls = mock({
       "GET /stores/tickets/to-receive": { body: { tickets: [inTransit()] } },
       "POST /stores/tickets/t1/deliver": { body: { ticket: inTransit({ stage: "delivered" }), duplicate: false, flag: null } },
@@ -293,8 +294,9 @@ describe("SHOULD", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresReceive />);
     const card = await screen.findByTestId("receive-t1");
-    expect(within(card).getByTestId("receive-head")).toHaveTextContent(/Issued.*Got/);
-    expect(card).toHaveTextContent("From Mohan Paswan");
+    // #1154 R6: the receive sheet reads asked · sent · received (the board's words), and the porter on the way.
+    expect(within(card).getByTestId("receive-head")).toHaveTextContent(/Asked.*Sent.*Received/);
+    expect(card).toHaveTextContent("Mohan Paswan on the way");
     const row = within(card).getByTestId("receive-line-0");
     await user.click(within(row).getByRole("button", { name: "One less · Wet mop refill" }));
     expect(within(row).getByRole("spinbutton")).toHaveValue(19);
@@ -363,7 +365,7 @@ describe("SHOULD", () => {
     }, INCHARGE);
     const user = userEvent.setup();
     renderWithRouter(<StoresShelf shelfId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Reorder" }));
+    await user.click(await screen.findByRole("button", { name: "Ask for stock" }));
     expect(await screen.findByText("Request 0001 waits for HOD")).toBeInTheDocument();
     const add = screen.getByRole("button", { name: "Add to it" });
     expect(add).toHaveAttribute("data-primary", "true");

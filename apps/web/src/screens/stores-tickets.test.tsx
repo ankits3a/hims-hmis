@@ -42,6 +42,8 @@ describe("the Stores ticket screens", () => {
     const calls = mock({ "GET /stores/tickets/to-approve": { body: { tickets: [ticket()] } }, "POST /stores/tickets/t1/approve": { body: ticket() } });
     const user = userEvent.setup();
     renderWithRouter(<StoresApprove />);
+    // #1154 R6: the amounts open from the card ("Change amounts"); Approve alone sends what was asked.
+    await user.click(await screen.findByRole("button", { name: "Change amounts" }));
     const qty = await screen.findByRole("spinbutton", { name: "Approve · Wet mop refill" });
     expect(qty).toHaveValue(20);
     await user.clear(qty);

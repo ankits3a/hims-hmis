@@ -726,7 +726,26 @@ department shelves every department (housekeeping included) receives from. Pharm
   targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
   `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
 
-## 10p. The redesign, phase 2 slice R7: the store floor (#1154; `floor.ts`, `floor.controller.ts`; surfaces + two reads)
+## 10p. The redesign, phase 2 slice R6: the ward and department screens (#1154; surfaces only, no server change)
+- My shelf (`/stores/shelf/$shelfId`, and a department person's `/stores`: one shelf opens it, several list first,
+  `stores-shelf.tsx` `MyShelfHome`), Arriving (`/stores/receive`, `stores-arriving.tsx`), Ask for stock (`/stores/topup` and My
+  shelf's pinned button, `stores-topup.tsx` `AskForStock`), Service to confirm (`stores-services.tsx`), To approve
+  (`stores-approve.tsx`) — the board's Shelf.dc.html in `stores-ward.css` (`.pp.swd` on the root) with the shared pieces in
+  `stores-ward-kit.tsx`. `stores-tickets.tsx` re-exports `StoresApprove` / `StoresReceive` (their old import path).
+- Reads beside the old ones, all existing: My shelf names the arriving request and porter from `tickets/to-receive` (matched by
+  transfer) and "Out · asked" from `shelves/:id/tickets`; Arriving's minutes come from each of my shelves' `arriving[].issuedAt`.
+- DECIDED: "Count due" = not counted at that shelf in 30 days (a shelf check's `lastCheckAt`), never-counted included.
+  Ask for stock: the planner's draft for the shelf, else the shelf's reorder draft; sent as the planner's Send only when the
+  draft goes exactly as drawn (every line ticked, nothing added, Routine; quantities may change), otherwise as the shelf's
+  own `raiseTicket` (the planner's draft stays until the night withdraws it). "Add to it" for a request waiting for the HOD
+  is offered on the reorder path only (as before). To approve shows no money (no read carries it); "Over budget" is a word.
+  Service to confirm: "Less was done" is the engine's short (quantity + one-line why); there is no query act.
+- Locked words kept (approved tests read them): Arriving's primary "Confirm", "Accept" / "Short" / "Wrong", the row on one
+  line inline (#1112 D24, #1154 D10 job 5); Ask's "Send" / "Sent" (#1117 D14); the shelf row's inline nowrap and "Used"
+  (#1111 D20). The rows keep the inline style; `stores-ward.css` lets the name wrap inside it.
+- Tours: ward `shelf-list` / `shelf-ask` / `shelf-arriving` (old ids as fallbacks), HOD `approve-list` / `approve-title`.
+
+## 10q. The redesign, phase 2 slice R7: the store floor (#1154; `floor.ts`, `floor.controller.ts`; surfaces + two reads)
 - Two READS, no write, no migration (`floor.ts`, controller `floor.controller.ts`, its own class like `goods-in.controller.ts`):
   `GET tickets/:indentId/pick` = `pickList` (per line what the supplying store can issue now — materials' `sellableBatchesByItem`,
   the same "available" and FEFO order `issueIndent` takes — at most 3 batches + `batchCount`; gate = `keepsStore`, as the claim);
