@@ -462,6 +462,14 @@ Source: `apps/core/src/modules/stores/`
   - `setShelfPar(db: Db, actor: Actor, input: { shelfId: string; itemId: string; minBase: number; reorderBase: number; maxBase: number }, now: D…`
 - `spend.ts`
   - `departmentSpendByMonth(db: Db | Tx, month: string): Promise<Map<string, number>>`
+- `stock.ts`
+  - `EXPIRING_DAYS`
+  - `NOT_MOVED_DAYS`
+  - `STOCK_READ`
+  - `USE_WINDOW_DAYS`
+  - `centralStoreStock(db: Db, actor: Actor, opts: { itemIds?: readonly string[] } = {}): Promise<WireCentralStock[]>`
+  - `stockItem(db: Db, actor: Actor, itemId: string, opts: { storeId?: string } = {}, now: Date = new Date()): Promise<WireStockItem>`
+  - `stockList(db: Db, actor: Actor, opts: { storeId?: string } = {}, now: Date = new Date()): Promise<WireStoresStock>`
 - `stores.module.ts`
   - `class StoresModule`
 - `suppliers.ts`
@@ -512,6 +520,9 @@ Source: `apps/core/src/modules/stores/`
   - `withinServiceHours(hours: string | null, now: Date): boolean`
 - `timeline.ts`
   - `ticketTimeline(db: Db, actor: Actor, indentId: string): Promise<TicketTimeline>`
+- `today.ts`
+  - `ARRIVING_WITHIN_DAYS`
+  - `storesToday(db: Db, actor: Actor, now: Date = new Date()): Promise<WireStoresToday>`
 - `tower.ts`
   - `CLOCKS`
   - `RED_CARD_LIMIT`
@@ -562,5 +573,6 @@ Foreign keys into: `materials`, `org`, `resources`
 - `paying.controller.ts` — `/stores/pay`
 - `planner.controller.ts` — `/stores/planner`
 - `stores.controller.ts` — `/stores/audit-pack`, `/stores/cards`, `/stores/categories`, `/stores/charge`, `/stores/custody`, `/stores/gate-passes`, `/stores/items`, `/stores/my-shelves`, `/stores/par`, `/stores/pickers`, `/stores/requests`, `/stores/returns`, `/stores/search`, `/stores/shelves`, `/stores/stores`, `/stores/tickets`, `/stores/tower`, `/stores/transit-losses`, `/stores/who-to-ask`
+- `today.controller.ts` — `/stores/stock`, `/stores/today`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/stores`

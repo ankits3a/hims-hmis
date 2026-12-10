@@ -635,6 +635,26 @@ department shelves every department (housekeeping included) receives from. Pharm
   acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
 - The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
 
+## 10m. The redesign, slice R2 (#1154: Today, Stock, the central-store stock read; D2, D3)
+- `stock.ts` `centralStoreStock` is D3's read: per Stores item, the central store, the department shelves (in all and per
+  shelf), the other Stores places (sub, night) and in transit, each a sum of `stock_balances` (materials writes it in the
+  ledger row's tx), so the parts add up to the item's ledger. In transit = the item's balance at `IN-TRANSIT`: a Stores
+  item only travels between Stores places, so all of it there is a request on its way, a return, or an open short.
+  `stockList` / `stockItem` are the screen's reads on top (state against the usual stock AT the store looked at; expiring in
+  60 days; not moved in 90; the drawer's open transfers per request and the last 8 ledger rows with who). Gate:
+  `materials.stock.read` (or the masters) at hospital scope; the route asks `materials.stock.read`.
+- `today.ts` `storesToday` composes, never stores: the tower's `boardCards` (stuck, requested → to approve, approved/picking →
+  to pick, in transit → on the way; delivered is not a job), the central store's `item_stock_levels` at or under "order when
+  below", open POs to a Stores store due within 2 days / late / undated (DECIDED), counts counting or submitted at a Stores
+  place, and `holdsToClear` (its `not_permitted` means no "Bills on hold" chip). Tiles reuse `tower.ts` `numbersOf` (now
+  exported); "Delivered same shift" has no source (no shift end), so it is not on the wire. The setup card is the masters
+  holder's, null once all five steps are done (shelves = active org departments with a shelf).
+- Web: `/stores` is `StoresHome` (Today when `mayToday`, else `StoresDesk`); `/stores/stock` (`?item=` opens the drawer).
+  `components/stores/stores-landing.tsx` sends a Stores-only person (`lib/stores-links.ts` `storesOnly`) from `/` to Today once
+  per session (the doctor's Tower precedent). NAV: Today replaces Home for the masters/keeper; the Control tower row carries
+  `notWith` (hidden from whoever has Today); the night store and the auditor keep a Home row. `/stores/buy?item=` fills Ask to buy.
+- TRAP: "+ Receive goods" and "Count the store" are not drawn: no web path receives into or counts a Stores place yet (R3).
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another
