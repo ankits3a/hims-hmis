@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { QrScan, cameraScanPossible } from "../components/qr-scan";
 import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
@@ -202,9 +203,12 @@ export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactE
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
   const [making, setMaking] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  // #1154 (D5): an F8 hit opens one pass (`?pass=<id>`) and brings it to the top.
+  const linked = (useSearch({ strict: false }) as { pass?: string }).pass;
+  const [open, setOpen] = useState<string | null>(linked ?? null);
   const [notice, setNotice] = useState<string | null>(null);
-  const passes = q.data?.passes ?? [];
+  const all = q.data?.passes ?? [];
+  const passes = linked === undefined ? all : [...all.filter((p) => p.id === linked), ...all.filter((p) => p.id !== linked)];
 
   if (making) return <NewPass onDone={(msg) => { setMaking(false); setNotice(msg); }} />;
   return (

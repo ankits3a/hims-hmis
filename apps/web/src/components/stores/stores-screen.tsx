@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { AgentDockTitle } from "../agent-dock";
 import { StoresCopilot } from "./stores-copilot";
 
 /**
@@ -15,11 +17,15 @@ import { StoresCopilot } from "./stores-copilot";
  * last row in flow, so the last row and any Save stay reachable. z-index 10 keeps it under a screen's own sheet (20).
  */
 export function StoresDock({ children }: { children?: React.ReactNode } = {}): React.ReactElement {
+  const { t } = useTranslation();
   // #1164: a screen with its own agent (the bulk screen answers about the lines it read) passes that dock as
   // `children`; it gets the same house bar, place and stickiness. Every other Stores screen gets the S3 concierge.
+  // #1154 (spec item 8b): either way the bar reads "STORES AGENT" — named here, once, for every Stores screen.
   return (
     <div className="pp stores-dock" data-testid="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
-      {children ?? <StoresCopilot variant="bar" />}
+      <AgentDockTitle.Provider value={t("agentDock.storesTitle")}>
+        {children ?? <StoresCopilot variant="bar" />}
+      </AgentDockTitle.Provider>
     </div>
   );
 }

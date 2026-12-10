@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { heldAnywhere, useAuth } from "../lib/auth";
@@ -14,12 +14,15 @@ import type { WireImportResult, WireItemRequest } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
 
 /**
- * STORES S1 (#1111) — `/stores`, the materials head's desk at 16:9 (fits 1366 × 768), spec "## Screens".
+ * STORES S1 (#1111) — the materials head's masters at 16:9 (fits 1366 × 768), spec "## Screens".
  *
  * Six tabs, one primary each: Categories (Add category), Items (Add item, plus Import items with a dry-run
  * table of row number · refusal), Stores (Add store), Shelves (Add shelf), Par (Set par), New items
  * (Resolve). A person without `stores.masters.manage` sees their own department shelves instead (the
  * phone shelf is one tap away), or "No permission".
+ *
+ * #1154 (R1, spec item 1): the six tabs are SETUP now (`/stores/setup`, its own menu entry, with Add items in bulk),
+ * out of the daily path; `/stores` is the Stores home — each person's own screens — until Today (R2) takes its place.
  */
 type Tab = "categories" | "items" | "stores" | "shelves" | "par" | "requests";
 const TABS: readonly Tab[] = ["categories", "items", "stores", "shelves", "par", "requests"];
@@ -32,22 +35,53 @@ const btn: React.CSSProperties = { minHeight: 34, padding: "0 12px", borderRadiu
 const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
 const field: React.CSSProperties = { minHeight: 40, minWidth: 0 };
 
+const frame: React.CSSProperties = { padding: "16px clamp(16px, 3vw, 24px)", display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" };
+
+/** `/stores` — the Stores home: the materials head's and the storekeeper's own screens; a department's shelves. */
 export const StoresDesk = withStoresDock(function StoresDesk(): React.ReactElement {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const [tab, setTab] = useState<Tab>("categories");
   if (!can(MASTERS)) return <MyShelves />;
   return (
-    <div data-testid="stores-desk" className="stores-ui" style={{ padding: "16px clamp(16px, 3vw, 24px)", display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+    <div data-testid="stores-desk" className="stores-ui" style={frame}>
       <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.desk.title")}</h1>
       <TicketLinks />
+    </div>
+  );
+});
+
+const isTab = (v: string | undefined): v is Tab => v !== undefined && (TABS as readonly string[]).includes(v);
+
+/** `/stores/setup` — the masters (`?tab=` opens one, `?q=` filters Items) and Add items in bulk. */
+export const StoresSetup = withStoresDock(function StoresSetup(): React.ReactElement {
+  const { t } = useTranslation();
+  const { can } = useAuth();
+  const search = useSearch({ strict: false }) as { tab?: string; q?: string };
+  const [tab, setTab] = useState<Tab>(isTab(search.tab) ? search.tab : search.q !== undefined ? "items" : "categories");
+  if (!can(MASTERS)) {
+    return (
+      <div data-testid="stores-setup" className="stores-ui" style={frame}>
+        <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.desk.setupTitle")}</h1>
+        <p data-testid="stores-desk-denied" style={{ margin: 0 }}>{t("stores.desk.noPermission")}</p>
+      </div>
+    );
+  }
+  return (
+    <div data-testid="stores-setup" className="stores-ui" style={frame}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0, fontSize: 20, flex: 1, minWidth: 0 }}>{t("stores.desk.setupTitle")}</h1>
+        {/* #1164: photos of the register or bills, or any sheet, read by the agent and checked line by line. */}
+        <Link to="/stores/bulk" data-testid="stores-bulk-link" className="stores-btn" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", fontWeight: 600 }}>
+          {t("stores.bulk.title")}
+        </Link>
+      </div>
       <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} style={tab === k ? primary : btn} onClick={() => setTab(k)}>{t(`stores.desk.tab.${k}`)}</button>
         ))}
       </div>
       {tab === "categories" && <CategoriesTab />}
-      {tab === "items" && <ItemsTab />}
+      {tab === "items" && <ItemsTab initialQuery={search.q ?? ""} />}
       {tab === "stores" && <StoresTab />}
       {tab === "shelves" && <ShelvesTab />}
       {tab === "par" && <ParTab />}
@@ -151,9 +185,11 @@ function CategoriesTab(): React.ReactElement {
   );
 }
 
-function ItemsTab(): React.ReactElement {
+function ItemsTab({ initialQuery = "" }: { initialQuery?: string }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  // #1154 (D5): find an item by name, code or other name — an F8 hit arrives with its code (`?q=`).
+  const [find, setFind] = useState(initialQuery);
   const items = useQuery({ queryKey: ["stores", "items"], queryFn: listItems });
   const cats = useQuery({ queryKey: ["stores", "categories"], queryFn: listCategories });
   const [f, setF] = useState({ code: "", name: "", class: "consumable", baseUom: "piece", categoryId: "", trackMode: "shelf", aliases: "" });
@@ -166,7 +202,9 @@ function ItemsTab(): React.ReactElement {
       return { code, name, class: klass, baseUom, category, trackMode, aliases: aliases || null };
     });
   const reload = (): Promise<void> => qc.invalidateQueries({ queryKey: ["stores", "items"] });
-  const rows = items.data?.items ?? [];
+  const needle = find.trim().toLowerCase();
+  const rows = (items.data?.items ?? []).filter((i) => needle === ""
+    || i.code.toLowerCase().includes(needle) || i.name.toLowerCase().includes(needle) || i.searchAliases.some((a) => a.toLowerCase().includes(needle)));
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <form style={{ display: "flex", gap: 6, flexWrap: "wrap" }} onSubmit={(e) => {
@@ -193,10 +231,6 @@ function ItemsTab(): React.ReactElement {
         <button type="submit" style={primary}>{t("stores.desk.addItem")}</button>
       </form>
       {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
-      {/* #1164: photos of the register or bills, or any sheet, read by the agent and checked line by line. */}
-      <Link to="/stores/bulk" data-testid="stores-bulk-link" className="stores-btn" style={{ alignSelf: "flex-start", minHeight: 44, display: "inline-flex", alignItems: "center", fontWeight: 600 }}>
-        {t("stores.bulk.title")}
-      </Link>
       <details>
         <summary style={{ cursor: "pointer" }}>{t("stores.desk.importItems")}</summary>
         <p style={{ margin: "6px 0", fontSize: 12 }}>{t("stores.desk.importHint")}</p>
@@ -220,6 +254,8 @@ function ItemsTab(): React.ReactElement {
           </div>
         )}
       </details>
+      <input type="search" data-testid="stores-items-find" aria-label={t("stores.desk.findItem")} placeholder={t("stores.desk.findItem")} value={find}
+        onChange={(e) => setFind(e.target.value)} style={{ ...field, width: "100%", maxWidth: 520, boxSizing: "border-box" }} />
       {rows.length === 0 ? <Empty /> : (
         <table style={{ borderCollapse: "collapse" }}>
           <thead><tr>{["code", "name", "class", "category", "trackMode"].map((k) => <th key={k} style={cell}>{t(`stores.desk.f.${k}`)}</th>)}</tr></thead>

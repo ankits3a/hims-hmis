@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -96,6 +96,7 @@ function BudgetLine({ b }: { b: WirePurchaseRequest["budget"] }): React.ReactEle
 
 export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const search = useSearch({ strict: false }) as { pr?: string; tab?: string; month?: string };
   const ctx = useQuery({ queryKey: ["stores", "buy", "context"], queryFn: buyContext, retry: false });
   const tabs = tabsOf(ctx.data);
@@ -107,7 +108,11 @@ export const StoresBuy = withStoresDock(function StoresBuy(): React.ReactElement
   return (
     <div data-testid="stores-buy" className="stores-ui" style={page}>
       {!online && <p role="alert" style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.offline")}</p>}
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.buy.title")}</h1>
+      {/* #1154 (R1): the menu has ONE Buying entry (this screen); the buying desk stays one tap away until R4 merges the two. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0, fontSize: 20, flex: 1, minWidth: 0 }}>{t("stores.buy.title")}</h1>
+        {can("stores.buying.manage") && <Link to="/stores/buying" data-testid="buy-to-desk" className="stores-btn" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>{t("nav.storesBuying")}</Link>}
+      </div>
       {ctx.data === undefined && !ctx.isError ? <GreyRows n={4} />
         : shown === null ? <p data-testid="buy-denied" style={{ margin: 0, fontWeight: 700 }}>{t("stores.buy.nothingToAsk")}</p>
         : (

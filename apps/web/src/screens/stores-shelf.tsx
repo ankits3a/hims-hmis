@@ -11,6 +11,7 @@ import "./stores.css";
 import type { TicketPriority } from "../lib/stores-api";
 import type { WireReorderLine, WireShelfItem, WireShelfView } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { requestLabel } from "../lib/stores-request";
 
 /**
  * STORES S1 (#1111) — THE DEPARTMENT SHELF, on a 390 px phone (spec "## Screens").
@@ -247,7 +248,7 @@ function TicketsScreen({ shelfId, onBack }: { shelfId: string; onBack: () => voi
 }
 
 function ReorderScreen({ shelfId, onDone, onBack }: { shelfId: string; onDone: (notice: Notice) => void; onBack: () => void }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const draft = useQuery({ queryKey: ["stores", "reorder", shelfId], queryFn: () => reorderDraft(shelfId), retry: false });
   const [extra, setExtra] = useState<WireReorderLine[]>([]);
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -306,7 +307,7 @@ function ReorderScreen({ shelfId, onDone, onBack }: { shelfId: string; onDone: (
       {/* UX pass (walk finding 15): a ticket still waiting for its HOD is said once, plainly, with adding to it as the primary. */}
       {openTicket !== null && (
         <div data-testid="reorder-open-ticket" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--rule, #e3e3e3)", paddingTop: 8 }}>
-          <span style={{ flex: 1, minWidth: 0 }}>{t("stores.ux.waitsForHod", { no: openTicket.indentNo.slice(-4) })}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{t("stores.ux.waitsForHod", { no: requestLabel(openTicket.indentNo, i18n.language) })}</span>
           <button type="button" style={primary} data-primary="true" disabled={lines.length === 0} onClick={() => {
             const out = lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(qty[l.itemId] ?? String(l.proposed)) })).filter((l) => l.qtyBase > 0);
             if (out.length === 0) return;

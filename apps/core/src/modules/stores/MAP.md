@@ -615,7 +615,25 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Web `/stores/bulk` (`apps/web/src/screens/stores-bulk.tsx`, `apps/web/src/screens/stores-bulk-model.ts`): sheets are read in
   the browser (CSV, .xlsx via `apps/web/src/lib/sheet-read.ts`); `mapColumns` places columns by heading (whole headings before prefixes) then by values, and asks
   only about the rest (the pine bar). Photos are shrunk to ≤ 690 KB (the API's JSON body is 1 MB) and sent one page per
-  request, then read in one call. Reached from `/stores` Items; the signer arrives by the notice (`?batch=`).
+  request, then read in one call. Reached from Setup (`/stores/setup`); the signer arrives by the notice (`?batch=`).
+
+## 10l. The redesign, slice R1 (#1154, spec `docs/specs/1154-stores-redesign.md`; surfaces only)
+- Menu: `apps/web/src/router.tsx` NAV group `stores` (after Pharmacy). Rows keep their grants (`apps/core/test/nav-parity.test.ts`); the shell's
+  dedup keeps the FIRST row a person may see per path, so `/stores` reads Home (materials head, storekeeper) or My shelf
+  (shelf grants at a department), and To approve sits above My shelf so an HOD meets it first. Paying desk is under
+  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`, which links the buying desk until R4).
+- `/stores` is the home (each person's links, `apps/web/src/lib/stores-links.ts`); the six masters tabs are Setup,
+  `/stores/setup` (`?tab=`, `?q=` filters Items), with Add items in bulk in its header.
+- F8 (`search-providers.ts`, on `storesManifest.search`): `stores.item` (`stores.masters.manage`, `searchStoresItems`),
+  `stores.request` (`materials.stock.read`, which `timeline.ts` `mayRead` admits everywhere), `stores.gate_pass`
+  (`stores.gatepass.raise`), `stores.asset` (`stores.assets.read`, tags from unit events incl. retags). Numbers match
+  at their END from 4 digits; a chip-scoped query returns nothing. Entities `stores_item|stores_request|gate_pass|asset`.
+- One request number: `packages/contracts/src/stores-request-no.ts` (`storesRequestLabel` → "Request 0019" / "अनुरोध 0019")
+  on notices (`tickets.ts` `notify`, the Hindi line; the English title stays the act's word, locked by S2a's acceptance
+  test), Now card rows (`desk.ts`), the issue slip (`voucher.ts`; the QR still carries the full number) and every web
+  screen (`apps/web/src/lib/stores-request.ts`). TRAP: copilot answer params keep the FULL number (it routes by it; S3's
+  acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
+- The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
 
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native

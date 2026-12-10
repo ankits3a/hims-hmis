@@ -171,7 +171,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `report` | attendance, billing, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, lab, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
-| `search` | billing, formulary, membership, opd, patients, tariff | auth, config, db, events, modules, tokens | yes |
+| `search` | billing, formulary, membership, opd, patients, stores, tariff | auth, config, db, events, modules, tokens | yes |
 | `tokens` | abdm, aerb, attendance, billing, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | — | — |
 | `worker` | — | alerts, approvals, auth, config, copilot, db, desk, documents, events, modules, notify, obligations, ops, orders, push, reminders, resources, retention, tokens, workflow | — |
 | `workflow` | attendance, billing, lab, materials, membership, opd, ot, patients, pharmacy, radiology, roster, stores, tariff | auth, db, events, modules, tokens | yes |

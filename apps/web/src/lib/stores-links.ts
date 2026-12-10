@@ -7,7 +7,7 @@
  * who has any of them (and no card) to `/stores` instead of telling them their account holds no permission.
  */
 export type StoresRoleLink = {
-  to: "/stores/approve" | "/stores/pick" | "/stores/receive" | "/stores/porter" | "/stores/passes" | "/stores/gate" | "/stores/asset" | "/stores/assets" | "/stores/topup" | "/stores/par";
+  to: "/stores/approve" | "/stores/pick" | "/stores/receive" | "/stores/porter" | "/stores/passes" | "/stores/gate" | "/stores/asset" | "/stores/assets" | "/stores/topup" | "/stores/par" | "/stores/setup";
   label: string;
 };
 
@@ -27,5 +27,7 @@ export function storesRoleLinks(can: (p: string) => boolean, anywhere: (p: strin
   // S7 (#1117): the planner's top-up for a department's in-charge; the par suggestions for the materials head.
   if (anywhere("stores.shelf.work")) out.push({ to: "/stores/topup", label: "stores.planner.title" });
   if (can(STORES_MASTERS)) out.push({ to: "/stores/par", label: "stores.planner.parLink" });
+  // #1154 (R1): the masters moved off `/stores` into Setup; the home keeps a door to it.
+  if (can(STORES_MASTERS)) out.push({ to: "/stores/setup", label: "nav.storesSetup" });
   return out;
 }
