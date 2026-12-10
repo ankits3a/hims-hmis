@@ -50,6 +50,7 @@ import { buildDueLists } from "../../modules/diet";
 import { cancelStaleBedOrders } from "../../modules/canteen";
 import { runRoundsClock } from "../../modules/housekeeping";
 import { runLinenClock } from "../../modules/linen";
+import { closeAccessDue, sendCredentialReminders } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import { isModuleOn, runIfModuleOn } from "../modules/switch";
 import type { DarkModuleKey } from "../modules/switch";
@@ -88,6 +89,8 @@ const LAB_NON_RETURN_IST = "07:00";
 const RADIOLOGY_UNREAD_WATCHMAN_IST = "08:00";
 /** DD-report v0 — the unit report, at the take boundary (plan D-G); equals contracts `UNIT_REPORT_IST`. */
 const DOCTOR_DESK_UNIT_REPORT_IST = "08:00";
+/** HR-1 (#1179) — credential expiry reminders, before the day shift reads its bell. */
+const HR_CREDENTIAL_REMINDERS_IST = "07:00";
 // Plan 11a D6: an hour after the new month's partitions exist and well inside the quiet window —
 // a partition DROP takes ACCESS EXCLUSIVE on `events`, which is not a lock to take during a
 // clinic. Like its neighbours it is a code constant, not a deployment knob: WHAT retention does
@@ -947,10 +950,32 @@ export function registerAllJobs(
    * so it adds nothing to the interval pool arithmetic (`client.test.ts`). Idempotent per unit per day
    * (advisory lock + the run row), so a restart at 08:00 sends nothing twice.
    */
+  /**
+   * HR-0 (#1178) — ACCESS CLOSES AFTER THE LAST WORKING DAY: every person on notice whose last working
+   * day has ended in IST becomes Left, their login closes (sessions and phones), and their roster places
+   * end from the next day. EVERY TWO MINUTES, not the fifteen first planned: `alerts.yml` leg 1a calls an
+   * interval job stale at 300 s (the reason this file's other `every` jobs fit inside it), and a tick with
+   * nobody due is one indexed read that writes nothing.
+   */
+  scheduler.register({
+    name: "closeAccessDue",
+    every: 120_000,
+    run: async (now) => { await closeAccessDue(db, now); },
+  });
   scheduler.register({
     name: "sendUnitReports",
     dailyIst: DOCTOR_DESK_UNIT_REPORT_IST,
     run: async (now) => { await sendUnitReports(db, now); },
+  });
+  /**
+   * HR-1 (#1179) — CREDENTIAL EXPIRY REMINDERS at 07:00 IST: one notice per credential per threshold
+   * (90, 60, 30 days before `valid_to`) to the holder and their department's roster publishers. A
+   * `dailyIst` job; the spent thresholds (`hr_credential_reminders`) make a second run send nothing.
+   */
+  scheduler.register({
+    name: "sendCredentialReminders",
+    dailyIst: HR_CREDENTIAL_REMINDERS_IST,
+    run: async (now) => { await sendCredentialReminders(db, now); },
   });
 }
 

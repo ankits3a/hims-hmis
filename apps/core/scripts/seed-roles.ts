@@ -1123,11 +1123,15 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       // #1065 (ruling 0097) — the pharmacy's daily exceptions page and its 08:00 phone digest: the owner
       // alone. Giving it to anybody else is a new ruling.
       "pharmacy.exceptions.view",
+      // HR-0 (#1178, owner 2026-12-10) — reads every staff record (job, contact, links, checklist, history). Acts are HR's.
+      "hr.staff.read",
     ],
   },
   {
     roleKey: "medical_superintendent",
     permissions: [
+      // HR-0 (#1178, owner 2026-12-10) — reads every staff record. Joining, changes and exits are the HR head's.
+      "hr.staff.read",
       // STORES S2a (#1112, decision 3) — the HOD's STAND-IN for a ticket: held at hospital scope, so it approves for an
       // HOD on leave or a requester who is the department's only approver; the timeline reads "for HOD". And the audit pack.
       "stores.indents.approve", "stores.audit.read",
@@ -2601,6 +2605,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * permission). The admin role does not get it automatically; an administrator assigns it.
    */
   { roleKey: "hr_payroll", permissions: ["attendance.all.read"] },
+  /**
+   * HR-0 (#1178, owner 2026-12-10) — THE HR HEAD: staff records (`hr.staff.read`), joining, job changes,
+   * notice and exit (`hr.staff.manage`), and everyone's attendance (`attendance.all.read`). Login
+   * creation stays with the administrator; `hr_payroll` is unchanged. Seeded with no holders.
+   */
+  { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read"] },
 ];
 
 /**
@@ -2897,6 +2907,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   // WM-2 (#983).
   agency_nurse: "Agency Nurse (beside Ward Nurse: no narcotic keys, no narcotic count)",
   hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
+  hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
   // ICU IC-1 (#984).
   intensivist: "Intensivist (ICU consultant: decides ICU requests, sets alarm limits, the alarm ladder's last rung, the family's daily update)",

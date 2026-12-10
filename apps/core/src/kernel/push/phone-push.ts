@@ -132,6 +132,10 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   // #1065 (ruling 0097) — the owner's 08:00 digest of yesterday's pharmacy exceptions: a clock-driven notice
   // like a duty reminder, so it rides `reminder` (app >= 0.10.0) and its budget; a tap opens the day's page.
   pharmacy_exception_digest: { category: "reminder", link: "pharmacyExceptions" },
+  // #1178 HR-0 — duties to cover after a leaver's last working day: the publisher's roster board.
+  hr_duties_to_cover: { category: "roster", link: "onNow" },
+  // #1179 HR-1 — a credential expiring: there is no phone screen for it yet, so the general switch and home.
+  hr_credential_expiring: { category: "alert", link: "home" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };

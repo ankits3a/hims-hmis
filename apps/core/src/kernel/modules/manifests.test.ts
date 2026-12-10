@@ -240,13 +240,15 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
       "canteen",
       // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd (through their indexes).
       "camps",
+      // HR-0 (#1178) — appended. A leaf: it reads roster through its index; nothing imports it (the kernel reaches it by a hook).
+      "hr",
     ]);
-    expect(ALL_MANIFESTS).toHaveLength(40); // stage-all MEDICAL CAMPS (#1156) +1; stage-all CN-1 (#977) +1; stage-all ICU IC-1 (#984) +1; stage-all: main 27 + the IPD/ER train's 10 = 37 // STORES S1 (#1111): 27; DOCTOR DESK DD-0: 26; TEST ORDERING: 25; STAFF ATTENDANCE: 24; PHASE R R1: 23, the roster; PLAN 16c T1: 20 -> 21, the pharmacy; PLAN 18c T1: 22, the AERB registers
+    expect(ALL_MANIFESTS).toHaveLength(41); // stage-all HR (#1178/#1179): ours + the lane's delta; stage-all MEDICAL CAMPS (#1156) +1; stage-all CN-1 (#977) +1; stage-all ICU IC-1 (#984) +1; stage-all: main 27 + the IPD/ER train's 10 = 37 // STORES S1 (#1111): 27; DOCTOR DESK DD-0: 26; TEST ORDERING: 25; STAFF ATTENDANCE: 24; PHASE R R1: 23, the roster; PLAN 16c T1: 20 -> 21, the pharmacy; PLAN 18c T1: 22, the AERB registers
     // Installable as a set: `ModuleRegistry.install` throws on a duplicate key, so this also
     // pins that no manifest appears twice.
     const registry = new ModuleRegistry();
     for (const manifest of ALL_MANIFESTS) registry.install(manifest);
-    expect(registry.all()).toHaveLength(40); // stage-all MEDICAL CAMPS (#1156) +1; stage-all CN-1 (#977) +1; stage-all ICU IC-1 (#984) +1; stage-all: 27 + 10; STORES S1 (#1111); IPD BEDS E1.1, E0.1 TASK ENGINE
+    expect(registry.all()).toHaveLength(41); // stage-all HR (#1178/#1179): ours + the lane's delta; stage-all MEDICAL CAMPS (#1156) +1; stage-all CN-1 (#977) +1; stage-all ICU IC-1 (#984) +1; stage-all: 27 + 10; STORES S1 (#1111); IPD BEDS E1.1, E0.1 TASK ENGINE
   });
 
   it("V4: app.module.ts installs ALL_MANIFESTS and nothing else", () => {
@@ -259,7 +261,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     expect(manifestKeys(extras, "app.module.ts")).toEqual([]);
   });
 
-  it("the worker's registry differs from ALL_MANIFESTS in exactly twenty enumerated, intentional ways", () => {
+  it("the worker's registry differs from ALL_MANIFESTS in exactly twenty-one enumerated, intentional ways", () => {
     const workerKeys = manifestKeys(
       installArguments(readFileSync(WORKER_MODULE, "utf8"), "worker.module.ts"),
       "worker.module.ts",
@@ -399,7 +401,9 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     //      no subscription, no job (the second PR's message sweep will be its first worker reason).
     // (1p) ICU IC-1 (#984) — `icu`, APP-ONLY: no subscription; its clock `sweepIcuAlarms` is registered in jobs.ts directly.
     // (1p) CN-1 CANTEEN (#977) — `canteen`, APP-ONLY: no subscription; its stale bed-order sweep rides the task-clock tick.
-    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "tasks", "bmw", "linen", "maintenance", "transport", "emergency", "doctor-desk", "stores", "icu", "canteen", "camps"]);
+    // (1n) HR-0 (#1178) — the TWENTY-EIGHTH, `hr`, APP-ONLY on the attendance terms: two permissions, no
+    //      subscription; the worker runs its exit job (`closeAccessDue`) and needs no permission to.
+    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "tasks", "bmw", "linen", "maintenance", "transport", "emergency", "doctor-desk", "stores", "icu", "canteen", "camps", "hr"]);
 
     /**
      * ═══ THE COUNT IS THE FRICTION, AND UNTIL NOW NOTHING ENFORCED IT ═══

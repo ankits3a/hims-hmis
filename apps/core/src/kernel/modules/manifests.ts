@@ -21,6 +21,7 @@ import { pcpndtManifest } from "../../modules/pcpndt";
 import { campsManifest } from "../../modules/camps";
 import { aerbManifest } from "../../modules/aerb";
 import { storesManifest } from "../../modules/stores";
+import { hrManifest } from "../../modules/hr";
 import { radiologyManifest } from "../../modules/radiology";
 import { pharmacyManifest } from "../../modules/pharmacy";
 import { rosterManifest } from "../../modules/roster";
@@ -247,4 +248,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd: six permissions, one menu
   // entry (`/camps`), no subscription, no job — app-only, the `stores` shape.
   campsManifest,
+  // HR-0 (#1178) — appended. A leaf: two permissions (`hr.staff.read`, `hr.staff.manage`), no menu yet
+  // (the `/hr/staff` screen is the web step), no subscription. App-only; the worker runs `closeAccessDue`.
+  hrManifest,
 ];

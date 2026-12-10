@@ -177,3 +177,9 @@ export * from "./canteen";
 // MEDICAL CAMPS (#1156, decision 0103) — camps, their team and doctors, registrations, screenings and the
 // camp doctor's note. Downstream of `patients` and `opd` (`opd_doctors`); nothing above reads it.
 export * from "./camps";
+// HR-0 (#1178) — one staff record per person, dated job rows, joining and exit checklists. References
+// `auth.users` (the optional login) and `org_departments`; read and written only by `modules/hr`.
+export * from "./hr";
+// HR-1 (#1179) — privileges and the credential reminders already sent. References `hr_staff`, `auth.users`
+// and roster's `staff_credentials`; read and written only by `modules/hr`.
+export * from "./hr-credentials";

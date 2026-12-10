@@ -12,7 +12,7 @@ Source: `apps/core/src/modules/roster/`
 · Notes: [MAP.md](../../../apps/core/src/modules/roster/MAP.md)
 
 - **Depends on modules:** —
-- **Used by modules:** `canteen`, `doctor-desk`, `emergency`, `housekeeping`, `ipd`, `lab`, `opd`, `ot`, `radiology`, `tasks`
+- **Used by modules:** `canteen`, `doctor-desk`, `emergency`, `housekeeping`, `hr`, `ipd`, `lab`, `opd`, `ot`, `radiology`, `tasks`
 - **Kernel used:** `alerts`, `approvals`, `auth`, `copilot`, `db`, `desk`, `events`, `modules`, `printing`, `tokens`, `workflow`
 
 ## Public API (`index.ts`), by declaring file
@@ -94,11 +94,14 @@ Source: `apps/core/src/modules/roster/`
   - `whenOf(question: string, now: Date): AskedWhen`
   - types: `AskedWhen`, `RosterToolOptions`
 - `credentials.ts`
+  - `allCredentialsOf(exec: Db | Tx, userIds: readonly string[]): Promise<StaffCredentialRow[]>`
   - `credentialsOf(exec: Db | Tx, userId: string, at: Date): Promise<StaffCredentialRow[]>`
   - `expiringCredentials(exec: Db | Tx, from: Date, to: Date): Promise<StaffCredentialRow[]>`
   - `holdsCredential(exec: Db | Tx, userId: string, credentialKey: StaffCredentialKey, at: Date, opts: { verifiedOnly?: boolean } = {}): Promise…`
   - `recordCredential(tx: Tx, actor: Actor, input: RecordCredentialInput): Promise<{ credentialId: string }>`
+  - `recordCredentialForHr(tx: Tx, actor: Actor, input: RecordCredentialInput): Promise<{ credentialId: string }>`
   - `verifyCredential(tx: Tx, actor: Actor, credentialId: string): Promise<void>`
+  - `verifyCredentialForHr(tx: Tx, actor: Actor, credentialId: string): Promise<void>`
   - types: `RecordCredentialInput`, `StaffCredentialRow`
 - `declarations.ts`
   - `DECLARATIONS_DAYS`
@@ -213,6 +216,7 @@ Source: `apps/core/src/modules/roster/`
 - `memberships.ts`
   - `addMembership(tx: Tx, actor: Actor, input: AddMembershipInput): Promise<{ membershipId: string }>`
   - `endMembership(tx: Tx, actor: Actor, membershipId: string, endsAt: Date): Promise<void>`
+  - `endPlacesOfLeaver(tx: Tx, actor: Actor, userId: string, endsAt: Date): Promise<{ ended: number; notYetBegun: number }>`
   - `importMemberships(tx: Tx, actor: Actor, rows: readonly MembershipImportRow[]): Promise<{ imported: number } | { problems: ImportProblem[] }>`
   - `membershipsOf(exec: Db | Tx, userId: string, at: Date): Promise<RosterMembershipRow[]>`
   - `parentTeamOf(exec: Db | Tx, userId: string, at: Date): Promise<RosterMembershipRow | undefined>`

@@ -53,3 +53,5 @@ export * from "./stores-request-no";
 export * from "./stores-today";
 export * from "./one-time-notices";
 export * from "./stores-goods";
+export * from "./hr-staff";
+export * from "./hr-credentials";

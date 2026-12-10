@@ -33,6 +33,8 @@ import * as pharmacyLevelsMod from "../../modules/pharmacy/levels";
 import * as aerbQaMod from "../../modules/aerb/qa";
 import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
+import * as hrExitMod from "../../modules/hr/exit";
+import * as hrRemindersMod from "../../modules/hr/reminders";
 import * as doctorDeskReportMod from "../../modules/doctor-desk/report";
 import * as opdTeleMod from "../../modules/opd/tele";
 import * as dispatcherMod from "../events/dispatcher";
@@ -462,6 +464,12 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       invoked.push(job);
       return "off";
     }),
+    // HR-0 (#1178) — the thirty-third, stubbed on `modules/hr/exit` (the file the index re-exports FROM). Its
+    // behaviour (Left after the last working day, the login and places closed) is in the hr acceptance tests.
+    jest.spyOn(hrExitMod, "closeAccessDue").mockImplementation(async () => {
+      invoked.push("closeAccessDue");
+      return { closed: 0, refused: 0 };
+    }),
     // DOCTOR DESK DD-report v0 — the thirty-first, stubbed on `modules/doctor-desk/report` (the file the index
     // re-exports FROM). Its behaviour (counts only, idempotent per unit per day) is in `doctor-desk/report.test.ts`.
     jest.spyOn(doctorDeskReportMod, "sendUnitReports").mockImplementation(async () => {
@@ -473,6 +481,12 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
     jest.spyOn(pharmacyExceptionsMod, "sendPharmacyExceptionDigest").mockImplementation(async () => {
       invoked.push("sendPharmacyExceptionDigest");
       return { day: "", count: 0, totalPaise: 0, notified: 0 };
+    }),
+    // HR-1 (#1179) — the thirty-fourth, stubbed on `modules/hr/reminders` (the file the index re-exports FROM).
+    // Its behaviour (once per threshold, holder and publishers) is in the hr acceptance tests.
+    jest.spyOn(hrRemindersMod, "sendCredentialReminders").mockImplementation(async () => {
+      invoked.push("sendCredentialReminders");
+      return { due: 0, reminded: 0, notified: 0 };
     }),
     // TELE-CALL (owner 2026-10-09) — the twenty-eighth, stubbed on `modules/opd/tele` (the file jobs.ts imports FROM).
     jest.spyOn(opdTeleMod, "openDueTeleVisits").mockImplementation(async () => {
@@ -600,8 +614,12 @@ const THE_EIGHTEEN = [
   // ICU IC-1 (#984) — the ICU clock, `every(10_000)`, registered dark.
   "sweepIcuAlarms",
   "postNightlyIpdCharges",
+  // HR-0 (#1178) — the THIRTY-THIRD, `every(120_000)`: access closes after a leaver's last working day.
+  "closeAccessDue",
   // DOCTOR DESK DD-report v0 — the THIRTY-FIRST, `dailyIst("08:00")`: the unit report at the take boundary.
   "sendUnitReports",
+  // HR-1 (#1179) — the THIRTY-FOURTH, `dailyIst("07:00")`: credential expiry reminders.
+  "sendCredentialReminders",
 ];
 
 /**

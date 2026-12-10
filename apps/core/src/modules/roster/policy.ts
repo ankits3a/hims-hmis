@@ -91,6 +91,14 @@ export const ROSTER_ACTS = [
    * cycle whose status is `published` — for anything else it asks `publish`, which no job may do.
    */
   "extend_published_windows",
+  /**
+   * #1178 HR-0 — a person LEFT the hospital: every place they hold in a team is dated to end the day
+   * after their last working day. HR's exit job and "exit now" run it as a named `system` actor (the
+   * act is HR's, authorised by `hr.staff.manage`; this is its consequence). It decides nothing about
+   * cover — the duties after the last day were already listed to the department's publishers. A
+   * person doing it by hand needs what publishing needs; no assistant or agent does it at all.
+   */
+  "close_leaver_places",
 ] as const;
 export type RosterAct = (typeof ROSTER_ACTS)[number];
 
@@ -191,6 +199,8 @@ const MATRIX: Record<RosterAct, Record<RosterActorKind, Cell>> = {
   // The nightly roll-forward: a named `system` job continues a human's published cycle. A person
   // doing the same by hand needs what publishing needs; no assistant or agent does it at all.
   extend_published_windows: { user: grant(ROSTER_PUBLISH), copilot: never, agent: never, system: open, patient: never },
+  // #1178 — a leaver's places end the day after their last working day: HR's named exit job may; a person needs publish.
+  close_leaver_places: { user: grant(ROSTER_PUBLISH), copilot: never, agent: never, system: open, patient: never },
 };
 
 export type RosterActVerdict =

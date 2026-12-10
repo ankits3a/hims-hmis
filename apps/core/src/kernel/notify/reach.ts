@@ -128,6 +128,10 @@ export const NOTICE_KINDS: ReadonlySet<string> = new Set([
   "personal_reminder",
   // E2.2 — a leave waiting, and its answer: told on the bell and the phone, never relayed.
   "roster_leave_requested", "roster_leave_decided",
+  // #1178 HR-0 — a leaver's published duties after their last working day, to the department's publishers.
+  "hr_duties_to_cover",
+  // #1179 HR-1 — a credential expiring in 90, 60 or 30 days, to its holder and the department's publishers.
+  "hr_credential_expiring",
 ]);
 
 export function laneOf(kind: string): ReachLane {

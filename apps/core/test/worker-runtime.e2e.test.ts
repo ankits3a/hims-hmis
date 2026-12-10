@@ -225,8 +225,12 @@ const THE_EIGHTEEN = [
   "sweepIcuAlarms",
   /** IPD CHARGES E2.1 (#725, #833) — `dailyIst("00:05")`: the running bill's nightly posting. A no-op while `ipd` is off. */
   "postNightlyIpdCharges",
+  /** HR-0 (#1178) — `every(120_000)`: access closes after a leaver's last working day (`closeAccessDue`). */
+  "closeAccessDue",
   /** DOCTOR DESK DD-report v0 — `dailyIst("08:00")`: the unit report, counts only, to the unit head. */
   "sendUnitReports",
+  /** HR-1 (#1179) — `dailyIst("07:00")`: credential expiry reminders at 90, 60 and 30 days. */
+  "sendCredentialReminders",
 ];
 
 type Frame = { type: string } & Record<string, unknown>;

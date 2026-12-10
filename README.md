@@ -1724,6 +1724,13 @@ register and the year totals (each download is audited). The new role `hr_payrol
 `attendance.all.read` and nothing else; meeting requests still go only to `attendance_committee`, and
 the admin role does not get it automatically. Nobody is assigned to it by any seed.
 
+**HR staff records (owner ruling, 2026-12-10, #1178).** One record per person, with or without a login:
+joining, dated job changes, notice and exit (access closes after the last working day), and the import of
+existing staff. The new role `hr_head` holds `hr.staff.read`,
+`hr.staff.manage` and `attendance.all.read`; `owner` and `medical_superintendent` hold `hr.staff.read`
+and nothing more of HR. `hr_payroll` is unchanged, and login creation stays with the administrator.
+Nobody is assigned to `hr_head` by any seed.
+
 **Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
 hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
 the same item table and ledger as the pharmacy. `stores.masters.manage` is held by `materials_head`; the new roles

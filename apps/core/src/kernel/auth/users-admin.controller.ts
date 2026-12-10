@@ -11,6 +11,7 @@ import { appendEvent } from "../events/append";
 import { roleAssignments, rolePermissions, users } from "../db/schema";
 import { createUser, deactivateUser, reactivateUser, setPassword, setPin } from "./identity";
 import { revokeUserSessions } from "./sessions";
+import { UserCreateHookError, userCreateHook } from "./user-create-hooks";
 import { checkPassword, checkPin } from "./password-policy";
 import { authPhonePushTested, authPhoneSignedOut, authSessionRevoked, userCreated, userCredentialReset, userDeactivated, userReactivated } from "./events";
 import { PHONES_PER_USER, listPhones, signOutPhone } from "./devices";
@@ -61,6 +62,8 @@ const createUserSchema = z.object({
   fullName: z.string().min(1).max(120),
   password: z.string().min(1),
   pin: z.string().min(1).optional(),
+  /** #1178 — the HR staff record this login is for: its staff code becomes the login's, and the two are linked. */
+  hrStaffId: z.string().min(1).max(40).optional(),
 });
 const passwordResetSchema = z.object({ newPassword: z.string().min(1) });
 const pinResetSchema = z.object({ newPin: z.string().min(1) });
@@ -295,6 +298,23 @@ export async function assertNoAdminLockout(
   }
 }
 
+/**
+ * ONE DEACTIVATION, for the route below and for HR's exit (#1178, `modules/hr` — the exit job and
+ * "exit now"): the lockout check, the account off, every session ended (phones included: their
+ * sessions end and their notification addresses are forgotten, `revokeUserSessions`), and the event.
+ * Extracted from the route unchanged, so a leaver's login closes exactly as an administrator's
+ * deactivate closes it. Throws 404 `user_not_found` and 409 `admin_lockout`.
+ */
+export async function deactivateLogin(tx: Tx, actor: Actor, userId: string): Promise<{ sessionsRevoked: number }> {
+  const user = (await tx.select({ username: users.username }).from(users).where(eq(users.id, userId)))[0];
+  if (user === undefined) throw new NotFoundException({ code: "user_not_found" });
+  await assertNoAdminLockout(tx, { userId });
+  await deactivateUser(tx, userId);
+  const sessionsRevoked = await revokeUserSessions(tx, userId);
+  await appendEvent(tx, userDeactivated.make({ actor, payload: { userId, username: user.username, sessionsRevoked } }));
+  return { sessionsRevoked };
+}
+
 @Controller("admin/users")
 export class UsersAdminController {
   constructor(
@@ -323,7 +343,9 @@ export class UsersAdminController {
   async create(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<{ id: string }> {
     const parsed = createUserSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const { username, fullName, password, pin } = parsed.data;
+    const { username, fullName, password, pin, hrStaffId } = parsed.data;
+    const hrHook = hrStaffId === undefined ? null : userCreateHook();
+    if (hrStaffId !== undefined && hrHook === null) throw new BadRequestException({ code: "hr_not_installed" });
 
     const problems = [
       ...checkPassword(password, { username }),
@@ -345,7 +367,10 @@ export class UsersAdminController {
 
     try {
       return await withTx(this.db, async (tx) => {
-        const { id } = await createUser(tx, { username, fullName, password, pin, mustChangePassword: true });
+        // #1178 — a login FOR a staff record: the record's code, and the link, in this one transaction.
+        const staffCode = hrHook === null || hrStaffId === undefined ? undefined : (await hrHook.prepare(tx, hrStaffId)).staffCode;
+        const { id } = await createUser(tx, { username, fullName, password, pin, mustChangePassword: true, staffCode });
+        if (hrHook !== null && hrStaffId !== undefined) await hrHook.link(tx, actor, hrStaffId, id);
         await appendEvent(
           tx,
           userCreated.make({
@@ -356,6 +381,11 @@ export class UsersAdminController {
         return { id };
       });
     } catch (e) {
+      if (e instanceof UserCreateHookError) {
+        if (e.code === "not_found") throw new NotFoundException({ code: "hr_staff_not_found" });
+        throw new ConflictException({ code: e.code });
+      }
+      if (isUniqueViolation(e) && (e as { constraint?: string }).constraint === "hr_staff_user_ux") throw new ConflictException({ code: "already_linked" });
       if (isUniqueViolation(e)) throw new ConflictException(USERNAME_TAKEN);
       throw e; // anything else is a genuine bug: 500, loudly
     }
@@ -434,15 +464,8 @@ export class UsersAdminController {
     @Param("id") id: string,
   ): Promise<{ sessionsRevoked: number }> {
     return withTx(this.db, async (tx) => {
-      const user = await this.requireUser(tx, id);
-      await assertNoAdminLockout(tx, { userId: id });
-      await deactivateUser(tx, id);
-      const sessionsRevoked = await revokeUserSessions(tx, id);
-      await appendEvent(
-        tx,
-        userDeactivated.make({ actor, payload: { userId: id, username: user.username, sessionsRevoked } }),
-      );
-      return { sessionsRevoked };
+      await this.requireUser(tx, id);
+      return deactivateLogin(tx, actor, id);
     });
   }
 

@@ -35,7 +35,7 @@ export {
 } from "./teams";
 export type { CreateTeamInput, RosterTeamRow, TeamMember } from "./teams";
 export {
-  addMembership, endMembership, importMemberships, membershipsOf, parentTeamOf,
+  addMembership, endMembership, endPlacesOfLeaver, importMemberships, membershipsOf, parentTeamOf,
 } from "./memberships";
 export type {
   AddMembershipInput, ImportProblem, MembershipImportRow, RosterMembershipRow,
@@ -58,7 +58,8 @@ export type {
   AbsenceQuery, AttendanceProjection, RequestAbsenceInput, StaffAbsenceRow,
 } from "./absences";
 export {
-  credentialsOf, expiringCredentials, holdsCredential, recordCredential, verifyCredential,
+  allCredentialsOf, credentialsOf, expiringCredentials, holdsCredential, recordCredential, recordCredentialForHr,
+  verifyCredential, verifyCredentialForHr,
 } from "./credentials";
 export type { RecordCredentialInput, StaffCredentialRow } from "./credentials";
 export { rosterAbsenceApproved, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";

@@ -57,6 +57,8 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     read_evidence: { user: "y", copilot: "n", agent: "n", system: "n", patient: "n" },
     // 2026-10-07 — the nightly roll-forward of a PUBLISHED cycle: a named job may, an assistant or agent may not.
     extend_published_windows: { user: "y", copilot: "n", agent: "n", system: "y", patient: "n" },
+    // #1178 — HR's exit job ends a leaver's team places; a person needs publish; no assistant or agent.
+    close_leaver_places: { user: "y", copilot: "n", agent: "n", system: "y", patient: "n" },
   };
 
   it("every act × every actor kind is DECLARED — no cell falls through", () => {
@@ -169,6 +171,7 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     closeTeam: { reaches: "requireRosterAct(", why: "as `createTeam`" },
     addMembership: { reaches: "requireRosterAct(", why: "who is in a unit decides who a resolver can return" },
     endMembership: { reaches: "requireRosterAct(", why: "as `addMembership`" },
+    endPlacesOfLeaver: { reaches: "requireRosterAct(", why: "#1178 — HR's exit job ends a leaver's places as `HR_EXIT_ACTOR`, act `close_leaver_places`" },
     importMemberships: { reaches: "addMembership(", why: "resolves and validates the whole file, then writes through the checked path" },
     recordOfficiating: { reaches: "requireRosterAct(", why: "who is standing in decides whose phone is rung" },
     endOfficiating: { reaches: "requireRosterAct(", why: "as `recordOfficiating`" },
@@ -287,6 +290,9 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     credentialsOf: "a read",
     holdsCredential: "a read",
     expiringCredentials: "a read",
+    allCredentialsOf: "a read — #1179, every credential of these logins, lapsed ones included, for HR's drawer and list filters",
+    recordCredentialForHr: "**DELIBERATELY UNCHECKED here, and the name is the control.** #1179 — the HR staff record adds a credential under `hr.staff.manage`, checked at the hr controller; an HR head holds no roster publish and should not be given every rota to type a council number. Its only caller is `modules/hr/credentials.ts`",
+    verifyCredentialForHr: "as `recordCredentialForHr` — and it refuses `verifier_conflict` for the login that added the credential or holds it, which the roster's own verify does not",
     // R5 — the resolvers. ALL reads, and all of them take the caller's clock rather than reading one.
     resolverEnabled: "reads an environment flag; decides nothing about a person",
     whoIsOn: "THE read. Guarded by its callers (R6's consumers run as the kernel, with their own authority); the S-series screen that exposes it is where a permission check on a read belongs",

@@ -35,6 +35,11 @@ flowchart LR
   housekeeping[housekeeping] --> auth[auth]
   housekeeping[housekeeping] --> resources[resources]
   housekeeping[housekeeping] --> tasks[tasks]
+  hr_credentials[hr-credentials] --> auth[auth]
+  hr_credentials[hr-credentials] --> hr[hr]
+  hr_credentials[hr-credentials] --> roster[roster]
+  hr[hr] --> auth[auth]
+  hr[hr] --> org[org]
   icu[icu] --> auth[auth]
   icu[icu] --> ipd[ipd]
   icu[icu] --> ops[ops]
@@ -149,6 +154,8 @@ flowchart LR
 | `events.ts` | kernel | `events` |
 | `formulary.ts` | module formulary | `formulary_crk_entries`, `formulary_crk_signatures`, `formulary_drug_disease`, `formulary_generic_substances`, `formulary_generics`, `formulary_interactions`, `formulary_mapping_proposals`, `formulary_medicine_salts`, `formulary_medicines`, `formulary_monographs`, `formulary_reference_labels`, `formulary_reference_names`, `formulary_renal_doses`, `formulary_salts`, `formulary_staging`, `formulary_substances` |
 | `housekeeping.ts` | module housekeeping | `hk_areas`, `hk_checklists`, `hk_contractors`, `hk_door_requests`, `hk_floor_stores`, `hk_inspections`, `hk_rota_places`, `hk_rotas`, `hk_rounds`, `hk_staff`, `hk_work` |
+| `hr-credentials.ts` | kernel | `hr_credential_reminders`, `hr_privileges` |
+| `hr.ts` | module hr | `hr_checklist_items`, `hr_staff`, `hr_staff_jobs` |
 | `icu.ts` | module icu | `icu_alarm_events`, `icu_alarm_limits`, `icu_alarms`, `icu_bundles`, `icu_chart_hours`, `icu_chart_values`, `icu_device_links`, `icu_family_updates`, `icu_feed_batches`, `icu_feed_gaps`, `icu_gateway_codes`, `icu_gateways`, `icu_lines`, `icu_numerics`, `icu_numerics_minute`, `icu_request_events`, `icu_requests`, `icu_slots`, `icu_visit_slots` |
 | `ipd-copilot.ts` | kernel | `ipd_copilot_drafts` |
 | `ipd-emar.ts` | kernel | `ipd_emar_acts`, `ipd_emar_allergy_flags`, `ipd_emar_doses`, `ipd_emar_infusion_events`, `ipd_emar_issues`, `ipd_emar_label_uses`, `ipd_emar_labels`, `ipd_emar_narcotic_register`, `ipd_emar_returns`, `ipd_emar_second_checks`, `ipd_emar_verbal_orders`, `ipd_emar_verifications`, `ipd_narcotic_count_resolutions`, `ipd_narcotic_counts` |
