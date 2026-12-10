@@ -421,7 +421,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
      * its own sentence and checks it against its own array — so forgetting is a red test rather
      * than a quiet inaccuracy that survives review.
      */
-    const titleCount = /it\("the worker's registry differs from ALL_MANIFESTS in exactly (\w+) enumerated/
+    const titleCount = /it\("the worker's registry differs from ALL_MANIFESTS in exactly ([\w-]+) enumerated/
       .exec(readFileSync(SELF, "utf8"))?.[1];
     const spelled = NUMBER_WORDS[appOnly.length];
     expect(spelled).not.toBeUndefined();
