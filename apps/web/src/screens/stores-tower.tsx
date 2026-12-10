@@ -239,9 +239,9 @@ function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
         {/* A Stuck card's second line carries its clock, so its priority rides on the first line, beside the number. */}
         {card.clock !== null && badgeEl}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0 }} className="tw-dim">
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0, flexWrap: "wrap" }} className="tw-dim">
         {/* #1154 D7: at 1366 a lane is narrow — the name wraps (two lines at most) instead of being cut. */}
-        <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.holder?.name ?? card.department.name}</span>
+        <span style={{ flex: "1 1 48px", minWidth: 0, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.holder?.name ?? card.department.name}</span>
         {card.clock === null && badgeEl}
         <span style={{ whiteSpace: "nowrap", flexShrink: 0, color: card.clock === null ? undefined : "var(--tw-red)", fontWeight: card.clock === null ? 400 : 700 }}>{when}</span>
       </div>
