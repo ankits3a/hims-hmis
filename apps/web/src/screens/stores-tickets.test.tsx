@@ -42,6 +42,8 @@ describe("the Stores ticket screens", () => {
     const calls = mock({ "GET /stores/tickets/to-approve": { body: { tickets: [ticket()] } }, "POST /stores/tickets/t1/approve": { body: ticket() } });
     const user = userEvent.setup();
     renderWithRouter(<StoresApprove />);
+    // #1154 R6: the amounts open from the card ("Change amounts"); Approve alone sends what was asked.
+    await user.click(await screen.findByRole("button", { name: "Change amounts" }));
     const qty = await screen.findByRole("spinbutton", { name: "Approve · Wet mop refill" });
     expect(qty).toHaveValue(20);
     await user.clear(qty);
@@ -83,7 +85,8 @@ describe("the Stores ticket screens", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     expect(await screen.findByText("Urgent")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Start picking" }));
+    await user.click(await screen.findByTestId("pick-t1")); // #1154 R7: the row opens its pick drawer, which holds the acts
+    await user.click(await screen.findByRole("button", { name: "Start picking" }));
     await user.click(await screen.findByRole("button", { name: "Issue" }));
     expect(await screen.findByText("Taken by another keeper")).toBeInTheDocument();
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(expect.arrayContaining(["POST /stores/tickets/t1/claim", "POST /stores/tickets/t1/issue"]));

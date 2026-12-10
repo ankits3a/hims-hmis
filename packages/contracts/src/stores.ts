@@ -112,6 +112,8 @@ export type WireReorderLine = { itemId: string; code: string; name: string; onHa
 export type WireItemRequest = {
   id: string; name: string; note: string | null; status: "open" | "created" | "use_existing"; requestedBy: string;
   shelfId: string | null; departmentId: string | null; resolvedItemId: string | null; createdAt: string;
+  /** #1154 (R8): who asked, and the department, by name (Setup's "New item asks"). Optional: an older server sends neither. */
+  requestedByName?: string | null; departmentName?: string | null;
   similar: { itemId: string; code: string; name: string }[];
 };
 export type WireImportResult = { dryRun: boolean; created: number; wouldCreate: number; refusals: { row: number; code: string; message: string }[] };
