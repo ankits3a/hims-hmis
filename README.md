@@ -1696,6 +1696,12 @@ person sees their own days — as one word a day (Present, Absent, Leave, Off, P
 a day with a single punch), without times. A request to meet about a Confirm day goes to whoever
 holds `attendance_committee`; nobody is assigned to that role by any seed.
 
+**Attendance register (owner ruling, 2026-12-10, #1175).** HR and payroll read everyone's attendance
+by day, week, month and year, with check-in and check-out times and the minutes late, and download the
+register and the year totals (each download is audited). The new role `hr_payroll` holds
+`attendance.all.read` and nothing else; meeting requests still go only to `attendance_committee`, and
+the admin role does not get it automatically. Nobody is assigned to it by any seed.
+
 **Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
 hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
 the same item table and ledger as the pharmacy. `stores.masters.manage` is held by `materials_head`; the new roles

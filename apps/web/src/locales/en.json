@@ -55,6 +55,7 @@
     "opsMode": "Operating mode",
     "opsDowntimeKit": "Downtime kit",
     "adminUsers": "Users",
+    "attendanceRegister": "Attendance",
     "attendanceLinks": "Attendance links",
     "stores": "Stores",
     "storesPasses": "Gate passes",
@@ -2547,6 +2548,70 @@
     "rule": "At least 10 characters. No upper-case or symbol rules — length is what matters. It must not be your username.",
     "mismatch": "The two new passwords do not match",
     "submit": "Change password (Alt+S)"
+  },
+  "attendanceRegister": {
+    "heading": "Attendance",
+    "sub": "Everyone on the attendance machine, with check-in and check-out",
+    "tab": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "prev": "Previous",
+    "next": "Next",
+    "date": "Date",
+    "dept": "Department",
+    "allDepts": "All departments",
+    "search": "Name or pin",
+    "download": "Download for Excel",
+    "downloadFailed": "Could not download. Try again.",
+    "cannotRead": "Could not load attendance.",
+    "empty": "Nobody to show.",
+    "people": "{{total}} people",
+    "more": "Showing {{shown}} of {{total}} · show more",
+    "yearHint": "Days present each month of {{year}}, and the year's totals",
+    "lateDays": "{{days}} late",
+    "noLogin": "no login",
+    "close": "Close",
+    "word": {
+      "present": "Present",
+      "absent": "Absent",
+      "leave": "Leave",
+      "off": "Off",
+      "unknown": "—"
+    },
+    "note": {
+      "lateM": "{{m}} Min late",
+      "lateH": "{{h}} hr late",
+      "lateHM": "{{h}} hr {{m}} Min late",
+      "earlyM": "{{m}} Min early",
+      "earlyH": "{{h}} hr early",
+      "earlyHM": "{{h}} hr {{m}} Min early",
+      "lateFlag": "Late",
+      "onePunch": "One punch",
+      "short": "Short day"
+    },
+    "span": {
+      "M": "{{m}} Min",
+      "H": "{{h}} hr",
+      "HM": "{{h}} hr {{m}} Min"
+    },
+    "col": {
+      "name": "Name",
+      "day": "Day",
+      "in": "In",
+      "out": "Out",
+      "hours": "Hours",
+      "date": "Date",
+      "month": "Month",
+      "present": "Present",
+      "absent": "Absent",
+      "leave": "Leave",
+      "off": "Off",
+      "short": "Short days",
+      "late": "Late"
+    }
   },
   "attendanceLinks": {
     "heading": "Attendance links",
