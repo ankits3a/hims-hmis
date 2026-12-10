@@ -29,8 +29,9 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
   storekeeper: tour("storekeeper", "/stores", [
     ["today", ["today-list"]],
     ["pick", ["today-chip-to_pick"]],
-    ["pack", ["today-row-to_pick", "today-chip-to_pick"]],
-    ["porter", ["today-chip-on_the_way"]],
+    // #1154 R7: steps 3–4 also stand on To pick itself (the open pick drawer or the first row; Hand to porter, Packed).
+    ["pack", ["today-row-to_pick", "today-chip-to_pick", "pick-drawer", "pick-row"]],
+    ["porter", ["today-chip-on_the_way", "pick-porter", "pick-chip-packed"]],
     ["receive", ["stores-receive-goods", "today-chip-arriving"]],
   ]),
   manager: tour("manager", "/stores", [

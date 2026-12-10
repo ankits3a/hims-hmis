@@ -83,7 +83,8 @@ describe("the Stores ticket screens", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     expect(await screen.findByText("Urgent")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Start picking" }));
+    await user.click(await screen.findByTestId("pick-t1")); // #1154 R7: the row opens its pick drawer, which holds the acts
+    await user.click(await screen.findByRole("button", { name: "Start picking" }));
     await user.click(await screen.findByRole("button", { name: "Issue" }));
     expect(await screen.findByText("Taken by another keeper")).toBeInTheDocument();
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(expect.arrayContaining(["POST /stores/tickets/t1/claim", "POST /stores/tickets/t1/issue"]));

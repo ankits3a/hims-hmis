@@ -726,6 +726,33 @@ department shelves every department (housekeeping included) receives from. Pharm
   targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
   `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
 
+## 10p. The redesign, phase 2 slice R7: the store floor (#1154; `floor.ts`, `floor.controller.ts`; surfaces + two reads)
+- Two READS, no write, no migration (`floor.ts`, controller `floor.controller.ts`, its own class like `goods-in.controller.ts`):
+  `GET tickets/:indentId/pick` = `pickList` (per line what the supplying store can issue now — materials' `sellableBatchesByItem`,
+  the same "available" and FEFO order `issueIndent` takes — at most 3 batches + `batchCount`; gate = `keepsStore`, as the claim);
+  `GET custody/done-today` = `porterDoneToday` (the reader's own carrier legs whose next hand-off or receipt is since IST midnight:
+  delivered / handed_on / taken_over / brought_back, with who and minutes carried; legs looked up one day back). Wire types
+  `packages/contracts/src/stores-floor.ts`; web client `apps/web/src/lib/stores-floor-api.ts`. Every act is the S2a/S2b/S2c intent it was.
+- Web (each screen its own file; `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresPick`, `StoresTicketTimeline`, `StoresPorter` because the
+  routes and the locked D6 test import them from there): `apps/web/src/screens/stores-pick.tsx` (To pick = Pick.dc.html: chips To pick ·
+  Urgent · I am picking · Packed, waiting for porter (request board, `stores.tower.read`) · Night store; rows emergency → urgent →
+  routine, oldest first; the pick drawer: lines by item code (no bin master exists: DECIDED, the code orders the walk), the oldest
+  batch named when there are two or more, a send box capped at min(approved, available), one sentence per short line, "Issue" (the
+  locked D10 name; " and print slip" is aria-hidden) prints the slip as before, then "Hand to porter (scan)" shows the request's QR
+  (the slip's own payload, the indent number) + its last 4 on screen, "Stop picking" only closes: there is NO release intent, the
+  claim lapses at `lapsesAt` (said in a sentence); To take back and Late scans below the list, one tap each),
+  `apps/web/src/screens/stores-porter.tsx` (In my hands, phone-first like Shelf.dc.html: Scan to take — the lookup says take or hand_over; "Hand over"
+  shows the bag's QR for the next porter; Done today), `apps/web/src/screens/stores-gate.tsx` (Gate: opens on the camera (#1119 D6), the typed number in
+  its own card with a hint, a failed camera is a red LINE there and the Scan button retries; the pass card names to whom / from /
+  raised by / due back. Gate passes: search, chips All · Out now · Due back today · Overdue · Returned · Non-returnable, column heads,
+  drawer per pass (items, the gate's scans, Print pass, Close pass before it leaves), New pass as a drawer with labels above),
+  `apps/web/src/screens/stores-request-page.tsx` (`/stores/tickets/$indentId`: the Requests drawer's courier timeline and lines from
+  `apps/web/src/screens/stores-courier.tsx` (shared with `apps/web/src/screens/stores-requests.tsx`), then every step in full; times IST 24 h as the drawer's; no h1 while
+  loading — the locked D6 test reads the first h1). Pure half: `apps/web/src/screens/stores-floor-model.ts`; styles `apps/web/src/screens/stores-floor.css` (`.pk-*`, `.flr`,
+  `.gp-*`, `.rq-*`; `.flrw` sticks a drawer's foot 46 px above the Stores agent on a desk).
+- `data-tour` ids added: `pick-list`, `pick-row`, `pick-drawer`, `pick-porter`, `pick-chip-packed`, `passes-list` (storekeeper steps 3–4
+  also stand on To pick). Locale: `stores.floor.*` (one line after `stores.gate`, en/hi); `stores.guide.help.porter.s1b` names "Scan to take".
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another
