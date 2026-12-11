@@ -40,3 +40,4 @@ export * from "./hr-leave";
 export * from "./hr-training";
 export * from "./hr-me";
 export * from "./hr-letters";
+export * from "./hr-cases";
