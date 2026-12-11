@@ -112,6 +112,8 @@ export type WireReorderLine = { itemId: string; code: string; name: string; onHa
 export type WireItemRequest = {
   id: string; name: string; note: string | null; status: "open" | "created" | "use_existing"; requestedBy: string;
   shelfId: string | null; departmentId: string | null; resolvedItemId: string | null; createdAt: string;
+  /** #1154 (R8): who asked, and the department, by name (Setup's "New item asks"). Optional: an older server sends neither. */
+  requestedByName?: string | null; departmentName?: string | null;
   similar: { itemId: string; code: string; name: string }[];
 };
 export type WireImportResult = { dryRun: boolean; created: number; wouldCreate: number; refusals: { row: number; code: string; message: string }[] };
@@ -370,6 +372,10 @@ export type WireAssetPassportFull = {
   regulatorPaper?: boolean;
   /** S4a UX (#1114): who to ask when an act is refused (the department's in-charges, else the materials head). */
   askWho?: string[];
+  /** #1154 R9: every event of the unit, newest first (at most 100): the passport's "Its life". */
+  life?: WireAssetEvent[];
+  /** #1154 R9: the day it was bought (its delivery's invoice date, else the challan date); null for an opening unit. */
+  boughtOn?: string | null;
 };
 /** Another department's unit (decision 18 of the flow): name, tag, whose it is, and Found here. Nothing else. */
 export type WireAssetPassportForeign = {
@@ -384,6 +390,8 @@ export type WireAssetLookup = WireAssetPassport | WireAssetChoice;
 export type WireAssetRegisterRow = {
   unitId: string; tagNo: string; last4: string; name: string; category: string; status: StoresAssetStatus; place: string; department: string | null;
   next: WireAssetNext | null;
+  /** #1154 R9: the maker's serial number (Assets searches by it). */
+  serial?: string | null;
 };
 export type WireAssetDueRow = {
   unitId: string; tagNo: string; name: string; place: string; what: "warranty" | "amc" | "calibration" | "replace"; word: StoresDueWord; date: string | null;
@@ -391,10 +399,14 @@ export type WireAssetDueRow = {
 export type WireTagLine = {
   grnLineId: string; grnNo: string; itemId: string; itemName: string; qty: number; tagged: number; decision: "tagged" | "counted";
   units: { id: string; tagNo: string; serial: string | null }[];
+  /** #1154 R9: the store the delivery came into: where the tagged units stand. */
+  place?: string;
 };
 export type WireVerificationRound = {
   roundId: string; department: { id: string; name: string }; startedAt: string; closedAt: string | null; seen: number; expected: number;
   notSeen: { unitId: string; tagNo: string; name: string; place: string }[]; wrongPlace: { unitId: string; tagNo: string; name: string; place: string; seenAt: string }[];
+  /** #1154 R9: the units the round has scanned so far (the phone's "Seen" list), first scan first. */
+  seenUnits?: { unitId: string; tagNo: string; name: string; place: string }[];
 };
 export type WireAssetAddition = {
   unitId: string; tagNo: string; name: string; category: string; department: string; putToUse: string; costPaise: number | null; gstPaise: number | null;

@@ -9,9 +9,8 @@ import { useAuth } from "../lib/auth";
 import { issueSlip, requestBoard } from "../lib/stores-goods-api";
 import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
 import { requestLabel } from "../lib/stores-request";
-import {
-  PROBLEM_CHIPS, REQUEST_CHIPS, ageParts, courierSteps, inChip, itemsSummary, matchesRequest, pillOf, shortSentences, stateOf,
-} from "./stores-requests-model";
+import { PROBLEM_CHIPS, REQUEST_CHIPS, courierSteps, inChip, itemsSummary, matchesRequest, pillOf, stateOf } from "./stores-requests-model";
+import { RequestCourier, RequestLines, useAge } from "./stores-courier";
 import type { CourierStep, RequestChip } from "./stores-requests-model";
 import type { WireRequestRow } from "@hmis/contracts";
 import "../styles/paper-pine.css";
@@ -25,17 +24,6 @@ import "./stores-work.css";
  * issue slip. The list is the control tower's own read (`GET /stores/request-board`); the drawer is the request's
  * (`GET /stores/tickets/:id`, the same read as the full timeline page `/stores/tickets/$indentId`, linked from it).
  */
-const hhmm = (iso: string): string =>
-  new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
-
-function useAge(): (minutes: number) => string {
-  const { t } = useTranslation();
-  return (minutes: number) => {
-    const a = ageParts(minutes);
-    return a.key === "min" ? t("stores.requests.ageMin", { n: a.n }) : t("stores.requests.ageHours", { h: a.h, m: a.m });
-  };
-}
-
 export const StoresRequests = withStoresDock(function StoresRequests(): React.ReactElement {
   const { t, i18n } = useTranslation();
   // A deep link (`?r=<request id>`) opens that request's drawer.
@@ -141,7 +129,6 @@ function RequestDrawer({ row, indentId, onClose }: { row: WireRequestRow | null;
   const state = row === null ? null : stateOf(row);
   const stuck = row?.lane === "stuck";
   const porter = row !== null && state === "onTheWay" ? (ticket?.custody?.holder ?? row.holder) : null;
-  const sentences = ticket === null ? [] : shortSentences(ticket);
   // #1154 R5 (coordinator): a storekeeper on an approved request starts picking from here — the pick list's own claim,
   // then the pick list on this request (Issue prints the slip there), so the to-pick row is no tap longer than before.
   const { can } = useAuth();
@@ -186,44 +173,10 @@ function RequestDrawer({ row, indentId, onClose }: { row: WireRequestRow | null;
       <div className="db" data-testid="courier">
         <span className="tag" style={{ marginBottom: 10 }}>{t("stores.requests.whereTag")}</span>
         {q.isError && <span className="dim" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.requests.notYours" : "stores.err.loadFailed")}</span>}
-        {steps.map((s, i) => {
-          const nextStep = steps[i + 1];
-          const lineClass = nextStep === undefined ? "end" : s.state === "done" && nextStep.state === "done" ? "done" : s.state === "done" && nextStep.state === "now" ? "toNow" : "";
-          return (
-            <div key={s.key} className={`sw-step ${s.state}`} data-testid={`courier-${s.key}`} data-state={s.state}>
-              <div className="rail"><span className={`dot ${s.state}`} /><span className={`line ${lineClass}`} /></div>
-              <div className="txt">
-                <span className="what">{t(`stores.requests.step.${s.what.key}`, s.what.values)}</span>
-                {s.who !== null && (
-                  <span className="by">{t(`stores.requests.by.${s.who.key}`, {
-                    ...s.who.values,
-                    ...(typeof s.who.values?.via === "string" ? { via: t(`stores.requests.by.${s.who.values.via}`) } : {}),
-                  })}</span>
-                )}
-              </div>
-              <span className="when">{s.now ? t("stores.requests.now") : s.at === null ? "" : hhmm(s.at)}</span>
-            </div>
-          );
-        })}
+        <RequestCourier steps={steps} />
       </div>
 
-      {ticket !== null && (
-        <div className="sw-lines" data-testid="asked-sent">
-          <span className="tag">{t("stores.requests.linesTag")}</span>
-          <div className="g h"><span>{t("stores.requests.col.item")}</span><span style={{ textAlign: "right" }}>{t("stores.requests.col.asked")}</span><span style={{ textAlign: "right" }}>{t("stores.requests.col.sent")}</span></div>
-          {ticket.lines.map((l) => {
-            const want = l.qtyApproved ?? l.qtyBase;
-            const sent = l.qtyIssued;
-            const cls = sent === null ? "" : sent === 0 && want > 0 ? "none" : sent < l.qtyBase ? "short" : "";
-            return (
-              <div key={l.lineIdx} className="g l" data-testid={`line-${l.lineIdx}`}>
-                <span>{l.itemName}</span><span className="n">{l.qtyBase}</span><span className={`n ${cls}`}>{sent === null ? "—" : sent}</span>
-              </div>
-            );
-          })}
-          {sentences.map((s, i) => <span key={i} className="sw-note" data-testid="short-sentence">{t(`stores.requests.sentence.${s.key}`, s.values)}</span>)}
-        </div>
-      )}
+      {ticket !== null && <RequestLines ticket={ticket} />}
 
       <div className="df">
         {mayPick && (

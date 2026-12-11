@@ -581,6 +581,7 @@ Foreign keys into: `materials`, `org`, `resources`
 - `buyer-agent.controller.ts` — `/stores/agent`, `/stores/budgets`, `/stores/buying`, `/stores/quotes`, `/stores/suppliers`
 - `buying-desk.controller.ts` — `/stores/awards`, `/stores/buying`, `/stores/committee`, `/stores/quotes`, `/stores/rfqs`
 - `buying.controller.ts` — `/stores/budgets`, `/stores/buy`, `/stores/delegations`, `/stores/grns`, `/stores/purchase-requests`, `/stores/suppliers`
+- `floor.controller.ts` — `/stores/custody`, `/stores/tickets`
 - `goods-in.controller.ts` — `/stores/counts`, `/stores/goods-in`, `/stores/request-board`, `/stores/tickets`
 - `paying.controller.ts` — `/stores/pay`
 - `planner.controller.ts` — `/stores/planner`

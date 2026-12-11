@@ -386,6 +386,14 @@ async function itemName(db: Db | Tx, itemId: string): Promise<string> {
   return (await (db as Db).select({ n: items.name }).from(items).where(eq(items.id, itemId)))[0]?.n ?? "";
 }
 
+/** The day a unit was bought: its delivery's invoice date, else the challan date; null for an opening unit. */
+async function boughtOnOf(db: Db | Tx, s: UnitState): Promise<string | null> {
+  if (s.unit.grnLineId === null) return null;
+  const [r] = (await (db as Db).execute(sql`
+    select coalesce(g.invoice_date, g.challan_date)::text as d from grn_lines l join grns g on g.id = l.grn_id where l.id = ${s.unit.grnLineId}`)).rows as { d: string | null }[];
+  return r?.d ?? null;
+}
+
 async function fullPassport(db: Db | Tx, actor: Actor, s: UnitState, now: Date, tagReplaced: boolean): Promise<WireAssetPassportFull> {
   const { status, out } = await statusOf(db, s, now);
   const dues = duesOf(s, now);
@@ -442,6 +450,9 @@ async function fullPassport(db: Db | Tx, actor: Actor, s: UnitState, now: Date, 
     condemnation: lastCond === null ? null : { id: lastCond.id, condNo: lastCond.condNo, kind: lastCond.kind, status: lastCond.status },
     regulatedBy: reg.regulatedBy, regulatorPaper: reg.paper,
     askWho: await askWhoFor(db, home),
+    // #1154 R9: the drawer's "Its life" (every fact, newest first) and "bought" (the delivery's invoice, else challan, date).
+    life: await eventViews(db, s, 100),
+    boughtOn: await boughtOnOf(db, s),
   };
   if (await holds(db, actor, STORES_ASSETS_READ)) view.costPaise = (s.corrected.unitCostPaise as number | undefined) ?? s.unit.unitCostPaise;
   return view;
@@ -527,9 +538,11 @@ export async function grnLineTagging(db: Db | Tx, grnLineId: string, now: Date):
   const d = await tagDecisionFor(db, grnLineId, now);
   if (d === null) return null;
   const units = await unitsOfLine(db, grnLineId);
+  // #1154 R9: the store the delivery came into, where the tagged units stand ("Place" on Tag new units).
+  const [store] = (await (db as Db).execute(sql`select r.name from grns g join resources r on r.id = g.store_resource_id where g.id = ${d.grnId}`)).rows as { name: string }[];
   return {
     grnLineId, grnNo: d.grnNo, itemId: d.itemId, itemName: await itemName(db, d.itemId), qty: d.qty, tagged: units.length, decision: d.result,
-    units: units.map((u) => ({ id: u.id, tagNo: u.tagNo, serial: u.serial })),
+    units: units.map((u) => ({ id: u.id, tagNo: u.tagNo, serial: u.serial })), ...(store === undefined ? {} : { place: store.name }),
   };
 }
 
@@ -988,6 +1001,7 @@ async function registerRows(db: Db | Tx, states: UnitState[], now: Date): Promis
       unitId: s.unit.id, tagNo, last4: tagNo.slice(-4), name: byItem.get(s.unit.itemId)?.name ?? "", category: byItem.get(s.unit.itemId)?.category ?? "",
       status: (await statusOf(db, s, now, missing)).status, place: s.place.name, department: s.place.departmentId === null ? null : depts.get(s.place.departmentId) ?? null,
       next: duesOf(s, now).next,
+      serial: (s.corrected.serial as string | undefined) ?? s.unit.serial,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.tagNo.localeCompare(b.tagNo));
