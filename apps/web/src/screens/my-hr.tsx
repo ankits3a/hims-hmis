@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { adminErrorCode, adminErrorMessage } from "../lib/admin-api";
 import { dateLocale } from "../lib/date-locale";
-import { CORRECTION_FIELDS, fetchMyCorrections, fetchMyHr, fileCorrection } from "../lib/hr-me-api";
+import { CORRECTION_FIELDS, fetchMyCorrections, fetchMyHealth, fetchMyHr, fileCorrection } from "../lib/hr-me-api";
 import { reportMyExposure } from "../lib/hr-occhealth-api";
 import { HR_EXPOSURE_KINDS } from "../../../../packages/contracts/src/hr-occhealth";
 import type { HrExposureKind } from "../../../../packages/contracts/src/hr-occhealth";
@@ -23,6 +23,10 @@ type T = (k: string, o?: Record<string, unknown>) => string;
 export function namedDate(d: string | null): string {
   if (d === null) return "";
   return new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(undefined, "en-GB"), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+/** "12 Jan" in the app's language: the Health card's dates are near, so no year. */
+export function dayMonth(d: string): string {
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(undefined, "en-GB"), { day: "numeric", month: "short", timeZone: "UTC" });
 }
 /** "Induction (fire safety, …)" reads "Induction". */
 const shortCourse = (name: string): string => name.split(" (")[0]!.trim();
@@ -72,6 +76,7 @@ function Record({ r }: { r: HrMeRecord }): React.ReactElement {
           {r.warnings.map((w) => <li key={w}>{w}</li>)}
         </ul>
       )}
+      <Health />
       <Card id="job" title={t("myHr.job")}>
         <b>{r.fullName} · {r.staffCode}</b>
         <span>{[r.designation, r.departmentName].filter((x) => x !== null).join(" · ")}</span>
@@ -189,5 +194,27 @@ function ReportExposure(): React.ReactElement {
       {report.isSuccess && <p role="status" data-testid="my-hr-exposure-done" style={{ margin: 0, fontWeight: 600, width: "100%" }}>{t("myHr.exposure.done")}</p>}
       {report.isError && <p role="alert" className="ro-alert" style={{ margin: 0, width: "100%" }}>{adminErrorMessage(report.error)}</p>}
     </section>
+  );
+}
+
+/**
+ * #1205 — "Health": the person's own due dates from `GET /hr/me/health` (dates only, never a result), one plain
+ * line each. No card at all when nothing is due, when the record is not linked, or when the read fails.
+ */
+function Health(): React.ReactElement | null {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["hr", "me", "health"], queryFn: fetchMyHealth });
+  const h = q.data;
+  if (h === undefined || h.linked !== true) return null;
+  const lines: { id: string; text: string }[] = [];
+  if (h.hepbDoseDueOn !== null) lines.push({ id: "hepb", text: t("myHr.health.hepbDose", { date: dayMonth(h.hepbDoseDueOn) }) });
+  if (h.titreDueOn !== null) lines.push({ id: "titre", text: t("myHr.health.titre", { date: dayMonth(h.titreDueOn) }) });
+  for (const d of h.exposureFollowUpsDueOn ?? []) lines.push({ id: "followup", text: t("myHr.health.followUp", { date: dayMonth(d) }) });
+  if (h.healthCheckDueOn !== null) lines.push({ id: "check", text: t("myHr.health.check", { date: dayMonth(h.healthCheckDueOn) }) });
+  if (lines.length === 0) return null;
+  return (
+    <Card id="health" title={t("myHr.health.title")}>
+      {lines.map((l, i) => <span key={`${l.id}-${String(i)}`} data-testid={`my-hr-health-${l.id}`}>{l.text}</span>)}
+    </Card>
   );
 }

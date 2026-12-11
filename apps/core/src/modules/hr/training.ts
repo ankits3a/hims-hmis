@@ -1,13 +1,14 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { HR_TRAINING_DUE_SOON_DAYS, clinicalGroupOf, newId } from "@hmis/contracts";
+import { HR_CREDENTIAL_KEYS, HR_TRAINING_DUE_SOON_DAYS, clinicalGroupOf, newId } from "@hmis/contracts";
 import { hrStaff, hrTrainingCourses, hrTrainingRecords, hrTrainingSessions, orgDepartments, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
-import { addDays, addMonths, isIsoDate } from "./dates";
+import { RosterError, recordCredentialForHr } from "../roster";
+import { addDays, addMonths, isIsoDate, istMidnight } from "./dates";
 import { HrError } from "./errors";
-import { hrTrainingCourseSaved, hrTrainingRecordVoided, hrTrainingRecorded, hrTrainingSessionRecorded } from "./events";
+import { hrCredentialRecorded, hrTrainingCourseSaved, hrTrainingRecordVoided, hrTrainingRecorded, hrTrainingSessionRecorded } from "./events";
 import { jobsForReading } from "./staff";
 import type {
-  Actor, HrStaffTrainingReply, HrTrainingAudience, HrTrainingCourseBody, HrTrainingCoursePatch, HrTrainingCourseView, HrTrainingDueQuery,
+  Actor, HrCredentialKey, HrStaffTrainingReply, HrTrainingAudience, HrTrainingCourseBody, HrTrainingCoursePatch, HrTrainingCourseView, HrTrainingDueQuery,
   HrTrainingDueReply, HrTrainingDueRow, HrTrainingRecordView, HrTrainingSessionBody, HrTrainingSessionReply, HrTrainingStatus,
 } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
@@ -145,6 +146,13 @@ async function recordViews(exec: Db | Tx, rows: readonly RecordRow[]): Promise<M
  * RECORD A SESSION: one session and one record per person, in one act. Refused whole — nothing written —
  * when the course is unknown or off, the date is ahead of `today`, a person is unknown, or a person is
  * outside the course's audience on the session date (`not_in_audience`, with their ids).
+ *
+ * #1200: a course whose key is also a credential kind roster records (today `bls`) also gives each
+ * attendee WITH an active login that credential, in the same transaction, through roster's
+ * `recordCredentialForHr`: valid from the session date until the day after the record's valid-until (a
+ * credential stores the day it EXPIRES; the record its last valid day), so both lapse together; by the same
+ * person, reference "Training session <id>", NOT verified (verifying stays another person's act). An
+ * attendee without a login, or whose login is switched off, gets the training record only.
  */
 export async function recordSession(tx: Tx, actor: Actor, body: HrTrainingSessionBody, today: string): Promise<HrTrainingSessionReply> {
   const course = (await tx.select().from(hrTrainingCourses).where(eq(hrTrainingCourses.key, body.courseKey)))[0];
@@ -173,8 +181,30 @@ export async function recordSession(tx: Tx, actor: Actor, body: HrTrainingSessio
   for (const r of rows) {
     await appendEvent(tx, hrTrainingRecorded.make({ actor, payload: { staffId: r.hrStaffId, recordId: r.id, courseKey: r.courseKey, doneOn: r.doneOn, validUntil: r.validUntil, sessionId } }));
   }
+  if ((HR_CREDENTIAL_KEYS as readonly string[]).includes(course.key)) {
+    await recordTrainingCredentials(tx, actor, course.key as HrCredentialKey, sessionId, body.heldOn, validUntil, staff);
+  }
   const views = await recordViews(tx, rows);
   return { sessionId, records: rows.map((r) => views.get(r.id)!) };
+}
+
+/** #1200 — the credential a credential-kind course gives each attendee with an active login; `hr.credential_recorded` each. */
+async function recordTrainingCredentials(
+  tx: Tx, actor: Actor, credentialKey: HrCredentialKey, sessionId: string, heldOn: string, validUntil: string | null, staff: readonly StaffRow[],
+): Promise<void> {
+  for (const s of staff) {
+    if (s.userId === null) continue;
+    const userId = s.userId;
+    const recorded = await recordCredentialForHr(tx, actor, {
+      userId, credentialKey, reference: `Training session ${sessionId}`,
+      validFrom: istMidnight(heldOn), validTo: validUntil === null ? null : istMidnight(addDays(validUntil, 1)),
+    }).catch((e: unknown) => {
+      if (e instanceof RosterError && e.code === "unknown_user") return null; // login switched off: the record only
+      throw e;
+    });
+    if (recorded === null) continue;
+    await appendEvent(tx, hrCredentialRecorded.make({ actor, payload: { staffId: s.id, userId, credentialId: recorded.credentialId, credentialKey } }));
+  }
 }
 
 /** VOID: once, with a reason (the body requires one) and who; `hr.training_record_voided` without the reason. Answers the staff id. */

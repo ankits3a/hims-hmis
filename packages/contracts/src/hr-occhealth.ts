@@ -96,3 +96,22 @@ export type HrOccHealthDue = {
   exposureFollowUpsDue: (HrOccPerson & { exposureId: string; followUp: HrFollowUp; dueOn: string })[];
   checksOverdue: (HrOccPerson & { dueOn: string })[];
 };
+
+/**
+ * #1205 — `GET /hr/me/health?asOf=`: the caller's OWN due dates, dates only. Each is due on or before `asOf` +
+ * 14 days (the doctor's due-list window), or already past: the next hepatitis B dose, the titre, each exposure
+ * follow-up not yet done (earliest first), the yearly health check. Never a result, a titre value, a status word,
+ * the kind or source of an exposure, or anybody else's. A login with no staff record reads `{ linked: false }`.
+ */
+export const hrMeHealthReply = z.discriminatedUnion("linked", [
+  z.object({ linked: z.literal(false) }).strict(),
+  z.object({
+    linked: z.literal(true),
+    asOf: isoDate,
+    hepbDoseDueOn: isoDate.nullable(),
+    titreDueOn: isoDate.nullable(),
+    exposureFollowUpsDueOn: z.array(isoDate),
+    healthCheckDueOn: isoDate.nullable(),
+  }).strict(),
+]);
+export type HrMeHealthReply = z.infer<typeof hrMeHealthReply>;
