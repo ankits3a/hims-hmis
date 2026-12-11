@@ -40,6 +40,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/doctor-desk/report` | `apps/web/src/screens/doctor-desk-report` |
 | `/doctor-desk/unit` | `apps/web/src/screens/doctor-desk-unit` |
 | `/formulary/admin` | `(redirect)` |
+| `/hr/requests` | `apps/web/src/screens/hr-requests` |
 | `/hr/staff` | `apps/web/src/screens/hr-staff` |
 | `/hr/training` | `apps/web/src/screens/hr-training` |
 | `/lab/bench` | `apps/web/src/screens/lab-bench` |
@@ -59,6 +60,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/materials/items` | `(redirect)` |
 | `/materials/transfers` | `(redirect)` |
 | `/materials/vendors` | `(redirect)` |
+| `/me/hr` | `apps/web/src/screens/my-hr` |
 | `/me/reach` | `apps/web/src/screens/my-reach` |
 | `/merge` | `apps/web/src/screens/merge-review` |
 | `/my-day` | `apps/web/src/screens/my-day` |

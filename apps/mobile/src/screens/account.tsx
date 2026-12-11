@@ -78,6 +78,15 @@ export function AccountScreen() {
           <Text style={{ fontSize: 22, color: color.faint }}>›</Text>
         </Pressable>
 
+        {/* #1182 HR-4 — the person's own HR record. */}
+        <Pressable
+          testID="account-my-hr" accessibilityRole="button" onPress={() => router.push("/my-hr")}
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: space.md }, pressed && { backgroundColor: color.wash }]}
+        >
+          <Text style={[s.label, { flex: 1 }]}>{t("myHr.title")}</Text>
+          <Text style={{ fontSize: 22, color: color.faint }}>›</Text>
+        </Pressable>
+
         <Note tone="info" testID="account-lost">{`${t("mobile.account.lost")} ${t("mobile.account.limit")}`}</Note>
 
         {updatesFromFeed() && <Button kind="secondary" testID="account-update-check" busy={checking} label={t("mobile.update.check")} onPress={() => { void check(); }} />}
