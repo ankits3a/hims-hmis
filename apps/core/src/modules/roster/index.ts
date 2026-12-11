@@ -35,7 +35,7 @@ export {
 } from "./teams";
 export type { CreateTeamInput, RosterTeamRow, TeamMember } from "./teams";
 export {
-  addMembership, endMembership, importMemberships, membershipsOf, parentTeamOf,
+  addMembership, endMembership, endPlacesOfLeaver, importMemberships, membershipsOf, parentTeamOf,
 } from "./memberships";
 export type {
   AddMembershipInput, ImportProblem, MembershipImportRow, RosterMembershipRow,

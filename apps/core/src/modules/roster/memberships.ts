@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { newId } from "@hmis/contracts";
 import {
   ROSTER_GRADES, ROSTER_MEMBERSHIP_KINDS, ROSTER_TEAM_ROLES,
@@ -104,6 +104,24 @@ export async function addMembership(
     throw e;
   }
   return { membershipId };
+}
+
+/**
+ * #1178 HR-0 — A LEAVER'S PLACES: every place `userId` holds that is still open at `endsAt` is dated to
+ * end at `endsAt` (the day after the last working day, 00:00 IST). A place that only begins at or after
+ * `endsAt` is left alone and counted, for a person to remove. Act `close_leaver_places` (`policy.ts`).
+ */
+export async function endPlacesOfLeaver(tx: Tx, actor: Actor, userId: string, endsAt: Date): Promise<{ ended: number; notYetBegun: number }> {
+  await requireRosterAct(tx, actor, "close_leaver_places");
+  const open = await tx.select({ id: rosterTeamMemberships.id, startsAt: rosterTeamMemberships.startsAt }).from(rosterTeamMemberships)
+    .where(and(eq(rosterTeamMemberships.userId, userId), or(isNull(rosterTeamMemberships.endsAt), gt(rosterTeamMemberships.endsAt, endsAt))))
+    .for("update");
+  const ending = open.filter((m) => m.startsAt < endsAt).map((m) => m.id);
+  if (ending.length > 0) {
+    await tx.update(rosterTeamMemberships).set({ endsAt, updatedBy: actor.id, updatedAt: new Date() })
+      .where(inArray(rosterTeamMemberships.id, ending));
+  }
+  return { ended: ending.length, notYetBegun: open.length - ending.length };
 }
 
 /** Closing a place is dating it, never deleting it: last year's roster names the person who held it. */

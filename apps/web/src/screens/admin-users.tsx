@@ -22,6 +22,8 @@ import {
 } from "../lib/admin-api";
 import type { WireAdminUser, WireRole, WireTodayWord, WireUserIdentity, WireUserRole } from "../lib/admin-api";
 import { LINK_COLOUR } from "./admin-user-identity";
+import { waitingForLogin } from "../lib/hr-api";
+import type { HrWaitingForLogin } from "../../../../packages/contracts/src/hr-staff";
 import "./admin-users.css";
 
 /**
@@ -78,6 +80,8 @@ export function AdminUsers(): React.ReactElement {
   const [printComputers, setPrintComputers] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  /** #1178 — the HR record a "Create login" came from; the new login is linked to it in the same step. */
+  const [fromHr, setFromHr] = useState<HrWaitingForLogin | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [bulkRole, setBulkRole] = useState(false);
   const [query, setQuery] = useState("");
@@ -91,6 +95,8 @@ export function AdminUsers(): React.ReactElement {
   const catalogue = useQuery({ queryKey: ["admin", "roles"], queryFn: listRoles, retry: false });
   /** Mobile, masked Aadhaar and the attendance link per person. The roster does not wait for it. */
   const identity = useQuery({ queryKey: ["admin", "users", "identity"], queryFn: listUserIdentity, retry: false });
+  /** #1178 — staff HR marked "needs a login" that have none yet. Absent (old server, no HR module): nothing shows. */
+  const waiting = useQuery({ queryKey: ["admin", "users", "waiting-for-login"], queryFn: waitingForLogin, retry: false });
 
   const roles = catalogue.data?.roles;
   const scope = catalogue.data?.assignableScopes[0] ?? "hospital";
@@ -226,7 +232,10 @@ export function AdminUsers(): React.ReactElement {
     clearOutcome();
     let id: string;
     try {
-      ({ id } = await createUser({ username: v.username, fullName: v.fullName, password: v.password, ...(v.pin === "" ? {} : { pin: v.pin }) }));
+      ({ id } = await createUser({
+        username: v.username, fullName: v.fullName, password: v.password, ...(v.pin === "" ? {} : { pin: v.pin }),
+        ...(fromHr === null ? {} : { hrStaffId: fromHr.hrStaffId }),
+      }));
     } catch (e) {
       setCreateError(refusal(e));
       return;
@@ -244,6 +253,8 @@ export function AdminUsers(): React.ReactElement {
       try { await assignRole(id, { roleKey: key, scopeType: scope as "hospital" }); } catch (e) { refused.push(t("adminUsers.newUser.notSaved", { what: roleTitle(key, roles), why: refusal(e) })); }
     }
     setCreating(false);
+    setFromHr(null);
+    void waiting.refetch();
     setNotice(t("adminUsers.created", { username: v.username }));
     if (refused.length > 0) setRowError(refused.join(" · "));
     setOpenId(id);
@@ -296,7 +307,7 @@ export function AdminUsers(): React.ReactElement {
           <span className="au-grow" />
           {/* Decision 0047 — the counters' print computers are added, watched and removed here. */}
           <button type="button" className="sec" data-testid="open-print-computers" onClick={() => setPrintComputers(true)}>{t("printComputers.open")}</button>
-          <button type="button" className="pri au-new" data-testid="admin-new-open" onClick={() => { clearOutcome(); setCreateError(null); setOpenId(null); setCreating(true); }}>
+          <button type="button" className="pri au-new" data-testid="admin-new-open" onClick={() => { clearOutcome(); setCreateError(null); setOpenId(null); setFromHr(null); setCreating(true); }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
             {t("adminUsers.list.newUser")}
           </button>
@@ -338,6 +349,21 @@ export function AdminUsers(): React.ReactElement {
             </button>
           ))}
         </div>
+
+        {(waiting.data?.rows.length ?? 0) > 0 && (
+          <details className="au-waiting box" data-testid="admin-waiting-for-login">
+            <summary>{t("adminUsers.waiting.title", { count: waiting.data!.rows.length })}</summary>
+            {waiting.data!.rows.map((w) => (
+              <div key={w.hrStaffId} className="au-waiting-row">
+                <span><b>{w.fullName}</b> · {w.staffCode}{w.departmentName === null ? "" : ` · ${w.departmentName}`}</span>
+                <button type="button" className="sec" data-testid={`admin-waiting-create-${w.hrStaffId}`}
+                  onClick={() => { clearOutcome(); setCreateError(null); setOpenId(null); setFromHr(w); setCreating(true); }}>
+                  {t("adminUsers.waiting.create")}
+                </button>
+              </div>
+            ))}
+          </details>
+        )}
 
         {picked.length > 0 && (
           <div className="au-bulk" data-testid="admin-bulk">
@@ -393,7 +419,7 @@ export function AdminUsers(): React.ReactElement {
           onReactivate={async () => { await run(() => reactivateUser(openUser.id), t("adminUsers.reactivated", { username: openUser.username })); }}
         />
       )}
-      {creating && <NewUserDrawer catalogue={roles} users={rows} error={createError} aadhaarConfigured={identity.data?.aadhaarConfigured === true} onClose={() => setCreating(false)} onCreate={create} />}
+      {creating && <NewUserDrawer key={fromHr?.hrStaffId ?? "new"} prefill={fromHr === null ? undefined : { fullName: fromHr.fullName, staffCode: fromHr.staffCode }} catalogue={roles} users={rows} error={createError} aadhaarConfigured={identity.data?.aadhaarConfigured === true} onClose={() => { setCreating(false); setFromHr(null); }} onCreate={create} />}
 
       {/* The rail: an outcome follows the eye to wherever the roster has been scrolled. */}
       {(notice !== null || (rowError !== null && errorAt === "rail")) && (

@@ -46,7 +46,8 @@ export function listUsers(): Promise<{ users: WireAdminUser[]; fullAdministrator
 
 /** `auth.users.manage`. The new account always lands in the forced-change state (D2). */
 export function createUser(body: {
-  username: string; fullName: string; password: string; pin?: string;
+  /** #1178: the HR record this login is for — the server takes the staff code from it and links both, in one step. */
+  username: string; fullName: string; password: string; pin?: string; hrStaffId?: string;
 }): Promise<{ id: string }> {
   return api("POST", "/admin/users", body);
 }

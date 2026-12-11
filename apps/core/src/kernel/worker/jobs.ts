@@ -34,6 +34,7 @@ import {
 import { sweepOverdueQa } from "../../modules/aerb";
 import { routingChooserFor, runAliasJob, runDeskRoutingLearning, runFlowLearning } from "../../modules/opd";
 import { syncAttendance } from "../../modules/attendance";
+import { closeAccessDue } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import type { AppConfig } from "../config";
 import type { Scheduler } from "./scheduler";
@@ -754,6 +755,18 @@ export function registerAllJobs(
    * so it adds nothing to the interval pool arithmetic (`client.test.ts`). Idempotent per unit per day
    * (advisory lock + the run row), so a restart at 08:00 sends nothing twice.
    */
+  /**
+   * HR-0 (#1178) — ACCESS CLOSES AFTER THE LAST WORKING DAY: every person on notice whose last working
+   * day has ended in IST becomes Left, their login closes (sessions and phones), and their roster places
+   * end from the next day. EVERY TWO MINUTES, not the fifteen first planned: `alerts.yml` leg 1a calls an
+   * interval job stale at 300 s (the reason this file's other `every` jobs fit inside it), and a tick with
+   * nobody due is one indexed read that writes nothing.
+   */
+  scheduler.register({
+    name: "closeAccessDue",
+    every: 120_000,
+    run: async (now) => { await closeAccessDue(db, now); },
+  });
   scheduler.register({
     name: "sendUnitReports",
     dailyIst: DOCTOR_DESK_UNIT_REPORT_IST,

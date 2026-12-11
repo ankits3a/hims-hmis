@@ -54,8 +54,11 @@ const DEFAULT_POOL_MAX = 20;
  *
  * 25 -> 26 (2026-10-12, E3.2 #595): the lab critical ladder `sweepLabCriticalLadder` (60 s), the
  * EIGHTEENTH interval job: 18 + 8 = 26. 20 (API) + 26 (worker) still fits `max_connections = 100`.
+ *
+ * 26 -> 27 (2026-12-10, HR-0 #1178): the leaver exit job `closeAccessDue` (120 s), the NINETEENTH
+ * interval job: 19 + 8 = 27. 20 (API) + 27 (worker) still fits `max_connections = 100`.
  */
-export const DEFAULT_WORKER_POOL_MAX = 26;
+export const DEFAULT_WORKER_POOL_MAX = 27;
 const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 
 function readPositiveInt(key: string, fallback: number): number {

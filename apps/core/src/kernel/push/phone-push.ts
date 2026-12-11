@@ -129,6 +129,8 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   // E2.2 — a leave waiting opens the decider's list; the answer opens the person's own. Both on My leave.
   roster_leave_requested: { category: "roster", link: "myLeave" },
   roster_leave_decided: { category: "roster", link: "myLeave" },
+  // #1178 HR-0 — duties to cover after a leaver's last working day: the publisher's roster board.
+  hr_duties_to_cover: { category: "roster", link: "onNow" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };

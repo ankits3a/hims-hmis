@@ -186,3 +186,9 @@
 .pp input.au-bare:not(.in):not([type="checkbox"]):not([type="radio"]):focus {
   border: 0; background: transparent; padding: 0; height: 36px; box-shadow: none; outline: none; width: auto;
 }
+
+/* #1178 — "Waiting for a login": people HR marked as needing one. */
+.au .au-waiting { padding: 8px 14px; border-radius: 10px; font-size: 13px; }
+.au .au-waiting summary { cursor: pointer; font-weight: 600; color: #7a4c08; }
+.au .au-waiting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--wash); }
+.au .au-waiting-row button { height: 30px; padding: 0 10px; font-size: 12px; }

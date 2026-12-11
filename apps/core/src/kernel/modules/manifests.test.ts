@@ -205,13 +205,15 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
       "doctor-desk",
       // STORES S1 (#1111, decision 0099) — appended. A leaf over materials (through its index); nothing imports it.
       "stores",
+      // HR-0 (#1178) — appended. A leaf: it reads roster through its index; nothing imports it (the kernel reaches it by a hook).
+      "hr",
     ]);
-    expect(ALL_MANIFESTS).toHaveLength(27); // STORES S1 (#1111): 27; DOCTOR DESK DD-0: 26; TEST ORDERING: 25; STAFF ATTENDANCE: 24; PHASE R R1: 23, the roster; PLAN 16c T1: 20 -> 21, the pharmacy; PLAN 18c T1: 22, the AERB registers
+    expect(ALL_MANIFESTS).toHaveLength(28); // HR-0 (#1178): 28; STORES S1 (#1111): 27; DOCTOR DESK DD-0: 26; TEST ORDERING: 25; STAFF ATTENDANCE: 24; PHASE R R1: 23, the roster; PLAN 16c T1: 20 -> 21, the pharmacy; PLAN 18c T1: 22, the AERB registers
     // Installable as a set: `ModuleRegistry.install` throws on a duplicate key, so this also
     // pins that no manifest appears twice.
     const registry = new ModuleRegistry();
     for (const manifest of ALL_MANIFESTS) registry.install(manifest);
-    expect(registry.all()).toHaveLength(27); // STORES S1 (#1111)
+    expect(registry.all()).toHaveLength(28); // HR-0 (#1178); STORES S1 (#1111)
   });
 
   it("V4: app.module.ts installs ALL_MANIFESTS and nothing else", () => {
@@ -224,7 +226,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     expect(manifestKeys(extras, "app.module.ts")).toEqual([]);
   });
 
-  it("the worker's registry differs from ALL_MANIFESTS in exactly eleven enumerated, intentional ways", () => {
+  it("the worker's registry differs from ALL_MANIFESTS in exactly twelve enumerated, intentional ways", () => {
     const workerKeys = manifestKeys(
       installArguments(readFileSync(WORKER_MODULE, "utf8"), "worker.module.ts"),
       "worker.module.ts",
@@ -350,7 +352,9 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     //      permission, no subscription, no job; the worker has nothing to run for it.
     // (1m) STORES S1 (#1111) — the TWENTY-SEVENTH, `stores`, APP-ONLY on the same terms: three permissions,
     //      no subscription, no job (S3's chaser and S7's planner will be the first worker reasons).
-    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "doctor-desk", "stores"]);
+    // (1n) HR-0 (#1178) — the TWENTY-EIGHTH, `hr`, APP-ONLY on the attendance terms: two permissions, no
+    //      subscription; the worker runs its exit job (`closeAccessDue`) and needs no permission to.
+    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "doctor-desk", "stores", "hr"]);
 
     /**
      * ═══ THE COUNT IS THE FRICTION, AND UNTIL NOW NOTHING ENFORCED IT ═══

@@ -30,6 +30,7 @@ import * as pharmacyMessagesMod from "../../modules/pharmacy/messages";
 import * as aerbQaMod from "../../modules/aerb/qa";
 import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
+import * as hrExitMod from "../../modules/hr/exit";
 import * as doctorDeskReportMod from "../../modules/doctor-desk/report";
 import * as opdTeleMod from "../../modules/opd/tele";
 import * as dispatcherMod from "../events/dispatcher";
@@ -438,6 +439,12 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       invoked.push("syncAttendance");
       return { ran: false, why: "not_configured" };
     }),
+    // HR-0 (#1178) — the thirty-third, stubbed on `modules/hr/exit` (the file the index re-exports FROM). Its
+    // behaviour (Left after the last working day, the login and places closed) is in the hr acceptance tests.
+    jest.spyOn(hrExitMod, "closeAccessDue").mockImplementation(async () => {
+      invoked.push("closeAccessDue");
+      return { closed: 0, refused: 0 };
+    }),
     // DOCTOR DESK DD-report v0 — the thirty-first, stubbed on `modules/doctor-desk/report` (the file the index
     // re-exports FROM). Its behaviour (counts only, idempotent per unit per day) is in `doctor-desk/report.test.ts`.
     jest.spyOn(doctorDeskReportMod, "sendUnitReports").mockImplementation(async () => {
@@ -555,6 +562,8 @@ const THE_EIGHTEEN = [
   "openDueTeleVisits",
   // STAFF ATTENDANCE (owner 2026-10-09) — the TWENTY-NINTH, `every(120_000)`: HMIS's copy of the attendance machine. Off until configured.
   "syncAttendance",
+  // HR-0 (#1178) — the THIRTY-THIRD, `every(120_000)`: access closes after a leaver's last working day.
+  "closeAccessDue",
   // DOCTOR DESK DD-report v0 — the THIRTY-FIRST, `dailyIst("08:00")`: the unit report at the take boundary.
   "sendUnitReports",
 ];

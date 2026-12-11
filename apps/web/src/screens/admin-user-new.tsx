@@ -35,18 +35,20 @@ export type NewUserInput = { fullName: string; username: string; password: strin
  * one by one after the account exists (the parent's `create`). Alt+S submits (`FormKit`).
  */
 export function NewUserDrawer({
-  catalogue, users, error, aadhaarConfigured = false, onClose, onCreate,
+  catalogue, users, error, aadhaarConfigured = false, prefill, onClose, onCreate,
 }: {
   catalogue: readonly WireRole[] | undefined;
   users: readonly WireAdminUser[];
   error: string | null;
   /** The server can hash an Aadhaar (its linking key is set up); without it the box is not offered. */
   aadhaarConfigured?: boolean;
+  /** #1178 — "Create login" from the HR waiting list: the name starts filled and the staff code is shown. */
+  prefill?: { fullName: string; staffCode: string };
   onClose: () => void;
   onCreate: (v: NewUserInput) => Promise<void>;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { fullName: "", username: "", mobile: "", aadhaar: "", password: "", pin: "" } });
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { fullName: prefill?.fullName ?? "", username: prefill === undefined ? "" : suggestUsername(prefill.fullName), mobile: "", aadhaar: "", password: "", pin: "" } });
   const [made, setMade] = useState(() => makePassword());
   const [own, setOwn] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -86,6 +88,7 @@ export function NewUserDrawer({
             </div>
 
             <div className="db" style={{ gap: 18 }}>
+              {prefill !== undefined && <p className="hint" data-testid="admin-new-from-hr" style={{ margin: 0 }}>{t("adminUsers.waiting.forStaff", { code: prefill.staffCode })}</p>}
               <div className="field">
                 <label className="lbl" htmlFor="au-fn">{t("adminUsers.fullName")}</label>
                 <input id="au-fn" className="in" data-field autoFocus autoComplete="off" {...nameField} />

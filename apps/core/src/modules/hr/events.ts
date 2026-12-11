@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { defineEvent } from "@hmis/contracts";
+
+const MODULE = "hr";
+const id = z.string().min(1);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * EVERY PAYLOAD HERE IS IDS, CODES AND DATES — never a mobile, an email, a date of birth, an emergency
+ * contact or an Aadhaar digit, and never the reason anybody left. `events` is append-only: what goes in
+ * stays for good. The actor is the HR person (or the exit job, `HR_EXIT_ACTOR`).
+ */
+export const hrStaffJoined = defineEvent("hr.staff_joined", MODULE, z.object({
+  staffId: id, staffCode: z.string().min(1), joiningDate: isoDate, employmentType: z.string().min(1), needsLogin: z.boolean(), attendancePin: z.string().nullable(),
+}).strict());
+
+/** A dated job row (`kind: job`, with the row and its date) or the person's own details (`kind: details`, field NAMES only). */
+export const hrStaffChanged = defineEvent("hr.staff_changed", MODULE, z.object({
+  staffId: id, kind: z.enum(["job", "details"]), jobId: id.optional(), effectiveFrom: isoDate.optional(), fields: z.array(z.string().min(1)),
+}).strict());
+
+export const hrStaffConfirmed = defineEvent("hr.staff_confirmed", MODULE, z.object({ staffId: id, confirmedOn: isoDate }).strict());
+
+export const hrAttendancePinLinked = defineEvent("hr.attendance_pin_linked", MODULE, z.object({
+  staffId: id, pin: z.string().min(1), previousPin: z.string().nullable(),
+}).strict());
+
+/** Notice recorded. NO reason (category or words): the row holds it, for HR's eyes. `notified` is how many publishers were told. */
+export const hrNoticeRecorded = defineEvent("hr.notice_recorded", MODULE, z.object({
+  staffId: id, lastWorkingDay: isoDate, dutiesAfter: z.number().int().nonnegative(), notified: z.number().int().nonnegative(),
+}).strict());
+
+/** Access closed: by the exit job after the last working day (`via: job`) or at once (`via: now`). */
+export const hrStaffLeft = defineEvent("hr.staff_left", MODULE, z.object({
+  staffId: id, userId: z.string().nullable(), lastWorkingDay: isoDate, via: z.enum(["job", "now"]),
+  sessionsRevoked: z.number().int().nonnegative(), placesEnded: z.number().int().nonnegative(),
+}).strict());
+
+export const hrStaffImported = defineEvent("hr.staff_imported", MODULE, z.object({
+  staffId: id, userId: z.string().nullable(), pin: z.string().nullable(),
+}).strict());
+
+export const hrLoginLinked = defineEvent("hr.login_linked", MODULE, z.object({ staffId: id, userId: id }).strict());
+
+export const hrChecklistItemUpdated = defineEvent("hr.checklist_item_updated", MODULE, z.object({
+  staffId: id, list: z.enum(["joining", "exit"]), itemKey: z.string().min(1), status: z.enum(["open", "done", "not_needed"]),
+}).strict());
+
+export const HR_EVENTS = [
+  hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
+] as const;

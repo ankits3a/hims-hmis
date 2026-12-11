@@ -30,7 +30,7 @@ groups:
       - alert: HmisSchedulerJobStaleInterval
         expr: |
           hmis_scheduler_heartbeat_staleness_seconds{
-            job=~"runDispatchCycle|runDueTimers|sweepExpiredTempRoles|runNotifyPump|runReachLadder|sweepInterfaceHeartbeats|flagLateSurgeons|sweepLabSla|sweepExpiredPharmacyPicks|sweepCriticalChaser|sweepImagingEscalations|printRosterBoard|sweepStaffNotices|openDueTeleVisits|syncAttendance|sweepLabCriticalLadder"
+            job=~"runDispatchCycle|runDueTimers|sweepExpiredTempRoles|runNotifyPump|runReachLadder|sweepInterfaceHeartbeats|flagLateSurgeons|sweepLabSla|sweepExpiredPharmacyPicks|sweepCriticalChaser|sweepImagingEscalations|printRosterBoard|sweepStaffNotices|openDueTeleVisits|syncAttendance|sweepLabCriticalLadder|closeAccessDue"
           } > 300
         for: 2m
         labels:
@@ -158,6 +158,7 @@ groups:
           # DOCTOR DESK DD-report v0 — the thirty-first, a DAILY job (08:00 IST), joining leg 1b. A
           # report job that never started looks exactly like a unit with nothing to report.
           or absent(hmis_scheduler_heartbeat_staleness_seconds{job="sendUnitReports"})
+          or absent(hmis_scheduler_heartbeat_staleness_seconds{job="closeAccessDue"})
         for: 5m
         labels:
           severity: critical

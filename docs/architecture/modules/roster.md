@@ -12,7 +12,7 @@ Source: `apps/core/src/modules/roster/`
 · Notes: [MAP.md](../../../apps/core/src/modules/roster/MAP.md)
 
 - **Depends on modules:** —
-- **Used by modules:** `doctor-desk`, `lab`, `opd`, `ot`, `radiology`
+- **Used by modules:** `doctor-desk`, `hr`, `lab`, `opd`, `ot`, `radiology`
 - **Kernel used:** `alerts`, `approvals`, `auth`, `copilot`, `db`, `desk`, `events`, `modules`, `printing`, `tokens`, `workflow`
 
 ## Public API (`index.ts`), by declaring file
@@ -212,6 +212,7 @@ Source: `apps/core/src/modules/roster/`
 - `memberships.ts`
   - `addMembership(tx: Tx, actor: Actor, input: AddMembershipInput): Promise<{ membershipId: string }>`
   - `endMembership(tx: Tx, actor: Actor, membershipId: string, endsAt: Date): Promise<void>`
+  - `endPlacesOfLeaver(tx: Tx, actor: Actor, userId: string, endsAt: Date): Promise<{ ended: number; notYetBegun: number }>`
   - `importMemberships(tx: Tx, actor: Actor, rows: readonly MembershipImportRow[]): Promise<{ imported: number } | { problems: ImportProblem[] }>`
   - `membershipsOf(exec: Db | Tx, userId: string, at: Date): Promise<RosterMembershipRow[]>`
   - `parentTeamOf(exec: Db | Tx, userId: string, at: Date): Promise<RosterMembershipRow | undefined>`
