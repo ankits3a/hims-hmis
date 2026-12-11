@@ -206,7 +206,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/stores/gate` | `apps/web/src/screens/stores-gate` |
 | `/stores/par` | `apps/web/src/screens/stores-par` |
 | `/stores/passes` | `apps/web/src/screens/stores-gate` |
-| `/stores/pay` | `apps/web/src/screens/stores-paying` |
+| `/stores/pay` | `apps/web/src/screens/stores-pay` |
 | `/stores/pick` | `apps/web/src/screens/stores-tickets` |
 | `/stores/porter` | `apps/web/src/screens/stores-tickets` |
 | `/stores/receive` | `apps/web/src/screens/stores-tickets` |

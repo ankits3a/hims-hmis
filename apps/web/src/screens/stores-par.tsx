@@ -27,6 +27,20 @@ const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", c
 const fmt = (p: StoresPar | null): string => (p === null ? "—" : `${String(p.minBase)} / ${String(p.reorderBase)} / ${String(p.maxBase)}`);
 
 export const StoresParSuggestions = withStoresDock(function StoresParSuggestions(): React.ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div data-testid="stores-par" className="stores-ui" style={page}>
+      <ParSuggestionsList title={<h1 style={{ margin: 0, fontSize: 20, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{t("stores.planner.parTitle")}</h1>}
+        find={<StoresFind block />} />
+    </div>
+  );
+});
+
+/**
+ * #1154 (R8) — the suggestions themselves, so Setup's Usual stock tab shows them as its "Suggestions" view (the same reads,
+ * the same Accept / Keep) while `/stores/par` keeps its own page around them.
+ */
+export function ParSuggestionsList({ title, find }: { title?: React.ReactNode; find?: React.ReactNode }): React.ReactElement {
   const { t, i18n } = useTranslation();
   const q = useQuery({ queryKey: ["stores", "planner", "par"], queryFn: parSuggestions, retry: false });
   const monthly = useQuery({ queryKey: ["stores", "planner", "monthly"], queryFn: () => plannerMonthly(), retry: false });
@@ -46,17 +60,17 @@ export const StoresParSuggestions = withStoresDock(function StoresParSuggestions
   };
   const m = monthly.data;
   return (
-    <div data-testid="stores-par" className="stores-ui" style={page}>
+    <>
       <div style={{ display: "flex", gap: 16, alignItems: "baseline", whiteSpace: "nowrap", overflow: "hidden" }}>
-        <h1 style={{ margin: 0, fontSize: 20, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{t("stores.planner.parTitle")}</h1>
+        {title}
         {m !== undefined && (
           <span data-testid="planner-monthly" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
             {`${t("stores.planner.outs", { n: m.stockOutsWithoutWarning })} · ${m.unchangedPct === null ? t("stores.planner.unchangedNone") : t("stores.planner.unchanged", { pct: m.unchangedPct })}`}
           </span>
         )}
-        <StoresHelp screen="usual" />
+        {title !== undefined && <StoresHelp screen="usual" />}
       </div>
-      <StoresFind block />
+      {find}
       {error !== null && <p role="alert" style={{ margin: 0 }}>{error}</p>}
       {q.isError ? <p style={{ margin: 0 }}>{storesErrorCode(q.error) === "not_permitted" ? t("stores.ticket.notYourDept") : t("stores.planner.failed")}</p>
         : q.data === undefined ? (
@@ -105,6 +119,6 @@ export const StoresParSuggestions = withStoresDock(function StoresParSuggestions
             </table>
           </div>
         )}
-    </div>
+    </>
   );
-});
+}

@@ -1,71 +1,85 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { dateLocale } from "../lib/date-locale";
 import { confirmService, reverseService, serviceDepartments, serviceSheets, servicesToConfirm } from "../lib/paying-api";
 import { storesErrorCode } from "../lib/stores-api";
-import "./stores.css";
 import type { WireServiceEntryRow, WireServiceToConfirm } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
-import { Link } from "@tanstack/react-router";
+import { StoresEmpty, StoresFind } from "../components/stores/stores-guide";
+import { Qty, WARD_ROOT, WARD_STYLE, WardHead, WardLoading, WardSearch, matchesWords, unitWord, wardLang } from "./stores-ward-kit";
 
 /**
- * STORES S6a (#1116, spec "## Screens": Service to confirm) — `/stores/services`, the department's PHONE screen (390 px).
- * Header: service · month. Rows: line · quantity prefilled from the order. Primary Confirm; secondary Short (the quantity
- * and one line). A contract billed at the start of its term is confirmed with "Term started". Done: "Confirmed". Refused:
- * "Already confirmed", "Not your department". The departments are the reader's `stores.ses.confirm` grants (department
- * scope, or any department for a hospital-scope holder such as biomedical).
- *
- * S6c (#1116, decision 2): under the list, the department's confirmed sheets ("Confirmed / पुष्टि हुई"), each with
- * "Reverse / उलटें" and a reason while it is on no bill: a reversing sheet names the first, and the month is due again.
+ * #1154 phase 2, slice R6 — SERVICE TO CONFIRM (`/stores/services`), the department's phone: the service months (or a
+ * contract's term) waiting for this department to say the work was done. One card per order: who did it (the supplier),
+ * for which month, what was done (each line with its quantity and unit). Tapping it opens the sheet: Confirm (the primary,
+ * the quantities from the order), "Less was done" (each line's quantity, and why, in one line), "Term started" for a
+ * contract billed at the start of its term. Under the list, the department's confirmed sheets, each with Reverse and a
+ * reason while it is on no bill (S6c). Every act is as built (S6a #1116); the departments are the reader's
+ * `stores.ses.confirm` grants (department scope, or any department for a hospital-scope holder such as biomedical).
  */
-const page: React.CSSProperties = {
-  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
-  background: "var(--paper, #fff)", minHeight: "100%",
-};
-const btn: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", color: "var(--ink, #222)", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600, flex: "1 1 140px" };
-const card: React.CSSProperties = { border: "1px solid var(--rule, #e3e3e3)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 };
-const input: React.CSSProperties = { minHeight: 44, minWidth: 0, boxSizing: "border-box", maxWidth: "100%" };
-const cut: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const monthOf = (iso: string): string => new Date(`${iso}T00:00:00`).toLocaleDateString(dateLocale(), { month: "short", year: "numeric" });
 
 export const StoresServices = withStoresDock(function StoresServices(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const q = useQuery({ queryKey: ["stores-services", "departments"], queryFn: serviceDepartments });
   const [dept, setDept] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const depts = q.data ?? [];
   const chosen = dept ?? depts[0]?.id ?? null;
+  const one = depts.length === 1 ? depts[0]! : null;
   return (
-    <div className="stores-ui" data-testid="stores-services" style={page}>
-      <StoresTitleRow screen="services"><h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.services.title")}</h1></StoresTitleRow>
+    <div data-testid="stores-services" className={WARD_ROOT} data-lang={wardLang(i18n.language)} style={WARD_STYLE}>
+      <WardHead screen="services" title={t("stores.services.title")} sub={one === null ? null : one.name} tour="services-title" />
       {depts.length > 1 && (
-        <select aria-label={t("stores.services.department")} style={input} value={chosen ?? ""} onChange={(e) => setDept(e.target.value)}>
-          {depts.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
-        </select>
+        <label className="swd-field">
+          <span>{t("stores.services.department")}</span>
+          <select className="in" aria-label={t("stores.services.department")} value={chosen ?? ""} onChange={(e) => setDept(e.target.value)}>
+            {depts.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
+          </select>
+        </label>
       )}
-      {/* Audit fix F4 (#1154): no department at all is said as such; "Not your department" is for a refusal at one. */}
-      {q.isPending ? <div aria-busy="true" style={{ height: 60, background: "var(--rule, #eee)", borderRadius: 6 }} />
-        : q.isError ? <p>{t(q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>
-        : chosen === null ? <p>{t("stores.services.noDepartment")}</p> : <><List departmentId={chosen} /><Sheets departmentId={chosen} /></>}
+      {/* Audit fix F4: no department at all is said as such; "Not your department" is for a refusal at one. */}
+      {q.isPending ? <WardLoading />
+        : q.isError ? <><StoresFind /><p role="alert" className="swd-said no" style={{ margin: 0 }}>{t(q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p></>
+          : chosen === null ? <><StoresFind /><p className="swd-said no" style={{ margin: 0 }}>{t("stores.services.noDepartment")}</p></>
+            : (
+              <>
+                <WardSearch value={query} onChange={setQuery} label={t("stores.ward.svc.search")} placeholder={t("stores.ward.svc.search")} testId="services-search" />
+                <List departmentId={chosen} query={query} />
+                <Sheets departmentId={chosen} query={query} />
+              </>
+            )}
     </div>
   );
 });
 
-function List({ departmentId }: { departmentId: string }): React.ReactElement {
+function List({ departmentId, query }: { departmentId: string; query: string }): React.ReactElement {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-services", departmentId], queryFn: () => servicesToConfirm(departmentId) });
-  if (q.isPending) return <div aria-busy="true">{[0, 1].map((i) => <div key={i} aria-hidden="true" style={{ height: 60, background: "var(--rule, #eee)", borderRadius: 6, marginBottom: 6 }} />)}</div>;
-  if (q.isError) return <p>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.services.notYourDept" : q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>;
+  const [open, setOpen] = useState<string | null>(null);
+  if (q.isPending) return <WardLoading />;
+  if (q.isError) return <p role="alert" className="swd-said no" style={{ margin: 0 }}>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.services.notYourDept" : q.error instanceof ApiError ? "stores.err.loadFailed" : "stores.ticket.offline")}</p>;
   if (q.data.length === 0) {
     return <StoresEmpty text={t("stores.services.empty")} hint={t("stores.services.emptyHint")} action={<Link to="/stores" className="gd-empty-act">{t("stores.ticket.emptyHome")}</Link>} />;
   }
-  return <>{q.data.map((s) => <Service key={s.purchaseOrderId} s={s} />)}</>;
+  const shown = q.data.filter((s) => matchesWords(query, s.vendorName, s.poNo, s.department.code, s.lines.map((l) => l.itemName).join(" ")));
+  const single = q.data.length === 1 ? q.data[0]!.purchaseOrderId : null;
+  const opened = open ?? single;
+  return (
+    <div data-tour="services-list" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {shown.length === 0 && <p className="dim" style={{ margin: 0 }}>{t("stores.ward.noMatch")}</p>}
+      {shown.map((s) => (
+        <Service key={s.purchaseOrderId} s={s} open={opened === s.purchaseOrderId} onToggle={() => setOpen(opened === s.purchaseOrderId ? "" : s.purchaseOrderId)} />
+      ))}
+    </div>
+  );
 }
 
-function Service({ s }: { s: WireServiceToConfirm }): React.ReactElement {
-  const { t } = useTranslation();
+function Service({ s, open, onToggle }: { s: WireServiceToConfirm; open: boolean; onToggle: () => void }): React.ReactElement {
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [short, setShort] = useState(false);
   const [term, setTerm] = useState(false);
@@ -73,7 +87,7 @@ function Service({ s }: { s: WireServiceToConfirm }): React.ReactElement {
   const [why, setWhy] = useState("");
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const month = new Date(`${s.period.start}T00:00:00`).toLocaleDateString(dateLocale(), { month: "short", year: "numeric" });
+  const period = term ? t("stores.services.termStarted") : monthOf(s.period.start);
   const save = async (): Promise<void> => {
     setBusy(true);
     try {
@@ -94,41 +108,72 @@ function Service({ s }: { s: WireServiceToConfirm }): React.ReactElement {
       setNote({ text: code === "ses_exists" ? t("stores.services.already") : code === "not_permitted" ? t("stores.services.notYourDept") : t(`stores.err.${code ?? "failed"}`, { defaultValue: t("stores.err.failed") }), ok: false });
     } finally { setBusy(false); }
   };
+  const lessDone = short && s.lines.some((l) => { const v = qty[l.itemId]; return v !== undefined && v !== "" && Number(v) < l.qtyBase; });
   return (
-    <div style={card} data-testid={`service-${s.purchaseOrderId}`}>
-      <strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.vendorName} · {term ? t("stores.services.termStarted") : month}</strong>
-      <span style={cut}>{s.poNo} · {s.department.code}</span>
-      {s.lines.map((l) => (
-        <div key={l.itemId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ minWidth: 0, overflowWrap: "anywhere", flex: "1 1 140px" }}>{l.itemName}</span>
-          {short
-            ? <input aria-label={t("stores.services.qty")} inputMode="numeric" style={{ ...input, width: 100 }} value={qty[l.itemId] ?? String(l.qtyBase)} onChange={(e) => setQty({ ...qty, [l.itemId]: e.target.value })} />
-            : <strong>{l.qtyBase}</strong>}
-          <span>{l.baseUom}</span>
+    <section className="swd-card" data-testid={`service-${s.purchaseOrderId}`} data-open={open ? "true" : undefined}>
+      <div className="ch">
+        {/* The whole card opens it (a tap on a phone); "Check" is the keyboard's way in. */}
+        <div className="main" onClick={open ? undefined : onToggle} style={{ cursor: open ? undefined : "pointer" }}>
+          <span className="top"><span className="swd-pill gd">{period}</span><span className="dim" style={{ fontSize: 13 }}>{s.poNo}</span></span>
+          <span className="who">{t("stores.ward.svc.doneBy", { name: s.vendorName })}</span>
+          <span className="items">{s.lines.map((l) => `${l.itemName} × ${String(l.qtyBase)} ${unitWord(l.qtyBase, l.baseUom, i18n.language)}`).join(", ")}</span>
+          <span className="s">{s.department.name}</span>
         </div>
-      ))}
-      {short && <label className="gd-field"><span>{t("stores.services.why")}</span><input aria-label={t("stores.services.why")} style={input} value={why} onChange={(e) => setWhy(e.target.value)} /></label>}
-      {note !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{note.text}</p>}
-      {note?.ok !== true && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" style={primary} disabled={busy || (short && why.trim() === "")} onClick={() => void save()}>{t("stores.services.confirm")}</button>
-          <button type="button" style={btn} onClick={() => setShort(!short)} aria-pressed={short}>{t("stores.services.short")}</button>
-          <button type="button" style={btn} onClick={() => setTerm(!term)} aria-pressed={term}>{t("stores.services.termStarted")}</button>
-        </div>
+        {!open && <button type="button" className="swd-pri" aria-expanded={false} onClick={onToggle}>{t("stores.ward.svc.check")}</button>}
+      </div>
+      {open && (
+        <>
+          <div className="cb">
+            <span className="tag">{t("stores.ward.svc.whatDone")}</span>
+            <div className="swd-list">
+              {s.lines.map((l) => (
+                <div key={l.itemId} className="swd-row" style={{ minHeight: 56 }}>
+                  <span className="main"><span className="nm">{l.itemName}</span></span>
+                  {short
+                    ? (
+                      <label className="swd-field" style={{ alignItems: "flex-end" }}>
+                        <span className="with-unit">
+                          <input className="in swd-num" aria-label={t("stores.services.qty")} inputMode="numeric" value={qty[l.itemId] ?? String(l.qtyBase)}
+                            onChange={(e) => setQty({ ...qty, [l.itemId]: e.target.value.replace(/\D/g, "") })} />
+                          <span className="u">{unitWord(2, l.baseUom, i18n.language)}</span>
+                        </span>
+                      </label>
+                    )
+                    : <Qty n={l.qtyBase} uom={l.baseUom} />}
+                </div>
+              ))}
+            </div>
+            {short && (
+              <label className="swd-field">
+                <span>{t("stores.ward.svc.why")}</span>
+                <input className="in" aria-label={t("stores.services.why")} value={why} onChange={(e) => setWhy(e.target.value)} />
+                {lessDone && why.trim() === "" && <span className="hint">{t("stores.ward.svc.whyHint")}</span>}
+              </label>
+            )}
+            {note !== null && <p role="status" className={note.ok ? "swd-said" : "swd-said no"} style={{ margin: 0 }}>{note.text}</p>}
+          </div>
+          {note?.ok !== true && (
+            <div className="cf">
+              <button type="button" className="swd-pri" disabled={busy || (lessDone && why.trim() === "")} onClick={() => void save()}>{t("stores.services.confirm")}</button>
+              <button type="button" className="swd-sec" onClick={() => setShort(!short)} aria-pressed={short}>{t("stores.ward.svc.less")}</button>
+              <button type="button" className="swd-sec" onClick={() => setTerm(!term)} aria-pressed={term}>{t("stores.services.termStarted")}</button>
+            </div>
+          )}
+        </>
       )}
-    </div>
+    </section>
   );
 }
 
-function Sheets({ departmentId }: { departmentId: string }): React.ReactElement | null {
+function Sheets({ departmentId, query }: { departmentId: string; query: string }): React.ReactElement | null {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-services", "sheets", departmentId], queryFn: () => serviceSheets(departmentId) });
   if (q.isPending || q.isError) return null;
-  const rows = q.data.filter((s) => !s.reversal);
+  const rows = q.data.filter((s) => !s.reversal && matchesWords(query, s.sesNo, s.poNo, s.vendorName));
   if (rows.length === 0) return null;
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8 }} data-testid="service-sheets">
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("stores.services.sheets")}</h2>
+    <section style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="service-sheets">
+      <h2 className="swd-sec-title">{t("stores.services.sheets")}</h2>
       {rows.map((s) => <Sheet key={s.id} s={s} />)}
     </section>
   );
@@ -141,7 +186,6 @@ function Sheet({ s }: { s: WireServiceEntryRow }): React.ReactElement {
   const [why, setWhy] = useState("");
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const month = new Date(`${s.period.start}T00:00:00`).toLocaleDateString(dateLocale(), { month: "short", year: "numeric" });
   const status = s.reversed ? t("stores.services.reversed") : s.billNo !== null ? t("stores.services.billed") : t("stores.services.confirmed");
   const reverse = async (): Promise<void> => {
     setBusy(true);
@@ -152,20 +196,24 @@ function Sheet({ s }: { s: WireServiceEntryRow }): React.ReactElement {
     } finally { setBusy(false); }
   };
   return (
-    <div style={card} data-testid={`sheet-${s.id}`}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <strong style={{ minWidth: 0, overflowWrap: "anywhere", flex: "1 1 160px" }}>{s.sesNo} · {month}</strong>
-        <span style={{ fontWeight: 600, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--ink, #222)", fontSize: 13, whiteSpace: "nowrap" }}>{status}</span>
-      </div>
-      <span style={cut}>{s.poNo} · {s.vendorName}</span>
-      {note !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{note.text}</p>}
+    <div className="swd-card" data-testid={`sheet-${s.id}`}>
+      <div className="ch"><div className="main">
+        <span className="top"><span className="no">{s.sesNo}</span><span className={`swd-pill ${s.reversed ? "" : s.billNo !== null ? "" : "on"}`}>{status}</span></span>
+        <span className="who">{s.vendorName}</span>
+        <span className="s">{`${monthOf(s.period.start)} · ${s.poNo}`}</span>
+      </div></div>
+      {note !== null && <div className="cb"><p role="status" className={note.ok ? "swd-said" : "swd-said no"} style={{ margin: 0 }}>{note.text}</p></div>}
       {!s.reversed && s.billNo === null && note?.ok !== true && (open ? (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <label className="gd-field" style={{ flex: "1 1 180px" }}><span>{t("stores.paying.reason")}</span><input aria-label={t("stores.paying.reason")} style={{ ...input, width: "100%", boxSizing: "border-box" }} value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-          <button type="button" style={primary} disabled={busy || why.trim() === ""} onClick={() => void reverse()}>{t("stores.services.reverse")}</button>
+        <div className="cb">
+          <label className="swd-field"><span>{t("stores.paying.reason")}</span>
+            <input className="in" aria-label={t("stores.paying.reason")} value={why} onChange={(e) => setWhy(e.target.value)} />
+          </label>
+          <div className="swd-actions">
+            <button type="button" className="swd-sec red" disabled={busy || why.trim() === ""} onClick={() => void reverse()}>{t("stores.services.reverse")}</button>
+            <button type="button" className="swd-sec" onClick={() => { setOpen(false); setWhy(""); }}>{t("stores.ticket.cancel")}</button>
+          </div>
         </div>
-      ) : <button type="button" style={{ ...btn, alignSelf: "flex-start" }} onClick={() => setOpen(true)}>{t("stores.services.reverse")}</button>)}
+      ) : <div className="cf"><button type="button" className="swd-sec" onClick={() => setOpen(true)}>{t("stores.services.reverse")}</button></div>)}
     </div>
   );
 }
-

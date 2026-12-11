@@ -10,7 +10,7 @@ import { CurrentActor } from "../../kernel/auth/decorators";
 import { assertNotRunAuthoriser, draftPaymentRun, recordVendorPayment } from "../materials";
 import { holdsDryRun, holdsForBill, keepHold, releaseHold, requirePayingReader } from "./holds";
 import { bookDraft, bookFromDesk } from "./paying-book";
-import { decideRunFromPhone, payablesByGroup, payingDesk, runToAuthorise, submitRunFromDesk } from "./paying-reads";
+import { decideRunFromPhone, payablesByGroup, payingBill, payingDesk, runToAuthorise, submitRunFromDesk } from "./paying-reads";
 import { payingSettings, setPayingSettings } from "./paying-settings";
 import { confirmServiceEntry, myServiceDepartments, readServiceEntry, reverseServiceEntry, serviceEntriesAt, servicesToConfirm } from "./service-entries";
 import { auditFlags, ownerMonthlyList, reviewFlag } from "./auditor-agent";
@@ -60,6 +60,13 @@ export class StoresPayingController {
   }
 
   /* ─────────────── holds ─────────────── */
+
+  /** #1154 (R10): one bill as the desk's drawer shows it (read-only). */
+  @Get("bills/:billId")
+  @Header("Cache-Control", "no-store")
+  async bill(@CurrentActor() actor: Actor, @Param("billId") billId: string): Promise<unknown> {
+    try { return await payingBill(this.db, actor, parsed(id, billId)); } catch (e) { toHttp(e); }
+  }
 
   @Get("bills/:billId/holds")
   async billHolds(@CurrentActor() actor: Actor, @Param("billId") billId: string): Promise<unknown> {

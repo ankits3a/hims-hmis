@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { newId } from "@hmis/contracts";
 import { withTx } from "../../kernel/db/client";
 import { storesAssetUnitEvents, storesAssetVerifications } from "../../kernel/db/schema";
@@ -94,15 +94,27 @@ export async function closeVerification(db: Db, actor: Actor, roundId: string, n
   return { ...view, closedAt: now.toISOString() };
 }
 
+/** #1154 R9: the units a round has scanned, first scan first (each unit once), where each one stands. */
+async function seenUnitsOf(db: Db | Tx, scans: { unitId: string }[]): Promise<NonNullable<WireVerificationRound["seenUnits"]>> {
+  const ids = [...new Set(scans.map((s) => s.unitId))];
+  const states = await unitStates(db, ids);
+  const out = [];
+  for (const id of ids) {
+    const s = states.get(id);
+    if (s !== undefined) out.push({ unitId: id, tagNo: lastTag(s), name: await itemName(db, s.unit.itemId), place: s.place.name });
+  }
+  return out;
+}
+
 export async function roundView(db: Db | Tx, roundId: string): Promise<WireVerificationRound> {
   const { start, close } = await rounds(db, roundId);
+  const scans = await (db as Db).select().from(storesAssetUnitEvents)
+    .where(and(eq(storesAssetUnitEvents.kind, "verified_seen"), eq(storesAssetUnitEvents.refId, roundId))).orderBy(asc(storesAssetUnitEvents.seq));
   if (close?.result != null) {
     const r = close.result as Pick<WireVerificationRound, "notSeen" | "wrongPlace" | "seen" | "expected">;
     const d = await departmentOf(db, start.departmentId);
-    return { roundId, department: { id: d.id, name: d.name }, startedAt: start.at.toISOString(), closedAt: close.at.toISOString(), ...r };
+    return { roundId, department: { id: d.id, name: d.name }, startedAt: start.at.toISOString(), closedAt: close.at.toISOString(), ...r, seenUnits: await seenUnitsOf(db, scans) };
   }
-  const scans = await (db as Db).select().from(storesAssetUnitEvents)
-    .where(and(eq(storesAssetUnitEvents.kind, "verified_seen"), eq(storesAssetUnitEvents.refId, roundId)));
   const expected = await expectedUnits(db, start.departmentId);
   const scannedIds = new Set(scans.map((s) => s.unitId));
   const scannedStates = await unitStates(db, [...scannedIds]);
@@ -124,6 +136,7 @@ export async function roundView(db: Db | Tx, roundId: string): Promise<WireVerif
     roundId, department: { id: d.id, name: d.name }, startedAt: start.at.toISOString(), closedAt: null,
     seen: expected.filter((u) => scannedIds.has(u.unit.id)).length, expected: expected.length,
     notSeen: notSeen.sort((a, b) => a.tagNo.localeCompare(b.tagNo)), wrongPlace: wrongPlace.sort((a, b) => a.tagNo.localeCompare(b.tagNo)),
+    seenUnits: await seenUnitsOf(db, scans),
   };
 }
 

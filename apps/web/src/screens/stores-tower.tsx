@@ -20,10 +20,14 @@ import type { StoresTowerLane, WireRedCard, WireTowerCard, WireTowerView } from 
  * never grow a scroll. Every status is a word; colour only repeats it.
  *
  * It refreshes every 15 s and keeps the last board with "Offline" when a refresh fails. Each hour the whole board
- * moves a few pixels so nothing burns into a wall screen. The wall has no primary button; on a desktop a card
- * opens the ticket's timeline.
+ * moves a few pixels so nothing burns into a wall screen. The wall has no primary button.
  *
  * At phone width (< 700 px) it is the owner's one line instead: "3 stuck · 4B, OT", and See stuck.
+ *
+ * #1154 (R10): the house look, as Today (paper and pine; `stores.css` `.stores-tower`): white panels and cards, a state word
+ * in a pill (gold attention, red out, pine done), "Request 0019" on every card, plain words for the clocks and the numbers,
+ * and no title cut at 1366 (a long name wraps). Every request card — a lane's, a red card's, the phone's stuck list — opens
+ * that request's drawer on Requests (`/stores/requests?r=`), where its courier timeline and lines are.
  */
 /**
  * The six lanes in board order (`STORES_TOWER_LANES` in the contracts). Spelled here because the web imports only
@@ -59,10 +63,16 @@ function useFit(estimate: number): [React.RefObject<HTMLDivElement | null>, numb
   return [ref, Math.max(1, Math.floor((height - 8 + 6) / CARD_PX))];
 }
 
+/** Colour is state only (the house rule): a lane in the flow is quiet; Delivered is done (pine); Stuck wants attention (gold). */
 const TONE: Record<StoresTowerLane, string> = {
-  requested: "var(--tw-violet)", approved: "var(--tw-blue)", picking: "var(--tw-amber)", in_transit: "var(--tw-blue)", delivered: "var(--tw-green)", stuck: "var(--tw-red)",
+  requested: "var(--tw-quiet)", approved: "var(--tw-quiet)", picking: "var(--tw-quiet)", in_transit: "var(--tw-quiet)", delivered: "var(--tw-green)", stuck: "var(--tw-amber)",
 };
 const STATUS_TONE = { ok: "var(--tw-green)", low: "var(--tw-amber)", out: "var(--tw-red)" } as const;
+const STATUS_PILL = { ok: "gr", low: "gd", out: "rd" } as const;
+/** A red card's word: out of stock, a pass not back, an asset lost or lapsed are red; stuck, short, more than book are gold. */
+const RED_PILL: Record<WireRedCard["kind"], "rd" | "gd"> = {
+  stuck: "gd", short: "gd", over_book: "gd", out: "rd", pass: "rd", calibration: "rd", amc: "rd", missing: "rd", units_ledger: "gd", no_warning: "rd",
+};
 
 function useViewport(): { w: number; h: number } {
   const [v, setV] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
@@ -127,12 +137,12 @@ function Wall(): React.ReactElement {
     <div data-testid="stores-tower" className="pp stores-ui stores-tower" data-lang={lang} style={root}>
       <StoresGuideFrame>
       <header style={{ display: "flex", alignItems: "center", gap: 16, height: 44, flexShrink: 0 }}>
-        <Link to="/stores" className="tw-dim" style={{ fontSize: 14, color: "var(--tw-dim)" }}>‹ {t("stores.tower.back")}</Link>
-        <h1 style={{ margin: 0, fontSize: 22, letterSpacing: "0.04em", textTransform: "uppercase" }}>{t("stores.tower.title")}</h1>
-        <span className="tw-dim" style={{ fontSize: 14 }}>
+        <Link to="/stores" className="tw-back">‹ {t("stores.tower.back")}</Link>
+        <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}>{t("stores.tower.title")}</h1>
+        <span className="tw-dim tw-mono" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
           {view === undefined ? "" : t("stores.tower.updated", { time: new Date(view.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) })}
         </span>
-        {offline && <span data-testid="tower-offline" className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
+        {offline && <span data-testid="tower-offline" className="tw-badge rd" style={{ fontSize: 13 }}>{t("stores.tower.offline")}</span>}
         <span style={{ flex: 1 }} />
         <div style={{ width: 380, maxWidth: "40%" }}><StoresFind /></div>
         <StoresHelp screen="tower" />
@@ -140,7 +150,7 @@ function Wall(): React.ReactElement {
 
       <RedStrip cards={view?.redCards} />
 
-      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr)) minmax(220px, 280px)", gap: 10 }}>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr)) minmax(200px, 240px)", gap: 8 }}>
         {LANES.map((lane) => <Lane key={lane} lane={lane} cards={view?.lanes[lane]} fit={perLane} />)}
         <Floors view={view} />
       </div>
@@ -161,7 +171,7 @@ function RedStrip({ cards }: { cards: WireRedCard[] | undefined }): React.ReactE
     <section data-testid="tower-redcards" aria-label={t("stores.tower.redStrip")} style={{ minHeight: 84, flexShrink: 0, display: "grid", gridTemplateColumns: `repeat(${String(RED_MAX)}, minmax(0, 1fr))`, gap: 8 }}>
       {cards === undefined && Array.from({ length: 4 }, (_, i) => <div key={i} className="tw-ghost" />)}
       {cards !== undefined && shown.length === 0 && (
-        <div className="tw-panel tw-dim" style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", padding: "0 16px", fontSize: 18 }}>{t("stores.tower.noRed")}</div>
+        <div className="tw-panel tw-dim" style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", padding: "0 16px", fontSize: 16 }}>{t("stores.tower.noRed")}</div>
       )}
       {shown.map((c) => <RedCard key={c.id} card={c} />)}
     </section>
@@ -177,18 +187,22 @@ function RedCard({ card }: { card: WireRedCard }): React.ReactElement {
     <>
       {/* Audit fix F7 (#1154): the word is never cut ("O…" at 1366); the title row wraps to a second line instead. */}
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0 }}>
-        <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", whiteSpace: "nowrap", flexShrink: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
-        <b style={{ fontSize: 16, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{what}</b>
+        <span className={`tw-badge ${RED_PILL[card.kind]}`} style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{t(`stores.tower.red.${card.kind}`)}</span>
+        <b style={{ fontSize: 15, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{what}</b>
       </div>
-      <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.where}</div>
-      <div className="tw-dim" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
+      {/* #1154 R10: the place wraps (two lines at most) rather than being cut at 1366. */}
+      <div style={{ fontSize: 13, minWidth: 0, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.where}</div>
+      <div className="tw-dim tw-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
         {card.clock === null ? "" : `${t(`stores.tower.clock.${card.clock}`)} · `}{spanWords(card.minutes, t)}
       </div>
     </>
   );
-  const style: React.CSSProperties = { padding: "6px 10px", height: "100%", boxSizing: "border-box", ["--tw-tone" as string]: "var(--tw-red)", minWidth: 0 };
+  const style: React.CSSProperties = {
+    padding: "6px 10px", height: "100%", boxSizing: "border-box", ["--tw-tone" as string]: RED_PILL[card.kind] === "gd" ? "var(--tw-amber)" : "var(--tw-red)", minWidth: 0,
+  };
   const id = `tower-red-${card.id}`;
-  if (card.indentId !== null) return <Link to="/stores/tickets/$indentId" params={{ indentId: card.indentId }} className="tw-card" data-testid={id} style={style}>{body}</Link>;
+  // #1154 R10: a request's red card opens its drawer on Requests.
+  if (card.indentId !== null) return <Link to="/stores/requests" search={{ r: card.indentId }} className="tw-card" data-testid={id} style={style}>{body}</Link>;
   if (card.shelfId !== null) return <Link to="/stores/shelf/$shelfId" params={{ shelfId: card.shelfId }} className="tw-card" data-testid={id} style={style}>{body}</Link>;
   return <Link to="/stores/passes" className="tw-card" data-testid={id} style={style}>{body}</Link>;
 }
@@ -199,17 +213,38 @@ function Lane({ lane, cards, fit }: { lane: StoresTowerLane; cards: WireTowerCar
   const [body, slots] = useFit(fit);
   // A full lane gives up the room its "+N more" line needs, and no more than that.
   const roomWithMore = Math.max(1, Math.floor(((slots * CARD_PX) - MORE_PX) / CARD_PX));
-  const more = all.length > slots ? all.length - roomWithMore : 0;
-  const shown = more > 0 ? all.slice(0, roomWithMore) : all;
+  const estimate = all.length > slots ? roomWithMore : all.length;
+  // #1154 R10: a card whose name wraps is taller than a slot; after drawing, the lane counts the cards that really fit (each
+  // card's bottom against the body's, the "+N more" line's room kept) and draws only those — never a card cut at the foot.
+  const [cap, setCap] = useState<{ key: string; n: number } | null>(null);
+  const capKey = `${String(slots)}:${all.map((c) => c.id).join(",")}`;
+  const count = cap !== null && cap.key === capKey ? Math.min(cap.n, estimate) : estimate;
+  const shown = all.slice(0, count);
+  const more = all.length - shown.length;
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (el === null || el.clientHeight <= 0) return;
+    const kids = [...el.querySelectorAll<HTMLElement>(":scope > [data-tw-card]")];
+    const bottom = el.clientHeight - 8;
+    // With a "+N more" line under the cards, the last card must end above its room too.
+    const limit = more > 0 ? bottom - MORE_PX : bottom;
+    const overflows = kids.some((k) => k.offsetTop + k.offsetHeight > limit);
+    if (!overflows) return;
+    const room = bottom - MORE_PX;
+    const n = Math.max(1, kids.filter((k) => k.offsetTop + k.offsetHeight <= room).length);
+    // Only ever fewer, and only once per count: a lone card taller than the lane stays (one is the floor), and never loops.
+    if (n < count) setCap({ key: capKey, n });
+  }, [body, capKey, count, more]);
   return (
-    <section data-testid={`tower-lane-${lane}`} className="tw-panel" style={{ display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0, overflow: "hidden", borderTop: `4px solid ${TONE[lane]}` }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, padding: "8px 10px", height: 40, boxSizing: "border-box", flexShrink: 0 }}>
-        <span style={{ fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t(`stores.tower.lane.${lane}`)}</span>
-        <span data-testid={`tower-count-${lane}`} style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, color: lane === "stuck" && all.length > 0 ? "var(--tw-red)" : undefined }}>
+    <section data-testid={`tower-lane-${lane}`} className="tw-panel" style={{ display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0, overflow: "hidden", borderTop: `3px solid ${TONE[lane]}` }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, padding: "8px 10px", minHeight: 40, boxSizing: "border-box", flexShrink: 0 }}>
+        {/* #1154 R10: the lane's name is never cut; at 1366 in Hindi it wraps under its count. */}
+        <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2, minWidth: 0, overflowWrap: "anywhere" }}>{t(`stores.tower.lane.${lane}`)}</span>
+        <span data-testid={`tower-count-${lane}`} className="tw-mono" style={{ fontSize: 24, fontWeight: 600, lineHeight: 1, color: lane === "stuck" && all.length > 0 ? "var(--tw-gold-ink)" : undefined }}>
           {cards === undefined ? "" : all.length}
         </span>
       </div>
-      <div ref={body} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "0 8px 8px", minHeight: 0, flex: 1, overflow: "hidden", boxSizing: "border-box" }}>
+      <div ref={body} style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6, padding: "0 8px 8px", minHeight: 0, flex: 1, overflow: "hidden", boxSizing: "border-box" }}>
         {cards === undefined && Array.from({ length: 3 }, (_, i) => <div key={i} className="tw-ghost" style={{ height: CARD_PX - 6 }} />)}
         {cards !== undefined && all.length === 0 && <span className="tw-dim" style={{ padding: "4px 2px", fontSize: 14 }}>{t("stores.tower.none")}</span>}
         {shown.map((c) => <TowerCard key={c.id} card={c} />)}
@@ -224,27 +259,35 @@ function TowerCard({ card }: { card: WireTowerCard }): React.ReactElement {
   const no = requestLabel(card.indentNo, i18n.language);
   const when = card.clock === null ? spanWords(card.minutes, t) : `${t(`stores.tower.clock.${card.clock.kind}`)} ${spanWords(card.clock.minutes, t)}`;
   // Audit fix F7 (#1154): a card grows past its slot when its title wraps, rather than cutting "Emergency" to "Emer…".
-  const style: React.CSSProperties = { minHeight: CARD_PX - 6, boxSizing: "border-box", padding: "4px 8px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
+  const style: React.CSSProperties = { minHeight: CARD_PX - 6, boxSizing: "border-box", padding: "5px 7px", flexShrink: 0, ["--tw-tone" as string]: TONE[card.lane] };
   const badgeEl = card.priority === "routine" ? null : (
-    <span className="tw-badge" title={t(`stores.tower.prio.${card.priority}`)} style={{
-      background: card.priority === "emergency" ? "var(--tw-red)" : "var(--tw-amber)", color: "#000", flexShrink: 0, whiteSpace: "nowrap",
-    }}>{t(`stores.tower.prio.${card.priority}`)}</span>
+    <span className={`tw-badge${card.priority === "emergency" ? " gd" : ""}`} title={t(`stores.tower.prio.${card.priority}`)} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+      {t(`stores.tower.prio.${card.priority}`)}
+    </span>
   );
+  // #1154 R10: line one is the request and how long; line two who has it (the holder, with the ward's code) or the ward;
+  // a stuck card's clock and a priority ride on a third line, so a narrow lane at 1366 wraps nothing it needs.
+  const who = card.holder === null ? card.department.name : card.holder.name;
   return (
-    <Link to="/stores/tickets/$indentId" params={{ indentId: card.id }} className="tw-card" data-testid={`tower-card-${card.id}`} style={style} title={`${no} · ${card.department.name}`}>
-      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, fontSize: 15 }}>
-        {/* #1154 (D6): "Request 0019", then the department on its own — never the "0019 · OT" shape. */}
-        <b style={{ whiteSpace: "nowrap" }}>{no}</b>
-        <span className="tw-dim" style={{ whiteSpace: "nowrap" }}>{card.department.code}</span>
-        {/* A Stuck card's second line carries its clock, so its priority rides on the first line, beside the number. */}
-        {card.clock !== null && badgeEl}
+    // #1154 R10: a card opens its request's drawer on Requests (the courier timeline, what was asked and sent).
+    <Link to="/stores/requests" search={{ r: card.id }} className="tw-card" data-tw-card="" data-testid={`tower-card-${card.id}`} style={style} title={`${no} · ${card.department.name}`}>
+      <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, fontSize: 14 }}>
+        {/* #1154 (D6): "Request 0019" — never the "0019 · OT" shape. */}
+        <b style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{no}</b>
+        <span style={{ flex: "1 0 0", minWidth: 0 }} />
+        {card.clock === null && <span className="tw-mono tw-dim" style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 12 }}>{when}</span>}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0, flexWrap: "wrap" }} className="tw-dim">
+      <div className="tw-dim" style={{ fontSize: 13, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.3 }}>
+        {card.holder !== null && <span className="tw-mono" style={{ fontSize: 12, marginRight: 6 }}>{card.department.code}</span>}
         {/* #1154 D7: at 1366 a lane is narrow — the name wraps (two lines at most) instead of being cut. */}
-        <span style={{ flex: "1 1 48px", minWidth: 0, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.holder?.name ?? card.department.name}</span>
-        {card.clock === null && badgeEl}
-        <span style={{ whiteSpace: "nowrap", flexShrink: 0, color: card.clock === null ? undefined : "var(--tw-red)", fontWeight: card.clock === null ? 400 : 700 }}>{when}</span>
+        <span style={{ display: "-webkit-inline-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", verticalAlign: "top" }}>{who}</span>
       </div>
+      {(card.clock !== null || badgeEl !== null) && (
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 6px", minWidth: 0, marginTop: 2 }}>
+          {badgeEl}
+          {card.clock !== null && <span className="tw-mono" style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 12, color: "var(--tw-gold-ink)", fontWeight: 600 }}>{when}</span>}
+        </div>
+      )}
     </Link>
   );
 }
@@ -253,16 +296,16 @@ function Floors({ view }: { view: WireTowerView | undefined }): React.ReactEleme
   const { t } = useTranslation();
   return (
     <section data-testid="tower-floors" className="tw-panel" style={{ minHeight: 0, overflow: "hidden", padding: "8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={{ fontSize: 16, fontWeight: 700 }}>{t("stores.tower.floors")}</span>
+      <span style={{ fontSize: 15, fontWeight: 600 }}>{t("stores.tower.floors")}</span>
       {view === undefined && Array.from({ length: 3 }, (_, i) => <div key={i} className="tw-ghost" style={{ height: 48 }} />)}
       {view?.floors.map((f) => (
         <div key={f.id ?? f.code} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-          <span className="tw-dim" style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.code} · {f.name}</span>
+          <span className="tw-tag" style={{ overflowWrap: "anywhere" }}>{f.code} · {f.name}</span>
           {f.departments.map((d) => (
             <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, minWidth: 0 }}>
               <span aria-hidden style={{ width: 8, height: 8, borderRadius: d.status === "ok" ? 4 : 1, background: STATUS_TONE[d.status], flexShrink: 0 }} />
-              <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.name}</span>
-              <b style={{ color: STATUS_TONE[d.status] }}>{t(`stores.tower.status.${d.status}`)}</b>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.25 }}>{d.name}</span>
+              <span className={`tw-badge ${STATUS_PILL[d.status]}`} style={{ flexShrink: 0 }}>{t(`stores.tower.status.${d.status}`)}</span>
             </div>
           ))}
         </div>
@@ -286,9 +329,9 @@ function Numbers({ view }: { view: WireTowerView | undefined }): React.ReactElem
   return (
     <section data-testid="tower-numbers" className="tw-panel" style={{ height: 76, flexShrink: 0, display: "flex", alignItems: "stretch", gap: 0, overflow: "hidden" }}>
       {tiles.map(([k, v]) => (
-        <div key={k} style={{ padding: "8px 16px", borderRight: "1px solid var(--tw-line)", display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
-          <span className="tw-dim" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{t(`stores.tower.n.${k}`)}</span>
-          <span style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap" }}>{view === undefined ? "" : v}</span>
+        <div key={k} style={{ padding: "8px 16px", borderRight: "1px solid var(--tw-line)", display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0, flex: "0 1 auto", maxWidth: 190 }}>
+          <span className="tw-dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{t(`stores.tower.n.${k}`)}</span>
+          <span className="tw-mono" style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.15, whiteSpace: "nowrap" }}>{view === undefined ? "" : v}</span>
         </div>
       ))}
       {spend !== undefined && <Spend spend={spend} />}
@@ -365,18 +408,18 @@ function OwnerSummary(): React.ReactElement {
   const s = sum.data;
   return (
     <div data-testid="stores-tower-summary" className="stores-ui stores-tower" style={root}>
-      <StoresTitleRow screen="tower"><h1 style={{ margin: 0, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase" }} className="tw-dim">{t("stores.tower.title")}</h1></StoresTitleRow>
+      <StoresTitleRow screen="tower"><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{t("stores.tower.title")}</h1></StoresTitleRow>
       {sum.isError && refused(sum.error) && <p data-testid="tower-refused" style={{ margin: 0, fontSize: 18 }}>{t("stores.tower.refused")}</p>}
-      {sum.isError && !refused(sum.error) && <span className="tw-badge" style={{ background: "var(--tw-red)", color: "#000", alignSelf: "flex-start", fontSize: 14 }}>{t("stores.tower.offline")}</span>}
+      {sum.isError && !refused(sum.error) && <span className="tw-badge rd" style={{ alignSelf: "flex-start", fontSize: 13 }}>{t("stores.tower.offline")}</span>}
       {s === undefined && !sum.isError && <div className="tw-ghost" style={{ height: 40 }} />}
       {s !== undefined && (
-        <p data-testid="tower-summary-line" style={{ margin: 0, fontSize: 28, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: s.stuck > 0 ? "var(--tw-red)" : "var(--tw-green)" }}>
+        <p data-testid="tower-summary-line" style={{ margin: 0, fontSize: 28, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: s.stuck > 0 ? "var(--tw-gold-ink)" : "var(--tw-green)" }}>
           {s.stuck === 0 ? t("stores.tower.nothingStuck") : s.places.length === 0 ? t("stores.tower.summary", { n: s.stuck, places: "" }).replace(/ · $/, "") : t("stores.tower.summary", { n: s.stuck, places: s.places.join(", ") })}
         </p>
       )}
       {s !== undefined && s.stuck > 0 && (
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-          style={{ minHeight: 48, borderRadius: 8, border: "none", background: "var(--tw-ink)", color: "var(--tw-bg)", fontSize: 18, fontWeight: 700 }}>
+          style={{ minHeight: 48, borderRadius: 6, border: "none", background: "var(--tw-green)", color: "#fff", fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {open ? t("stores.tower.hide") : t("stores.tower.seeStuck")}
         </button>
       )}
