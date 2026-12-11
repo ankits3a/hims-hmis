@@ -1,6 +1,6 @@
 import { api } from "./api";
 import type {
-  HrExposureUpdateBody, HrHealthCheckBody, HrHepbDoseBody, HrOccHealthDue, HrOccHealthRegister, HrTitreBody,
+  HrExposureReportReply, HrExposureUpdateBody, HrHealthCheckBody, HrHepbDoseBody, HrOccHealthDue, HrOccHealthRegister, HrTitreBody,
 } from "../../../../packages/contracts/src/hr-occhealth";
 
 /**
@@ -18,3 +18,11 @@ export const recordHealthCheck = (staffId: string, body: HrHealthCheckBody): Pro
   api("POST", `/hr/occhealth/staff/${encodeURIComponent(staffId)}/checks`, body);
 export const updateExposure = (exposureId: string, body: HrExposureUpdateBody): Promise<HrOccHealthRegister> =>
   api("POST", `/hr/occhealth/exposures/${encodeURIComponent(exposureId)}`, body);
+
+/**
+ * Any linked login reports its OWN exposure (`POST /hr/exposures/report`, no permission; unlinked → `not_linked`).
+ * The route needs a time and a kind word: the page sends "now" and `other` — it never asks or sends the kind of
+ * exposure or anything about the source; the staff health doctor records the rest.
+ */
+export const reportMyExposure = (now: Date = new Date()): Promise<HrExposureReportReply> =>
+  api("POST", "/hr/exposures/report", { occurredAt: now.toISOString(), kind: "other" });

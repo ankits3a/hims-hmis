@@ -32,6 +32,7 @@ staff health doctor.
   referred. No clinical details are stored here; they stay in the person's patient record if they were treated as a
   patient.
 - **Due lists:** next hepatitis B dose due, titre due, exposure follow-ups due, and health checks overdue.
+- My HR on the web has a Report button that calls the exposure report route; the phone button is a follow-up.
 
 ## Done means
 

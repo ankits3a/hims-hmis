@@ -249,4 +249,5 @@ Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
 - Web: `apps/web/src/screens/hr-occhealth.tsx` (`HrOccHealth`, `/hr/occhealth`) over `apps/web/src/lib/hr-occhealth-api.ts`;
   `HrTabs` shows the tab only to `hr.occhealth.manage`; a login without it sees one sentence and nothing is fetched.
   PEP time is typed as IST wall-clock (`datetime-local`) and sent as `<local>:00+05:30`. Nav row and manifest menu
-  entry "Occupational health". The exposure REPORT (anyone) has no web or phone button yet.
+  entry "Occupational health". My HR (`apps/web/src/screens/my-hr.tsx`, `ReportExposure`) has the report button for
+  linked logins: one confirm, then `{occurredAt: now, kind: "other"}` (the page never asks the kind). No phone button yet.
