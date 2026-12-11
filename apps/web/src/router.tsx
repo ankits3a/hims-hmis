@@ -82,7 +82,7 @@ import { StoresCounts } from "./screens/stores-counts";
 import { StoresTower } from "./screens/stores-tower";
 import { StoresAssetList, StoresAssetPassport, StoresCondemnSign, StoresTagUnits, StoresVerificationRound } from "./screens/stores-assets";
 import { StoresBuy } from "./screens/stores-buy";
-import { StoresPaying } from "./screens/stores-paying";
+import { StoresPayDesk } from "./screens/stores-pay";
 import { StoresServices } from "./screens/stores-services";
 import { StoresTopUp } from "./screens/stores-topup";
 import { StoresParSuggestions } from "./screens/stores-par";
@@ -2108,7 +2108,8 @@ const storesPayRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/pay",
   // S6c (#1116): `?flags=1`, the auditor's flags.
   validateSearch: (s: Record<string, unknown>): { run?: string; bill?: string; tab?: string; flags?: string } => ({ run: str(s.run), bill: str(s.bill), tab: str(s.tab), flags: s.flags === undefined || s.flags === "" ? undefined : String(s.flags) }),
-  component: StoresPaying,
+  // #1154 (R10): the board's Paying desk; the desk by step (spec #1116's six tabs) is one of its views.
+  component: StoresPayDesk,
 });
 // STORES S6a (#1116) — "Service to confirm": the department confirms a service month (or a term started) on the phone.
 const storesServicesRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/services", component: StoresServices });

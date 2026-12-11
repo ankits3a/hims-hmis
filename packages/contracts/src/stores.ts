@@ -820,11 +820,44 @@ export type WirePayHold = {
 
 export type WirePayBillStatus = "booked" | "matched" | "difference" | "accepted" | "on_hold" | "in_run" | "paid" | "cancelled";
 
-export type WirePayToBook = { kind: "grn" | "ses"; id: string; no: string; vendorId: string; vendorName: string; at: string; poNo: string | null };
+/** #1154 (R10): where a document or bill belongs on the one book (decision 0099 Q4): Stores lines, pharmacy lines, or both. */
+export type WirePaySource = "stores" | "pharmacy" | "both";
+
+export type WirePayToBook = {
+  kind: "grn" | "ses"; id: string; no: string; vendorId: string; vendorName: string; at: string; poNo: string | null;
+  /** #1154 (R10), read-only, always sent by the server; optional so S6a's locked fixtures still type: Stores or pharmacy, and the supplier's invoice no. on a delivery. */
+  source?: WirePaySource; invoiceNo?: string | null;
+};
 
 export type WirePayDue = {
   billId: string; billNo: string; vendorBillNo: string; vendorName: string; msme: boolean; dueDate: string; daysLeft: number;
   outstandingPaise: number; status: WirePayBillStatus; dueWord: "due_soon" | "overdue" | null;
+  /** #1154 (R10), read-only, always sent by the server; optional so S6a's locked fixtures still type: Stores or pharmacy, and the bill's PO. */
+  source?: WirePaySource; poNo?: string | null;
+};
+
+/**
+ * #1154 (R10) — ONE BILL AS THE PAYING DESK'S DRAWER SHOWS IT (`GET /stores/pay/bills/:billId`, read-only): the amount, whether it
+ * matches its PO and what was received (each difference as numbers the screen puts in words), GST, TDS, the MSME date, the
+ * supplier's bank details, its holds (the S6a hold view, with who may release), and the open run that carries it.
+ */
+export type WirePayBillDifference = {
+  item: string; uom: string;
+  /** `not_billed`: received but not on the bill. Packs for the quantity kinds, paise for rate and value, basis points for GST. */
+  kind: "not_received" | "qty_over" | "qty_under" | "rate" | "gst_rate" | "value" | "not_billed";
+  billed: number; expected: number;
+};
+export type WirePayBill = {
+  billId: string; billNo: string; vendorBillNo: string; billDate: string; vendorName: string; poNo: string | null; source: WirePaySource;
+  status: WirePayBillStatus; totalPaise: number; outstandingPaise: number; msme: boolean; dueDate: string | null; daysLeft: number | null;
+  match: { ok: boolean; differences: WirePayBillDifference[]; acceptedReason: string | null };
+  gst: { paise: number; ratesBps: number[]; reverseChargeLines: number };
+  /** `paise` null when no TDS was deducted at booking; `checked` false while no CA-signed TDS table exists. */
+  tds: { paise: number | null; checked: boolean };
+  /** `checked`: on file and past the bank-change wait; `cooling_off`: changed recently (first payment from `until`); `missing`: none on file. */
+  bank: { state: "checked" | "cooling_off" | "missing"; until: string | null };
+  holds: WirePayHold[];
+  run: { id: string; runNo: string; status: WirePayRun["status"] } | null;
 };
 
 export type WirePayRun = {

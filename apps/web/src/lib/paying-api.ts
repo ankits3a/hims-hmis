@@ -1,6 +1,6 @@
 import { api } from "./api";
 import type {
-  WireGstCredit, WireMsmeDryRun, WireTdsDryRun, WireHoldsDryRun, WirePayBookDraft, WirePayBooked, WirePayHold, WirePayablesByGroup, WirePayingDesk, WirePayingSettings, WireRunToAuthorise,
+  WireGstCredit, WireMsmeDryRun, WirePayBill, WireTdsDryRun, WireHoldsDryRun, WirePayBookDraft, WirePayBooked, WirePayHold, WirePayablesByGroup, WirePayingDesk, WirePayingSettings, WireRunToAuthorise,
   WireServiceEntry, WireServiceToConfirm, WireSesPeriodKind, WireSesSource, WireAuditFlag, WireGstCreditRule, WireMsmeDuesReport, WireServiceEntryRow,
   WireStoresTallyLedgers, WireTaxTable, WireTaxTables, WireTdsRule,
 } from "@hmis/contracts";
@@ -32,8 +32,23 @@ export const runToAuthorise = (runId: string): Promise<WireRunToAuthorise> => ap
 export const submitRun = (runId: string): Promise<WireRunToAuthorise> => api("POST", `/stores/pay/runs/${enc(runId)}/submit`, {});
 export const decideRun = (runId: string, approve: boolean, reason?: string): Promise<WireRunToAuthorise> =>
   api("POST", `/stores/pay/runs/${enc(runId)}/decide`, approve ? { approve } : { approve, reason });
+/** The run's suppliers: materials' run read answers `{ run }` (the S6a client read `.vendors` off the top and found nothing). */
 export const runVendors = async (runId: string): Promise<RunVendor[]> =>
-  ((await api("GET", `/materials/payment-runs/${enc(runId)}`)) as { vendors: RunVendor[] }).vendors;
+  ((await api("GET", `/materials/payment-runs/${enc(runId)}`)) as { run: { vendors: RunVendor[] } }).run.vendors;
+/** #1154 (R10): one bill as the paying desk's drawer shows it (read-only). */
+export const payingBill = (billId: string): Promise<WirePayBill> => api("GET", `/stores/pay/bills/${enc(billId)}`);
+type RunLine = { billId: string; payPaise: number; creditPaise: number };
+/**
+ * #1154 (R10) "Add to a run": materials' own run acts, unchanged — the bill joins the open draft (its lines as they are, plus
+ * this one at what it still owes), or a new draft carries it alone. Materials refuses a held bill (`line_on_hold`), a bill
+ * another run holds, and anyone without `materials.payments.prepare`, exactly as on the pharmacy's payables screen.
+ */
+export async function addBillToRun(billId: string, payPaise: number, draftRunId: string | null): Promise<{ id: string; runNo: string }> {
+  if (draftRunId === null) return (await api<{ run: { id: string; runNo: string } }>("POST", "/materials/payment-runs", { lines: [{ billId, payPaise }] })).run;
+  const run = (await api<{ run: { vendors: { lines: RunLine[] }[] } }>("GET", `/materials/payment-runs/${enc(draftRunId)}`)).run;
+  const lines = run.vendors.flatMap((v) => v.lines.map((l) => ({ billId: l.billId, payPaise: l.payPaise, ...(l.creditPaise > 0 ? { creditPaise: l.creditPaise } : {}) })));
+  return (await api<{ run: { id: string; runNo: string } }>("PATCH", `/materials/payment-runs/${enc(draftRunId)}`, { lines: [...lines, { billId, payPaise }] })).run;
+}
 export const recordPayment = (runId: string, body: { vendorId: string; mode: string; reference: string | null; paidOn?: string | null }): Promise<unknown> =>
   api("POST", `/stores/pay/runs/${enc(runId)}/pay`, body);
 export const holdsDryRun = (): Promise<WireHoldsDryRun> => api("GET", "/stores/pay/settings/dry-run");

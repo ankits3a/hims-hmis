@@ -820,6 +820,28 @@ department shelves every department (housekeeping included) receives from. Pharm
   `setup-new`, `setup-bulk`, `setup-list`, `setup-usual`; the manager tour's `setup` step also points at `setup-tabs` and a new
   `items` step at `setup-new` (both skipped on Today).
 
+## 10s. The redesign, slice R10: the paying desk and the control tower (#1154 phase 2; surfaces only)
+- `/stores/pay` is the board's Paying artboard: `apps/web/src/screens/stores-pay.tsx` (+ `-drawer`, `-model`, `-parts`, `.css`;
+  `apps/web/src/router.tsx` points the route at `StoresPayDesk`). One list (no chip = the open book: bills, then deliveries to book), chips To
+  book · On hold · Due in 5 days (daysLeft ≤ 5, overdue too) · Ready to pay · Payment runs · Paid this month (IST month), "Show"
+  Stores / pharmacy, a drawer per record. Runs and payments are records in the list; Exports, MSME, tax tables and settings,
+  flags and the desk BY STEP are views (header button and More). `?bill=` opens that bill, `?run=` the owner's sheet, `?tab=`
+  the chip or view it was, `?flags=1` the flags.
+- The old desk stays as the "by step" view: `apps/web/src/screens/stores-paying.tsx` `PayingBySteps` (spec #1116's locked D9 reads its six tabs;
+  `StoresPaying` frames it alone, as D9/D10 render it). Both draw `apps/web/src/screens/stores-pay-parts.tsx` (AuthoriseSheet, RecordPayment,
+  BookBill), so neither can drift.
+- Reads (read-only, R10): the desk's `toBook[]` and `due[]` carry `source` (Stores / pharmacy / both: a Stores line is a
+  service or a tracked non-drug item, `holds.ts`'s rule) plus `invoiceNo` / `poNo` (optional on the wire for S6a's fixtures).
+  `GET /stores/pay/bills/:billId` = `paying-reads.ts` `payingBill`: materials' bill view (each line mismatch as numbers, received
+  not billed), GST total and rates, TDS (booked, or "no signed table"), the bank state (`vendors.bank` + `first_payment_allowed_at`,
+  the facts the KYC and cooling-off rules read), the S6a hold view, the open run carrying it.
+- "Add to a run" = materials' own run acts: the open draft's lines plus this bill at what it owes (`PATCH /materials/payment-runs/:id`),
+  else a new draft (`POST /materials/payment-runs`); materials refuses a held bill. TRAP fixed: `apps/web/src/lib/paying-api.ts` `runVendors` read
+  `.vendors` off `{ run }` (Record payment found no suppliers).
+- Tower (`apps/web/src/screens/stores-tower.tsx`, `stores.css` `.stores-tower`): the house look (paper, white panels, pills: gold attention, red out,
+  pine done); every request card and a request's red card open `/stores/requests?r=`; a lane draws only the cards that fit
+  (measured after drawing, the "+N more" room kept). Clock and number words are plain (`stores.tower.clock.*`, `n.*`).
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another
