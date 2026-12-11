@@ -136,6 +136,8 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   // #1182 HR-4 — a correction request (HR) and its answer (the person): no phone screen fits yet, so home.
   hr_correction_request: { category: "alert", link: "home" },
   hr_correction_decided: { category: "alert", link: "home" },
+  // #1185 HR-7 — an exposure reported, to Emergency's people on duty now (or the duty managers): urgent, `alert`.
+  hr_exposure_reported: { category: "alert", link: "home" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };
@@ -165,6 +167,8 @@ const SENTENCES: Record<PushCategory | "test", Record<"en" | "hi", string>> = {
  */
 const KIND_SENTENCES: Record<string, Record<"en" | "hi", string>> = {
   lab_critical: { en: "Critical lab result waiting", hi: "क्रिटिकल लैब रिपोर्ट प्रतीक्षा में" },
+  // #1185 HR-7 — no name and no number on a lock screen: those are on the bell, inside HMIS.
+  hr_exposure_reported: { en: "Exposure reported. Open HMIS now.", hi: "एक्सपोज़र की सूचना। अभी HMIS खोलें।" },
 };
 /** The kind's own sentence, or null when the kind has none and its category's sentence stands. */
 export function kindSentence(kind: string, language: string): string | null {

@@ -2137,6 +2137,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * creation stays with the administrator; `hr_payroll` is unchanged. Seeded with no holders.
    */
   { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read"] },
+  /**
+   * HR-7 (#1185, owner 2026-12-10) — THE STAFF HEALTH DOCTOR: the occupational health register (hepatitis B,
+   * exposures with PEP, the yearly health check), `hr.occhealth.manage` and nothing else. Nobody else holds
+   * it — not the HR head, the owner or the administrator. Seeded with no holders.
+   */
+  { roleKey: "staff_health_doctor", permissions: ["hr.occhealth.manage"] },
 ];
 
 /**
@@ -2414,6 +2420,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   purchase_officer: "Purchase Officer (the Stores buying desk: requests, quotes and suppliers; approves nothing)",
   hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
   hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance)",
+  staff_health_doctor: "Staff health doctor (the occupational health register: hepatitis B, exposures with PEP, health checks)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
 };
 

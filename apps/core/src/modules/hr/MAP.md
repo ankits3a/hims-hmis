@@ -186,3 +186,28 @@ Spec: `docs/specs/1183-hr-letters.md` (D1..D6).
   `apps/web/src/lib/hr-letters-api.ts`. The print window is opened IN THE CLICK, before the POST, then the letter's HTML
   is written into it (`openReportPdf` pattern), so a pop-up blocker does not eat it. History shows `letter_issued`
   (label only). Migration is `0258_hr_letters` (stacked on HR-4's 0257).
+
+## 10. HR-7 (#1185) — occupational health register
+Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
+- `kernel/db/schema/hr-occhealth.ts` — `hr_hepb_doses` (unique per person and dose), `hr_hepb_titres`, `hr_exposures`,
+  `hr_health_checks` (no notes column). Its own file so the migration renumbers alone (0259, stacked on HR-5's 0258).
+  Contracts: `packages/contracts/src/hr-occhealth.ts`.
+- `occhealth.ts` — pure rules `hepbView`, `pepBandOf`, `exposureView`, `checksView`; reads `occHealthRegister`,
+  `occHealthDue`; acts `recordDose`, `recordTitre`, `recordCheck`, `updateExposure`, `reportExposure`; the alert
+  `exposureRecipients` / `alertExposure`. `occhealth.controller.ts` — `/hr/occhealth/…` and `POST /hr/exposures/report`.
+- Permission `hr.occhealth.manage`, role `staff_health_doctor` ALONE (not hr_head, owner or admin). The report route has
+  no permission: the caller's login must be some `hr_staff.user_id` (else `not_linked`); reply `{id, reportedAt}` only.
+- Hepatitis B: doses dated after `asOf` do not count. Schedule 0/1/6 months from dose 1; after dose 3 (or a later booster)
+  `titre_due` a month on; the newest titre on/after that last shot decides immune (≥ 10) or titre low. Doses in order
+  (2 after 1, 3 after 2, booster after 3) else `dose_out_of_order`; a second of the same → `dose_recorded`.
+- Exposure: PEP delay in whole minutes, bands ≤ 120 / ≤ 4320 / over; follow-ups from the IST DATE of `occurred_at`
+  (+42 days, +3 and +6 months). Health check: newest ≤ asOf + 12 months, else joining + 30 days; overdue only after.
+- Due lists: everyone not left; dose, titre and follow-ups due within 14 days (`OCC_DUE_AHEAD_DAYS`) or past; checks only
+  once overdue. Hepatitis B lists only people whose series began (contact is the doctor's call, not a field).
+- Alert `hr_exposure_reported` (reach lane `now`, like `lab_critical`; phone category `alert`, its own lock-screen line with
+  no name): roster `onDutyNow(CAS)` when its source is `published` and names someone, else `dutyManagersAt`. A `static`
+  answer is never used (it is every doctor). The reporter is never an addressee. Text: "Exposure reported — <name>,
+  <mobile or 'no number'>". Raised after commit.
+- Privacy: `recordOf`, `historyOf`, `meReply` and the list never read these tables. Events are one name,
+  `hr.occhealth_recorded {personId, recordId, act}` — `personId`, not `staffId`, so `historyOf` never matches it.
+- Trap: HR-0's joining checklist has an item KEYED `health_check`; it is HR's tick box, not this register.

@@ -7,6 +7,7 @@ import { seedLeaveRules } from "./leave";
 import { HrLeaveController } from "./leave.controller";
 import { HrLettersController } from "./letters.controller";
 import { HrMeController } from "./me.controller";
+import { HrOccHealthController } from "./occhealth.controller";
 import { hrUserCreateHook } from "./login";
 import { seedTrainingCourses } from "./training";
 import { HrTrainingController } from "./training.controller";
@@ -19,7 +20,7 @@ import type { Db } from "../../kernel/db/client";
  * without the kernel importing this module, and writes the HR-2 leave rules (#1180) and the HR-3 training courses (#1181). The exit job is the
  * worker's (`closeAccessDue`), as are the two leave jobs and the roster consumer (`leave-jobs.ts`).
  */
-@Module({ controllers: [HrStaffController, HrLeaveController, HrTrainingController, HrMeController, HrLettersController, WaitingForLoginController] })
+@Module({ controllers: [HrStaffController, HrLeaveController, HrTrainingController, HrMeController, HrLettersController, HrOccHealthController, WaitingForLoginController] })
 export class HrModule implements OnModuleInit, OnModuleDestroy {
   private undo: (() => void) | null = null;
 

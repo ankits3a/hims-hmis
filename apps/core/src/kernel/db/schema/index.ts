@@ -140,3 +140,6 @@ export * from "./hr-requests";
 // HR-5 (#1183) — the HR letter register (numbered letters with their printed snapshot). References
 // `hr_staff`; read and written only by `modules/hr`.
 export * from "./hr-letters";
+// HR-7 (#1185) — the occupational health register (hepatitis B, exposures with PEP, health checks).
+// References `hr_staff`; read and written only by `modules/hr`, under `hr.occhealth.manage`.
+export * from "./hr-occhealth";

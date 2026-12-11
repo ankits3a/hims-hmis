@@ -121,6 +121,16 @@ export const hrLetterIssued = defineEvent("hr.letter_issued", MODULE, z.object({
   supersedes: id.nullable(),
 }).strict());
 
+/**
+ * #1185 HR-7 — one occupational-health write: WHOSE record (`personId`, the hr_staff id), WHICH row and the
+ * KIND of act. Never a value: no dose, titre, exposure kind, source, PEP time, follow-up or outcome. The key
+ * is `personId`, not `staffId`, so the staff history (`historyOf` reads `payload->>'staffId'`) never meets it.
+ */
+export const HR_OCCHEALTH_ACTS = ["hepb_dose", "titre", "health_check", "exposure_reported", "exposure_updated"] as const;
+export const hrOccHealthRecorded = defineEvent("hr.occhealth_recorded", MODULE, z.object({
+  personId: id, recordId: id, act: z.enum(HR_OCCHEALTH_ACTS),
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
@@ -128,4 +138,5 @@ export const HR_EVENTS = [
   hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
   hrCorrectionRequested, hrCorrectionApplied, hrCorrectionDeclined,
   hrLetterIssued,
+  hrOccHealthRecorded,
 ] as const;

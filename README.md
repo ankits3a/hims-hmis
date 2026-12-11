@@ -1709,6 +1709,12 @@ existing staff. The new role `hr_head` holds `hr.staff.read`,
 and nothing more of HR. `hr_payroll` is unchanged, and login creation stays with the administrator.
 Nobody is assigned to `hr_head` by any seed.
 
+**Occupational health register (owner ruling, 2026-12-10, #1185).** Hepatitis B doses and titres, needle-stick
+and splash exposures with PEP and their follow-ups, and the yearly health check. The new role
+`staff_health_doctor` holds `hr.occhealth.manage` and nothing else, and nobody else holds it: not `hr_head`,
+not `owner`, not the administrator. Any signed-in person linked to a staff record may report their own
+exposure. Nobody is assigned to `staff_health_doctor` by any seed.
+
 **Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
 hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
 the same item table and ledger as the pharmacy. `stores.masters.manage` is held by `materials_head`; the new roles

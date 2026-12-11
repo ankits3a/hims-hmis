@@ -14,6 +14,12 @@ import { HR_LEAVE_CONSUMER } from "./leave-jobs";
  */
 export const HR_STAFF_READ = "hr.staff.read";
 export const HR_STAFF_MANAGE = "hr.staff.manage";
+/**
+ * #1185 HR-7 — the occupational health register (hepatitis B, exposures with PEP, health checks). Held by
+ * role `staff_health_doctor` ALONE: not the HR head, not the owner, not the administrator. The exposure
+ * report (`POST /hr/exposures/report`) needs no permission — any linked login reports about themselves.
+ */
+export const HR_OCCHEALTH_MANAGE = "hr.occhealth.manage";
 
 export const hrManifest: ModuleManifest = {
   key: "hr",
@@ -23,7 +29,7 @@ export const hrManifest: ModuleManifest = {
     // #1181 HR-3 — the training register.
     { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
   ],
-  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE],
+  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_OCCHEALTH_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The
   // handler is `hrLeaveConsumer` (`leave-jobs.ts`), passed in `workerConsumers` — the one-edit rule.
   subscriptions: [

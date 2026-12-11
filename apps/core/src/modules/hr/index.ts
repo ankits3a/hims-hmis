@@ -1,4 +1,4 @@
-export { hrManifest, HR_STAFF_MANAGE, HR_STAFF_READ } from "./manifest";
+export { hrManifest, HR_OCCHEALTH_MANAGE, HR_STAFF_MANAGE, HR_STAFF_READ } from "./manifest";
 export { HrModule } from "./hr.module";
 export { closeAccessDue, HR_EXIT_ACTOR, NOTICE_DUTIES_TO_COVER } from "./exit";
 export { NOTICE_CREDENTIAL_EXPIRING, sendCredentialReminders } from "./reminders";
@@ -9,3 +9,4 @@ export { HR_LEAVE_ACTOR, LEAVE_RULES_FROM, countLeaveDays, seedLeaveRules } from
 export { DEFAULT_TRAINING_COURSES, HR_TRAINING_ACTOR, seedTrainingCourses, trainingStatus } from "./training";
 export { HR_LEAVE_CONSUMER, accrueLeave, closeLeaveYear, hrLeaveConsumer } from "./leave-jobs";
 export { NOTICE_CORRECTION_DECIDED, NOTICE_CORRECTION_REQUEST } from "./my-hr";
+export { EMERGENCY_DEPARTMENT_CODE, NOTICE_EXPOSURE_REPORTED, hepbView, pepBandOf } from "./occhealth";

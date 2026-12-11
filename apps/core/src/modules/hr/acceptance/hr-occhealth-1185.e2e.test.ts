@@ -338,7 +338,10 @@ describe("HR-7 occupational health register (spec #1185)", () => {
     await update(exposureId, { sourceKnown: true, pepStartedAt: istAt(day, "11:00") }).expect(200);
 
     const leaks = /hepb|titre|exposure|needle|splash|pep|referred|health.?check|occhealth|7\.5/i;
-    const staff = JSON.stringify((await http().get(`/hr/staff/${p.id}?asOf=${today}`).set(hr).expect(200)).body);
+    // HR-0's joining checklist has an item KEYED `health_check` (pre-joining fitness, HR's tick box): a word
+    // that was there before this register, so it is taken out before looking for anything from the register.
+    const staff = JSON.stringify((await http().get(`/hr/staff/${p.id}?asOf=${today}`).set(hr).expect(200)).body)
+      .replace(/"itemKey":"health_check"/g, "");
     expect(staff).not.toMatch(leaks);
     const history = JSON.stringify((await http().get(`/hr/staff/${p.id}/history`).set(hr).expect(200)).body);
     expect(history).not.toMatch(leaks);
