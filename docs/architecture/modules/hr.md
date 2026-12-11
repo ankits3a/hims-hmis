@@ -25,6 +25,9 @@ Source: `apps/core/src/modules/hr/`
   - `HR_EVENTS`
   - `hrAttendancePinLinked`
   - `hrChecklistItemUpdated`
+  - `hrCorrectionApplied`
+  - `hrCorrectionDeclined`
+  - `hrCorrectionRequested`
   - `hrCredentialRecorded`
   - `hrCredentialVerified`
   - `hrLeaveEntryWritten`
@@ -62,6 +65,9 @@ Source: `apps/core/src/modules/hr/`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
   - `hrManifest: ModuleManifest`
+- `my-hr.ts`
+  - `NOTICE_CORRECTION_DECIDED`
+  - `NOTICE_CORRECTION_REQUEST`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
@@ -81,6 +87,7 @@ Foreign keys into: `auth`, `org`
 
 - `hr.controller.ts` — `/hr/staff`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
+- `me.controller.ts` — `/hr/corrections`, `/hr/me`
 - `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 
