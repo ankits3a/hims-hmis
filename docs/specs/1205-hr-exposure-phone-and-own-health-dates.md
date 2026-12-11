@@ -1,6 +1,6 @@
 ---
 issue: 1205
-status: approved
+status: built
 approved: 2026-12-11
 ---
 # SPEC — Exposure report on the phone, and a person's own health due dates (#1205)

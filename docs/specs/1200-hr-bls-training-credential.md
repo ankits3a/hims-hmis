@@ -1,6 +1,6 @@
 ---
 issue: 1200
-status: approved
+status: built
 approved: 2026-12-11
 ---
 # SPEC — BLS training also records the roster BLS credential (#1200)

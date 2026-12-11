@@ -140,7 +140,7 @@ Spec: `docs/specs/1181-hr-training.md` (D1..D6).
 - Web: `apps/web/src/screens/hr-training.tsx` (`HrTraining`, `/hr/training`; `HrTabs` links it with `/hr/staff`;
   the session picker greys out people outside the audience with `clinicalGroupOf`, the same rule as the server),
   `apps/web/src/screens/hr-staff-training.tsx` (the drawer section, Void), `apps/web/src/lib/hr-training-api.ts`; chip `trainingOverdue`.
-- Not built: a BLS record does not become roster's `bls` credential (follow-up).
+- A BLS session also records roster's `bls` credential: see section 12 (#1200).
 
 ## 8. HR-4 (#1182) — My HR and correction requests
 Spec: `docs/specs/1182-hr-my-hr.md` (D1..D5).
@@ -251,4 +251,22 @@ Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
   PEP time is typed as IST wall-clock (`datetime-local`) and sent as `<local>:00+05:30`. Nav row and manifest menu
   entry "Occupational health". My HR (`apps/web/src/screens/my-hr.tsx`, `ReportExposure`) has Needle-stick / Splash /
   Other report buttons for linked logins: one confirm, then `{occurredAt: now, kind}`; the kind goes to the register,
-  never the alert; nothing about the source. No phone button yet (#1205).
+  never the alert; nothing about the source. The phone has the same card since #1205 (section 12).
+
+## 12. Follow-ups #1200 and #1205
+Specs: `docs/specs/1200-hr-bls-training-credential.md`, `docs/specs/1205-hr-exposure-phone-and-own-health-dates.md`.
+- #1200: `training.ts` `recordSession` → `recordTrainingCredentials`: a course whose key is in `HR_CREDENTIAL_KEYS`
+  (today only `bls`) gives each attendee with a login that credential through roster's `recordCredentialForHr`, in the
+  session's transaction: validFrom = held on, validTo = the record's `valid_until` (both 00:00 IST; null for a course
+  with no validity), reference `Training session <id>`, created by the recorder, NOT verified, plus one
+  `hr.credential_recorded`. No login, or a switched-off login (`unknown_user`): the training record only. Voiding the
+  record leaves the credential alone. Maker and checker: the recorder is the adder, so `verifier_conflict` holds.
+- Trap: training's `valid_until` is the LAST valid day, a credential's `validTo` is the day it EXPIRES. The spec maps one
+  to the other as written, so the credential reads Expired on the training record's last valid day.
+- #1205: `occhealth.ts` `myHealthDue` behind `GET /hr/me/health` (`me.controller.ts`; no permission, own record only,
+  `{linked:false}` without one). Same rules and 14-day window as `occHealthDue`, but the health check shows from 14 days
+  ahead (not only once overdue). Dates only: contract `hrMeHealthReply` in `packages/contracts/src/hr-occhealth.ts`.
+  `GET /hr/me` is unchanged (spec #1185 D5). A person who has left reads linked with nothing due.
+- Web: `Health` in `apps/web/src/screens/my-hr.tsx` (keys `myHr.health.*`). Phone: `ReportExposure`, `HealthCard` and
+  `healthLines` in `apps/mobile/src/screens/my-hr.tsx`; both reads happen on the My HR screen only, never on home, so
+  the home's pinned sign-in reads (`apps/mobile/__tests__/flow.test.tsx`) are unchanged.
