@@ -13,7 +13,7 @@ Source: `apps/core/src/modules/hr/`
 
 - **Depends on modules:** `roster`
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `printing`, `tokens`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
@@ -25,11 +25,13 @@ Source: `apps/core/src/modules/hr/`
   - `HR_EVENTS`
   - `hrAttendancePinLinked`
   - `hrChecklistItemUpdated`
+  - `hrCorrectionApplied`
+  - `hrCorrectionDeclined`
+  - `hrCorrectionRequested`
   - `hrCredentialRecorded`
   - `hrCredentialVerified`
   - `hrLeaveEntryWritten`
   - `hrLeaveRuleAdded`
-  - `hrLetterIssued`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
   - `hrPrivilegeGranted`
@@ -63,6 +65,9 @@ Source: `apps/core/src/modules/hr/`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
   - `hrManifest: ModuleManifest`
+- `my-hr.ts`
+  - `NOTICE_CORRECTION_DECIDED`
+  - `NOTICE_CORRECTION_REQUEST`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
@@ -82,7 +87,7 @@ Foreign keys into: `auth`, `org`
 
 - `hr.controller.ts` — `/hr/staff`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
-- `letters.controller.ts` — `/hr/letters`, `/hr/staff`
+- `me.controller.ts` — `/hr/corrections`, `/hr/me`
 - `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 

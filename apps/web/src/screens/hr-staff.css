@@ -21,3 +21,8 @@
 .au-drawer .hr-history { margin: 0; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .au-drawer .hr-why { display: block; color: var(--dim); font-style: italic; }
 .hr-import-list { margin: 6px 0 0; padding-left: 18px; max-height: 240px; overflow-y: auto; font-size: 12.5px; }
+/* #1181 HR-3 — training status words. */
+.au-pill.hr-training-done { background: rgba(14, 107, 78, .1); color: var(--green); }
+.au-pill.hr-training-due_soon { background: rgba(221, 143, 28, .14); color: #7a4c08; }
+.au-pill.hr-training-overdue { background: rgba(190, 40, 40, .1); color: var(--red); }
+.au-pill.hr-training-not_needed { background: var(--wash); color: var(--dim); }

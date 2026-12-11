@@ -103,6 +103,16 @@ export const hrTrainingRecordVoided = defineEvent("hr.training_record_voided", M
 }).strict());
 
 /**
+ * #1182 HR-4 — a correction request filed by the person, applied or declined by HR. The field NAME only:
+ * the value, the person's note and HR's decision note stay on the row. Applying also writes the record's
+ * own `hr.staff_changed` (kind `details`), through the same path as `PATCH /hr/staff/:id`.
+ */
+const correctionField = z.enum(["mobile", "email", "emergency_name", "emergency_phone", "date_of_birth", "full_name"]);
+export const hrCorrectionRequested = defineEvent("hr.correction_requested", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+export const hrCorrectionApplied = defineEvent("hr.correction_applied", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+export const hrCorrectionDeclined = defineEvent("hr.correction_declined", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+
+/**
  * #1183 HR-5 — an HR letter issued. The number, kind and staff id (and the letter it replaced), NEVER the
  * pay figure or anything else the letter prints: that stays in the register row's snapshot.
  */
@@ -116,5 +126,6 @@ export const HR_EVENTS = [
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
   hrLeaveEntryWritten, hrLeaveRuleAdded,
   hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
+  hrCorrectionRequested, hrCorrectionApplied, hrCorrectionDeclined,
   hrLetterIssued,
 ] as const;

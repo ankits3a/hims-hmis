@@ -15,9 +15,9 @@ export const HR_GRADES = [
 /**
  * The toggle chips, in the order the screen shows them. `probation` asks for the next 30 days. #1179 adds
  * `expired`, `expiring`, `missing` (one credential state at a time: the server takes one, so picking one
- * clears the other two) and `reviewDue` (privileges).
+ * clears the other two) and `reviewDue` (privileges). #1181 adds `trainingOverdue` (any active course).
  */
-export const HR_CHIPS = ["needsLogin", "noPin", "toConfirm", "probation", "expired", "expiring", "missing", "reviewDue"] as const;
+export const HR_CHIPS = ["needsLogin", "noPin", "toConfirm", "probation", "expired", "expiring", "missing", "reviewDue", "trainingOverdue"] as const;
 export type HrChip = (typeof HR_CHIPS)[number];
 export const PROBATION_WINDOW_DAYS = 30;
 export const CREDENTIAL_CHIPS = ["expired", "expiring", "missing"] as const satisfies readonly HrChip[];
@@ -25,6 +25,7 @@ export const CREDENTIAL_CHIPS = ["expired", "expiring", "missing"] as const sati
 export const CHIP_TEST_ID: Record<HrChip, string> = {
   needsLogin: "hr-chip-needs-login", noPin: "hr-chip-no-pin", toConfirm: "hr-chip-to-confirm", probation: "hr-chip-probation",
   expired: "hr-chip-expired", expiring: "hr-chip-expiring", missing: "hr-chip-missing", reviewDue: "hr-chip-review-due",
+  trainingOverdue: "hr-chip-training-overdue",
 };
 
 /** #1179 — the credential keys the Add form offers (contracts `HR_CREDENTIAL_KEYS`), council registrations first. */

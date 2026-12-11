@@ -1,5 +1,5 @@
 {
-  "id": "ba0258ec-30ca-4ce6-9d43-3cd892edf1f5",
+  "id": "ea83cfab-2a1f-4eec-afde-94848b728ab0",
   "prevId": "728f7959-89a3-49af-a02f-f3ae39f7c438",
   "version": "7",
   "dialect": "postgresql",
@@ -67577,8 +67577,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.hr_letters": {
-      "name": "hr_letters",
+    "public.hr_correction_requests": {
+      "name": "hr_correction_requests",
       "schema": "",
       "columns": {
         "id": {
@@ -67587,47 +67587,42 @@
           "primaryKey": true,
           "notNull": true
         },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "hr_staff_id": {
           "name": "hr_staff_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "issued_on": {
-          "name": "issued_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issued_by": {
-          "name": "issued_by",
+        "field": {
+          "name": "field",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "fields": {
-          "name": "fields",
-          "type": "jsonb",
+        "new_value": {
+          "name": "new_value",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "superseded_by": {
-          "name": "superseded_by",
+        "note": {
+          "name": "note",
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -67635,11 +67630,29 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "hr_letters_staff_idx": {
-          "name": "hr_letters_staff_idx",
+        "hr_correction_requests_one_open_uq": {
+          "name": "hr_correction_requests_one_open_uq",
           "columns": [
             {
               "expression": "hr_staff_id",
@@ -67648,7 +67661,44 @@
               "nulls": "last"
             },
             {
-              "expression": "kind",
+              "expression": "field",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"hr_correction_requests\".\"status\" = 'open'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hr_correction_requests_status_idx": {
+          "name": "hr_correction_requests_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hr_correction_requests_staff_idx": {
+          "name": "hr_correction_requests_staff_idx",
+          "columns": [
+            {
+              "expression": "hr_staff_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -67667,9 +67717,9 @@
         }
       },
       "foreignKeys": {
-        "hr_letters_hr_staff_id_hr_staff_id_fk": {
-          "name": "hr_letters_hr_staff_id_hr_staff_id_fk",
-          "tableFrom": "hr_letters",
+        "hr_correction_requests_hr_staff_id_hr_staff_id_fk": {
+          "name": "hr_correction_requests_hr_staff_id_hr_staff_id_fk",
+          "tableFrom": "hr_correction_requests",
           "tableTo": "hr_staff",
           "columnsFrom": [
             "hr_staff_id"
@@ -67679,40 +67729,35 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "hr_letters_superseded_by_hr_letters_id_fk": {
-          "name": "hr_letters_superseded_by_hr_letters_id_fk",
-          "tableFrom": "hr_letters",
-          "tableTo": "hr_letters",
-          "columnsFrom": [
-            "superseded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "hr_letters_number_ux": {
-          "name": "hr_letters_number_ux",
-          "nullsNotDistinct": false,
-          "columns": [
-            "number"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "hr_letters_kind_ck": {
-          "name": "hr_letters_kind_ck",
-          "value": "\"hr_letters\".\"kind\" in ('appointment', 'confirmation', 'relieving', 'experience')"
+        "hr_correction_requests_field_ck": {
+          "name": "hr_correction_requests_field_ck",
+          "value": "\"hr_correction_requests\".\"field\" in ('mobile', 'email', 'emergency_name', 'emergency_phone', 'date_of_birth', 'full_name')"
         },
-        "hr_letters_not_self_ck": {
-          "name": "hr_letters_not_self_ck",
-          "value": "\"hr_letters\".\"superseded_by\" is null or \"hr_letters\".\"superseded_by\" <> \"hr_letters\".\"id\""
+        "hr_correction_requests_status_ck": {
+          "name": "hr_correction_requests_status_ck",
+          "value": "\"hr_correction_requests\".\"status\" in ('open', 'applied', 'declined')"
+        },
+        "hr_correction_requests_value_ck": {
+          "name": "hr_correction_requests_value_ck",
+          "value": "length(\"hr_correction_requests\".\"new_value\") between 1 and 120"
+        },
+        "hr_correction_requests_note_ck": {
+          "name": "hr_correction_requests_note_ck",
+          "value": "\"hr_correction_requests\".\"note\" is null or length(\"hr_correction_requests\".\"note\") <= 200"
+        },
+        "hr_correction_requests_decided_ck": {
+          "name": "hr_correction_requests_decided_ck",
+          "value": "(\"hr_correction_requests\".\"status\" = 'open' and \"hr_correction_requests\".\"decided_by\" is null and \"hr_correction_requests\".\"decided_at\" is null and \"hr_correction_requests\".\"decision_note\" is null) or (\"hr_correction_requests\".\"status\" <> 'open' and \"hr_correction_requests\".\"decided_by\" is not null and \"hr_correction_requests\".\"decided_at\" is not null)"
+        },
+        "hr_correction_requests_decline_note_ck": {
+          "name": "hr_correction_requests_decline_note_ck",
+          "value": "\"hr_correction_requests\".\"status\" <> 'declined' or length(btrim(coalesce(\"hr_correction_requests\".\"decision_note\", ''))) between 1 and 200"
         }
       },
       "isRLSEnabled": false
