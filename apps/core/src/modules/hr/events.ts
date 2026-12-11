@@ -102,9 +102,19 @@ export const hrTrainingRecordVoided = defineEvent("hr.training_record_voided", M
   staffId: id, recordId: id, courseKey: z.string().min(1).max(40),
 }).strict());
 
+/**
+ * #1183 HR-5 — an HR letter issued. The number, kind and staff id (and the letter it replaced), NEVER the
+ * pay figure or anything else the letter prints: that stays in the register row's snapshot.
+ */
+export const hrLetterIssued = defineEvent("hr.letter_issued", MODULE, z.object({
+  staffId: id, letterId: id, number: z.string().min(1).max(40), kind: z.enum(["appointment", "confirmation", "relieving", "experience"]),
+  supersedes: id.nullable(),
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
   hrLeaveEntryWritten, hrLeaveRuleAdded,
   hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
+  hrLetterIssued,
 ] as const;

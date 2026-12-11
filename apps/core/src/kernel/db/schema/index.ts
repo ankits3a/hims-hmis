@@ -134,3 +134,6 @@ export * from "./hr-leave";
 // HR-3 (#1181) — the mandatory training register: courses, sessions and one record per person trained.
 // References `hr_staff`; read and written only by `modules/hr`.
 export * from "./hr-training";
+// HR-5 (#1183) — the HR letter register (numbered letters with their printed snapshot). References
+// `hr_staff`; read and written only by `modules/hr`.
+export * from "./hr-letters";
