@@ -81,9 +81,9 @@ import { StoresRequests } from "./screens/stores-requests";
 import { StoresGoodsIn } from "./screens/stores-goods-in";
 import { StoresCounts } from "./screens/stores-counts";
 import { StoresTower } from "./screens/stores-tower";
-import { StoresAssetPassport, StoresAssets, StoresCondemnSign, StoresTagUnits, StoresVerificationRound } from "./screens/stores-assets";
+import { StoresAssetList, StoresAssetPassport, StoresCondemnSign, StoresTagUnits, StoresVerificationRound } from "./screens/stores-assets";
 import { StoresBuy } from "./screens/stores-buy";
-import { StoresPaying } from "./screens/stores-paying";
+import { StoresPayDesk } from "./screens/stores-pay";
 import { StoresServices } from "./screens/stores-services";
 import { StoresTopUp } from "./screens/stores-topup";
 import { StoresParSuggestions } from "./screens/stores-par";
@@ -2070,7 +2070,7 @@ const storesCountsRoute = createRoute({ getParentRoute: () => authedRoute, path:
 // STORES S4a (#1114) — the asset passport: the desk (16:9), the phone passport (scan, `?code=` / `?unit=`), tag units
 // after a GRN line (`?grnLineId=`), and the verification round (`?roundId=`). Each grant is asked by the server.
 const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
-const storesAssetsRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/assets", component: StoresAssets });
+const storesAssetsRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/assets", component: StoresAssetList });
 const storesAssetRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/asset",
   validateSearch: (s: Record<string, unknown>): { code?: string; unit?: string } => ({ code: str(s.code), unit: str(s.unit) }),
@@ -2117,7 +2117,8 @@ const storesPayRoute = createRoute({
   getParentRoute: () => authedRoute, path: "/stores/pay",
   // S6c (#1116): `?flags=1`, the auditor's flags.
   validateSearch: (s: Record<string, unknown>): { run?: string; bill?: string; tab?: string; flags?: string } => ({ run: str(s.run), bill: str(s.bill), tab: str(s.tab), flags: s.flags === undefined || s.flags === "" ? undefined : String(s.flags) }),
-  component: StoresPaying,
+  // #1154 (R10): the board's Paying desk; the desk by step (spec #1116's six tabs) is one of its views.
+  component: StoresPayDesk,
 });
 // STORES S6a (#1116) — "Service to confirm": the department confirms a service month (or a term started) on the phone.
 const storesServicesRoute = createRoute({ getParentRoute: () => authedRoute, path: "/stores/services", component: StoresServices });

@@ -10,7 +10,8 @@ import { router } from "../router";
 import { renderWithRouter } from "../test-utils";
 import { StoresApprove, StoresPick, StoresPorter, StoresReceive, StoresTicketTimeline } from "./stores-tickets";
 import { StoresShelf } from "./stores-shelf";
-import { StoresDesk, StoresSetup } from "./stores-desk";
+import { StoresDesk } from "./stores-desk";
+import { StoresSetup } from "./stores-setup";
 import type { WireTicket, WireTimelineStep } from "@hmis/contracts";
 
 /**
@@ -108,23 +109,34 @@ describe("MUST", () => {
 
   it("#2 To pick shows what to pick: each line with its approved quantity, the shelf it goes to, the row opens the ticket", async () => {
     mock({ "GET /stores/tickets/to-pick": { body: { tickets: [approved()] } } });
+    const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     const row = await screen.findByTestId("pick-t1");
-    const l0 = within(row).getByTestId("pick-line-0");
+    expect(within(row).getByRole("link", { name: /0001/ })).toHaveAttribute("href", "/stores/tickets/t1");
+    // #1154 R7 (the board's Pick.dc.html): the row names the ward and its items; its drawer is the pick list.
+    expect(row).toHaveTextContent("Wet mop refill · Household gloves");
+    await user.click(row);
+    const drawer = await screen.findByTestId("pick-drawer");
+    const l0 = within(drawer).getByTestId("pick-line-0");
     expect(l0).toHaveTextContent("Wet mop refill");
     expect(l0).toHaveTextContent("18");
-    expect(within(row).getByTestId("pick-line-1")).toHaveTextContent("12");
-    expect(row).toHaveTextContent("Housekeeping F1");
-    expect(within(row).getByRole("link", { name: /0001/ })).toHaveAttribute("href", "/stores/tickets/t1");
+    expect(within(drawer).getByTestId("pick-line-1")).toHaveTextContent("12");
+    expect(drawer).toHaveTextContent("Housekeeping F1");
   });
 
-  it("#3 another keeper's live claim reads 'Taken by <name>' and offers no button", async () => {
+  it("#3 another keeper's live claim reads 'Taken by <first name>' (the full name in its title) and offers no button", async () => {
     mock({ "GET /stores/tickets/to-pick": { body: { tickets: [approved({ id: "t5", indentNo: "MIN2611100005", claim: { by: { id: "k2", name: "Ramesh Yadav" }, at: ago(5), lapsesAt: ago(-25) } }), approved({ id: "t6", indentNo: "MIN2611100006", claim: { by: { id: "u1", name: "Me" }, at: ago(5), lapsesAt: ago(-25) } })] } } });
+    const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     const theirs = await screen.findByTestId("pick-t5");
-    await waitFor(() => expect(within(theirs).getByText("Taken by Ramesh Yadav")).toBeInTheDocument());
-    expect(within(theirs).queryByRole("button")).toBeNull();
-    expect(within(screen.getByTestId("pick-t6")).getByRole("button", { name: "Issue" })).toBeInTheDocument();
+    // #1154 (phase-2 join): the row's pill is short so it never cuts off at 1366; the drawer and the title say it in full.
+    await waitFor(() => expect(within(theirs).getByText("Taken by Ramesh")).toHaveAttribute("title", "Taken by Ramesh Yadav"));
+    // #1154 R7: the row opens its drawer; another keeper's request offers no act there (the server would refuse it).
+    await user.click(theirs);
+    const drawer = await screen.findByTestId("pick-drawer");
+    for (const name of ["Start picking", "Issue", "Stop picking"]) expect(within(drawer).queryByRole("button", { name })).toBeNull();
+    await user.click(screen.getByTestId("pick-t6"));
+    expect(within(await screen.findByTestId("pick-drawer")).getByRole("button", { name: "Issue" })).toBeInTheDocument();
   });
 
   it("#4 a ticket shows its last four everywhere (#1154 D6: as \"Request 0001\"); the full number only on the timeline", async () => {
@@ -147,7 +159,7 @@ describe("MUST", () => {
     expect(await screen.findByText(/MIN2611100001/)).toBeInTheDocument();
   });
 
-  it("#5 every ticket number is a link to its timeline; the shelf has My tickets; Sent links to the new ticket", async () => {
+  it("#5 every ticket number is a link to its timeline; the shelf has My requests; Sent links to the new ticket", async () => {
     const calls = mock({
       "GET /stores/tickets/to-approve": { body: { tickets: [ticket()] } },
     });
@@ -166,12 +178,13 @@ describe("MUST", () => {
     }, INCHARGE);
     const user = userEvent.setup();
     renderWithRouter(<StoresShelf shelfId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "My tickets" }));
+    await user.click(await screen.findByRole("button", { name: "My requests" }));
     const list = await screen.findByTestId("shelf-tickets");
     expect(within(list).getByRole("link", { name: /0007/ })).toHaveAttribute("href", "/stores/tickets/t7");
     expect(within(list).getByText("On the way")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    await user.click(await screen.findByRole("button", { name: "Reorder" }));
+    // #1154 R6: the board's big "Ask for stock" above the agent (it was "Reorder" in the title row).
+    await user.click(await screen.findByRole("button", { name: "Ask for stock" }));
     await screen.findByLabelText(/Quantity · Wet mop refill/);
     await user.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByTestId("shelf-sent");
@@ -267,14 +280,15 @@ describe("SHOULD", () => {
     renderWithRouter(<StoresTicketTimeline indentId="t1" />);
     const raise = await screen.findByTestId("step-raise");
     expect(raise.textContent).not.toContain("ward_incharge_raw_key");
-    expect(raise.textContent).toContain(new Date(twoDays).toLocaleDateString([], { day: "numeric", month: "short" }));
+    // #1154 R7: the page tells time as the Requests drawer does (IST, 24 h; the day when not today).
+    expect(raise.textContent).toContain(new Date(twoDays).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
     const appr = screen.getByTestId("step-approve");
     expect(appr).toHaveTextContent("Storekeeper");
     expect(appr.textContent).not.toContain("(storekeeper)");
     expect(within(appr).getByTestId("step-line-i1")).toHaveTextContent(/Wet mop refill.*Asked 20.*Approved 18/);
   });
 
-  it("#9 Receive: Issued/Got headings, From <porter>, a one-tap −1, and a visible three-way choice", async () => {
+  it("#9 Receive: Asked/Sent/Received headings, the porter named, a one-tap −1, and a visible three-way choice", async () => {
     const calls = mock({
       "GET /stores/tickets/to-receive": { body: { tickets: [inTransit()] } },
       "POST /stores/tickets/t1/deliver": { body: { ticket: inTransit({ stage: "delivered" }), duplicate: false, flag: null } },
@@ -282,8 +296,9 @@ describe("SHOULD", () => {
     const user = userEvent.setup();
     renderWithRouter(<StoresReceive />);
     const card = await screen.findByTestId("receive-t1");
-    expect(within(card).getByTestId("receive-head")).toHaveTextContent(/Issued.*Got/);
-    expect(card).toHaveTextContent("From Mohan Paswan");
+    // #1154 R6: the receive sheet reads asked · sent · received (the board's words), and the porter on the way.
+    expect(within(card).getByTestId("receive-head")).toHaveTextContent(/Asked.*Sent.*Received/);
+    expect(card).toHaveTextContent("Mohan Paswan on the way");
     const row = within(card).getByTestId("receive-line-0");
     await user.click(within(row).getByRole("button", { name: "One less · Wet mop refill" }));
     expect(within(row).getByRole("spinbutton")).toHaveValue(19);
@@ -352,7 +367,7 @@ describe("SHOULD", () => {
     }, INCHARGE);
     const user = userEvent.setup();
     renderWithRouter(<StoresShelf shelfId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Reorder" }));
+    await user.click(await screen.findByRole("button", { name: "Ask for stock" }));
     expect(await screen.findByText("Request 0001 waits for HOD")).toBeInTheDocument();
     const add = screen.getByRole("button", { name: "Add to it" });
     expect(add).toHaveAttribute("data-primary", "true");
@@ -360,30 +375,35 @@ describe("SHOULD", () => {
   });
 
   it("#16 materials head: create an item from the request in place; the over-book card opens the shelf check; class names are words", async () => {
+    // #1154 (R8): Setup's lists are drawers now — the ask's "Create item" opens the + New item drawer with the asked
+    // name, and one Save makes the item and answers the ask; the shelf's drawer carries its over-book card.
     const calls = mock({
-      "GET /stores/categories": { body: { categories: [] } },
-      "GET /stores/items": { body: { items: [{ id: "i1", code: "HK-MOP-0001", name: "Wet mop refill", class: "consumable_dated", baseUom: "piece", categoryId: null, categoryName: null, trackMode: "shelf", searchAliases: [], active: true, issuePack: { uom: "piece", multiplier: 1 } }] } },
+      "GET /stores/categories": { body: { categories: [{ id: "c1", code: "HSK", name: "Housekeeping and sanitation", nameHi: null, parentId: null, active: true }] } },
+      "GET /stores/items": { body: { items: [{ id: "i1", code: "HK-MOP-0001", name: "Wet mop refill", class: "consumable_dated", baseUom: "piece", categoryId: "c1", categoryName: "Housekeeping and sanitation", trackMode: "shelf", searchAliases: [], active: true, issuePack: { uom: "piece", multiplier: 1 } }] } },
       "GET /stores/requests": { body: { requests: [{ id: "r1", name: "Toilet brush long handle", note: null, status: "open", requestedBy: "u2", shelfId: "s1", departmentId: "d1", resolvedItemId: null, createdAt: ago(300), similar: [] }] } },
       "POST /stores/items": { body: { itemId: "i99" } },
       "POST /stores/requests/r1/resolve": { body: { ok: true } },
-      "GET /stores/shelves": { body: { shelves: [] } },
+      "GET /stores/shelves": { body: { shelves: [{ id: "s1", code: "HSK-F1", name: "Housekeeping F1", kind: "shelf", parentId: "f1", departmentId: "d1", suppliedBy: null, custodianRoles: [], departmentCode: "HSK", departmentName: "Housekeeping", floorName: "1st floor" }] } },
       "GET /stores/stores": { body: { stores: [] } },
       "GET /stores/pickers": { body: { floors: [], departments: [] } },
       "GET /stores/cards": { body: { cards: [{ cardId: "k1", shelfId: "s1", shelfName: "Housekeeping F1", checkId: "c", at: ago(60), lines: [{ itemId: "i3", name: "Dustbin 20 L", book: 6, counted: 7 }] }] } },
     }, { hospital: ["stores.masters.manage"], scoped: { department: {}, floor: {} } });
     const user = userEvent.setup();
     renderWithRouter(<StoresSetup />);
-    await user.click(await screen.findByRole("tab", { name: "Items" }));
-    expect(await screen.findByRole("cell", { name: "Consumable, dated" })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "New items" }));
-    await user.click(await screen.findByRole("button", { name: "Create item" }));
-    const form = await screen.findByTestId("request-create-r1");
+    await user.click(await screen.findByTestId("setup-item-HK-MOP-0001"));
+    expect(within(await screen.findByTestId("setup-item-drawer")).getByText("Consumable, dated")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^New item asks/ }));
+    await user.click(await screen.findByTestId("setup-ask-r1"));
+    await user.click(within(await screen.findByTestId("setup-ask-drawer")).getByRole("button", { name: "Create item" }));
+    const form = await screen.findByTestId("setup-new-item");
     expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("Toilet brush long handle");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Group" }), "c1");
     await user.type(within(form).getByRole("textbox", { name: "Code" }), "HK-BRS-0009");
-    await user.click(within(form).getByRole("button", { name: "Add item" }));
+    await user.click(within(form).getByRole("button", { name: "Save item" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/stores/requests/r1/resolve")?.body).toEqual({ outcome: "created", itemId: "i99" }));
     expect(calls.find((c) => c.method === "POST" && c.path === "/stores/items")?.body).toMatchObject({ name: "Toilet brush long handle", code: "HK-BRS-0009" });
-    await user.click(screen.getByRole("tab", { name: "Shelves" }));
+    await user.click(screen.getByRole("tab", { name: /^Department shelves/ }));
+    await user.click(await screen.findByTestId("setup-shelf-HSK-F1"));
     const card = await screen.findByTestId("stores-over-book");
     expect(within(card).getByRole("link", { name: "Open shelf check" })).toHaveAttribute("href", "/stores/shelf/s1?check=1");
   });

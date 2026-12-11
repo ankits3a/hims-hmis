@@ -29,26 +29,31 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
   storekeeper: tour("storekeeper", "/stores", [
     ["today", ["today-list"]],
     ["pick", ["today-chip-to_pick"]],
-    ["pack", ["today-row-to_pick", "today-chip-to_pick"]],
-    ["porter", ["today-chip-on_the_way"]],
+    // #1154 R7: steps 3–4 also stand on To pick itself (the open pick drawer or the first row; Hand to porter, Packed).
+    ["pack", ["today-row-to_pick", "today-chip-to_pick", "pick-drawer", "pick-row"]],
+    ["porter", ["today-chip-on_the_way", "pick-porter", "pick-chip-packed"]],
     ["receive", ["stores-receive-goods", "today-chip-arriving"]],
   ]),
   manager: tour("manager", "/stores", [
     ["today", ["today-list"]],
-    ["setup", ["today-setup"]],
+    // #1154 (R8): replayed on Setup, the setup steps point at its tabs and at "+ New item" (skipped on Today, where neither is).
+    ["setup", ["today-setup", "setup-tabs"]],
+    ["items", ["setup-new"]],
     ["stuck", ["today-chip-stuck"]],
     ["low", ["today-chip-running_low"]],
     ["agent", DOCK],
   ]),
+  // #1154 R6: a ward's /stores is My shelf (the board's Shelf.dc.html): its list, the pinned "Ask for stock", the gold
+  // "Arriving now" card; the shelf picker and the role links stay as the fallbacks for several shelves or none.
   ward: tour("ward", "/stores", [
-    ["shelf", ["stores-my-shelves", "stores-links"]],
-    ["ask", ["stores-link-topup"]],
-    ["arriving", ["stores-link-receive"]],
+    ["shelf", ["shelf-list", "shelf-title", "stores-my-shelves", "stores-links"]],
+    ["ask", ["shelf-ask", "ask-list", "stores-link-topup"]],
+    ["arriving", ["shelf-arriving", "arriving-list", "stores-link-receive"]],
     ["help", HELP],
     ["agent", DOCK],
   ]),
   hod: tour("hod", "/stores/approve", [
-    ["list", ["approve-list", "stores-link-approve"]],
+    ["list", ["approve-list", "approve-title", "stores-link-approve"]],
     ["decide", ["approve-card"]],
     ["help", HELP],
     ["agent", DOCK],
@@ -72,11 +77,14 @@ const WORDS: Readonly<Record<string, number>> = {
   today: 4, stock: 4, home: 4, setup: 4, bulk: 4, shelf: 4, approve: 4, pick: 4, request: 4, arriving: 4, porter: 4, gate: 4,
   passes: 4, tower: 4, assets: 4, asset: 4, tag: 4, round: 4, scrap: 4, pay: 4, services: 4, topup: 4, usual: 4,
   requests: 4, goods: 4, counts: 4, buy: 4,
+  // #1154 (R8): Setup's "?" follows its open tab (Items is `setup`).
+  setupGroups: 4, setupStores: 4, setupShelves: 4, setupUsual: 4, setupAsks: 4,
 };
 export type StoresScreenId =
   | "today" | "stock" | "home" | "setup" | "bulk" | "shelf" | "approve" | "pick" | "request" | "arriving" | "porter" | "gate"
   | "passes" | "tower" | "assets" | "asset" | "tag" | "round" | "scrap" | "pay" | "services" | "topup" | "usual"
-  | "requests" | "goods" | "counts" | "buy";
+  | "requests" | "goods" | "counts" | "buy"
+  | "setupGroups" | "setupStores" | "setupShelves" | "setupUsual" | "setupAsks";
 
 const entry = (screen: string, words: number): HelpEntry => {
   const k = `stores.guide.help.${screen}`;
