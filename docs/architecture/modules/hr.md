@@ -26,6 +26,7 @@ Source: `apps/core/src/modules/hr/`
   - types: `HrErrorCode`
 - `events.ts`
   - `HR_EVENTS`
+  - `HR_OCCHEALTH_ACTS`
   - `hrAttendancePinLinked`
   - `hrCaseOpened`
   - `hrCaseRead`
@@ -41,6 +42,7 @@ Source: `apps/core/src/modules/hr/`
   - `hrLetterIssued`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
+  - `hrOccHealthRecorded`
   - `hrPrivilegeGranted`
   - `hrPrivilegeWithdrawn`
   - `hrStaffChanged`
@@ -71,6 +73,7 @@ Source: `apps/core/src/modules/hr/`
 - `manifest.ts`
   - `HR_DISCIPLINE_MANAGE`
   - `HR_GRIEVANCE_MANAGE`
+  - `HR_OCCHEALTH_MANAGE`
   - `HR_POSH_MANAGE`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
@@ -78,6 +81,11 @@ Source: `apps/core/src/modules/hr/`
 - `my-hr.ts`
   - `NOTICE_CORRECTION_DECIDED`
   - `NOTICE_CORRECTION_REQUEST`
+- `occhealth.ts`
+  - `EMERGENCY_DEPARTMENT_CODE`
+  - `NOTICE_EXPOSURE_REPORTED`
+  - `hepbView(doses: readonly Pick<DoseRow, "id" | "dose" | "givenOn">[], titres: readonly Pick<TitreRow, "id" | "valueMiu" | "testedOn">[], asO…`
+  - `pepBandOf(minutes: number): HrPepBand`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
@@ -100,6 +108,7 @@ Foreign keys into: `auth`, `org`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
 - `letters.controller.ts` — `/hr/letters`, `/hr/staff`
 - `me.controller.ts` — `/hr/corrections`, `/hr/me`
+- `occhealth.controller.ts` — `/hr/exposures`, `/hr/occhealth`
 - `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 

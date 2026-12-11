@@ -220,3 +220,35 @@ Spec: `docs/specs/1184-hr-staff-relations.md` (D1..D6).
 - Web: `apps/web/src/screens/hr-cases.tsx` (`HrCases`, `/hr/cases`; the "Cases" tab in `HrTabs` and a nav row with
   `anyOf`, both for holders of any case permission; Staff and Training tabs now show only to `hr.staff.read`) over
   `apps/web/src/lib/hr-cases-api.ts`.
+
+## 11. HR-7 (#1185) — occupational health register
+Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
+- `kernel/db/schema/hr-occhealth.ts` — `hr_hepb_doses` (unique per person and dose), `hr_hepb_titres`, `hr_exposures`,
+  `hr_health_checks` (no notes column). Its own file so the migration renumbers alone (0260, stacked on HR-6's 0259).
+  Contracts: `packages/contracts/src/hr-occhealth.ts`.
+- `occhealth.ts` — pure rules `hepbView`, `pepBandOf`, `exposureView`, `checksView`; reads `occHealthRegister`,
+  `occHealthDue`; acts `recordDose`, `recordTitre`, `recordCheck`, `updateExposure`, `reportExposure`; the alert
+  `exposureRecipients` / `alertExposure`. `occhealth.controller.ts` — `/hr/occhealth/…` and `POST /hr/exposures/report`.
+- Permission `hr.occhealth.manage`, role `staff_health_doctor` ALONE (not hr_head, owner or admin). The report route has
+  no permission: the caller's login must be some `hr_staff.user_id` (else `not_linked`); reply `{id, reportedAt}` only.
+- Hepatitis B: doses dated after `asOf` do not count. Schedule 0/1/6 months from dose 1; after dose 3 (or a later booster)
+  `titre_due` a month on; the newest titre on/after that last shot decides immune (≥ 10) or titre low. Doses in order
+  (2 after 1, 3 after 2, booster after 3) else `dose_out_of_order`; a second of the same → `dose_recorded`.
+- Exposure: PEP delay in whole minutes, bands ≤ 120 / ≤ 4320 / over; follow-ups from the IST DATE of `occurred_at`
+  (+42 days, +3 and +6 months). Health check: newest ≤ asOf + 12 months, else joining + 30 days; overdue only after.
+- Due lists: everyone not left; dose, titre and follow-ups due within 14 days (`OCC_DUE_AHEAD_DAYS`) or past; checks only
+  once overdue. Hepatitis B lists only people whose series began (contact is the doctor's call, not a field).
+- Alert `hr_exposure_reported` (reach lane `now`, like `lab_critical`; phone category `alert`, its own lock-screen line with
+  no name): roster `onDutyNow(CAS)` when its source is `published` and names someone, else `dutyManagersAt`. A `static`
+  answer is never used (it is every doctor). The reporter is never an addressee. Text: "Exposure reported — <name>,
+  <mobile or 'no number'>". Raised after commit.
+- Privacy: `recordOf`, `historyOf`, `meReply` and the list never read these tables. Events are one name,
+  `hr.occhealth_recorded {personId, recordId, act}` — `personId`, not `staffId`, so `historyOf` never matches it.
+- Trap: HR-0's joining checklist has an item KEYED `health_check`; it is HR's tick box, not this register.
+- Due reply also carries `people` (everyone not left, name/code/department) so the doctor can open anyone's register.
+- Web: `apps/web/src/screens/hr-occhealth.tsx` (`HrOccHealth`, `/hr/occhealth`) over `apps/web/src/lib/hr-occhealth-api.ts`;
+  `HrTabs` shows the tab only to `hr.occhealth.manage`; a login without it sees one sentence and nothing is fetched.
+  PEP time is typed as IST wall-clock (`datetime-local`) and sent as `<local>:00+05:30`. Nav row and manifest menu
+  entry "Occupational health". My HR (`apps/web/src/screens/my-hr.tsx`, `ReportExposure`) has Needle-stick / Splash /
+  Other report buttons for linked logins: one confirm, then `{occurredAt: now, kind}`; the kind goes to the register,
+  never the alert; nothing about the source. No phone button yet (#1205).

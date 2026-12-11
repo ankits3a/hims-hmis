@@ -41,6 +41,7 @@ flowchart LR
   hr_leave[hr-leave] --> hr[hr]
   hr_leave[hr-leave] --> roster[roster]
   hr_letters[hr-letters] --> hr[hr]
+  hr_occhealth[hr-occhealth] --> hr[hr]
   hr_relations[hr-relations] --> hr[hr]
   hr_requests[hr-requests] --> hr[hr]
   hr_training[hr-training] --> hr[hr]
@@ -163,6 +164,7 @@ flowchart LR
 | `hr-credentials.ts` | kernel | `hr_credential_reminders`, `hr_privileges` |
 | `hr-leave.ts` | kernel | `hr_leave_ledger`, `hr_leave_rules` |
 | `hr-letters.ts` | kernel | `hr_letters` |
+| `hr-occhealth.ts` | kernel | `hr_exposures`, `hr_health_checks`, `hr_hepb_doses`, `hr_hepb_titres` |
 | `hr-relations.ts` | kernel | `hr_case_reads`, `hr_case_steps`, `hr_cases` |
 | `hr-requests.ts` | kernel | `hr_correction_requests` |
 | `hr-training.ts` | kernel | `hr_training_courses`, `hr_training_records`, `hr_training_sessions` |

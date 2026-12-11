@@ -26,13 +26,13 @@ import "./hr-staff.css";
 const AUDIENCES: readonly HrTrainingAudience[] = ["everyone", "clinical", "nurses"];
 
 /** The HR screens, as tabs in each header. #1182 HR-4: Requests, for `hr.staff.manage` holders only. */
-export function HrTabs({ current }: { current: "staff" | "training" | "requests" | "cases" }): React.ReactElement {
+export function HrTabs({ current }: { current: "staff" | "training" | "requests" | "cases" | "occhealth" }): React.ReactElement {
   const { t } = useTranslation();
   const { can } = useAuth();
   // #1184 HR-6 — a committee member may hold a case permission and no staff read: each tab shows to its own holders.
   const read = can("hr.staff.read");
   const cases = can("hr.grievance.manage") || can("hr.posh.manage") || can("hr.discipline.manage");
-  const tab = (key: "staff" | "training" | "requests" | "cases", to: string): React.ReactElement => (
+  const tab = (key: "staff" | "training" | "requests" | "cases" | "occhealth", to: string): React.ReactElement => (
     <Link to={to} className="au-chip" data-testid={`hr-tab-${key}`} aria-current={current === key ? "page" : undefined}
       style={{ textDecoration: "none", ...(current === key ? { fontWeight: 700 } : {}) }}>
       {t(`hrTraining.tab.${key}`)}
@@ -42,6 +42,8 @@ export function HrTabs({ current }: { current: "staff" | "training" | "requests"
     <nav aria-label={t("hrTraining.tab.label")} style={{ display: "flex", gap: 6 }}>
       {read && tab("staff", "/hr/staff")}{read && tab("training", "/hr/training")}{can("hr.staff.manage") && tab("requests", "/hr/requests")}
       {cases && tab("cases", "/hr/cases")}
+      {/* #1185 HR-7 — the occupational health register: the staff health doctor alone. */}
+      {can("hr.occhealth.manage") && tab("occhealth", "/hr/occhealth")}
     </nav>
   );
 }
