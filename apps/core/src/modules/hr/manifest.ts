@@ -18,7 +18,11 @@ export const HR_STAFF_MANAGE = "hr.staff.manage";
 export const hrManifest: ModuleManifest = {
   key: "hr",
   title: "HR",
-  menu: [{ label: "Staff", path: "/hr/staff", permission: HR_STAFF_READ }],
+  menu: [
+    { label: "Staff", path: "/hr/staff", permission: HR_STAFF_READ },
+    // #1181 HR-3 — the training register.
+    { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
+  ],
   permissions: [HR_STAFF_READ, HR_STAFF_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The
   // handler is `hrLeaveConsumer` (`leave-jobs.ts`), passed in `workerConsumers` — the one-edit rule.

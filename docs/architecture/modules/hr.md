@@ -38,6 +38,10 @@ Source: `apps/core/src/modules/hr/`
   - `hrStaffImported`
   - `hrStaffJoined`
   - `hrStaffLeft`
+  - `hrTrainingCourseSaved`
+  - `hrTrainingRecordVoided`
+  - `hrTrainingRecorded`
+  - `hrTrainingSessionRecorded`
 - `exit.ts`
   - `HR_EXIT_ACTOR: Actor`
   - `NOTICE_DUTIES_TO_COVER`
@@ -61,6 +65,11 @@ Source: `apps/core/src/modules/hr/`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
+- `training.ts`
+  - `DEFAULT_TRAINING_COURSES: readonly CourseSeed[]`
+  - `HR_TRAINING_ACTOR: Actor`
+  - `seedTrainingCourses(exec: Db | Tx): Promise<number>`
+  - `trainingStatus(course: Pick<HrTrainingCourseView, "audience" | "dueAfterJoiningDays">, staff: Pick<StaffRow, "lifecycle" | "joiningDate">, …`
 
 ## Tables (`kernel/db/schema/hr.ts`)
 
@@ -72,6 +81,7 @@ Foreign keys into: `auth`, `org`
 
 - `hr.controller.ts` — `/hr/staff`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
+- `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/hr`

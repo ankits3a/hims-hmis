@@ -17,6 +17,8 @@ export type HrListFilters = {
   needsLogin?: boolean; noPin?: boolean; toConfirm?: boolean; probationDueDays?: number;
   /** #1179 HR-1 — one credential state at a time (the server takes one), and privileges whose review is due. */
   credentials?: "expired" | "expiring" | "missing" | "unverified"; privilegeReview?: boolean;
+  /** #1181 HR-3 — overdue on any active training course. */
+  trainingOverdue?: boolean;
 };
 
 export function hrListQueryString(f: HrListFilters): string {
@@ -31,6 +33,7 @@ export function hrListQueryString(f: HrListFilters): string {
   if (f.probationDueDays !== undefined) p.set("probationDueDays", String(f.probationDueDays));
   if (f.credentials) p.set("credentials", f.credentials);
   if (f.privilegeReview) p.set("privilegeReview", "due");
+  if (f.trainingOverdue) p.set("training", "overdue");
   const s = p.toString();
   return s === "" ? "" : `?${s}`;
 }

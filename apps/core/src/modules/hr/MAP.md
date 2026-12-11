@@ -119,3 +119,25 @@ Spec: `docs/specs/1180-hr-leave-balances.md` (D1..D7).
   `/hr/leave/beyond-balance`). `accrueLeave` and `closeLeaveYear` need their names in
   `docker/prod/prometheus/alerts.yml` (leg 1b and `absent()`); until then `test/alerts-parity.test.ts` is red there.
   The worker now installs `hrManifest` (the consumer); its cursor is seeded at `max(seq)`.
+
+## 7. HR-3 (#1181) — mandatory training register
+Spec: `docs/specs/1181-hr-training.md` (D1..D6).
+- `kernel/db/schema/hr-training.ts` — `hr_training_courses` (key pk; audience, validity months or null = once,
+  due-after-joining days, active), `hr_training_sessions`, `hr_training_records` (never updated except one void with a
+  reason; a check makes the three void columns all-or-none). Contracts: `packages/contracts/src/hr-training.ts`.
+- `training.ts` — `DEFAULT_TRAINING_COURSES` / `seedTrainingCourses` (idempotent on the key; run by
+  `HrModule.onModuleInit` only — there is no training job), `inAudience`, `trainingStatus` (the ONE status rule),
+  `recordSession`, `voidRecord`, `staffTraining`, `dueList`, `trainingOverdueIds` (the `/hr/staff?training=overdue` chip).
+  `training.controller.ts` — `/hr/training/…` and `GET /hr/staff/:id/training`.
+- Audience: "everyone" = not left (outsourced included); "clinical" = any `clinicalGroupOf` group; "nurses" = `nurse`.
+  A session reads each person's job on the session date; anyone outside → `not_in_audience` and nothing is written.
+- Status at `asOf` from the newest non-void record done on or before `asOf`: `valid_until` is the LAST valid day
+  (held on + validity months). Done when null or > asOf + 30; due soon within 30 (inclusive); overdue once past. No
+  record: due on joining + window; due soon until then (a person still joining reads due soon). Statuses are never stored.
+- A switched-off course is in no status, due list, count or chip; its records stay.
+- Events: `hr.training_course_saved` (field names), `hr.training_session_recorded`, one `hr.training_recorded` per
+  person (so the staff history lists it), `hr.training_record_voided` (no reason). Future-dated sessions → `bad_dates`.
+- Web: `apps/web/src/screens/hr-training.tsx` (`HrTraining`, `/hr/training`; `HrTabs` links it with `/hr/staff`;
+  the session picker greys out people outside the audience with `clinicalGroupOf`, the same rule as the server),
+  `apps/web/src/screens/hr-staff-training.tsx` (the drawer section, Void), `apps/web/src/lib/hr-training-api.ts`; chip `trainingOverdue`.
+- Not built: a BLS record does not become roster's `bls` credential (follow-up).
