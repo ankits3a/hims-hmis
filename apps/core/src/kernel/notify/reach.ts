@@ -136,6 +136,8 @@ export const NOTICE_KINDS: ReadonlySet<string> = new Set([
   "hr_credential_expiring",
   // #1182 HR-4 — a correction request for HR, and its answer to the person (never the decline note).
   "hr_correction_request", "hr_correction_decided",
+  // #1184 HR-6 — "A case needs you": a case opened, or its clock 2 days away. No name, no kind, never relayed.
+  "hr_case_needs_you",
 ]);
 
 export function laneOf(kind: string): ReachLane {

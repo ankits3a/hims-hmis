@@ -136,6 +136,8 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   // #1182 HR-4 — a correction request (HR) and its answer (the person): no phone screen fits yet, so home.
   hr_correction_request: { category: "alert", link: "home" },
   hr_correction_decided: { category: "alert", link: "home" },
+  // #1184 HR-6 — a case needs you: case files are web-only, so home.
+  hr_case_needs_you: { category: "alert", link: "home" },
   // #1185 HR-7 — an exposure reported, to Emergency's people on duty now (or the duty managers): urgent, `alert`.
   hr_exposure_reported: { category: "alert", link: "home" },
 };

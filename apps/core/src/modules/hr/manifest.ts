@@ -15,6 +15,15 @@ import { HR_LEAVE_CONSUMER } from "./leave-jobs";
 export const HR_STAFF_READ = "hr.staff.read";
 export const HR_STAFF_MANAGE = "hr.staff.manage";
 /**
+ * HR-6 (#1184) — THE CASE FILES, one permission per kind and no other way in: `hr.grievance.manage` (role
+ * `grievance_committee`), `hr.posh.manage` (role `posh_internal_committee` ONLY — not HR, not the owner, unless
+ * they are members), `hr.discipline.manage` (role `disciplinary_authority`, and the owner). `hr_head` holds none:
+ * the HR head is given the two roles in Admin → Users. Each opens, reads and steps its own kind.
+ */
+export const HR_GRIEVANCE_MANAGE = "hr.grievance.manage";
+export const HR_POSH_MANAGE = "hr.posh.manage";
+export const HR_DISCIPLINE_MANAGE = "hr.discipline.manage";
+/**
  * #1185 HR-7 — the occupational health register (hepatitis B, exposures with PEP, health checks). Held by
  * role `staff_health_doctor` ALONE: not the HR head, not the owner, not the administrator. The exposure
  * report (`POST /hr/exposures/report`) needs no permission — any linked login reports about themselves.
@@ -28,8 +37,10 @@ export const hrManifest: ModuleManifest = {
     { label: "Staff", path: "/hr/staff", permission: HR_STAFF_READ },
     // #1181 HR-3 — the training register.
     { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
+    // #1184 HR-6 — the case files. The web's row also admits the POSH and discipline holders (`anyOf`).
+    { label: "Cases", path: "/hr/cases", permission: HR_GRIEVANCE_MANAGE },
   ],
-  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_OCCHEALTH_MANAGE],
+  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_GRIEVANCE_MANAGE, HR_POSH_MANAGE, HR_DISCIPLINE_MANAGE, HR_OCCHEALTH_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The
   // handler is `hrLeaveConsumer` (`leave-jobs.ts`), passed in `workerConsumers` — the one-edit rule.
   subscriptions: [

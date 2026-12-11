@@ -1709,6 +1709,13 @@ existing staff. The new role `hr_head` holds `hr.staff.read`,
 and nothing more of HR. `hr_payroll` is unchanged, and login creation stays with the administrator.
 Nobody is assigned to `hr_head` by any seed.
 
+**HR case files (owner authorization, 2026-12-10, #1184).** Grievances, POSH complaints and discipline are
+confidential files, each kind behind its own permission. `hr.grievance.manage` is held only by the new
+role `grievance_committee`; `hr.posh.manage` only by the new role `posh_internal_committee`;
+`hr.discipline.manage` by the new role `disciplinary_authority` and `owner`. `hr_head` holds none of the three: the
+HR head is given `grievance_committee` and `disciplinary_authority` in Admin → Users. The admin role holds none of
+the three, and nobody is assigned to the three new roles by any seed.
+
 **Occupational health register (owner ruling, 2026-12-10, #1185).** Hepatitis B doses and titres, needle-stick
 and splash exposures with PEP and their follow-ups, and the yearly health check. The new role
 `staff_health_doctor` holds `hr.occhealth.manage` and nothing else, and nobody else holds it: not `hr_head`,

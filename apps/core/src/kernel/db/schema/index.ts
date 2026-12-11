@@ -140,6 +140,9 @@ export * from "./hr-requests";
 // HR-5 (#1183) — the HR letter register (numbered letters with their printed snapshot). References
 // `hr_staff`; read and written only by `modules/hr`.
 export * from "./hr-letters";
+// HR-6 (#1184) — confidential case files (grievance, POSH, discipline), their step log and the audit of reads.
+// References `hr_staff`; read and written only by `modules/hr`, behind each kind's own permission.
+export * from "./hr-relations";
 // HR-7 (#1185) — the occupational health register (hepatitis B, exposures with PEP, health checks).
 // References `hr_staff`; read and written only by `modules/hr`, under `hr.occhealth.manage`.
 export * from "./hr-occhealth";

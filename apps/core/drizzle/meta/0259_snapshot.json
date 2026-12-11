@@ -1,5 +1,5 @@
 {
-  "id": "61a1196f-5bbc-4844-a791-e3580622279f",
+  "id": "5187e8da-d502-4c9b-92e3-e284bdaeb6aa",
   "prevId": "360706ab-9a62-48bc-a05f-b5d47f66ddaa",
   "version": "7",
   "dialect": "postgresql",
@@ -67902,8 +67902,76 @@
       },
       "isRLSEnabled": false
     },
-    "public.hr_exposures": {
-      "name": "hr_exposures",
+    "public.hr_case_reads": {
+      "name": "hr_case_reads",
+      "schema": "",
+      "columns": {
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "by": {
+          "name": "by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "hr_case_reads_case_idx": {
+          "name": "hr_case_reads_case_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_case_reads_case_id_hr_cases_id_fk": {
+          "name": "hr_case_reads_case_id_hr_cases_id_fk",
+          "tableFrom": "hr_case_reads",
+          "tableTo": "hr_cases",
+          "columnsFrom": [
+            "case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.hr_case_steps": {
+      "name": "hr_case_steps",
       "schema": "",
       "columns": {
         "id": {
@@ -67912,16 +67980,101 @@
           "primaryKey": true,
           "notNull": true
         },
-        "hr_staff_id": {
-          "name": "hr_staff_id",
+        "case_id": {
+          "name": "case_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "occurred_at": {
-          "name": "occurred_at",
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_date": {
+          "name": "on_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "by": {
+          "name": "by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "hr_case_steps_case_idx": {
+          "name": "hr_case_steps_case_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_case_steps_case_id_hr_cases_id_fk": {
+          "name": "hr_case_steps_case_id_hr_cases_id_fk",
+          "tableFrom": "hr_case_steps",
+          "tableTo": "hr_cases",
+          "columnsFrom": [
+            "case_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hr_case_steps_text_ck": {
+          "name": "hr_case_steps_text_ck",
+          "value": "length(\"hr_case_steps\".\"text\") between 1 and 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_cases": {
+      "name": "hr_cases",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
           "notNull": true
         },
         "kind": {
@@ -67930,20 +68083,86 @@
           "primaryKey": false,
           "notNull": true
         },
-        "source_known": {
-          "name": "source_known",
-          "type": "boolean",
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_staff_id": {
+          "name": "subject_staff_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "complainant_staff_id": {
+          "name": "complainant_staff_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "pep_started_at": {
-          "name": "pep_started_at",
-          "type": "timestamp with time zone",
+        "incident_on": {
+          "name": "incident_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opened_on": {
+          "name": "opened_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decide_by": {
+          "name": "decide_by",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
-        "reported_by": {
-          "name": "reported_by",
+        "inquiry_by": {
+          "name": "inquiry_by",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action_by": {
+          "name": "action_by",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reply_due": {
+          "name": "reply_due",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_until": {
+          "name": "appeal_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "late_reason": {
+          "name": "late_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -67954,38 +68173,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "fu_6w_done_on": {
-          "name": "fu_6w_done_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fu_3m_done_on": {
-          "name": "fu_3m_done_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fu_6m_done_on": {
-          "name": "fu_6m_done_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "hr_exposures_staff_idx": {
-          "name": "hr_exposures_staff_idx",
+        "hr_cases_kind_idx": {
+          "name": "hr_cases_kind_idx",
           "columns": [
             {
-              "expression": "hr_staff_id",
+              "expression": "kind",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "occurred_at",
+              "expression": "opened_on",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -67998,12 +68199,25 @@
         }
       },
       "foreignKeys": {
-        "hr_exposures_hr_staff_id_hr_staff_id_fk": {
-          "name": "hr_exposures_hr_staff_id_hr_staff_id_fk",
-          "tableFrom": "hr_exposures",
+        "hr_cases_subject_staff_id_hr_staff_id_fk": {
+          "name": "hr_cases_subject_staff_id_hr_staff_id_fk",
+          "tableFrom": "hr_cases",
           "tableTo": "hr_staff",
           "columnsFrom": [
-            "hr_staff_id"
+            "subject_staff_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "hr_cases_complainant_staff_id_hr_staff_id_fk": {
+          "name": "hr_cases_complainant_staff_id_hr_staff_id_fk",
+          "tableFrom": "hr_cases",
+          "tableTo": "hr_staff",
+          "columnsFrom": [
+            "complainant_staff_id"
           ],
           "columnsTo": [
             "id"
@@ -68013,289 +68227,28 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hr_exposures_kind_ck": {
-          "name": "hr_exposures_kind_ck",
-          "value": "\"hr_exposures\".\"kind\" in ('needle_stick', 'splash', 'other')"
-        },
-        "hr_exposures_pep_ck": {
-          "name": "hr_exposures_pep_ck",
-          "value": "\"hr_exposures\".\"pep_started_at\" is null or \"hr_exposures\".\"pep_started_at\" >= \"hr_exposures\".\"occurred_at\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hr_health_checks": {
-      "name": "hr_health_checks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "hr_staff_id": {
-          "name": "hr_staff_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "done_on": {
-          "name": "done_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "by": {
-          "name": "by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "hr_health_checks_staff_idx": {
-          "name": "hr_health_checks_staff_idx",
+      "uniqueConstraints": {
+        "hr_cases_number_ux": {
+          "name": "hr_cases_number_ux",
+          "nullsNotDistinct": false,
           "columns": [
-            {
-              "expression": "hr_staff_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "done_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+            "number"
+          ]
         }
       },
-      "foreignKeys": {
-        "hr_health_checks_hr_staff_id_hr_staff_id_fk": {
-          "name": "hr_health_checks_hr_staff_id_hr_staff_id_fk",
-          "tableFrom": "hr_health_checks",
-          "tableTo": "hr_staff",
-          "columnsFrom": [
-            "hr_staff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "hr_health_checks_outcome_ck": {
-          "name": "hr_health_checks_outcome_ck",
-          "value": "\"hr_health_checks\".\"outcome\" in ('fit', 'fit_with_advice', 'referred')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hr_hepb_doses": {
-      "name": "hr_hepb_doses",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
+        "hr_cases_kind_ck": {
+          "name": "hr_cases_kind_ck",
+          "value": "\"hr_cases\".\"kind\" in ('grievance', 'posh', 'discipline')"
         },
-        "hr_staff_id": {
-          "name": "hr_staff_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
+        "hr_cases_complainant_ck": {
+          "name": "hr_cases_complainant_ck",
+          "value": "\"hr_cases\".\"kind\" = 'discipline' or \"hr_cases\".\"complainant_staff_id\" is not null"
         },
-        "dose": {
-          "name": "dose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "given_on": {
-          "name": "given_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "by": {
-          "name": "by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "hr_hepb_doses_staff_dose_ux": {
-          "name": "hr_hepb_doses_staff_dose_ux",
-          "columns": [
-            {
-              "expression": "hr_staff_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "dose",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hr_hepb_doses_hr_staff_id_hr_staff_id_fk": {
-          "name": "hr_hepb_doses_hr_staff_id_hr_staff_id_fk",
-          "tableFrom": "hr_hepb_doses",
-          "tableTo": "hr_staff",
-          "columnsFrom": [
-            "hr_staff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hr_hepb_doses_dose_ck": {
-          "name": "hr_hepb_doses_dose_ck",
-          "value": "\"hr_hepb_doses\".\"dose\" in ('1', '2', '3', 'booster')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hr_hepb_titres": {
-      "name": "hr_hepb_titres",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "hr_staff_id": {
-          "name": "hr_staff_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value_miu": {
-          "name": "value_miu",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tested_on": {
-          "name": "tested_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "by": {
-          "name": "by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "hr_hepb_titres_staff_idx": {
-          "name": "hr_hepb_titres_staff_idx",
-          "columns": [
-            {
-              "expression": "hr_staff_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tested_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hr_hepb_titres_hr_staff_id_hr_staff_id_fk": {
-          "name": "hr_hepb_titres_hr_staff_id_hr_staff_id_fk",
-          "tableFrom": "hr_hepb_titres",
-          "tableTo": "hr_staff",
-          "columnsFrom": [
-            "hr_staff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hr_hepb_titres_value_ck": {
-          "name": "hr_hepb_titres_value_ck",
-          "value": "\"hr_hepb_titres\".\"value_miu\" >= 0"
+        "hr_cases_late_reason_ck": {
+          "name": "hr_cases_late_reason_ck",
+          "value": "\"hr_cases\".\"late_reason\" is null or length(\"hr_cases\".\"late_reason\") between 1 and 500"
         }
       },
       "isRLSEnabled": false

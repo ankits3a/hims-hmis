@@ -2,6 +2,7 @@ import { Inject, Logger, Module } from "@nestjs/common";
 import type { OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { registerUserCreateHook } from "../../kernel/auth/user-create-hooks";
 import { DB } from "../../kernel/tokens";
+import { HrCasesController } from "./cases.controller";
 import { HrStaffController } from "./hr.controller";
 import { seedLeaveRules } from "./leave";
 import { HrLeaveController } from "./leave.controller";
@@ -20,7 +21,7 @@ import type { Db } from "../../kernel/db/client";
  * without the kernel importing this module, and writes the HR-2 leave rules (#1180) and the HR-3 training courses (#1181). The exit job is the
  * worker's (`closeAccessDue`), as are the two leave jobs and the roster consumer (`leave-jobs.ts`).
  */
-@Module({ controllers: [HrStaffController, HrLeaveController, HrTrainingController, HrMeController, HrLettersController, HrOccHealthController, WaitingForLoginController] })
+@Module({ controllers: [HrStaffController, HrLeaveController, HrTrainingController, HrMeController, HrLettersController, HrCasesController, HrOccHealthController, WaitingForLoginController] })
 export class HrModule implements OnModuleInit, OnModuleDestroy {
   private undo: (() => void) | null = null;
 

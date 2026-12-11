@@ -122,6 +122,15 @@ export const hrLetterIssued = defineEvent("hr.letter_issued", MODULE, z.object({
 }).strict());
 
 /**
+ * #1184 HR-6 — CASE FILES. The case id and nothing else: no staff id (so no staff history can find one), no
+ * kind, no number, no words, no step. The case's own tables hold the rest, behind the kind's permission.
+ * `hr.case_read` is the audit of a read; `hr_case_reads` holds the same as a row.
+ */
+export const hrCaseOpened = defineEvent("hr.case_opened", MODULE, z.object({ caseId: id }).strict());
+export const hrCaseStepRecorded = defineEvent("hr.case_step_recorded", MODULE, z.object({ caseId: id, stepId: id }).strict());
+export const hrCaseRead = defineEvent("hr.case_read", MODULE, z.object({ caseId: id }).strict());
+
+/**
  * #1185 HR-7 — one occupational-health write: WHOSE record (`personId`, the hr_staff id), WHICH row and the
  * KIND of act. Never a value: no dose, titre, exposure kind, source, PEP time, follow-up or outcome. The key
  * is `personId`, not `staffId`, so the staff history (`historyOf` reads `payload->>'staffId'`) never meets it.
@@ -138,5 +147,6 @@ export const HR_EVENTS = [
   hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
   hrCorrectionRequested, hrCorrectionApplied, hrCorrectionDeclined,
   hrLetterIssued,
+  hrCaseOpened, hrCaseStepRecorded, hrCaseRead,
   hrOccHealthRecorded,
 ] as const;
