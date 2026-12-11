@@ -6,6 +6,7 @@ import { StoresFind, StoresHelp } from "../components/stores/stores-guide";
 import { ApiError } from "../lib/api";
 import { getTicket, storesErrorCode, whoToAsk } from "../lib/stores-api";
 import { requestLabel } from "../lib/stores-request";
+import { dateLocale } from "../lib/date-locale";
 import { RequestCourier, RequestLines, hhmm } from "./stores-courier";
 import { courierSteps } from "./stores-requests-model";
 import type { WireTicket, WireTimelineStep } from "@hmis/contracts";
@@ -27,7 +28,7 @@ const IST = "Asia/Kolkata";
 const dayOf = (d: Date): string => d.toLocaleDateString("en-CA", { timeZone: IST });
 const when = (iso: string, now: Date = new Date()): string => {
   const d = new Date(iso);
-  return dayOf(d) === dayOf(now) ? hhmm(iso) : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: IST })} ${hhmm(iso)}`;
+  return dayOf(d) === dayOf(now) ? hhmm(iso) : `${d.toLocaleDateString(dateLocale(undefined, "en-GB"), { day: "numeric", month: "short", timeZone: IST })} ${hhmm(iso)}`;
 };
 
 /** Where the request's next step is done; the server decides whether this person may. */
