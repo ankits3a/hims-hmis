@@ -1,8 +1,10 @@
 import { equivalentMedicines } from "../formulary";
-import { availableQtyByItem, findStoreByCode } from "../materials";
+import type { ShelfMark } from "../formulary";
+import { availableQtyByItem, findStoreByCode, stockLevelsAt } from "../materials";
 import { OPD_PHARMACY_STORE_CODE, REFUSED_FLAGS } from "./config";
 import { shelfByMedicine } from "./shelf";
 import type { Db } from "../../kernel/db/client";
+import type { ShelfEntry } from "./shelf";
 
 /**
  * ═══ CONSULT V2 — WHAT THE PHARMACY CAN HAND OVER, SHOWN TO THE DOCTOR WHILE THEY PRESCRIBE ═══
@@ -27,18 +29,30 @@ export type DoctorStock = { medicineId: string; available: number | null; unit: 
 
 const MAX_ALTERNATIVES = 3;
 
+/**
+ * The OPD pharmacy's store and what it has on sale, or null when the pharmacy is not open (no store, nothing on
+ * sale). ONE rule for every doctor-facing read of the shelf: the line's count here and the search's marks
+ * (`shelfMarks`, #1142) say "unknown" on exactly the same days.
+ */
+async function openShelf(db: Db): Promise<{ storeId: string; shelf: Map<string, ShelfEntry> } | null> {
+  const store = await findStoreByCode(db, OPD_PHARMACY_STORE_CODE);
+  if (store === undefined) return null;
+  const shelf = await shelfByMedicine(db);
+  if (shelf.size === 0) return null;
+  return { storeId: store.id, shelf };
+}
+
 export async function stockForDoctor(db: Db, medicineIds: readonly string[], now: Date = new Date()): Promise<DoctorStock[]> {
   const ids = [...new Set(medicineIds)].filter((id) => id !== "");
   if (ids.length === 0) return [];
   const unknown = (): DoctorStock[] => ids.map((medicineId) => ({ medicineId, available: null, unit: null, alternatives: [] }));
 
-  const store = await findStoreByCode(db, OPD_PHARMACY_STORE_CODE);
-  if (store === undefined) return unknown();
-  const shelf = await shelfByMedicine(db);
-  if (shelf.size === 0) return unknown();
+  const open = await openShelf(db);
+  if (open === null) return unknown();
+  const { storeId, shelf } = open;
 
   const onShelf = ids.map((id) => shelf.get(id)).filter((e): e is NonNullable<typeof e> => e !== undefined);
-  const available = await availableQtyByItem(db, store.id, onShelf.map((e) => e.item.id), now);
+  const available = await availableQtyByItem(db, storeId, onShelf.map((e) => e.item.id), now);
 
   const out: DoctorStock[] = [];
   for (const medicineId of ids) {
@@ -49,7 +63,7 @@ export async function stockForDoctor(db: Db, medicineIds: readonly string[], now
       const candidates = (await equivalentMedicines(db, medicineId, { among: [...shelf.keys()] }))
         .filter((m) => m.scheduleFlag === null || !(REFUSED_FLAGS as readonly string[]).includes(m.scheduleFlag));
       const entries = candidates.map((m) => ({ m, e: shelf.get(m.id)! }));
-      const qtys = await availableQtyByItem(db, store.id, entries.map((x) => x.e.item.id), now);
+      const qtys = await availableQtyByItem(db, storeId, entries.map((x) => x.e.item.id), now);
       row.alternatives = entries
         .map(({ m, e }) => ({ medicineId: m.id, brandName: m.brandName, strengthLabel: m.strengthLabel, available: qtys.get(e.item.id) ?? 0, unit: e.item.baseUom }))
         .filter((a) => a.available > 0)
@@ -59,5 +73,35 @@ export async function stockForDoctor(db: Db, medicineIds: readonly string[], now
     }
     out.push(row);
   }
+  return out;
+}
+
+/**
+ * ═══ #1142 — THE SHELF'S WORD FOR EACH MEDICINE, FOR THE DOCTOR'S SEARCH LIST ═══
+ *
+ * A mark for every medicine the OPD shelf carries, and for every id asked about: `in_stock`, `low` (above zero
+ * and at or below the reorder level set for the OPD store; an item with no level is never low), `out` (carried,
+ * nothing sellable) or `not_stocked`. "Sellable" is `availableQtyByItem` at the OPD store — the count the line's
+ * tag shows (`stockForDoctor`), read for the same item of each medicine (`shelfByMedicine`). Null when the
+ * pharmacy is not open, and then the search answers as it did before. The list shows the word only: no count,
+ * no price (the doctor never sees payment).
+ *
+ * Registered into the formulary's prescribing search by `registerPrescribingShelf` (`pharmacy.module.ts`).
+ */
+export async function shelfMarks(db: Db, medicineIds: readonly string[], now: Date = new Date()): Promise<Map<string, ShelfMark> | null> {
+  const open = await openShelf(db);
+  if (open === null) return null;
+  const { storeId, shelf } = open;
+  const entries = [...shelf.values()];
+  const itemIds = entries.map((e) => e.item.id);
+  const [available, levels] = await Promise.all([availableQtyByItem(db, storeId, itemIds, now), stockLevelsAt(db, storeId, itemIds)]);
+
+  const out = new Map<string, ShelfMark>();
+  for (const e of entries) {
+    const qty = available.get(e.item.id) ?? 0;
+    const reorder = levels.get(e.item.id)?.reorderBase;
+    out.set(e.medicineId, qty === 0 ? "out" : reorder !== undefined && qty <= reorder ? "low" : "in_stock");
+  }
+  for (const id of medicineIds) if (!out.has(id)) out.set(id, "not_stocked");
   return out;
 }

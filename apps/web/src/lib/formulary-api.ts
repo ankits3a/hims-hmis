@@ -331,6 +331,11 @@ export type WireMedicineHit = {
    * `lasaGuard` asks the field for a second tap before it takes the pick.
    */
   alias?: { id: string; state: "suggestion" | "trusted"; lasaGuard: boolean };
+  /**
+   * #1142 — what the OPD pharmacy can do with this medicine, in a word. Present only on a PRESCRIBING search
+   * while the pharmacy is open; the rows it can sell come first. Never a count, never a price.
+   */
+  shelf?: "in_stock" | "low" | "out" | "not_stocked";
 };
 
 /** `rx` — a PRESCRIBING field is asking (the consult, the desk scribe): a learned nickname may add one row. */

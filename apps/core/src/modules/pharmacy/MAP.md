@@ -154,6 +154,19 @@ H1 row, `retail.sold`. Returns: sealed pack, 7 days, at least 30 days of shelf l
   desk's `packOf`. Drug expiry is a month (#1048): `@hmis/contracts` `expiryFromLabel`, `monthEndOf`,
   `sameExpiryMonth`.
 
+### 4.3a The doctor's view of the shelf (`doctor-stock.ts`)
+- `openShelf` is the one "is the pharmacy open" rule: no `PHARM-OPD` store, or nothing on sale, means unknown, and
+  every doctor-facing read then says nothing (never "0 in stock").
+- `stockForDoctor` (`GET /pharmacy/doctor/stock`, consult v2): the count on a picked line, and at zero up to three
+  same-composition alternatives with stock (the "Use / Keep" card).
+- `shelfMarks` (#1142): one word per medicine for the doctor's SEARCH list (`in_stock`, `low` = above zero and at or
+  below the OPD store's `item_stock_levels.reorder_base`, `out`, `not_stocked`), for every shelf medicine plus the ids
+  asked. `pharmacy.module.ts` `registerPrescribingShelf` registers it into the formulary's
+  `searchMedicinesForPrescribing` (`registerShelfLookup`, the nickname-lookup shape), which lists what the shelf can
+  sell first and adds shelf medicines matching every typed word by name, strength or salt (never Schedule X). Only a
+  prescribing search (`for=rx`, and the phone consult's route) carries marks; the counter's and the office's searches
+  do not. The list shows the word only: no count, no price.
+
 ### 4.4 IPD and Emergency (on the IPD integration branch only, not on main)
 IPD (the ipd module's eMAR `issueMed`) consumes straight from PHARM-OPD to the patient and charges at ISSUE
 (`postDrugIssueChargesIn`, priced by this module's `priceBatchLine`). ER (the emergency module's `issueErMed`) consumes

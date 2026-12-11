@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { registerDocumentRenderer } from "../../kernel/printing/render";
+import { registerShelfLookup } from "../formulary";
+import { shelfMarks } from "./doctor-stock";
 import { PharmacyAdrController } from "./pharmacy-adr.controller";
 import { PharmacyIncidentsController } from "./pharmacy-incidents.controller";
 import { PharmacyColdChainController } from "./pharmacy-cold-chain.controller";
@@ -26,6 +28,15 @@ import type { OnModuleInit } from "@nestjs/common";
  * relay. Exported so a suite can register them without booting Nest (`registerOpdEncounterResolver`'s
  * reasoning); `onModuleInit` is the production path. Returns the unregister.
  */
+/**
+ * #1142 — the OPD shelf in the doctor's medicine search: the formulary's prescribing search asks this module for
+ * each row's mark (`doctor-stock.ts` `shelfMarks`). Exported so a suite can register it without booting Nest;
+ * `onModuleInit` is the production path. Returns the unregister.
+ */
+export function registerPrescribingShelf(): () => void {
+  return registerShelfLookup((db, medicineIds) => shelfMarks(db, medicineIds));
+}
+
 export function registerPharmacyPrinting(): () => void {
   const off = [
     registerDocumentRenderer("pharmacy_bill", (db, params, now, requester) => renderPharmacyPaper(db, "pharmacy_bill", params, now, requester)),
@@ -47,5 +58,6 @@ export function registerPharmacyPrinting(): () => void {
 export class PharmacyModule implements OnModuleInit {
   onModuleInit(): void {
     registerPharmacyPrinting();
+    registerPrescribingShelf();
   }
 }

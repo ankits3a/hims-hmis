@@ -97,8 +97,9 @@ Source: `apps/core/src/modules/formulary/`
 - `prescribing-search.ts`
   - `medicineHitById(db: Db, id: string): Promise<MedicineHit | null>`
   - `registerNicknameLookup(fn: NicknameLookup): () => void`
+  - `registerShelfLookup(fn: ShelfLookup): () => void`
   - `searchMedicinesForPrescribing(db: Db, query: string, limit = 10): Promise<PrescribingHit[]>`
-  - types: `NicknameLookup`, `NicknameMark`, `PrescribingHit`
+  - types: `NicknameLookup`, `NicknameMark`, `PrescribingHit`, `ShelfLookup`, `ShelfMark`
 - `products.ts`
   - `MAX_PRODUCT_SPECS`
   - `matchProducts(db: Db | Tx, specs: readonly (ProductSpec | null)[], stockedIds: readonly string[]): Promise<(ProductMatch | null)[]>`

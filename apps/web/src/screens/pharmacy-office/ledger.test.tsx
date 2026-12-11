@@ -146,7 +146,7 @@ describe("the stock ledger — where it went (gap-closure A5)", () => {
       } },
     }, ["materials.stock.read", "materials.returns.manage"]);
     renderWithRouter(<><PharmacyOffice /><Where /></>, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-stock"));
+    await userEvent.click(await screen.findByTestId("office-more"));
     const drop = await screen.findByTestId("office-drop-stock");
     expect(within(drop).getByTestId("office-entry-ledger")).toHaveTextContent("Stock ledger — where it went");
     await userEvent.click(within(drop).getByTestId("office-entry-ledger"));

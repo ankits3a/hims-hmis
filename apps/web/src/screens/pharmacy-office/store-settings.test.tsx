@@ -59,14 +59,14 @@ describe("Stores settings — the two-person GRN switch (owner ruling 2026-09-30
     const { unmount } = renderWithRouter(<PharmacyOffice />, "/pharmacy/office?view=stock&page=settings");
     const frame = await screen.findByTestId("office-page-stock");
     expect(await within(frame).findByRole("heading", { level: 1, name: i18next.t("storeSettings.title") })).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("office-view-stock"));
+    await userEvent.click(screen.getByTestId("office-more"));
     expect(within(await screen.findByTestId("office-drop-stock")).getByTestId("office-entry-settings")).toHaveTextContent("Stores settings");
     unmount();
     vi.unstubAllGlobals();
 
     mock(["materials.stock.read", "materials.grn.capture"]);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-stock"));
+    await userEvent.click(await screen.findByTestId("office-more"));
     const drop = await screen.findByTestId("office-drop-stock");
     expect(within(drop).queryByTestId("office-entry-settings")).toBeNull();
     expect(within(drop).getByTestId("office-entry-grn")).toBeInTheDocument();
