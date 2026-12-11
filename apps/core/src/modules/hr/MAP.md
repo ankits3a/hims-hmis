@@ -138,3 +138,23 @@ Spec: `docs/specs/1181-hr-training.md` (D1..D6).
 - Events: `hr.training_course_saved` (field names), `hr.training_session_recorded`, one `hr.training_recorded` per
   person (so the staff history lists it), `hr.training_record_voided` (no reason). Future-dated sessions → `bad_dates`.
 - Not built: a BLS record does not become roster's `bls` credential (follow-up).
+
+## 8. HR-4 (#1182) — My HR and correction requests
+Spec: `docs/specs/1182-hr-my-hr.md` (D1..D5).
+- `my-hr.ts` — `meReply` (`GET /hr/me`), `warningsOf`, `fileCorrection` / `tellHrOfRequest`, `myCorrections`,
+  `correctionsList`, `applyCorrection`, `declineCorrection` / `tellPersonOfDecision`. `me.controller.ts` — the routes.
+  Table: `kernel/db/schema/hr-requests.ts` (`hr_correction_requests`). Contracts: `packages/contracts/src/hr-me.ts`.
+- "Me" = the record whose `user_id` is the caller's login (as `/hr/me/leave`); none → `{ linked: false }`.
+  The reply is built field by field, never from `recordOf`: no checklist, exit, notice or HR note can reach it.
+  Credentials are the CURRENT row of each key (`credentialsReply`), training is `staffTraining` minus `not_needed`,
+  leave is `myLeaveReply`. Warnings: a credential expired, or with ≤ 90 days left even when not verified;
+  a course overdue or due soon ("Induction overdue", "Induction due"; a course name is cut at " (").
+- Corrections: one open per person and field (partial unique index; a second → `request_open`). The value passes
+  `hrDetailsBody`'s rule for that field in the contract, then phones are normalised to ten digits (`bad_mobile`).
+  Apply goes through `changeDetails` — the `PATCH /hr/staff/:id` path — so `hr.staff_changed` (kind details) and
+  the history are the same; a value the record already holds is refused `no_change` (HR declines instead).
+  Decline needs a note (1–200); it is on the row and in the person's own list, never in an event or a notice.
+- Notices (`kernel/notify/reach.ts` NOTICE_KINDS, phone link `home`): `hr_correction_request` to every
+  hospital-scope `hr.staff.manage` holder but the asker, no field or value; `hr_correction_decided` to the
+  record's login, "applied" / "not applied". Both raised after the act commits.
+- Events: `hr.correction_requested`, `hr.correction_applied`, `hr.correction_declined` (field name only).

@@ -102,9 +102,20 @@ export const hrTrainingRecordVoided = defineEvent("hr.training_record_voided", M
   staffId: id, recordId: id, courseKey: z.string().min(1).max(40),
 }).strict());
 
+/**
+ * #1182 HR-4 — a correction request filed by the person, applied or declined by HR. The field NAME only:
+ * the value, the person's note and HR's decision note stay on the row. Applying also writes the record's
+ * own `hr.staff_changed` (kind `details`), through the same path as `PATCH /hr/staff/:id`.
+ */
+const correctionField = z.enum(["mobile", "email", "emergency_name", "emergency_phone", "date_of_birth", "full_name"]);
+export const hrCorrectionRequested = defineEvent("hr.correction_requested", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+export const hrCorrectionApplied = defineEvent("hr.correction_applied", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+export const hrCorrectionDeclined = defineEvent("hr.correction_declined", MODULE, z.object({ staffId: id, requestId: id, field: correctionField }).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
   hrLeaveEntryWritten, hrLeaveRuleAdded,
   hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
+  hrCorrectionRequested, hrCorrectionApplied, hrCorrectionDeclined,
 ] as const;

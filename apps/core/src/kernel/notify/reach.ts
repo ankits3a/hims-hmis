@@ -132,6 +132,8 @@ export const NOTICE_KINDS: ReadonlySet<string> = new Set([
   "hr_duties_to_cover",
   // #1179 HR-1 — a credential expiring in 90, 60 or 30 days, to its holder and the department's publishers.
   "hr_credential_expiring",
+  // #1182 HR-4 — a correction request for HR, and its answer to the person (never the decline note).
+  "hr_correction_request", "hr_correction_decided",
 ]);
 
 export function laneOf(kind: string): ReachLane {
