@@ -150,7 +150,7 @@ export const StoresPick = withStoresDock(function StoresPick(): React.ReactEleme
                     <span className="w">{tk.department.name}</span><span className="i">{itemsSummary(tk)}</span>
                   </button>
                   <span className={`age${tk.priority !== "routine" ? " late" : ""}`}>{age(mins)}</span>
-                  <span className={`sw-pill ${PICK_PILL[s]}`}>{stateWord(t, s, tk)}</span>
+                  <span className={`sw-pill ${PICK_PILL[s]}`} title={s === "theirs" ? stateWord(t, s, tk) : undefined}>{stateWord(t, s, tk, true)}</span>
                 </div>
               );
             })}
@@ -175,8 +175,14 @@ export const StoresPick = withStoresDock(function StoresPick(): React.ReactEleme
   );
 });
 
-function stateWord(t: TFunction, s: PickState, tk: WireTicket): string {
-  return s === "theirs" ? t("stores.floor.pick.state.theirs", { name: tk.claim?.by.name ?? "" }) : t(`stores.floor.pick.state.${s}`);
+/**
+ * A row's state word. `short`: the list names another keeper by the first word of the name ("Taken by Ravi"), so the
+ * pill fits its column at 1366 (#1154 phase-2 join); the row's title and the drawer keep the full name.
+ */
+function stateWord(t: TFunction, s: PickState, tk: WireTicket, short = false): string {
+  if (s !== "theirs") return t(`stores.floor.pick.state.${s}`);
+  const name = tk.claim?.by.name ?? "";
+  return t("stores.floor.pick.state.theirs", { name: short ? (name.trim().split(/\s+/)[0] ?? name) : name });
 }
 
 function PackedRow({ row, current, onOpen, age }: { row: WireRequestRow; current: boolean; onOpen: () => void; age: string }): React.ReactElement {
