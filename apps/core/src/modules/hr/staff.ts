@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-or
 import { HR_JOINING_ITEMS, newId } from "@hmis/contracts";
 import { ROSTER_GRADES, attStaff, events, hrChecklistItems, hrStaff, hrStaffJobs, orgDepartments, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
+import { credentialFilterIds, privilegeReviewDueIds } from "./credentials";
 import { addDays, defaultProbationEnd, isIsoDate, normaliseMobile, statusWord } from "./dates";
 import { HrError } from "./errors";
 import { hrAttendancePinLinked, hrChecklistItemUpdated, hrStaffChanged, hrStaffConfirmed, hrStaffJoined } from "./events";
@@ -280,6 +281,9 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
   const q = (query.q ?? "").toLowerCase();
   const digits = q.replace(/\D/g, "");
   const dueBy = query.probationDueDays === undefined ? null : addDays(asOf, query.probationDueDays);
+  // #1179 HR-1 — the credential and privilege-review filters, each one read for the whole list.
+  const credentialHit = query.credentials === undefined ? null : await credentialFilterIds(db, staff, jobs, query.credentials, asOf);
+  const reviewHit = query.privilegeReview === undefined ? null : await privilegeReviewDueIds(db, asOf);
   const rows = staff.filter((s) => {
     const job = jobs.get(s.id);
     const word = statusWord(s.lifecycle as HrLifecycle, s.joiningDate, asOf);
@@ -290,6 +294,8 @@ export async function listStaff(db: Db, query: HrListQuery, today: string): Prom
     if (query.needsLogin === true && !(s.needsLogin && s.userId === null && s.lifecycle !== "left")) return false;
     if (query.noPin === true && s.attendancePin !== null) return false;
     if (query.toConfirm === true && job?.employmentType !== "to_confirm") return false;
+    if (credentialHit !== null && !credentialHit.has(s.id)) return false;
+    if (reviewHit !== null && !reviewHit.has(s.id)) return false;
     if (dueBy !== null && !(s.probationEndsOn !== null && s.confirmedOn === null && s.lifecycle !== "left" && s.probationEndsOn >= asOf && s.probationEndsOn <= dueBy)) return false;
     return true;
   });
@@ -349,6 +355,9 @@ const KIND_BY_EVENT: Record<string, HrHistoryItem["kind"]> = {
   "hr.staff_joined": "joined", "hr.staff_confirmed": "confirmed", "hr.attendance_pin_linked": "attendance_pin_linked",
   "hr.login_linked": "login_linked", "hr.notice_recorded": "notice_recorded", "hr.staff_left": "left", "hr.staff_imported": "imported",
   "hr.checklist_item_updated": "checklist_item_updated",
+  // #1179 HR-1 — credentials and privileges.
+  "hr.credential_recorded": "credential_recorded", "hr.credential_verified": "credential_verified",
+  "hr.privilege_granted": "privilege_granted", "hr.privilege_withdrawn": "privilege_withdrawn",
 };
 
 /**

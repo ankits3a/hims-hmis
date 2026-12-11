@@ -290,6 +290,9 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     credentialsOf: "a read",
     holdsCredential: "a read",
     expiringCredentials: "a read",
+    allCredentialsOf: "a read — #1179, every credential of these logins, lapsed ones included, for HR's drawer and list filters",
+    recordCredentialForHr: "**DELIBERATELY UNCHECKED here, and the name is the control.** #1179 — the HR staff record adds a credential under `hr.staff.manage`, checked at the hr controller; an HR head holds no roster publish and should not be given every rota to type a council number. Its only caller is `modules/hr/credentials.ts`",
+    verifyCredentialForHr: "as `recordCredentialForHr` — and it refuses `verifier_conflict` for the login that added the credential or holds it, which the roster's own verify does not",
     // R5 — the resolvers. ALL reads, and all of them take the caller's clock rather than reading one.
     resolverEnabled: "reads an environment flag; decides nothing about a person",
     whoIsOn: "THE read. Guarded by its callers (R6's consumers run as the kernel, with their own authority); the S-series screen that exposes it is where a permission check on a read belongs",

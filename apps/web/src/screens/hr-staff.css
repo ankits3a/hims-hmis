@@ -9,6 +9,11 @@
 .au-pill.hr-joining { background: rgba(40, 90, 170, .1); color: #24518f; }
 .au-pill.hr-on_notice { background: rgba(221, 143, 28, .14); color: #7a4c08; }
 .au-pill.hr-left { background: var(--wash); color: var(--dim); }
+/* #1179 HR-1 — credential status words. */
+.au-pill.hr-cred-valid { background: rgba(14, 107, 78, .1); color: var(--green); }
+.au-pill.hr-cred-expiring { background: rgba(221, 143, 28, .14); color: #7a4c08; }
+.au-pill.hr-cred-expired { background: rgba(190, 40, 40, .1); color: var(--red); }
+.au-pill.hr-cred-not_verified { background: var(--wash); color: var(--dim); }
 .au-drawer .hr-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .au-drawer .hr-form label.lbl { display: flex; flex-direction: column; gap: 4px; }
 .au-drawer .hr-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }

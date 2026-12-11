@@ -25,8 +25,12 @@ Source: `apps/core/src/modules/hr/`
   - `HR_EVENTS`
   - `hrAttendancePinLinked`
   - `hrChecklistItemUpdated`
+  - `hrCredentialRecorded`
+  - `hrCredentialVerified`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
+  - `hrPrivilegeGranted`
+  - `hrPrivilegeWithdrawn`
   - `hrStaffChanged`
   - `hrStaffConfirmed`
   - `hrStaffImported`
@@ -42,6 +46,9 @@ Source: `apps/core/src/modules/hr/`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
   - `hrManifest: ModuleManifest`
+- `reminders.ts`
+  - `NOTICE_CREDENTIAL_EXPIRING`
+  - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
 
 ## Tables (`kernel/db/schema/hr.ts`)
 

@@ -93,11 +93,14 @@ Source: `apps/core/src/modules/roster/`
   - `whenOf(question: string, now: Date): AskedWhen`
   - types: `AskedWhen`, `RosterToolOptions`
 - `credentials.ts`
+  - `allCredentialsOf(exec: Db | Tx, userIds: readonly string[]): Promise<StaffCredentialRow[]>`
   - `credentialsOf(exec: Db | Tx, userId: string, at: Date): Promise<StaffCredentialRow[]>`
   - `expiringCredentials(exec: Db | Tx, from: Date, to: Date): Promise<StaffCredentialRow[]>`
   - `holdsCredential(exec: Db | Tx, userId: string, credentialKey: StaffCredentialKey, at: Date, opts: { verifiedOnly?: boolean } = {}): Promise…`
   - `recordCredential(tx: Tx, actor: Actor, input: RecordCredentialInput): Promise<{ credentialId: string }>`
+  - `recordCredentialForHr(tx: Tx, actor: Actor, input: RecordCredentialInput): Promise<{ credentialId: string }>`
   - `verifyCredential(tx: Tx, actor: Actor, credentialId: string): Promise<void>`
+  - `verifyCredentialForHr(tx: Tx, actor: Actor, credentialId: string): Promise<void>`
   - types: `RecordCredentialInput`, `StaffCredentialRow`
 - `declarations.ts`
   - `DECLARATIONS_DAYS`

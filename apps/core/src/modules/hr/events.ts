@@ -46,6 +46,27 @@ export const hrChecklistItemUpdated = defineEvent("hr.checklist_item_updated", M
   staffId: id, list: z.enum(["joining", "exit"]), itemKey: z.string().min(1), status: z.enum(["open", "done", "not_needed"]),
 }).strict());
 
+/** #1179 HR-1 — a credential recorded on the holder's login. The key, never the register number. */
+export const hrCredentialRecorded = defineEvent("hr.credential_recorded", MODULE, z.object({
+  staffId: id, userId: id, credentialId: id, credentialKey: z.string().min(1),
+}).strict());
+
+/** #1179 HR-1 — a credential checked by a third login (never its adder, never its holder). */
+export const hrCredentialVerified = defineEvent("hr.credential_verified", MODULE, z.object({
+  staffId: id, userId: id, credentialId: id, credentialKey: z.string().min(1),
+}).strict());
+
+/** #1179 HR-1 — a procedure privilege granted; its review falls three years later. */
+export const hrPrivilegeGranted = defineEvent("hr.privilege_granted", MODULE, z.object({
+  staffId: id, privilegeId: id, grantedOn: isoDate, reviewDueOn: isoDate,
+}).strict());
+
+/** #1179 HR-1 — a privilege withdrawn. The reason is on the row, for HR, and not in the log. */
+export const hrPrivilegeWithdrawn = defineEvent("hr.privilege_withdrawn", MODULE, z.object({
+  staffId: id, privilegeId: id, withdrawnOn: isoDate,
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
+  hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
 ] as const;

@@ -18292,7 +18292,11 @@
       "needsLogin": "Needs a login",
       "noPin": "No attendance PIN",
       "toConfirm": "Type to confirm",
-      "probation": "Probation ends in 30 days"
+      "probation": "Probation ends in 30 days",
+      "expired": "Expired",
+      "expiring": "Expiring",
+      "missing": "Missing registration",
+      "reviewDue": "Review due"
     },
     "col": {
       "name": "Name",
@@ -18363,7 +18367,9 @@
       "links": "Links",
       "checklist": "Checklist",
       "history": "History",
-      "person": "Person"
+      "person": "Person",
+      "credentials": "Credentials",
+      "privileges": "Privileges"
     },
     "act": {
       "details": "Edit details",
@@ -18424,7 +18430,11 @@
       "notice_recorded": "Notice recorded",
       "left": "Left",
       "imported": "Imported",
-      "checklist_item_updated": "Checklist updated"
+      "checklist_item_updated": "Checklist updated",
+      "credential_recorded": "Credential added",
+      "credential_verified": "Credential verified",
+      "privilege_granted": "Privilege granted",
+      "privilege_withdrawn": "Privilege withdrawn"
     },
     "from": "from {{date}}",
     "system": "System",
@@ -18461,7 +18471,12 @@
       "staff_code_taken": "This staff code is taken.",
       "pin_taken": "This PIN belongs to someone else.",
       "unknown_pin": "No such PIN on the attendance machine.",
-      "not_found": "Not found."
+      "not_found": "Not found.",
+      "needs_login": "Needs a login for credentials.",
+      "verifier_conflict": "Someone else must verify this.",
+      "already_verified": "Already verified.",
+      "already_withdrawn": "Already withdrawn.",
+      "bad_dates": "Check the dates."
     },
     "import": {
       "open": "Import",
@@ -18473,6 +18488,50 @@
       "done_one": "Added {{count}} person.",
       "done_other": "Added {{count}} people.",
       "counts": "{{total}} to add: {{logins}} with a login, {{machine}} on the machine only. {{held}} already here."
+    },
+    "cred": {
+      "add": "Add",
+      "verify": "Verify",
+      "needsLogin": "Needs a login for credentials",
+      "missing": "Missing registration",
+      "none": "No credentials yet.",
+      "until": "until {{date}}",
+      "expiresIn_one": "Expires in {{count}} day",
+      "expiresIn_other": "Expires in {{count}} days",
+      "status": {
+        "valid": "Valid",
+        "expired": "Expired",
+        "not_verified": "Not verified",
+        "expiring": "Expiring"
+      },
+      "kind": "Credential",
+      "reference": "Number",
+      "validFrom": "Valid from",
+      "validTo": "Expires on",
+      "names": {
+        "nmr": "Medical registration (NMR)",
+        "smr": "State medical registration",
+        "nursing_council": "Nursing council registration",
+        "pharmacy_council": "Pharmacy council registration",
+        "bls": "BLS",
+        "acls": "ACLS",
+        "nrp": "NRP",
+        "ventilator": "Ventilator certificate",
+        "chemo": "Chemotherapy certificate",
+        "pcpndt_registered": "PC-PNDT registration",
+        "aerb_rso": "AERB RSO"
+      }
+    },
+    "priv": {
+      "grant": "Grant",
+      "withdraw": "Withdraw",
+      "none": "No privileges yet.",
+      "procedure": "Procedure",
+      "grantedOnLabel": "Granted on",
+      "grantedOn": "Granted {{date}}",
+      "reviewOn": "review {{date}}",
+      "withdrawnOn": "withdrawn {{date}}",
+      "reviewDue": "Review due"
     }
   }
 }
