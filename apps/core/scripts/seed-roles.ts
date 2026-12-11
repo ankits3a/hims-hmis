@@ -2156,6 +2156,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * Users): spec #1178 D1 pins `hr_head`'s exact permissions. Seeded with no holders.
    */
   { roleKey: "disciplinary_authority", permissions: ["hr.discipline.manage"] },
+  /**
+   * HR-7 (#1185, owner 2026-12-10) — THE STAFF HEALTH DOCTOR: the occupational health register (hepatitis B,
+   * exposures with PEP, the yearly health check), `hr.occhealth.manage` and nothing else. Nobody else holds
+   * it — not the HR head, the owner or the administrator. Seeded with no holders.
+   */
+  { roleKey: "staff_health_doctor", permissions: ["hr.occhealth.manage"] },
 ];
 
 /**
@@ -2436,6 +2442,7 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   grievance_committee: "Grievance Committee (grievance case files only)",
   disciplinary_authority: "Disciplinary authority (discipline case files only)",
   posh_internal_committee: "POSH Internal Committee (POSH complaint files only)",
+  staff_health_doctor: "Staff health doctor (the occupational health register: hepatitis B, exposures with PEP, health checks)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
 };
 

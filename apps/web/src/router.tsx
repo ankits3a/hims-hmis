@@ -71,6 +71,7 @@ import { HrStaff } from "./screens/hr-staff";
 import { HrTraining } from "./screens/hr-training";
 import { HrRequests } from "./screens/hr-requests";
 import { HrCases } from "./screens/hr-cases";
+import { HrOccHealth } from "./screens/hr-occhealth";
 import { MyHr } from "./screens/my-hr";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
@@ -319,6 +320,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/hr/training", label: "nav.hrTraining", permission: "hr.staff.read", group: "admin" },
   // #1184 HR-6 — the case files: each kind's own holders (a committee member may hold nothing else of HR).
   { to: "/hr/cases", label: "nav.hrCases", permission: "hr.grievance.manage", anyOf: ["hr.posh.manage", "hr.discipline.manage"], group: "admin" },
+  // #1185 HR-7 — the occupational health register: the staff health doctor alone (`hr.occhealth.manage`).
+  { to: "/hr/occhealth", label: "nav.hrOccHealth", permission: "hr.occhealth.manage", group: "admin" },
   { to: "/attendance/links", label: "nav.attendanceLinks", permission: "attendance.all.read", anyOf: ["auth.users.manage"], group: "admin" },
   /*
    * ═══ #1154 (spec item 1, slice R1) — ONE STORES MENU, FILTERED BY ROLE ═══
@@ -1998,6 +2001,12 @@ const hrCasesRoute = createRoute({
   path: "/hr/cases",
   component: HrCases,
 });
+// #1185 HR-7 — the occupational health register (the server guards every route with `hr.occhealth.manage`).
+const hrOccHealthRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/hr/occhealth",
+  component: HrOccHealth,
+});
 // #1182 HR-4 — a person's own HR record. NO NAV ROW: every signed-in person holds it; the header's "My HR" links it.
 const myHrRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -2247,6 +2256,7 @@ export const router = createRouter({
       hrTrainingRoute,
       hrRequestsRoute,
       hrCasesRoute,
+      hrOccHealthRoute,
       myHrRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,

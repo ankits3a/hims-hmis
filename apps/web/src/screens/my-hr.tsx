@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 import { adminErrorCode, adminErrorMessage } from "../lib/admin-api";
 import { dateLocale } from "../lib/date-locale";
 import { CORRECTION_FIELDS, fetchMyCorrections, fetchMyHr, fileCorrection } from "../lib/hr-me-api";
+import { reportMyExposure } from "../lib/hr-occhealth-api";
+import { HR_EXPOSURE_KINDS } from "../../../../packages/contracts/src/hr-occhealth";
+import type { HrExposureKind } from "../../../../packages/contracts/src/hr-occhealth";
 import type { HrCorrectionField, HrMeCredential, HrMeRecord, HrMeTraining, HrMyCorrection } from "../../../../packages/contracts/src/hr-me";
 
 /**
@@ -63,6 +66,7 @@ function Record({ r }: { r: HrMeRecord }): React.ReactElement {
     value === null || value === "" ? null : <span><span className="dim">{label}</span> {value}</span>;
   return (
     <>
+      <ReportExposure />
       {r.warnings.length > 0 && (
         <ul data-testid="my-hr-warnings" role="status" style={{ margin: 0, paddingLeft: 18, color: "var(--red)", fontWeight: 600 }}>
           {r.warnings.map((w) => <li key={w}>{w}</li>)}
@@ -158,5 +162,32 @@ function RequestRow({ c }: { c: HrMyCorrection }): React.ReactElement {
       <span style={{ color: tone, fontWeight: 600 }}>{t(`myHr.status.${c.status}`)}</span>
       {c.decisionNote !== null && <span className="dim">{c.decisionNote}</span>}
     </div>
+  );
+}
+
+/**
+ * #1185 HR-7 — "Needle-stick or splash? Report it now": Needle-stick / Splash / Other, one confirm, one POST, then
+ * what to do. Linked logins only (the server refuses the rest). It sends the time and the kind pressed (the
+ * register's, never the alert's) and nothing about the source.
+ */
+function ReportExposure(): React.ReactElement {
+  const { t } = useTranslation();
+  const report = useMutation({ mutationFn: (kind: HrExposureKind) => reportMyExposure(kind) });
+  const press = (kind: HrExposureKind): void => {
+    if (report.isPending || report.isSuccess) return;
+    if (!window.confirm(t("myHr.exposure.confirm"))) return;
+    report.mutate(kind);
+  };
+  return (
+    <section className="box" data-testid="my-hr-exposure" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", padding: "11px 15px" }}>
+      <b style={{ flex: "1 1 auto" }}>{t("myHr.exposure.title")}</b>
+      {!report.isSuccess && HR_EXPOSURE_KINDS.map((k) => (
+        <button key={k} type="button" className="pri" data-testid={`my-hr-exposure-report-${k}`} disabled={report.isPending} onClick={() => press(k)}>
+          {t(`myHr.exposure.kind.${k}`)}
+        </button>
+      ))}
+      {report.isSuccess && <p role="status" data-testid="my-hr-exposure-done" style={{ margin: 0, fontWeight: 600, width: "100%" }}>{t("myHr.exposure.done")}</p>}
+      {report.isError && <p role="alert" className="ro-alert" style={{ margin: 0, width: "100%" }}>{adminErrorMessage(report.error)}</p>}
+    </section>
   );
 }

@@ -23,6 +23,12 @@ export const HR_STAFF_MANAGE = "hr.staff.manage";
 export const HR_GRIEVANCE_MANAGE = "hr.grievance.manage";
 export const HR_POSH_MANAGE = "hr.posh.manage";
 export const HR_DISCIPLINE_MANAGE = "hr.discipline.manage";
+/**
+ * #1185 HR-7 — the occupational health register (hepatitis B, exposures with PEP, health checks). Held by
+ * role `staff_health_doctor` ALONE: not the HR head, not the owner, not the administrator. The exposure
+ * report (`POST /hr/exposures/report`) needs no permission — any linked login reports about themselves.
+ */
+export const HR_OCCHEALTH_MANAGE = "hr.occhealth.manage";
 
 export const hrManifest: ModuleManifest = {
   key: "hr",
@@ -33,8 +39,10 @@ export const hrManifest: ModuleManifest = {
     { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
     // #1184 HR-6 — the case files. The web's row also admits the POSH and discipline holders (`anyOf`).
     { label: "Cases", path: "/hr/cases", permission: HR_GRIEVANCE_MANAGE },
+    // #1185 HR-7 — the occupational health register: the staff health doctor alone.
+    { label: "Occupational health", path: "/hr/occhealth", permission: HR_OCCHEALTH_MANAGE },
   ],
-  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_GRIEVANCE_MANAGE, HR_POSH_MANAGE, HR_DISCIPLINE_MANAGE],
+  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_GRIEVANCE_MANAGE, HR_POSH_MANAGE, HR_DISCIPLINE_MANAGE, HR_OCCHEALTH_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The
   // handler is `hrLeaveConsumer` (`leave-jobs.ts`), passed in `workerConsumers` — the one-edit rule.
   subscriptions: [

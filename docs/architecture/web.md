@@ -41,6 +41,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/doctor-desk/unit` | `apps/web/src/screens/doctor-desk-unit` |
 | `/formulary/admin` | `(redirect)` |
 | `/hr/cases` | `apps/web/src/screens/hr-cases` |
+| `/hr/occhealth` | `apps/web/src/screens/hr-occhealth` |
 | `/hr/requests` | `apps/web/src/screens/hr-requests` |
 | `/hr/staff` | `apps/web/src/screens/hr-staff` |
 | `/hr/training` | `apps/web/src/screens/hr-training` |

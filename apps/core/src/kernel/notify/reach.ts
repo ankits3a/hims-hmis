@@ -48,6 +48,8 @@ const LANE_BY_KIND: Record<string, ReachLane> = {
   manual_notify: "now",
   // E3.2 (#595) — a lab critical with no read-back: the same urgency as an escalation.
   lab_critical: "now",
+  // #1185 HR-7 — a needle-stick or splash: PEP within 2 hours, so the same urgency as a lab critical.
+  hr_exposure_reported: "now",
   approval_requested: "today",
   operating_mode: "today",
 };
