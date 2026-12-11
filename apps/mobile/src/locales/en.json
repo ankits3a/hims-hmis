@@ -3181,6 +3181,26 @@
     "leave": "Leave",
     "credentials": "Credentials",
     "trainingTitle": "Training",
+    "exposure": {
+      "title": "Needle-stick or splash? Report it now",
+      "kind": {
+        "needle_stick": "Needle-stick",
+        "splash": "Splash",
+        "other": "Other"
+      },
+      "confirm": "Report an exposure now? The Emergency duty doctor will be told.",
+      "yes": "Yes, report",
+      "no": "Cancel",
+      "done": "Reported. Go to Emergency now; post-exposure treatment works best within 2 hours.",
+      "failed": "Not sent. Try again, or go to Emergency now."
+    },
+    "health": {
+      "title": "Health",
+      "hepbDose": "Next hepatitis B dose due {{date}}",
+      "titre": "Hepatitis B titre test due {{date}}",
+      "followUp": "Exposure follow-up due {{date}}",
+      "check": "Health check due {{date}}"
+    },
     "credExpired": "{{name}} expired",
     "credExpiring_one": "{{name}} expires in {{count}} day",
     "credExpiring_other": "{{name}} expires in {{count}} days",
