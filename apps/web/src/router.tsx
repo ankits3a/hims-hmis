@@ -69,6 +69,8 @@ import { OpsMode } from "./screens/ops-mode";
 import { AttendanceRegister } from "./screens/attendance-register";
 import { HrStaff } from "./screens/hr-staff";
 import { HrTraining } from "./screens/hr-training";
+import { HrRequests } from "./screens/hr-requests";
+import { MyHr } from "./screens/my-hr";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
 import { StoresSetup } from "./screens/stores-desk";
@@ -654,6 +656,8 @@ function ShellChrome(): React.ReactElement {
           <button type="button" className="util" data-testid="shell-printing" onClick={openPrintingPanel}>
             {t("printHere.status.settings")}
           </button>
+          {/* #1182 HR-4 — the person's own HR record, for anyone signed in. */}
+          <Link to="/me/hr" className="util" data-testid="shell-my-hr" style={{ textDecoration: "none" }}>{t("myHr.menu")}</Link>
           <button type="button" className="util" onClick={() => { void logout().then(() => navigate({ to: "/login" })); }}>
             {t("app.logout")}
           </button>
@@ -1979,6 +1983,18 @@ const hrTrainingRoute = createRoute({
   path: "/hr/training",
   component: HrTraining,
 });
+// #1182 HR-4 — HR's correction requests (`hr.staff.manage`; reached from the HR tabs, no nav row).
+const hrRequestsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/hr/requests",
+  component: HrRequests,
+});
+// #1182 HR-4 — a person's own HR record. NO NAV ROW: every signed-in person holds it; the header's "My HR" links it.
+const myHrRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/me/hr",
+  component: MyHr,
+});
 
 // STORES S1 (#1111) — the materials head's desk (`/stores`, 16:9) and a department's shelf on the phone. The
 // server asks every shelf act at the shelf's department; the screens show what it allows.
@@ -2220,6 +2236,8 @@ export const router = createRouter({
       // #1178 — HR staff records, on its own line.
       hrStaffRoute,
       hrTrainingRoute,
+      hrRequestsRoute,
+      myHrRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
       billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute,

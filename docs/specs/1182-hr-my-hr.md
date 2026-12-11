@@ -1,6 +1,6 @@
 ---
 issue: 1182
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-4: My HR on the web and in the staff app (#1182)
