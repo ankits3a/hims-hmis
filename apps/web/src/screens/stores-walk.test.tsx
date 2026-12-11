@@ -108,23 +108,33 @@ describe("MUST", () => {
 
   it("#2 To pick shows what to pick: each line with its approved quantity, the shelf it goes to, the row opens the ticket", async () => {
     mock({ "GET /stores/tickets/to-pick": { body: { tickets: [approved()] } } });
+    const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     const row = await screen.findByTestId("pick-t1");
-    const l0 = within(row).getByTestId("pick-line-0");
+    expect(within(row).getByRole("link", { name: /0001/ })).toHaveAttribute("href", "/stores/tickets/t1");
+    // #1154 R7 (the board's Pick.dc.html): the row names the ward and its items; its drawer is the pick list.
+    expect(row).toHaveTextContent("Wet mop refill · Household gloves");
+    await user.click(row);
+    const drawer = await screen.findByTestId("pick-drawer");
+    const l0 = within(drawer).getByTestId("pick-line-0");
     expect(l0).toHaveTextContent("Wet mop refill");
     expect(l0).toHaveTextContent("18");
-    expect(within(row).getByTestId("pick-line-1")).toHaveTextContent("12");
-    expect(row).toHaveTextContent("Housekeeping F1");
-    expect(within(row).getByRole("link", { name: /0001/ })).toHaveAttribute("href", "/stores/tickets/t1");
+    expect(within(drawer).getByTestId("pick-line-1")).toHaveTextContent("12");
+    expect(drawer).toHaveTextContent("Housekeeping F1");
   });
 
   it("#3 another keeper's live claim reads 'Taken by <name>' and offers no button", async () => {
     mock({ "GET /stores/tickets/to-pick": { body: { tickets: [approved({ id: "t5", indentNo: "MIN2611100005", claim: { by: { id: "k2", name: "Ramesh Yadav" }, at: ago(5), lapsesAt: ago(-25) } }), approved({ id: "t6", indentNo: "MIN2611100006", claim: { by: { id: "u1", name: "Me" }, at: ago(5), lapsesAt: ago(-25) } })] } } });
+    const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     const theirs = await screen.findByTestId("pick-t5");
     await waitFor(() => expect(within(theirs).getByText("Taken by Ramesh Yadav")).toBeInTheDocument());
-    expect(within(theirs).queryByRole("button")).toBeNull();
-    expect(within(screen.getByTestId("pick-t6")).getByRole("button", { name: "Issue" })).toBeInTheDocument();
+    // #1154 R7: the row opens its drawer; another keeper's request offers no act there (the server would refuse it).
+    await user.click(theirs);
+    const drawer = await screen.findByTestId("pick-drawer");
+    for (const name of ["Start picking", "Issue", "Stop picking"]) expect(within(drawer).queryByRole("button", { name })).toBeNull();
+    await user.click(screen.getByTestId("pick-t6"));
+    expect(within(await screen.findByTestId("pick-drawer")).getByRole("button", { name: "Issue" })).toBeInTheDocument();
   });
 
   it("#4 a ticket shows its last four everywhere (#1154 D6: as \"Request 0001\"); the full number only on the timeline", async () => {
@@ -268,7 +278,8 @@ describe("SHOULD", () => {
     renderWithRouter(<StoresTicketTimeline indentId="t1" />);
     const raise = await screen.findByTestId("step-raise");
     expect(raise.textContent).not.toContain("ward_incharge_raw_key");
-    expect(raise.textContent).toContain(new Date(twoDays).toLocaleDateString([], { day: "numeric", month: "short" }));
+    // #1154 R7: the page tells time as the Requests drawer does (IST, 24 h; the day when not today).
+    expect(raise.textContent).toContain(new Date(twoDays).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
     const appr = screen.getByTestId("step-approve");
     expect(appr).toHaveTextContent("Storekeeper");
     expect(appr.textContent).not.toContain("(storekeeper)");

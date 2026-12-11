@@ -101,9 +101,10 @@ const CHANNEL_WORD: Record<WireTicket["channel"], string> = { phone: "viaPhone",
 /**
  * Asked → approved → picked and packed → given to porter (QR) → on the way → received at the ward, from the ticket
  * and its timeline. A step that has happened is `done`; the one the request waits on is `now`; the rest `next`.
- * A decline, a cancel or a store's refusal marks its step `refused` and nothing after it is waited for.
+ * A decline, a cancel or a store's refusal marks its step `refused` and nothing after it is waited for. `row` is the
+ * board's (the Requests drawer); the request's own page passes null and the clock (`now`) times the leg on the way.
  */
-export function courierSteps(t: WireTicket, timeline: WireTicketTimeline, row: WireRequestRow | null): CourierStep[] {
+export function courierSteps(t: WireTicket, timeline: WireTicketTimeline, row: WireRequestRow | null, now: number = Date.now()): CourierStep[] {
   const steps = timeline.steps;
   const out: CourierStep[] = [];
   const raise = first(steps, ["raise", "re_raise", "re_ask"]);
@@ -181,7 +182,8 @@ export function courierSteps(t: WireTicket, timeline: WireTicketTimeline, row: W
     const holder = t.custody?.holder ?? row?.holder ?? null;
     out.push({
       key: "onTheWay", state: "now", what: { key: "onTheWay", values: { place } },
-      who: { key: "carrying", values: { name: holder?.name ?? "", n: row?.minutes ?? 0 } }, at: null, now: true,
+      // #1154 R7: the request's own page has no board row; its minutes on the way are since the last hand-off.
+      who: { key: "carrying", values: { name: holder?.name ?? "", n: row?.minutes ?? (handOver === undefined ? 0 : Math.max(0, Math.floor((now - Date.parse(handOver.at)) / 60_000))) } }, at: null, now: true,
     });
     blocked = true;
   } else {

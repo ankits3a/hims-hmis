@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -8,46 +8,33 @@ import {
   closeGatePass, gatePassForm, gatePassLookup, gatePassPrint, listGatePasses, raiseGatePass, scanGatePass, searchItems, storesErrorCode,
 } from "../lib/stores-api";
 import { useOnline } from "./stores-tickets";
-import "./stores.css";
+import { PASS_CHIPS, PASS_PILL, PASS_PROBLEM_CHIPS, inPassChip, istToday, last4, matchesPass, sortPasses } from "./stores-floor-model";
+import type { PassChip } from "./stores-floor-model";
 import type { GatePassRaise } from "../lib/stores-api";
 import type { WireGatePass, WireGatePassLookup, WireGatePassSource } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
-import { StoresEmpty, StoresFind, StoresHelp, StoresTitleRow } from "../components/stores/stores-guide";
+import { StoresEmpty, StoresFind, StoresHelp } from "../components/stores/stores-guide";
+import "../styles/paper-pine.css";
+import "./desk-one/desk-one.css";
+import "./stores-work.css";
+import "./stores-floor.css";
 
 /**
- * STORES S2c (#1119, spec "## Screens") — THE GATE (the guard, phone) AND THE PASSES TAB (the store).
+ * STORES S2c (#1119) — THE GATE (the guard, phone) AND GATE PASSES (the store); #1154 (phase 2, slice R7) — both in the
+ * house pattern.
  *
- * Gate: opens on the camera with the typed last four digits beside it; a read names the pass (number, returnable
- * or not, items and quantities, due back) and ONE primary button, "Let out" or "Let in" — a scan is two taps at
- * most. A partial return lowers a line's number before "Let in". Every refusal is the spec's few words.
+ * Gate (phone-first, the Shelf.dc.html pattern): it opens on the camera (#1119 D6); "Scan pass" opens it again; the
+ * typed number sits in a card of its own, labelled with what to type. The pass card names the pass, Returnable or not,
+ * to whom, from where, who raised it, when it is due back, the items, and ONE primary — "Let out" or "Let in" (a
+ * partial return lowers a line first). A camera that does not open is a red line in the typed card, never an alarm.
  *
- * Passes: one row per pass (number · kind · party · items · due back · status word), overdue first; "New pass" is
- * one screen (returnable: from, to whom, purpose, due back, items; non-returnable: pick the dispatched return or
- * posted write-off it stands on), then "Print pass". Both fit 390 px with no sideways scroll: rows clip with an
- * ellipsis before the numbers do. Loading is grey rows with no text.
+ * Gate passes (desktop list + drawer, the Users pattern): search first, chips with live counts (All · Out now · Due back
+ * today · Overdue · Returned · Non-returnable), one row per pass under column heads, a drawer per pass (its items, its
+ * scans at the gate, Print pass, Close pass before it leaves), and "+ New pass" as a drawer with labels above the boxes.
+ *
+ * Every act is the S2c intent it was (`gate-passes/scan`, `gate-passes`, `gate-passes/:id/close`); the server asks the
+ * grants (`stores.gatepass.scan` / `.raise`) and refuses the raiser as scanner.
  */
-
-const page: React.CSSProperties = {
-  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
-  background: "var(--paper, #fff)", minHeight: "100%",
-};
-const rowStyle: React.CSSProperties = {
-  display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", overflow: "hidden", minHeight: 44,
-  borderBottom: "1px solid var(--rule, #e3e3e3)", padding: "4px 0",
-};
-const cell: React.CSSProperties = { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" };
-const num: React.CSSProperties = { flexShrink: 0, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" };
-const btn: React.CSSProperties = { minHeight: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", color: "var(--ink, #222)", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
-const word: React.CSSProperties = { flexShrink: 0, fontWeight: 600, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--ink, #222)", fontSize: 13 };
-const input: React.CSSProperties = {
-  minHeight: 44, boxSizing: "border-box", width: "100%", fontSize: 16, padding: "0 10px", borderRadius: 6,
-  border: "1px solid var(--ink, #222)", background: "var(--card, #fff)", color: "var(--ink, #222)",
-};
-const qtyBox: React.CSSProperties = { ...input, width: 64, minHeight: 40, flexShrink: 0, textAlign: "right", padding: "0 6px" };
-const unit: React.CSSProperties = { flexShrink: 0, color: "var(--dim, #5c6f66)", fontSize: 14 };
-const stack: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4 };
-
 const STATUS_KEY: Record<WireGatePass["status"], string> = {
   raised: "stores.gate.status.raised", out: "stores.gate.status.out", overdue: "stores.gate.status.overdue",
   back: "stores.gate.status.back", closed: "stores.gate.status.closed",
@@ -68,19 +55,12 @@ function useRefusal(): (e: unknown) => string {
   };
 }
 
-function Offline(): React.ReactElement | null {
-  const { t } = useTranslation();
-  return useOnline() ? null : <p role="alert" data-testid="stores-offline" style={{ margin: 0, fontWeight: 700 }}>{t("stores.ticket.offline")}</p>;
-}
-
-function GreyRows({ n = 3 }: { n?: number }): React.ReactElement {
-  return <>{Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" style={{ ...rowStyle, background: "var(--rule, #eee)", borderRadius: 4 }} />)}</>;
-}
-
 const dayLabel = (d: string, lang: string): string =>
   new Date(`${d}T00:00:00+05:30`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const whenLabel = (iso: string, lang: string): string =>
+  new Date(iso).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
 
-/** "Electric drill 2 · Bulb 4" — the pass's items in one clipped line. */
+/** "Electric drill 2 · Bulb 4" — the pass's items in one line. */
 const itemsLine = (p: WireGatePass): string => p.lines.map((l) => `${l.itemName} ${String(l.qty)}`).join(" · ");
 
 // ═══════════════════════════════ Gate (the guard) ═══════════════════════════════
@@ -88,6 +68,8 @@ const itemsLine = (p: WireGatePass): string => p.lines.map((l) => `${l.itemName}
 export const StoresGate = withStoresDock(function StoresGate(): React.ReactElement {
   const { t, i18n } = useTranslation();
   const refusal = useRefusal();
+  const online = useOnline();
+  // #1119 D6: the Gate opens on the scanner, with no tap.
   const [scanning, setScanning] = useState(cameraScanPossible());
   const [noCamera, setNoCamera] = useState(false);
   const [code, setCode] = useState("");
@@ -95,6 +77,7 @@ export const StoresGate = withStoresDock(function StoresGate(): React.ReactEleme
   const [back, setBack] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const lang = i18n.language.startsWith("hi") ? "hi" : "en";
 
   const reset = (msg: { text: string; ok: boolean } | null): void => {
     setFound(null);
@@ -122,178 +105,273 @@ export const StoresGate = withStoresDock(function StoresGate(): React.ReactEleme
       .finally(() => setBusy(false));
   };
   const p = found?.pass ?? null;
+  const overdue = p !== null && p.status === "overdue";
 
   return (
-    <div data-testid="stores-gate" className="stores-ui" style={page}>
-      <Offline />
-      <StoresTitleRow screen="gate" tour="gate-title"><h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.gate.title")}</h1></StoresTitleRow>
-      {notice !== null && (
-        <p role="status" data-tone={notice.ok ? "ok" : "refused"} style={{
-          margin: 0, fontWeight: 700, fontSize: 18, padding: "8px 12px", borderRadius: 6,
-          borderLeft: `6px solid ${notice.ok ? "var(--state-settled, #1a7f37)" : "var(--state-danger, #b42318)"}`, background: "var(--line, #eef2ef)",
-        }}>{notice.text}</p>
-      )}
-      {p !== null && found !== null ? (
-        <section data-testid="gate-pass" style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "2px solid var(--ink, #222)", paddingTop: 6 }}>
-          <div style={{ ...rowStyle, borderBottom: "none", minHeight: 0 }}>
-            <strong style={cell}>{p.passNo}</strong>
-            <span style={word}>{t(STATUS_KEY[p.status])}</span>
+    // #1119 D6 pins the root's own style: nothing on this screen scrolls sideways at 390 px.
+    <div className="pp sw flr" data-lang={lang} data-testid="stores-gate" style={{ overflowX: "hidden", maxWidth: "100%" }}>
+      <div className="flr-col">
+        <div className="flr-head" data-tour="gate-title">
+          <div className="t">
+            <h1>{t("stores.gate.title")}</h1>
+            <span className="sub">{t("stores.floor.gate.sub")}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-            <span style={{ ...word, borderStyle: "dashed" }}>{t(p.kind === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")}</span>
-            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{p.party}</span>
-          </div>
-          {p.dueBack !== null && <span>{t("stores.gate.dueBack", { date: dayLabel(p.dueBack, i18n.language) })}</span>}
-          {p.lines.map((l) => (
-            <div key={l.itemId} data-testid={`gate-line-${l.itemId}`} style={rowStyle}>
-              <span style={cell}>{l.itemName}</span>
-              {found.act === "entry" && l.out > 0 ? (
-                <input
-                  type="number" inputMode="numeric" min={0} max={l.out} aria-label={`${t("stores.gate.comingIn")} · ${l.itemName}`}
-                  value={back[l.itemId] ?? String(l.out)}
-                  onChange={(e) => setBack((b) => ({ ...b, [l.itemId]: String(Math.max(0, Math.min(l.out, Number(e.target.value.replace(/\D/g, "") || "0")))) }))}
-                  style={qtyBox}
-                />
-              ) : (
-                <span style={num}>{String(found.act === "entry" ? l.out : l.qty)}</span>
-              )}
-              <span style={unit}>{l.baseUom}</span>
+          <StoresHelp screen="gate" />
+        </div>
+        <StoresFind />
+        {!online && <p role="alert" data-testid="stores-offline" className="flr-note no">{t("stores.ticket.offline")}</p>}
+        {notice !== null && <p role="status" data-tone={notice.ok ? "ok" : "refused"} className={`flr-note ${notice.ok ? "ok" : "no"}`}>{notice.text}</p>}
+
+        {p !== null && found !== null ? (
+          <section data-testid="gate-pass" className={`flr-card ${overdue ? "stop" : "act"}`}>
+            <div className="row">
+              <span className="big">{p.passNo}</span>
+              <span className={`sw-pill ${PASS_PILL[p.status]}`}>{t(STATUS_KEY[p.status])}</span>
             </div>
-          ))}
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" style={{ ...primary, flex: 1, minHeight: 48 }} disabled={busy} onClick={act}>
-              {t(found.act === "exit" ? "stores.gate.letOut" : "stores.gate.letIn")}
-            </button>
-            <button type="button" style={btn} disabled={busy} onClick={() => reset(null)}>{t("stores.ticket.cancel")}</button>
-          </div>
-        </section>
-      ) : busy ? (
-        <div aria-busy="true"><GreyRows /></div>
-      ) : (
-        <>
-          {scanning && (
-            <QrScan
-              onRead={(text) => find(text)}
-              onClose={(why) => { setScanning(false); if (why === "unavailable") { setNoCamera(true); setNotice({ text: t("stores.ticket.cameraOff"), ok: false }); } }}
-            />
-          )}
-          {!scanning && !noCamera && cameraScanPossible() && (
-            <button type="button" data-tour="gate-scan" style={{ ...primary, minHeight: 48 }} onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.gate.scan")}</button>
-          )}
-          <label data-tour="gate-type" style={stack}>
-            <span>{t("stores.gate.typeLast4")}</span>
-            <input
-              inputMode="numeric" autoComplete="off" maxLength={4} aria-label={t("stores.gate.typeLast4")} value={code}
-              onChange={(e) => {
-                const c = e.target.value.replace(/\D/g, "").slice(0, 4);
-                setCode(c);
-                if (c.length === 4) find(c);
-              }}
-              style={{ ...input, fontSize: 20, letterSpacing: 4 }}
-            />
-          </label>
-        </>
-      )}
-    </div>
-  );
-});
-
-// ═══════════════════════════════ Passes (the store) ═══════════════════════════════
-
-export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactElement {
-  const { t } = useTranslation();
-  const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
-  const [making, setMaking] = useState(false);
-  // #1154 (D5): an F8 hit opens one pass (`?pass=<id>`) and brings it to the top.
-  const linked = (useSearch({ strict: false }) as { pass?: string }).pass;
-  const [open, setOpen] = useState<string | null>(linked ?? null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const all = q.data?.passes ?? [];
-  const passes = linked === undefined ? all : [...all.filter((p) => p.id === linked), ...all.filter((p) => p.id !== linked)];
-
-  if (making) return <NewPass onDone={(msg) => { setMaking(false); setNotice(msg); }} />;
-  return (
-    <div data-testid="stores-passes" className="stores-ui" style={page}>
-      <Offline />
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <h1 style={{ margin: 0, fontSize: 18, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("stores.gate.passesTitle")}</h1>
-        <button type="button" style={primary} onClick={() => { setNotice(null); setMaking(true); }}>{t("stores.gate.newPass")}</button>
-        <StoresHelp screen="passes" />
+            <div className="row">
+              <span className={`sw-pill ${p.kind === "returnable" ? "gd" : ""}`}>{t(p.kind === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")}</span>
+              {p.purpose !== null && <span className="dim">{t(`stores.gate.purposes.${p.purpose}`)}</span>}
+            </div>
+            <div className="kv">
+              <span>{t("stores.floor.gate.to")}</span><span>{p.party}</span>
+              <span>{t("stores.floor.gate.from")}</span><span>{p.store.name}</span>
+              <span>{t("stores.floor.gate.raisedBy")}</span><span>{p.raisedBy.name}</span>
+              {p.dueBack !== null && <><span>{t("stores.gate.dueBackLabel")}</span>
+                <span style={overdue ? { color: "var(--red)", fontWeight: 600 } : undefined}>{dayLabel(p.dueBack, lang)}</span></>}
+            </div>
+            <span className="flr-tag">{t(found.act === "entry" ? "stores.gate.comingIn" : "stores.floor.gate.itemsTag")}</span>
+            <div className="flr-lines">
+              {p.lines.map((l) => (
+                <div key={l.itemId} data-testid={`gate-line-${l.itemId}`} className="flr-line" style={{ whiteSpace: "nowrap", overflow: "hidden" }}>
+                  <span className="nm" style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>{l.itemName}</span>
+                  {found.act === "entry" && l.out > 0 ? (
+                    <input
+                      className="flr-qty" type="number" inputMode="numeric" min={0} max={l.out} aria-label={`${t("stores.gate.comingIn")} · ${l.itemName}`}
+                      value={back[l.itemId] ?? String(l.out)}
+                      onChange={(e) => setBack((b) => ({ ...b, [l.itemId]: String(Math.max(0, Math.min(l.out, Number(e.target.value.replace(/\D/g, "") || "0")))) }))}
+                    />
+                  ) : (
+                    <span className="q">{String(found.act === "entry" ? l.out : l.qty)}</span>
+                  )}
+                  <span className="u">{l.baseUom}</span>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="flr-big" disabled={busy} onClick={act}>{t(found.act === "exit" ? "stores.gate.letOut" : "stores.gate.letIn")}</button>
+            <button type="button" className="flr-btn" disabled={busy} onClick={() => reset(null)}>{t("stores.ticket.cancel")}</button>
+          </section>
+        ) : busy ? (
+          <div className="flr-card" aria-busy="true"><span className="dim">{t("stores.requests.loading")}</span></div>
+        ) : (
+          <>
+            {scanning ? (
+              <QrScan
+                onRead={(text) => find(text)}
+                onClose={(why) => { setScanning(false); if (why === "unavailable") setNoCamera(true); }}
+              />
+            ) : cameraScanPossible() ? (
+              // After a camera that did not open, the same button tries again (a permission tapped away, a busy camera).
+              <button type="button" className="flr-big" data-tour="gate-scan" onClick={() => { setNotice(null); setScanning(true); }}>{t("stores.gate.scan")}</button>
+            ) : null}
+            <div className="flr-type" data-tour="gate-type">
+              <label className="lbl" htmlFor="gate-code">{t("stores.gate.typeLast4")}</label>
+              <input
+                id="gate-code" className="flr-digits" inputMode="numeric" autoComplete="off" maxLength={4} aria-describedby="gate-code-hint" value={code}
+                onChange={(e) => {
+                  const c = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  setCode(c);
+                  if (c.length === 4) find(c);
+                }}
+              />
+              <span className="hint" id="gate-code-hint">{t("stores.floor.gate.typeHint")}</span>
+              {noCamera && <span className="nocam" data-testid="gate-no-camera">{t("stores.floor.gate.noCamera")}</span>}
+            </div>
+          </>
+        )}
       </div>
-      <StoresFind block />
-      {notice !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{notice}</p>}
-      {q.data === undefined && !q.isError ? <div aria-busy="true"><GreyRows /></div>
-        : q.isError ? <p role="status" style={{ margin: 0 }}>{t(storesErrorCode(q.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.shelf.failed")}</p>
-        : passes.length === 0 ? (
-          <StoresEmpty text={t("stores.gate.empty")} hint={t("stores.gate.emptyHint")}
-            action={<button type="button" className="gd-empty-act" onClick={() => { setNotice(null); setMaking(true); }}>{t("stores.gate.newPass")}</button>} />
-        )
-        : passes.map((p) => <PassRow key={p.id} pass={p} open={open === p.id} onToggle={() => setOpen((o) => (o === p.id ? null : p.id))} />)}
     </div>
   );
 });
+
+// ═══════════════════════════════ Gate passes (the store) ═══════════════════════════════
 
 function printPass(passId: string): Promise<void> {
   if (readPrintSetting().mode === "relay") return Promise.resolve();
   return gatePassPrint(passId).then((doc) => { if (doc !== null) void printDocumentHere(doc); });
 }
 
-function PassRow({ pass, open, onToggle }: { pass: WireGatePass; open: boolean; onToggle: () => void }): React.ReactElement {
+export const StoresPasses = withStoresDock(function StoresPasses(): React.ReactElement {
   const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("hi") ? "hi" : "en";
+  const q = useQuery({ queryKey: ["stores", "gate-passes"], queryFn: listGatePasses, retry: false });
+  // #1154 (D5): an F8 hit opens one pass (`?pass=<id>`).
+  const linked = (useSearch({ strict: false }) as { pass?: string }).pass;
+  const [open, setOpen] = useState<string | null>(linked ?? null);
+  const [making, setMaking] = useState(false);
+  const [query, setQuery] = useState("");
+  const [chip, setChip] = useState<PassChip>("all");
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (linked !== undefined) { setOpen(linked); setMaking(false); } }, [linked]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const typing = e.target instanceof HTMLElement && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT");
+      if (e.key === "/" && !typing) { e.preventDefault(); search.current?.focus(); }
+      if (e.key === "Escape") { if (making) setMaking(false); else if (open !== null) setOpen(null); else setQuery(""); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, making]);
+
+  const today = istToday();
+  const all = useMemo(() => sortPasses(q.data?.passes ?? []), [q.data]);
+  const found = all.filter((p) => matchesPass(p, query));
+  const shown = found.filter((p) => inPassChip(p, chip, today));
+  const openPass = all.find((p) => p.id === open) ?? null;
+  const startNew = (): void => { setOpen(null); setMaking(true); };
+
+  return (
+    <div className="pp sw flrw" data-lang={lang} data-testid="stores-passes">
+      <div className="sw-body">
+        <main className="sw-main">
+          <div className="sw-head">
+            <h1>{t("stores.gate.passesTitle")}</h1>
+            <span className="sub">{t("stores.floor.passes.sub")}</span>
+            <span className="grow" />
+            <StoresHelp screen="passes" />
+            <button type="button" className="sw-btn pri" data-testid="new-pass" onClick={startNew}>
+              <span aria-hidden="true">+</span>{t("stores.gate.newPass")}
+            </button>
+          </div>
+          <label className="sw-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5c6f66" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input ref={search} className="in" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("stores.floor.passes.search")}
+              aria-label={t("stores.floor.passes.search")} data-testid="passes-search" />
+            <span className="kb" aria-hidden="true">/</span>
+          </label>
+          <div className="sw-chips" role="group" aria-label={t("stores.floor.pick.chipsLabel")}>
+            {PASS_CHIPS.map((c) => {
+              const n = found.filter((p) => inPassChip(p, c, today)).length;
+              return (
+                <button key={c} type="button" data-testid={`pass-chip-${c}`} aria-pressed={chip === c}
+                  className={`sw-chip${PASS_PROBLEM_CHIPS.includes(c) && n > 0 && chip !== c ? " warn" : ""}`} onClick={() => setChip(c)}>
+                  {t(`stores.floor.passes.chip.${c}`)}<b>{n}</b>
+                </button>
+              );
+            })}
+          </div>
+          <section className="sw-list" aria-label={t("stores.gate.passesTitle")} data-tour="passes-list">
+            {q.isError ? (
+              <div className="sw-empty" role="alert">{t(storesErrorCode(q.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.err.loadFailed")}</div>
+            ) : q.data === undefined ? (
+              <div className="sw-empty">{t("stores.requests.loading")}</div>
+            ) : all.length === 0 ? (
+              <StoresEmpty text={t("stores.gate.empty")} hint={t("stores.gate.emptyHint")}
+                action={<button type="button" className="gd-empty-act" onClick={startNew}>{t("stores.gate.newPass")}</button>} />
+            ) : (
+              <>
+                <div className="gp-head" aria-hidden="true">
+                  <span>{t("stores.floor.passes.col.pass")}</span><span>{t("stores.floor.passes.col.to")}</span><span>{t("stores.floor.passes.col.items")}</span>
+                  <span>{t("stores.floor.passes.col.due")}</span><span>{t("stores.floor.passes.col.state")}</span>
+                </div>
+                {shown.length === 0 ? (
+                  <StoresEmpty text={t("stores.floor.passes.noMatch")}
+                    action={<button type="button" className="gd-empty-act" onClick={() => { setQuery(""); setChip("all"); }}>{t("stores.today.showAll")}</button>} />
+                ) : shown.map((p) => {
+                  const due = p.dueBack === null ? "" : p.status === "overdue" ? "late" : p.dueBack === today && p.status === "out" ? "today" : "";
+                  return (
+                    <button key={p.id} type="button" className="sw-row gp-row" data-testid={`pass-${p.id}`} aria-current={open === p.id} onClick={() => { setMaking(false); setOpen(p.id); }}>
+                      <span className="gp-no"><span className="n">{last4(p.passNo)}</span><span className="k">{p.passNo}</span></span>
+                      <span className="gp-cell gp-who"><span>{p.party}</span>
+                        <span className="s">{`${t(p.kind === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")}${p.purpose === null ? "" : ` · ${t(`stores.gate.purposes.${p.purpose}`)}`}`}</span></span>
+                      <span className="gp-cell gp-what"><span>{itemsLine(p)}</span><span className="s">{t("stores.ux.from", { name: p.store.name })}</span></span>
+                      <span className={`gp-due ${due}`}>{p.dueBack === null ? "—" : dayLabel(p.dueBack, lang)}</span>
+                      <span className={`sw-pill ${PASS_PILL[p.status]}`}>{t(STATUS_KEY[p.status])}</span>
+                    </button>
+                  );
+                })}
+                <div className="sw-foot">{t("stores.floor.pick.shown", { n: shown.length, total: all.length })}</div>
+              </>
+            )}
+          </section>
+        </main>
+        {making ? (
+          <NewPass onClose={() => setMaking(false)} onMade={(id) => { setMaking(false); setOpen(id); }} />
+        ) : openPass !== null ? (
+          <PassDrawer key={openPass.id} pass={openPass} onClose={() => setOpen(null)} />
+        ) : null}
+      </div>
+    </div>
+  );
+});
+
+function PassDrawer({ pass, onClose }: { pass: WireGatePass; onClose: () => void }): React.ReactElement {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("hi") ? "hi" : "en";
   const qc = useQueryClient();
   const refusal = useRefusal();
   const [closing, setClosing] = useState(false);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  const hot = pass.status === "overdue";
   return (
-    <div data-testid={`pass-${pass.id}`} style={{ display: "flex", flexDirection: "column", gap: 6, borderBottom: "1px solid var(--rule, #e3e3e3)" }}>
-      <button type="button" onClick={onToggle} aria-expanded={open}
-        style={{ display: "flex", flexDirection: "column", gap: 2, border: "none", background: "transparent", color: "inherit", textAlign: "left", padding: "6px 0", width: "100%", font: "inherit", minHeight: 44 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", whiteSpace: "nowrap", overflow: "hidden" }}>
-          <strong style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{pass.passNo.slice(-4)}</strong>
-          <span style={cell}>{pass.party}</span>
-          <span style={{ ...word, ...(hot ? { background: "var(--ink, #222)", color: "var(--paper, #fff)" } : {}) }}>{t(STATUS_KEY[pass.status])}</span>
-        </span>
-        <span style={{ display: "flex", gap: 8, width: "100%", whiteSpace: "nowrap", overflow: "hidden", fontSize: 14, color: "var(--dim, #5c6f66)" }}>
-          <span style={cell}>{`${t(pass.kind === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")} · ${itemsLine(pass)}`}</span>
-          {pass.dueBack !== null && <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{t("stores.gate.dueBack", { date: dayLabel(pass.dueBack, i18n.language) })}</span>}
-        </span>
-      </button>
-      {open && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 8 }}>
-          <span style={{ fontWeight: 600 }}>{pass.passNo}</span>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{`${pass.store.name} → ${pass.party}`}</span>
-          {pass.ref !== null && <span>{pass.ref.no}</span>}
-          {pass.lines.map((l) => (
-            <div key={l.itemId} style={{ ...rowStyle, minHeight: 32 }}>
-              <span style={cell}>{l.itemName}</span>
-              <span style={num}>{String(l.qty)}</span>
-              {pass.kind === "returnable" && l.back > 0 && <span style={{ flexShrink: 0 }}>{t("stores.gate.backCount", { n: l.back })}</span>}
-            </div>
-          ))}
-          {pass.scans.map((s, i) => (
-            <span key={i} style={{ fontSize: 13, color: "var(--dim, #5c6f66)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {`${t(`stores.gate.scanKind.${s.kind}`)} · ${s.by.name} · ${new Date(s.at).toLocaleString(i18n.language === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${s.flag === "late" ? ` · ${t("stores.ticket.syncedLate")}` : ""}`}
-            </span>
-          ))}
-          {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
-          {closing ? (
-            <div style={{ display: "flex", gap: 8 }}>
-              <label className="gd-field"><span>{t("stores.gate.reason")}</span><input aria-label={t("stores.gate.reason")} value={reason} onChange={(e) => setReason(e.target.value)} style={{ ...input, flex: 1, minWidth: 0 }} /></label>
-              <button type="button" style={primary} onClick={() => {
-                closeGatePass(pass.id, reason).then(() => qc.invalidateQueries({ queryKey: ["stores", "gate-passes"] })).catch((e: unknown) => setNotice(refusal(e)));
-              }}>{t("stores.gate.closePass")}</button>
-            </div>
-          ) : (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" style={primary} onClick={() => { printPass(pass.id).catch(() => setNotice(t("stores.shelf.failed"))); }}>{t("stores.gate.printPass")}</button>
-              {pass.status === "raised" && <button type="button" style={btn} onClick={() => setClosing(true)}>{t("stores.gate.closePass")}</button>}
-            </div>
-          )}
+    <aside className="sw-drawer" data-testid="pass-drawer" aria-label={pass.passNo}>
+      <div className="dh">
+        <div className="top">
+          <h2>{pass.passNo}</h2>
+          <span className={`sw-pill ${PASS_PILL[pass.status]}`}>{t(STATUS_KEY[pass.status])}</span>
+          <button type="button" className="x" aria-label={t("stores.requests.close")} onClick={onClose}>×</button>
         </div>
-      )}
-    </div>
+        <span className="dim">
+          {[t(pass.kind === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable"), pass.purpose === null ? null : t(`stores.gate.purposes.${pass.purpose}`),
+            `${pass.store.name} → ${pass.party}`].filter((x) => x !== null).join(" · ")}
+        </span>
+        {pass.dueBack !== null && <span className={pass.status === "overdue" ? "pk-status no" : "dim"}>{t("stores.gate.dueBack", { date: dayLabel(pass.dueBack, lang) })}</span>}
+        {pass.ref !== null && <span className="dim">{`${t(pass.ref.type === "supplier_return" ? "stores.gate.supplierReturn" : pass.ref.type === "scrap_sale" ? "stores.gate.scrapSale" : "stores.gate.writeOff")} · ${pass.ref.no}`}</span>}
+      </div>
+      <div className="db">
+        <div className="gp-sec">
+          <span className="tag">{t("stores.floor.passes.itemsTag")}</span>
+          <div className="gp-items h"><span>{t("stores.requests.col.item")}</span><span style={{ textAlign: "right" }}>{t("stores.floor.passes.qty")}</span>
+            <span style={{ textAlign: "right" }}>{t("stores.floor.passes.out")}</span><span style={{ textAlign: "right" }}>{t("stores.floor.passes.back")}</span></div>
+          {pass.lines.map((l) => (
+            <div key={l.itemId} className="gp-items l">
+              <span>{l.itemName}</span><span className="n">{l.qty}</span><span className="n">{l.out}</span><span className="n">{l.back}</span>
+            </div>
+          ))}
+        </div>
+        <div className="gp-sec" data-testid="pass-scans">
+          <span className="tag">{t("stores.floor.passes.scansTag")}</span>
+          {pass.scans.length === 0 ? <span className="dim">{t("stores.floor.passes.noScans")}</span> : pass.scans.map((s, i) => (
+            <div key={i} className="gp-scan">
+              <span className={`dot ${s.kind === "close" ? "close" : ""}`} />
+              <span>{`${t(`stores.gate.scanKind.${s.kind}`)} · ${s.by.name}${s.flag === "late" ? ` · ${t("stores.ticket.syncedLate")}` : ""}${s.reason === null ? "" : ` · ${s.reason}`}`}</span>
+              <span className="when">{whenLabel(s.at, lang)}</span>
+            </div>
+          ))}
+          <span className="pk-sub">{t("stores.floor.passes.raisedBy", { name: pass.raisedBy.name, when: whenLabel(pass.raisedAt, lang) })}</span>
+        </div>
+        {closing && (
+          <div className="gp-form">
+            <label className="span2">{t("stores.gate.reason")}
+              <input className="in" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />
+            </label>
+          </div>
+        )}
+      </div>
+      <div className="df">
+        {notice !== null && <span className="pk-status no" role="status" style={{ flexBasis: "100%" }}>{notice}</span>}
+        <button type="button" className="sw-btn pri" onClick={() => { printPass(pass.id).catch(() => setNotice(t("stores.shelf.failed"))); }}>{t("stores.gate.printPass")}</button>
+        {pass.status === "raised" && (closing ? (
+          <>
+            <button type="button" className="sw-btn" onClick={() => {
+              closeGatePass(pass.id, reason).then(() => qc.invalidateQueries({ queryKey: ["stores", "gate-passes"] })).catch((e: unknown) => setNotice(refusal(e)));
+            }}>{t("stores.gate.closePass")}</button>
+            <button type="button" className="sw-btn" onClick={() => { setClosing(false); setReason(""); }}>{t("stores.ticket.cancel")}</button>
+          </>
+        ) : (
+          <button type="button" className="sw-btn" onClick={() => setClosing(true)}>{t("stores.gate.closePass")}</button>
+        ))}
+      </div>
+    </aside>
   );
 }
 
@@ -302,11 +380,10 @@ type Purpose = (typeof PURPOSES)[number];
 
 /** A week from today, the IST calendar day, as the default due-back. */
 function inAWeek(): string {
-  const d = new Date(Date.now() + 7 * 86_400_000);
-  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return istToday(new Date(Date.now() + 7 * 86_400_000));
 }
 
-function NewPass({ onDone }: { onDone: (notice: string | null) => void }): React.ReactElement {
+function NewPass({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }): React.ReactElement {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const refusal = useRefusal();
@@ -326,20 +403,6 @@ function NewPass({ onDone }: { onDone: (notice: string | null) => void }): React
   const stores = form.data?.stores ?? [];
   const sources = form.data?.sources ?? [];
   const from = storeId ?? stores[0]?.id ?? null;
-
-  if (made !== null) {
-    return (
-      <div data-testid="stores-new-pass" className="stores-ui" style={page}>
-        <p role="status" style={{ margin: 0, fontWeight: 700 }}>{t("stores.gate.raised")}</p>
-        <strong>{made.passNo}</strong>
-        <span>{made.party}</span>
-        <span style={{ color: "var(--dim, #5c6f66)" }}>{itemsLine(made)}</span>
-        <button type="button" style={{ ...primary, minHeight: 48 }} onClick={() => { printPass(made.id).catch(() => setNotice(t("stores.shelf.failed"))); }}>{t("stores.gate.printPass")}</button>
-        <button type="button" style={btn} onClick={() => onDone(null)}>{t("stores.shelf.back")}</button>
-        {notice !== null && <p role="status" style={{ margin: 0 }}>{notice}</p>}
-      </div>
-    );
-  }
 
   const raise = (): void => {
     let body: GatePassRaise;
@@ -361,89 +424,117 @@ function NewPass({ onDone }: { onDone: (notice: string | null) => void }): React
       .finally(() => setBusy(false));
   };
 
+  if (made !== null) {
+    return (
+      <aside className="sw-drawer" data-testid="stores-new-pass" aria-label={t("stores.gate.newPass")}>
+        <div className="dh">
+          <div className="top"><h2>{made.passNo}</h2><span className={`sw-pill ${PASS_PILL[made.status]}`}>{t(STATUS_KEY[made.status])}</span>
+            <button type="button" className="x" aria-label={t("stores.requests.close")} onClick={() => onMade(made.id)}>×</button></div>
+          <span className="dim">{`${made.party} · ${itemsLine(made)}`}</span>
+        </div>
+        <div className="db"><p role="status" className="pk-status ok" style={{ margin: 0 }}>{t("stores.gate.raised")}</p></div>
+        <div className="df">
+          {notice !== null && <span className="pk-status no" role="alert" style={{ flexBasis: "100%" }}>{notice}</span>}
+          <button type="button" className="sw-btn pri" onClick={() => { printPass(made.id).catch(() => setNotice(t("stores.shelf.failed"))); }}>{t("stores.gate.printPass")}</button>
+          <button type="button" className="sw-btn" onClick={() => onMade(made.id)}>{t("stores.floor.passes.close")}</button>
+        </div>
+      </aside>
+    );
+  }
+
   return (
-    <div data-testid="stores-new-pass" className="stores-ui" style={page}>
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t("stores.gate.newPass")}</h1>
-      <div role="radiogroup" aria-label={t("stores.gate.newPass")} style={{ display: "flex", gap: 6 }}>
-        {(["returnable", "non_returnable"] as const).map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} style={{ ...(kind === k ? primary : btn), flex: 1, minWidth: 0, padding: "0 6px" }}
-            onClick={() => { setKind(k); setNotice(null); }}>
-            {t(k === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")}
-          </button>
-        ))}
+    <aside className="sw-drawer" data-testid="stores-new-pass" aria-label={t("stores.gate.newPass")}>
+      <div className="dh">
+        <div className="top"><h2>{t("stores.gate.newPass")}</h2>
+          <button type="button" className="x" aria-label={t("stores.requests.close")} onClick={onClose}>×</button></div>
       </div>
-      {form.data === undefined && !form.isError ? <div aria-busy="true"><GreyRows n={4} /></div>
-        : form.isError ? <p role="status" style={{ margin: 0 }}>{t(storesErrorCode(form.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.shelf.failed")}</p>
-        : kind === "returnable" ? (
-          <>
-            {stores.length > 1 && (
-              <label style={stack}>
-                <span>{t("stores.gate.from")}</span>
-                <select value={from ?? ""} onChange={(e) => setStoreId(e.target.value)} style={input}>
-                  {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </label>
-            )}
-            <label style={stack}>
-              <span>{t("stores.gate.party")}</span>
-              <input value={party} onChange={(e) => setParty(e.target.value)} maxLength={200} style={input} />
-            </label>
-            <div role="radiogroup" aria-label={t("stores.gate.purpose")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              {PURPOSES.map((pp) => (
-                <button key={pp} type="button" role="radio" aria-checked={purpose === pp} style={purpose === pp ? primary : btn} onClick={() => setPurpose(pp)}>
-                  {t(`stores.gate.purposes.${pp}`)}
+      <div className="db">
+        <div className="gp-form">
+          <div className="fld span2">
+            <span>{t("stores.floor.passes.kind")}</span>
+            <div role="radiogroup" aria-label={t("stores.floor.passes.kind")} className="gp-seg">
+              {(["returnable", "non_returnable"] as const).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setNotice(null); }}>
+                  {t(k === "returnable" ? "stores.gate.returnable" : "stores.gate.nonReturnable")}
                 </button>
               ))}
             </div>
-            <label style={stack}>
-              <span>{t("stores.gate.dueBackLabel")}</span>
-              <input type="date" value={dueBack} onChange={(e) => setDueBack(e.target.value)} style={input} />
-            </label>
-            {lines.map((l) => (
-              <div key={l.itemId} style={rowStyle}>
-                <span style={cell}>{l.name}</span>
-                <input inputMode="numeric" aria-label={`${t("stores.shelf.qty")} · ${l.name}`} value={l.qty}
-                  onChange={(e) => setLines((ls) => ls.map((x) => (x.itemId === l.itemId ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))}
-                  style={qtyBox} />
-                <span style={unit}>{l.uom}</span>
-                <button type="button" aria-label={`${t("stores.gate.remove")} · ${l.name}`} style={{ ...btn, padding: "0 10px" }}
-                  onClick={() => setLines((ls) => ls.filter((x) => x.itemId !== l.itemId))}>×</button>
-              </div>
-            ))}
-            <input type="search" aria-label={t("stores.shelf.search")} placeholder={t("stores.shelf.search")} value={q} onChange={(e) => setQ(e.target.value)} style={input} />
-            {q.trim().length >= 2 && found.data !== undefined && (found.data.items.length === 0
-              ? <p style={{ margin: 0 }}>{t("stores.gate.noItem")}</p>
-              : found.data.items.slice(0, 8).map((it) => (
-                <button key={it.id} type="button" style={{ ...btn, textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => {
-                  if (!lines.some((l) => l.itemId === it.id)) setLines((ls) => [...ls, { itemId: it.id, name: it.name, uom: it.baseUom, qty: "1" }]);
-                  setQ("");
-                }}>{it.name}</button>
-              )))}
-          </>
-        ) : sources.length === 0 ? (
-          <p role="status" style={{ margin: 0 }}>{t("stores.gate.noRecords")}</p>
-        ) : (
-          <div role="radiogroup" aria-label={t("stores.gate.pickRecord")} style={{ display: "flex", flexDirection: "column" }}>
-            {sources.map((s) => (
-              <button key={s.id} type="button" role="radio" aria-checked={source?.id === s.id}
-                style={{ display: "flex", flexDirection: "column", gap: 2, border: "none", borderBottom: "1px solid var(--rule, #e3e3e3)", background: source?.id === s.id ? "var(--line, #dfe7e1)" : "transparent", color: "inherit", textAlign: "left", width: "100%", font: "inherit", padding: "6px 8px", minHeight: 44, borderRadius: 6 }}
-                onClick={() => setSource(s)}>
-                <span style={{ display: "flex", gap: 8, width: "100%", whiteSpace: "nowrap", overflow: "hidden" }}>
-                  <strong style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{s.no}</strong>
-                  <span style={cell}>{s.party}</span>
-                </span>
-                <span style={{ display: "flex", gap: 8, width: "100%", whiteSpace: "nowrap", overflow: "hidden", fontSize: 14, color: "var(--dim, #5c6f66)" }}>
-                  <span style={cell}>{`${t(s.type === "supplier_return" ? "stores.gate.supplierReturn" : s.type === "scrap_sale" ? "stores.gate.scrapSale" : "stores.gate.writeOff")} · ${s.lines.map((l) => `${l.itemName} ${String(l.qty)}`).join(" · ")}`}</span>
-                </span>
-              </button>
-            ))}
           </div>
-        )}
-      {notice !== null && <p role="status" style={{ margin: 0, fontWeight: 700 }}>{notice}</p>}
-      <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" style={{ ...primary, flex: 1, minHeight: 48 }} disabled={busy || form.data === undefined} onClick={raise}>{t("stores.gate.raise")}</button>
-        <button type="button" style={btn} onClick={() => onDone(null)}>{t("stores.ticket.cancel")}</button>
+          {form.data === undefined && !form.isError ? (
+            <span className="dim span2">{t("stores.requests.loading")}</span>
+          ) : form.isError ? (
+            <span className="pk-status no span2" role="status">{t(storesErrorCode(form.error) === "not_permitted" ? "stores.gate.notYourRole" : "stores.shelf.failed")}</span>
+          ) : kind === "returnable" ? (
+            <>
+              <label>{t("stores.gate.from")}
+                <select className="in" value={from ?? ""} onChange={(e) => setStoreId(e.target.value)}>
+                  {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <label>{t("stores.gate.party")}
+                <input className="in" value={party} onChange={(e) => setParty(e.target.value)} maxLength={200} />
+              </label>
+              <div className="fld span2">
+                <span>{t("stores.gate.purpose")}</span>
+                <div role="radiogroup" aria-label={t("stores.gate.purpose")} className="gp-seg four">
+                  {PURPOSES.map((pp) => (
+                    <button key={pp} type="button" role="radio" aria-checked={purpose === pp} onClick={() => setPurpose(pp)}>{t(`stores.gate.purposes.${pp}`)}</button>
+                  ))}
+                </div>
+              </div>
+              <label>{t("stores.gate.dueBackLabel")}
+                <input className="in" type="date" value={dueBack} onChange={(e) => setDueBack(e.target.value)} />
+              </label>
+              <span className="gp-spacer" />
+              <div className="fld span2">
+                <span>{t("stores.floor.passes.itemsTag")}</span>
+                {lines.map((l) => (
+                  <div key={l.itemId} className="gp-line">
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{l.name}</span>
+                    <input className="in" inputMode="numeric" aria-label={`${t("stores.shelf.qty")} · ${l.name}`} value={l.qty}
+                      onChange={(e) => setLines((ls) => ls.map((x) => (x.itemId === l.itemId ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))} />
+                    <span className="u">{l.uom}</span>
+                    <button type="button" aria-label={`${t("stores.gate.remove")} · ${l.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.itemId !== l.itemId))}>×</button>
+                  </div>
+                ))}
+                <input className="in" type="search" aria-label={t("stores.floor.passes.addItem")} placeholder={t("stores.floor.passes.addItem")} value={q} onChange={(e) => setQ(e.target.value)} />
+                {q.trim().length >= 2 && found.data !== undefined && (found.data.items.length === 0
+                  ? <span className="dim">{t("stores.gate.noItem")}</span>
+                  : (
+                    <div className="gp-recs">
+                      {found.data.items.slice(0, 8).map((it) => (
+                        <button key={it.id} type="button" onClick={() => {
+                          if (!lines.some((l) => l.itemId === it.id)) setLines((ls) => [...ls, { itemId: it.id, name: it.name, uom: it.baseUom, qty: "1" }]);
+                          setQ("");
+                        }}>{it.name}</button>
+                      ))}
+                    </div>
+                  ))}
+              </div>
+            </>
+          ) : sources.length === 0 ? (
+            <span className="dim span2" role="status">{t("stores.gate.noRecords")}</span>
+          ) : (
+            <div className="fld span2">
+              <span>{t("stores.gate.pickRecord")}</span>
+              <span className="pk-sub" style={{ fontWeight: 400 }}>{t("stores.floor.passes.nonReturnableHint")}</span>
+              <div role="radiogroup" aria-label={t("stores.gate.pickRecord")} className="gp-recs">
+                {sources.map((s) => (
+                  <button key={s.id} type="button" role="radio" aria-checked={source?.id === s.id} onClick={() => setSource(s)}>
+                    <span><b>{s.no}</b>{` · ${s.party}`}</span>
+                    <span className="s">{`${t(s.type === "supplier_return" ? "stores.gate.supplierReturn" : s.type === "scrap_sale" ? "stores.gate.scrapSale" : "stores.gate.writeOff")} · ${s.lines.map((l) => `${l.itemName} ${String(l.qty)}`).join(" · ")}`}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+      <div className="df">
+        {notice !== null && <span className="pk-status no" role="status" style={{ flexBasis: "100%" }}>{notice}</span>}
+        <button type="button" className="sw-btn pri" disabled={busy || form.data === undefined} onClick={raise}>{t("stores.gate.raise")}</button>
+        <button type="button" className="sw-btn" onClick={onClose}>{t("stores.ticket.cancel")}</button>
+      </div>
+    </aside>
   );
 }

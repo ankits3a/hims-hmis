@@ -103,7 +103,8 @@ describe("Passes (the store)", () => {
     renderWithRouter(<StoresPasses />);
     await user.click(await screen.findByRole("button", { name: "New pass" }));
     await user.type(await screen.findByLabelText("To whom"), "Sharma Electricals");
-    await user.type(screen.getByRole("searchbox"), "dri");
+    // #1154 R7: New pass is a drawer beside the list (which has its own search box): the item search is the drawer's.
+    await user.type(within(screen.getByTestId("stores-new-pass")).getByRole("searchbox"), "dri");
     await user.click(await screen.findByRole("button", { name: "Electric drill" }));
     await user.click(screen.getByRole("button", { name: "Raise pass" }));
     expect(await screen.findByText("Pass raised")).toBeInTheDocument();
