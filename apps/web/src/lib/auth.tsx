@@ -196,3 +196,8 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error("useAuth outside AuthProvider");
   return ctx;
 }
+
+/** The same, or null outside an `AuthProvider` — for shared chrome (the walkthrough) that some tests mount bare. */
+export function useAuthOptional(): AuthState | null {
+  return useContext(AuthContext);
+}

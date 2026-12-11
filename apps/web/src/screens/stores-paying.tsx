@@ -13,6 +13,7 @@ import { AuditFlags, MsmeObjections, MsmeReport, TallyLedgers, TaxTab } from "./
 import "./stores.css";
 import type { WireGstCredit, WirePayDue, WirePayHold, WirePayRun, WirePayToBook, WirePayingDesk, WireRunToAuthorise } from "@hmis/contracts";
 import { withStoresDock } from "../components/stores/stores-screen";
+import { StoresEmpty, StoresTitleRow } from "../components/stores/stores-guide";
 
 /**
  * STORES S6a (#1116, spec "## Screens") — `/stores/pay`, THE PAYING DESK (16:9, fits 1366 × 768) and, from a notice, the
@@ -98,7 +99,7 @@ function useAct(): { busy: boolean; note: { text: string; ok: boolean } | null; 
   };
 }
 
-const Empty = (): React.ReactElement => { const { t } = useTranslation(); return <p>{t("stores.paying.empty")}</p>; };
+const Empty = (): React.ReactElement => { const { t } = useTranslation(); return <StoresEmpty text={t("stores.paying.empty")} hint={t("stores.paying.emptyHint")} />; };
 
 export const StoresPaying = withStoresDock(function StoresPaying(): React.ReactElement {
   const { t } = useTranslation();
@@ -110,7 +111,7 @@ export const StoresPaying = withStoresDock(function StoresPaying(): React.ReactE
   if (search.bill !== undefined) return <div className="stores-ui" data-testid="stores-paying" style={page}><BillHolds billId={search.bill} /></div>;
   return (
     <div className="stores-ui" data-testid="stores-paying" style={page}>
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.paying.title")}</h1>
+      <StoresTitleRow screen="pay"><h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.paying.title")}</h1></StoresTitleRow>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {TABS.map((k) => (

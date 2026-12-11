@@ -7,6 +7,7 @@ import { StoresBuyingDeskController } from "./buying-desk.controller";
 import { StoresPayingController } from "./paying.controller";
 import { StoresPlannerController } from "./planner.controller";
 import { StoresController } from "./stores.controller";
+import { StoresGoodsInController } from "./goods-in.controller";
 import { StoresTodayController } from "./today.controller";
 import { registerStoresPrinting } from "./voucher";
 import type { OnModuleInit } from "@nestjs/common";
@@ -26,9 +27,11 @@ import type { OnModuleInit } from "@nestjs/common";
   // S7 (#1117): the stock planner (`planner.controller.ts`, `/stores/planner/*`).
   // #1164: add items in bulk from photos or any sheet (`bulk.controller.ts`, `/stores/bulk/*`).
   // #1154 (R2): Today and Stock (`today.controller.ts`, `/stores/today`, `/stores/stock`, `/stores/stock/:itemId`).
+  // #1154 (R3): Requests, Receive goods and Counts (`goods-in.controller.ts`: request-board, tickets/:id/slip, goods-in, counts).
   controllers: [
     StoresController, StoresAssetsController, StoresBuyingController, StoresBuyingDeskController, StoresBuyerAgentController, StoresPayingController,
     StoresPlannerController, StoresBulkController, StoresTodayController,
+    StoresGoodsInController,
   ],
 })
 export class StoresModule implements OnModuleInit {

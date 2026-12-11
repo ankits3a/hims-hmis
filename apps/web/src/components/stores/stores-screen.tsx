@@ -1,7 +1,12 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDockTitle } from "../agent-dock";
+import { usePaletteOptional } from "../command-palette";
 import { StoresCopilot } from "./stores-copilot";
+import { StoresGuideFrame } from "./stores-guide";
+import "../../styles/paper-pine.css";
+import "../../screens/desk-one/desk-one.css";
+import "./stores-frame.css";
 
 /**
  * #1154 (owner 2026-12-08: "agent desk becomes the only footer") — EVERY STORES SCREEN ENDS IN THE STORES DOCK.
@@ -18,11 +23,20 @@ import { StoresCopilot } from "./stores-copilot";
  */
 export function StoresDock({ children }: { children?: React.ReactNode } = {}): React.ReactElement {
   const { t } = useTranslation();
+  // #1154 (D5, D10 job "Where is item X / request Y": F8, one step) — on every Stores screen F8 opens the finder, as the
+  // header's search button advertises (the shell leaves F8 to each seat: on a billing seat it takes payment).
+  const palette = usePaletteOptional();
+  useEffect(() => {
+    if (palette === null) return undefined;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === "F8" && !palette.isOpen) { e.preventDefault(); palette.open(); } };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); };
+  }, [palette]);
   // #1164: a screen with its own agent (the bulk screen answers about the lines it read) passes that dock as
   // `children`; it gets the same house bar, place and stickiness. Every other Stores screen gets the S3 concierge.
   // #1154 (spec item 8b): either way the bar reads "STORES AGENT" — named here, once, for every Stores screen.
   return (
-    <div className="pp stores-dock" data-testid="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
+    <div className="pp stores-dock" data-testid="stores-dock" data-tour="stores-dock" style={{ position: "sticky", bottom: 0, zIndex: 10, flexShrink: 0, minWidth: 0 }}>
       <AgentDockTitle.Provider value={t("agentDock.storesTitle")}>
         {children ?? <StoresCopilot variant="bar" />}
       </AgentDockTitle.Provider>
@@ -33,6 +47,7 @@ export function StoresDock({ children }: { children?: React.ReactNode } = {}): R
 const VIEWPORT = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("height", "100dvh") ? "100dvh" : "100vh";
 
 export function StoresScreen({ children }: { children: React.ReactNode }): React.ReactElement {
+  const { i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -51,9 +66,11 @@ export function StoresScreen({ children }: { children: React.ReactNode }): React
     return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
   }, []);
   return (
-    <div ref={ref} data-testid="stores-screen"
+    // #1154 D7: every framed Stores screen is a paper-and-pine screen (`.pp` + `data-lang`, as `PaperScreen` stamps them).
+    <div ref={ref} data-testid="stores-screen" className="pp stores-frame" data-lang={i18n.language.startsWith("hi") ? "hi" : "en"}
       style={{ display: "flex", flexDirection: "column", minHeight: top === null ? undefined : `calc(${VIEWPORT} - ${String(top)}px)`, minWidth: 0 }}>
-      <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}>{children}</div>
+      {/* #1154 (spec item 9): the "?" help beside the work and the role's walkthrough (`stores-guide.tsx`). */}
+      <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", minWidth: 0 }}><StoresGuideFrame>{children}</StoresGuideFrame></div>
       <StoresDock />
     </div>
   );

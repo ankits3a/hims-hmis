@@ -87,7 +87,7 @@ describe("Porter card: scan or last four, the holder named, two taps", () => {
     renderWithRouter(<StoresPorter />);
     expect(await screen.findByText("Nothing in your hands")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Scan" })).toBeNull();
-    await user.type(screen.getByRole("textbox", { name: "Type last 4" }), "0001");
+    await user.type(screen.getByRole("textbox", { name: "Last 4 digits of request no." }), "0001");
     expect(await screen.findByText("Taking from Keeper A")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Take" }));
     await waitFor(() => expect(calls.find((c) => c.path === "/stores/custody/take")?.body).toMatchObject({ code: "0001" }));
@@ -110,7 +110,7 @@ describe("Porter card: scan or last four, the holder named, two taps", () => {
       }
     };
     expect(fields()).toHaveLength(1);
-    expect(fields()[0]).toHaveAccessibleName("Type last 4");
+    expect(fields()[0]).toHaveAccessibleName("Last 4 digits of request no.");
     expect(fields()[0]).toHaveAttribute("maxlength", "4");
     noPerson();
     await user.click(screen.getByRole("button", { name: "Scan" }));
@@ -126,9 +126,9 @@ describe("Porter card: scan or last four, the holder named, two taps", () => {
     });
     const user = userEvent.setup();
     renderWithRouter(<StoresPorter />);
-    await user.type(await screen.findByRole("textbox", { name: "Type last 4" }), "9999");
+    await user.type(await screen.findByRole("textbox", { name: "Last 4 digits of request no." }), "9999");
     expect(await screen.findByText("No ticket with that number")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Type last 4" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Last 4 digits of request no." })).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Take" })).toBeNull();
   });
 });

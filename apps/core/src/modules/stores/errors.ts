@@ -214,6 +214,9 @@ export const STORES_ERROR_CODES = [
   "too_many_pages",
   "lines_refused",
   "unknown_line",
+  // #1154 (R3): Receive goods and Counts take a Stores place only: the central store, a sub-store (or, for a count, the
+  // night store); never a pharmacy store and never a department shelf.
+  "not_stores_place",
 ] as const;
 
 export type StoresErrorCode = (typeof STORES_ERROR_CODES)[number];
@@ -424,6 +427,7 @@ const STATUS: Record<StoresErrorCode, number> = {
   too_many_pages: 422,
   lines_refused: 422,
   unknown_line: 422,
+  not_stores_place: 422,
 };
 
 export function storesHttpStatus(code: StoresErrorCode): number {

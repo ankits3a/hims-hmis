@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Logger, NotFoundException, Optional, Post, Put, Query } from "@nestjs/common";
 import { RateLimited } from "../ratelimit/rate-limit";
 import { z } from "zod";
-import { newId } from "@hmis/contracts";
+import { newId, oneTimeNoticeVersion } from "@hmis/contracts";
 import { CONFIG, DB, MODULE_REGISTRY } from "../tokens";
 import { CurrentActor, RequirePermission } from "../auth/decorators";
 import { hasPermission } from "../auth/permissions";
@@ -19,7 +19,7 @@ import { IdentifierLeak, rehydrate } from "./mask";
 import { COPILOT_NAME_SOURCE, loadDayNames, maskForAsk, nameDays, nameIndexFor } from "./names";
 import type { CopilotNameSource } from "./names";
 import * as router from "./router";
-import { acknowledgeNotice, noticeSeen, phoneCopilotOn, readCopilotHealth, recordAsk, recordWrong, setPhoneCopilot } from "./ledger";
+import { COPILOT_NOTICE_VERSION, acknowledgeNotice, noticeSeen, phoneCopilotOn, readCopilotHealth, recordAsk, recordWrong, setPhoneCopilot } from "./ledger";
 import { asksHalted, listHalts, readCopilotGate } from "./halt";
 import { SpendMeter, inrToMicro } from "./spend";
 import { warnOwnersNearCap } from "./spend-warn";
@@ -102,6 +102,17 @@ export type CopilotHealthResponse = CopilotHealth & {
 };
 
 const PAUSED = "copilot.answer.paused" as const;
+
+/**
+ * #1154 D8 — which one-time notice a `?key=` names. No key: the staff notice (its own current version). A key: one of
+ * `@hmis/contracts` `ONE_TIME_NOTICES` (a role's walkthrough), and anything else is refused, never stored.
+ */
+function noticeNumber(key: string | undefined): number {
+  if (key === undefined || key === "") return COPILOT_NOTICE_VERSION;
+  const n = oneTimeNoticeVersion(key);
+  if (n === null) throw new BadRequestException("unknown notice");
+  return n;
+}
 
 export type AskResponse = {
   answer: CopilotAnswer;
@@ -420,19 +431,20 @@ export class CopilotController {
   /**
    * The staff notice (owner ruling 2026-10-10: notice first) — has THIS user dismissed it? Self-
    * scoped structurally: it reads the caller's own row and takes no user id, so it names no
-   * permission (the `GET /me/report` reasoning).
+   * permission (the `GET /me/report` reasoning). `?key=` (#1154 D8) asks the same of another
+   * one-time notice: a role's walkthrough, skipped or finished once, remembered on every computer.
    */
   @Get("notice")
-  async notice(@CurrentActor() actor: Actor): Promise<{ seen: boolean }> {
+  async notice(@CurrentActor() actor: Actor, @Query("key") key?: string): Promise<{ seen: boolean }> {
     if (actor.type !== "user") throw new ForbiddenException("user actors only");
-    return { seen: await noticeSeen(this.db, actor.id) };
+    return { seen: await noticeSeen(this.db, actor.id, noticeNumber(key)) };
   }
 
   @Post("notice")
   @HttpCode(204)
-  async dismissNotice(@CurrentActor() actor: Actor): Promise<void> {
+  async dismissNotice(@CurrentActor() actor: Actor, @Query("key") key?: string): Promise<void> {
     if (actor.type !== "user") throw new ForbiddenException("user actors only");
-    await acknowledgeNotice(this.db, actor.id);
+    await acknowledgeNotice(this.db, actor.id, noticeNumber(key));
   }
 
   /**

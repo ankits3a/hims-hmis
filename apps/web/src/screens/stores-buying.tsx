@@ -43,14 +43,21 @@ const page: React.CSSProperties = {
   maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
   background: "var(--paper, #fff)", minHeight: "100%",
 };
-const btn: React.CSSProperties = { minHeight: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", color: "var(--ink, #222)", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
-const word: React.CSSProperties = { flexShrink: 0, fontWeight: 600, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--ink, #222)", fontSize: 13, whiteSpace: "nowrap" };
-const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0", borderBottom: "1px solid var(--rule, #e3e3e3)", minWidth: 0 };
+// #1154 (R4): the house buttons and pills (paper and pine) — these pieces now open inside the one Buying screen's drawer.
+const btn: React.CSSProperties = {
+  minHeight: 44, padding: "0 14px", borderRadius: 6, border: "1px solid var(--line, #dfe7e1)", background: "var(--card, #fff)", color: "var(--ink, #132420)",
+  fontWeight: 500, flexShrink: 0,
+};
+const primary: React.CSSProperties = { ...btn, background: "var(--green, #0e6b4e)", borderColor: "var(--green, #0e6b4e)", color: "#fff", fontWeight: 600 };
+const word: React.CSSProperties = {
+  flexShrink: 0, fontWeight: 600, padding: "2px 10px", borderRadius: 999, border: "1px solid var(--line, #dfe7e1)", background: "var(--wash, #eef3ef)",
+  color: "var(--dim, #5c6f66)", fontSize: 12, whiteSpace: "nowrap",
+};
+const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0", borderBottom: "1px solid var(--line2, #ecf1ed)", minWidth: 0 };
 const cut: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const th: React.CSSProperties = { textAlign: "left", padding: "4px 6px", borderBottom: "2px solid var(--ink, #222)", fontSize: 13, ...cut };
 const td: React.CSSProperties = { padding: "4px 6px", borderBottom: "1px solid var(--rule, #e3e3e3)", fontSize: 13, ...cut };
-const input: React.CSSProperties = { minHeight: 40, minWidth: 0, boxSizing: "border-box" };
+const input: React.CSSProperties = { minHeight: 44, minWidth: 0, boxSizing: "border-box" };
 
 const money = (paise: number): string => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const rupeesToPaise = (s: string): number => Math.round(Number(s) * 100);
@@ -101,25 +108,40 @@ function useAct(): { busy: boolean; note: { text: string; ok: boolean } | null; 
   };
 }
 
+/**
+ * #1154 (R4): the route `/stores/buying` now forwards to the one Buying screen (`/stores/buy`), which opens the same
+ * sheets in its drawer and keeps these six tabs as its "Buying desk by step" view (`BuyingDeskTabs`). This component stays
+ * the tabs and the three phone sheets exactly as S5b built them; spec #1115's locked D19 and D20 render it directly.
+ */
 export const StoresBuying = withStoresDock(function StoresBuying(): React.ReactElement {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { award?: string; po?: string; tab?: string; exception?: string; quote?: string };
-  const [tab, setTab] = useState<Tab>(TABS.includes(search.tab as Tab) ? (search.tab as Tab) : "buyNow");
   if (search.award !== undefined) return <div className="stores-ui" data-testid="stores-buying" style={page}><AwardSheet id={search.award} /></div>;
   if (search.po !== undefined) return <div className="stores-ui" data-testid="stores-buying" style={page}><PoSheet id={search.po} /></div>;
   if (search.exception !== undefined) return <div className="stores-ui" data-testid="stores-buying" style={page}><ExceptionSheet id={search.exception} /></div>;
   return (
     <div className="stores-ui" data-testid="stores-buying" style={page}>
       <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.buying.title")}</h1>
+      <BuyingDeskTabs initial={search.tab} />
+    </div>
+  );
+});
+
+/** The six tabs of the desk by hand (Buy now, Grouping, RFQs, Comparisons, Awards, POs). */
+export function BuyingDeskTabs({ initial }: { initial?: string | undefined }): React.ReactElement {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>(TABS.includes(initial as Tab) ? (initial as Tab) : "buyNow");
+  return (
+    <>
       <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} style={tab === k ? primary : btn} onClick={() => setTab(k)}>{t(`stores.buying.tab.${k}`)}</button>
         ))}
       </div>
       <Desk tab={tab} />
-    </div>
+    </>
   );
-});
+}
 
 function Desk({ tab }: { tab: Tab }): React.ReactElement {
   const { t } = useTranslation();
@@ -253,7 +275,7 @@ function GroupCard({ g, exception }: { g: WireBuyGroup; exception: WireBuyExcept
 }
 
 /** Band A: the one quote (or a live rate contract), then Make PO; a reason when more than 2 % above the last price. */
-function BandAQuote({ g, onlyVendor = null }: { g: WireBuyGroup; onlyVendor?: string | null }): React.ReactElement {
+export function BandAQuote({ g, onlyVendor = null }: { g: WireBuyGroup; onlyVendor?: string | null }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   const list = useSuppliers().filter((s) => s.kyc.level === "complete" && (onlyVendor === null || s.id === onlyVendor));
@@ -313,7 +335,7 @@ function BandAQuote({ g, onlyVendor = null }: { g: WireBuyGroup; onlyVendor?: st
 }
 
 /** Bands B/C: tick at least three suppliers that can quote, a reply-by date, Make RFQ (nothing is sent yet). */
-function RfqMaker({ g }: { g: WireBuyGroup }): React.ReactElement {
+export function RfqMaker({ g }: { g: WireBuyGroup }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   const own = useSuppliers().filter((s) => s.kyc.level !== "none");
@@ -384,7 +406,7 @@ function Rfqs({ rfqs, reads }: { rfqs: WireRfq[]; reads: WireAgentProposal[] }):
   );
 }
 
-function RfqCard({ r, onRead }: { r: WireRfq; onRead: (proposalId: string) => void }): React.ReactElement {
+export function RfqCard({ r, onRead }: { r: WireRfq; onRead: (proposalId: string) => void }): React.ReactElement {
   const { t, i18n } = useTranslation();
   const act = useAct();
   const [channel, setChannel] = useState<"email" | "print" | "hand">("email");
@@ -482,7 +504,7 @@ function Comparisons({ rfqs }: { rfqs: WireRfq[] }): React.ReactElement {
   );
 }
 
-function Comparative({ rfqId }: { rfqId: string }): React.ReactElement {
+export function Comparative({ rfqId, pick = true }: { rfqId: string; pick?: boolean }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   const q = useQuery({ queryKey: ["stores-buying", "cmp", rfqId], queryFn: () => comparative(rfqId) });
@@ -543,7 +565,7 @@ function Comparative({ rfqId }: { rfqId: string }): React.ReactElement {
           </tr>
         </tbody>
       </table>
-      <div style={row}>
+      {pick && <div style={row}>
         <label style={row}>{t("stores.buying.supplier")}
           <select value={chosen ?? ""} onChange={(e) => setVendorId(e.target.value)} style={input}>
             {c.suppliers.filter((s) => s.wholeRank !== null).map((s) => <option key={s.vendorId} value={s.vendorId}>{s.name} · {rank(s.wholeRank)}</option>)}
@@ -552,7 +574,7 @@ function Comparative({ rfqId }: { rfqId: string }): React.ReactElement {
         {chosen !== l1 && <input aria-label={t("stores.buying.reason")} placeholder={t("stores.buying.reasonNeeded")} style={{ ...input, flex: 1 }} value={reason} onChange={(e) => setReason(e.target.value)} />}
         <button type="button" style={primary} disabled={act.busy || chosen === null}
           onClick={() => void act.run(() => proposeAward({ rfqId, vendorId: chosen!, reason: reason.trim() || null }), t("stores.buying.proposed"))}>{t("stores.buying.proposeAward")}</button>
-      </div>
+      </div>}
       <Notice n={act.note} />
     </div>
   );
@@ -624,7 +646,7 @@ function Kv({ k, v }: { k: string; v: React.ReactNode }): React.ReactElement {
   );
 }
 
-function AwardSheet({ id }: { id: string }): React.ReactElement {
+export function AwardSheet({ id, heading = true }: { id: string; heading?: boolean }): React.ReactElement {
   const { t } = useTranslation();
   const refused = useRefusal();
   const q = useQuery({ queryKey: ["stores-buying", "award", id], queryFn: () => getAward(id) });
@@ -643,7 +665,7 @@ function AwardSheet({ id }: { id: string }): React.ReactElement {
   };
   return (
     <div data-testid="approve-sheet" style={sheet}>
-      <h1 style={{ margin: 0, fontSize: 18 }}>{a.rfqNo ?? t("stores.buying.oneQuote")}</h1>
+      {heading && <h1 style={{ margin: 0, fontSize: 18 }}>{a.rfqNo ?? t("stores.buying.oneQuote")}</h1>}
       <Kv k={t("stores.buying.value")} v={money(a.totalPaise)} />
       <Kv k={t("stores.buying.band")} v={<Band band={a.band} />} />
       <Kv k={t("stores.buying.supplier")} v={vendors} />
@@ -675,7 +697,7 @@ function AwardSheet({ id }: { id: string }): React.ReactElement {
   );
 }
 
-function PoSheet({ id }: { id: string }): React.ReactElement {
+export function PoSheet({ id, heading = true }: { id: string; heading?: boolean }): React.ReactElement {
   const { t } = useTranslation();
   const refused = useRefusal();
   const q = useQuery({ queryKey: ["stores-buying", "po", id], queryFn: () => poSheet(id) });
@@ -686,7 +708,7 @@ function PoSheet({ id }: { id: string }): React.ReactElement {
   const p = after ?? q.data;
   return (
     <div data-testid="approve-sheet" style={sheet}>
-      <h1 style={{ margin: 0, fontSize: 18 }}>{p.poNo}</h1>
+      {heading && <h1 style={{ margin: 0, fontSize: 18 }}>{p.poNo}</h1>}
       <Kv k={t("stores.buying.value")} v={money(p.totalPaise)} />
       {p.band !== null && <Kv k={t("stores.buying.band")} v={<Band band={p.band} />} />}
       <Kv k={t("stores.buying.supplier")} v={p.vendorName} />
@@ -713,7 +735,7 @@ function PoSheet({ id }: { id: string }): React.ReactElement {
 /* ─────────────── S5c: the buyer agent's drafts ─────────────── */
 
 /** The night's groups (the agent's preview): Make group is the buyer's tap; nothing is grouped, sent or ordered before it. */
-function AgentGroups({ drafts }: { drafts: WireAgentProposal[] }): React.ReactElement {
+export function AgentGroups({ drafts }: { drafts: WireAgentProposal[] }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   return (
@@ -780,11 +802,11 @@ function useBlobUrl(b64: string | undefined): string | null {
 }
 
 /** Quote entry from a PDF (16:9): the PDF page on the left, the draft lines on the right, each with its source. */
-function QuoteRead({ id, onClose }: { id: string; onClose: () => void }): React.ReactElement {
+export function QuoteRead({ id, onClose, narrow: oneColumn = false }: { id: string; onClose: () => void; narrow?: boolean }): React.ReactElement {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-buying", "draft", id], queryFn: () => getDraft(id) });
   const pdf = useQuery({ queryKey: ["stores-buying", "draft-pdf", id], queryFn: () => draftPdf(id), staleTime: Infinity });
-  const narrow = typeof window !== "undefined" && window.innerWidth < 900;
+  const narrow = oneColumn || (typeof window !== "undefined" && window.innerWidth < 900);
   const url = useBlobUrl(pdf.data?.pdfBase64);
   if (q.isPending) return <GreyRows n={4} />;
   if (q.isError) return <Notice n={{ text: t("stores.buying.notYours"), ok: false }} />;
@@ -847,7 +869,7 @@ function ReadLine({ p, lineIdx }: { p: WireAgentProposal; lineIdx: number }): Re
 }
 
 /** The scorecard in words, from rows: "On time 2 of 3 · Fill 7 of 9 · Rejected 0 of 7". */
-function ScoreWords({ vendorId }: { vendorId: string }): React.ReactElement | null {
+export function ScoreWords({ vendorId }: { vendorId: string }): React.ReactElement | null {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["stores-buying", "score", vendorId], queryFn: () => scorecard(vendorId), retry: false, staleTime: 300_000 });
   if (q.data === undefined) return null;
@@ -862,7 +884,7 @@ function ScoreWords({ vendorId }: { vendorId: string }): React.ReactElement | nu
 
 /* ─────────────── S5c: single source / emergency, advances ─────────────── */
 
-function ExceptionMaker({ g, onDone }: { g: WireBuyGroup; onDone: () => void }): React.ReactElement {
+export function ExceptionMaker({ g, onDone }: { g: WireBuyGroup; onDone: () => void }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   const list = useSuppliers().filter((s) => s.kyc.level !== "none");
@@ -895,7 +917,7 @@ function ExceptionMaker({ g, onDone }: { g: WireBuyGroup; onDone: () => void }):
   );
 }
 
-function AdvanceForm({ poId, onDone }: { poId: string; onDone: () => void }): React.ReactElement {
+export function AdvanceForm({ poId, onDone }: { poId: string; onDone: () => void }): React.ReactElement {
   const { t } = useTranslation();
   const act = useAct();
   const [pct, setPct] = useState("30");
@@ -947,7 +969,7 @@ function AdvanceDecision({ a, onDone }: { a: NonNullable<WireStoresPoSheet["adva
 }
 
 /** The phone sheet of a single-source or emergency purchase: the one tap of whoever holds the next step. */
-function ExceptionSheet({ id }: { id: string }): React.ReactElement {
+export function ExceptionSheet({ id, heading = true }: { id: string; heading?: boolean }): React.ReactElement {
   const { t, i18n } = useTranslation();
   const refused = useRefusal();
   const q = useQuery({ queryKey: ["stores-buying", "exception", id], queryFn: () => getException(id) });
@@ -963,7 +985,7 @@ function ExceptionSheet({ id }: { id: string }): React.ReactElement {
   };
   return (
     <div data-testid="exception-sheet" style={sheet}>
-      <h1 style={{ margin: 0, fontSize: 18 }}>{t(`stores.buying.exception.${e.kind}`)}</h1>
+      {heading && <h1 style={{ margin: 0, fontSize: 18 }}>{t(`stores.buying.exception.${e.kind}`)}</h1>}
       <Kv k={t("stores.buying.value")} v={money(e.valuePaise)} />
       <Kv k={t("stores.buying.supplier")} v={e.vendorName} />
       <Kv k={t("stores.buying.reason")} v={e.reason} />

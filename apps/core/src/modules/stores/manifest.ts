@@ -94,7 +94,7 @@ export const storesManifest: ModuleManifest = {
     { label: "Control tower", path: "/stores/tower", permission: "stores.tower.read" },
     { label: "Assets", path: "/stores/assets", permission: "stores.assets.read" },
     { label: "Buying", path: "/stores/buy", permission: "stores.buying.manage" },
-    { label: "Buying desk", path: "/stores/buying", permission: "stores.buying.manage" },
+    { label: "Buying, step by step", path: "/stores/buying", permission: "stores.buying.manage" },
     { label: "Paying desk", path: "/stores/pay", permission: "materials.bills.manage" },
   ],
   permissions: [
