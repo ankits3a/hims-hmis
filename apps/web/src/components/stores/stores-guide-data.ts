@@ -40,15 +40,17 @@ export const STORES_TOURS: Readonly<Record<StoresTourRole, Tour>> = {
     ["low", ["today-chip-running_low"]],
     ["agent", DOCK],
   ]),
+  // #1154 R6: a ward's /stores is My shelf (the board's Shelf.dc.html): its list, the pinned "Ask for stock", the gold
+  // "Arriving now" card; the shelf picker and the role links stay as the fallbacks for several shelves or none.
   ward: tour("ward", "/stores", [
-    ["shelf", ["stores-my-shelves", "stores-links"]],
-    ["ask", ["stores-link-topup"]],
-    ["arriving", ["stores-link-receive"]],
+    ["shelf", ["shelf-list", "shelf-title", "stores-my-shelves", "stores-links"]],
+    ["ask", ["shelf-ask", "ask-list", "stores-link-topup"]],
+    ["arriving", ["shelf-arriving", "arriving-list", "stores-link-receive"]],
     ["help", HELP],
     ["agent", DOCK],
   ]),
   hod: tour("hod", "/stores/approve", [
-    ["list", ["approve-list", "stores-link-approve"]],
+    ["list", ["approve-list", "approve-title", "stores-link-approve"]],
     ["decide", ["approve-card"]],
     ["help", HELP],
     ["agent", DOCK],
