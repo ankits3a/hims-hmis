@@ -1,0 +1,131 @@
+/*
+  #1154 (phase 2, slice R8) — SETUP, the board's Setup artboard in the house frame. The list half is Stock's (`stores-work.css`
+  `.stw`: search first, chips with live counts, one compact list that scrolls inside its box); the record and the "+ New"
+  drawers are the Users screen's (`admin-users.css` `.au-drawer wide`: the list steps aside at 1200 px and up, the whole page
+  at 900 px and below). Only what neither has lives here: the tab strip, each tab's columns, the segmented "How it is kept",
+  the gold "looks like an existing item" card, and Usual stock's one editable table per shelf.
+*/
+
+/* ── the tab strip (board: 14 px, the open tab bold over a 2 px pine rule, its count in mono) ── */
+.stw .sst-tabs { flex: none; display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.stw .sst-tabs::-webkit-scrollbar { display: none; }
+.stw button.sst-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; margin-bottom: -1px; box-sizing: border-box;
+  font-size: 14px; color: var(--dim); border-bottom: 2px solid transparent; white-space: nowrap; cursor: pointer;
+}
+.stw button.sst-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--green); }
+.stw .sst-tab b { font-family: "IBM Plex Mono", monospace; font-weight: 400; color: var(--faint); }
+.stw .sst-tab b.gd { color: #7a4c08; }
+
+/* ── each tab's columns ── */
+.stw .stw-grid.sst-items { grid-template-columns: minmax(0, 1fr) 190px 150px 110px; }
+.stw .stw-grid.sst-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 100px minmax(0, 220px); }
+.stw .stw-grid.sst-stores { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 130px minmax(0, 220px); }
+.stw .stw-grid.sst-shelves { grid-template-columns: minmax(0, 1fr) 170px 150px minmax(0, 220px); }
+.stw .stw-grid.sst-asks { grid-template-columns: minmax(0, 1fr) minmax(0, 220px) 110px 140px; }
+.stw .stw-grid.sst-usual { grid-template-columns: minmax(0, 1fr) 96px 128px 112px 80px; }
+.stw .sst-child { padding-left: 22px; position: relative; }
+.stw .sst-child::before { content: "↳"; position: absolute; left: 4px; top: 0; color: var(--faint); }
+.stw .sst-cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stw .sst-cell.dim { color: var(--dim); }
+.stw .sst-mono { font-family: "IBM Plex Mono", monospace; color: var(--dim); }
+.stw .stw-row.dup { background: rgba(221, 143, 28, .05); box-shadow: inset 3px 0 0 var(--gold); }
+.stw .stw-row.off .stw-what > b { color: var(--dim); }
+.stw .stw-what.sst-prose > span { font-family: inherit; font-size: 13px; white-space: normal; }
+
+/* ── a tab's own search row: the search, a picker, and that tab's "+ New" ── */
+.stw .sst-find { flex: none; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.stw .sst-find .stw-search { flex: 1 1 360px; }
+.stw .sst-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+.stw button.sst-seg-b { min-height: 44px; padding: 0 14px; font-size: 14px; color: var(--dim); white-space: nowrap; }
+.stw button.sst-seg-b[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 600; }
+.stw .sst-note { margin: 0; font-size: 13px; color: var(--dim); }
+.stw .sst-said { margin: 0; font-size: 13px; font-weight: 600; color: var(--green); }
+.stw .sst-said.err { color: var(--red); }
+
+/* ── Usual stock: one table per shelf, edited in place, saved together ── */
+.pp .stw .sst-usual input.in { height: 38px; font-family: "IBM Plex Mono", monospace; font-size: 14px; padding: 0 8px; }
+.stw .sst-usual.stw-row.changed { background: rgba(221, 143, 28, .05); box-shadow: inset 3px 0 0 var(--gold); }
+.stw .sst-usual.stw-row.bad { box-shadow: inset 3px 0 0 var(--red); }
+.stw .sst-usual .unit { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); }
+.stw .sst-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line2, #ecf1ed); }
+.pp .stw .sst-add select.in { flex: 1 1 260px; min-width: 0; }
+.stw .sst-savebar { flex: none; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--card); }
+.stw .sst-savebar .grow { flex: 1 1 auto; }
+.stw .sst-savebar .stw-btn:disabled { opacity: .4; cursor: not-allowed; }
+.stw .sst-sugg { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+
+/* ── the drawers (admin-users.css `.au-drawer` is the frame; these are the board's insides) ── */
+.sst-drawer .dh .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sst-drawer .dh .k { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; color: var(--green); text-transform: uppercase; }
+.pp[data-lang="hi"] .sst-drawer .dh .k { letter-spacing: 0; font-size: 12px; text-transform: none; }
+.sst-drawer .dh h2 { margin: 0; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+.sst-drawer .dh .sub { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.sst-drawer .dh .sub.mo { font-family: "IBM Plex Mono", monospace; font-size: 12.5px; }
+.sst-drawer .au-drawer-x, .sst-drawer .x { width: 44px; height: 44px; }
+.sst-drawer .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sst-drawer .grid2 > .span2 { grid-column: span 2; }
+.sst-drawer .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sst-drawer .lbl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.sst-drawer .lbl .hint { font-weight: 400; }
+.sst-drawer .val { min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--wash); font-size: 14px; overflow-wrap: anywhere; }
+.sst-drawer .val.mo { font-family: "IBM Plex Mono", monospace; font-size: 13.5px; }
+.pp .sst-drawer .in.mo { font-family: "IBM Plex Mono", monospace; font-size: 13.5px; }
+.sst-drawer .sugg { font-family: "IBM Plex Sans", sans-serif; font-size: 12px; font-weight: 600; color: var(--green); }
+.sst-drawer .segs { display: flex; gap: 6px; flex-wrap: wrap; }
+.sst-drawer .segs .qp { height: auto; min-height: 36px; padding: 0 12px; font-size: 13px; }
+.sst-drawer .like {
+  margin: 0; padding: 10px 12px; border: 1px solid var(--gold-line); border-radius: 8px; background: rgba(221, 143, 28, .08);
+  font-size: 13px; color: #7a4c08; overflow-wrap: anywhere;
+}
+.sst-drawer .like button.link, .sst-drawer .like a { color: var(--green); font-weight: 600; text-decoration: underline; }
+.sst-drawer button.btn, .sst-drawer a.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; box-sizing: border-box; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
+}
+.sst-drawer button.btn.pri, .sst-drawer a.btn.pri { border: 0; background: var(--green); color: #fff; font-weight: 600; padding: 0 16px; }
+.sst-drawer button.btn.danger { color: var(--red); border-color: var(--red-line); font-weight: 600; }
+.sst-drawer button.btn:disabled { opacity: .4; cursor: not-allowed; }
+.sst-drawer .btn.fit { width: max-content; max-width: 100%; }
+.sst-drawer .df .grow { flex: 1 1 auto; }
+.sst-drawer .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line2, #ecf1ed); font-size: 14px; }
+.sst-drawer .row > span:first-child { color: var(--dim); }
+.sst-drawer .row b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.sst-drawer .ok { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--green); }
+.sst-drawer .usual { display: grid; grid-template-columns: minmax(0, 1fr) 100px 100px; gap: 8px; align-items: center; font-size: 13.5px; }
+.sst-drawer .usual .h { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim); }
+.pp .sst-drawer .usual input.in { height: 38px; font-family: "IBM Plex Mono", monospace; }
+.sst-drawer .confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--wash); }
+.sst-drawer .confirm p { margin: 0; font-size: 13px; }
+.sst-drawer .confirm .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.sst-drawer .refusal { margin: 0; font-size: 12.5px; color: var(--red); }
+.sst-drawer .picks { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── a phone: rows are cards, the tabs scroll sideways inside themselves, every control 44 px ── */
+@media (max-width: 640px) {
+  .stw .sst-tabs { margin: 0 -16px; padding: 0 16px; }
+  .stw .sst-find .stw-search { flex: 1 1 100%; }
+  .stw .sst-find > .stw-btn, .stw .sst-find > .sst-seg { flex: 1 1 auto; }
+  .stw .stw-grid.sst-items, .stw .stw-grid.sst-groups, .stw .stw-grid.sst-stores, .stw .stw-grid.sst-shelves, .stw .stw-grid.sst-asks {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "w s" "a b"; row-gap: 4px; column-gap: 10px; padding: 10px 14px;
+  }
+  .stw .stw-grid.sst-row > :nth-child(1) { grid-area: w; }
+  .stw .stw-grid.sst-row > :nth-child(2) { grid-area: a; }
+  .stw .stw-grid.sst-row > :nth-child(3) { grid-area: s; justify-self: end; align-self: start; }
+  .stw .stw-grid.sst-row > :nth-child(4) { grid-area: b; justify-self: end; }
+  .stw .stw-grid.sst-row > :empty { display: none; }
+  .stw .sst-cell { white-space: normal; overflow-wrap: anywhere; }
+  .stw .stw-grid.sst-usual { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "n n u" "a b c"; row-gap: 6px; padding: 10px 14px; }
+  .stw .stw-grid.sst-usual > :nth-child(1) { grid-area: n; }
+  .stw .stw-grid.sst-usual > :nth-child(2) { grid-area: a; }
+  .stw .stw-grid.sst-usual > :nth-child(3) { grid-area: b; }
+  .stw .stw-grid.sst-usual > :nth-child(4) { grid-area: c; }
+  .stw .stw-grid.sst-usual > :nth-child(5) { grid-area: u; justify-self: end; }
+  .stw .stw-colhead.sst-usual { display: none; }
+  .stw .sst-usual .lbl-ph { display: block; font-size: 11px; color: var(--dim); }
+  .stw .sst-savebar { position: sticky; bottom: 64px; z-index: 5; }
+  .sst-drawer .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .sst-drawer .grid2 > .span2 { grid-column: auto; }
+  .sst-drawer .usual { grid-template-columns: minmax(0, 1fr) 84px 84px; }
+}
+@media (min-width: 641px) { .stw .sst-usual .lbl-ph { display: none; } }
