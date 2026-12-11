@@ -3174,6 +3174,29 @@
     "privacy": "Privacy policy",
     "offline": "No signal. Try again"
   },
+  "myHr": {
+    "title": "My HR",
+    "unlinked": "Your HR record is not set up yet. Ask HR.",
+    "job": "Job",
+    "leave": "Leave",
+    "credentials": "Credentials",
+    "trainingTitle": "Training",
+    "credExpired": "{{name}} expired",
+    "credExpiring_one": "{{name}} expires in {{count}} day",
+    "credExpiring_other": "{{name}} expires in {{count}} days",
+    "training": {
+      "due_soon": "{{name}} due",
+      "overdue": "{{name}} overdue"
+    },
+    "back": "Back",
+    "noLeaveShort": "No balance yet",
+    "noneShort": "None",
+    "allValid": "All valid",
+    "allDone": "All done",
+    "askOnWeb": "To correct a detail, open My HR on the web.",
+    "more_one": "+{{count}} more",
+    "more_other": "+{{count}} more"
+  },
   "myLeave": {
     "title": "My leave",
     "back": "Back",

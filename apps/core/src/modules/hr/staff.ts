@@ -369,6 +369,8 @@ const KIND_BY_EVENT: Record<string, HrHistoryItem["kind"]> = {
   "hr.privilege_granted": "privilege_granted", "hr.privilege_withdrawn": "privilege_withdrawn",
   // #1181 HR-3 — training.
   "hr.training_recorded": "training_recorded", "hr.training_record_voided": "training_voided",
+  // #1183 HR-5 — letters (the label only; the pay figure is never in the event).
+  "hr.letter_issued": "letter_issued",
 };
 
 /**

@@ -40,6 +40,8 @@ flowchart LR
   hr_credentials[hr-credentials] --> roster[roster]
   hr_leave[hr-leave] --> hr[hr]
   hr_leave[hr-leave] --> roster[roster]
+  hr_letters[hr-letters] --> hr[hr]
+  hr_requests[hr-requests] --> hr[hr]
   hr_training[hr-training] --> hr[hr]
   hr[hr] --> auth[auth]
   hr[hr] --> org[org]
@@ -159,6 +161,8 @@ flowchart LR
 | `housekeeping.ts` | module housekeeping | `hk_areas`, `hk_checklists`, `hk_contractors`, `hk_door_requests`, `hk_floor_stores`, `hk_inspections`, `hk_rota_places`, `hk_rotas`, `hk_rounds`, `hk_staff`, `hk_work` |
 | `hr-credentials.ts` | kernel | `hr_credential_reminders`, `hr_privileges` |
 | `hr-leave.ts` | kernel | `hr_leave_ledger`, `hr_leave_rules` |
+| `hr-letters.ts` | kernel | `hr_letters` |
+| `hr-requests.ts` | kernel | `hr_correction_requests` |
 | `hr-training.ts` | kernel | `hr_training_courses`, `hr_training_records`, `hr_training_sessions` |
 | `hr.ts` | module hr | `hr_checklist_items`, `hr_staff`, `hr_staff_jobs` |
 | `icu.ts` | module icu | `icu_alarm_events`, `icu_alarm_limits`, `icu_alarms`, `icu_bundles`, `icu_chart_hours`, `icu_chart_values`, `icu_device_links`, `icu_family_updates`, `icu_feed_batches`, `icu_feed_gaps`, `icu_gateway_codes`, `icu_gateways`, `icu_lines`, `icu_numerics`, `icu_numerics_minute`, `icu_request_events`, `icu_requests`, `icu_slots`, `icu_visit_slots` |

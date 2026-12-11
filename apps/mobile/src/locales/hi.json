@@ -3174,6 +3174,29 @@
     "privacy": "गोपनीयता नीति",
     "offline": "सिग्नल नहीं। फिर कोशिश करें"
   },
+  "myHr": {
+    "title": "मेरा HR",
+    "unlinked": "आपका HR रिकॉर्ड अभी नहीं बना है। HR से पूछें।",
+    "job": "नौकरी",
+    "leave": "छुट्टी",
+    "credentials": "प्रमाणपत्र",
+    "trainingTitle": "प्रशिक्षण",
+    "credExpired": "{{name}} की अवधि समाप्त",
+    "credExpiring_one": "{{name}} {{count}} दिन में समाप्त",
+    "credExpiring_other": "{{name}} {{count}} दिन में समाप्त",
+    "training": {
+      "due_soon": "{{name}} देय",
+      "overdue": "{{name}} बकाया"
+    },
+    "back": "वापस",
+    "noLeaveShort": "अभी शेष नहीं",
+    "noneShort": "कोई नहीं",
+    "allValid": "सब मान्य",
+    "allDone": "सब पूरा",
+    "askOnWeb": "कोई विवरण सुधारने के लिए वेब पर मेरा HR खोलें।",
+    "more_one": "+{{count}} और",
+    "more_other": "+{{count}} और"
+  },
   "myLeave": {
     "title": "मेरी छुट्टी",
     "back": "वापस",

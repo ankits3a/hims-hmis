@@ -136,6 +136,9 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   hr_duties_to_cover: { category: "roster", link: "onNow" },
   // #1179 HR-1 — a credential expiring: there is no phone screen for it yet, so the general switch and home.
   hr_credential_expiring: { category: "alert", link: "home" },
+  // #1182 HR-4 — a correction request (HR) and its answer (the person): no phone screen fits yet, so home.
+  hr_correction_request: { category: "alert", link: "home" },
+  hr_correction_decided: { category: "alert", link: "home" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };

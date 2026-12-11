@@ -8,3 +8,4 @@ export * from "./events";
 export { HR_LEAVE_ACTOR, LEAVE_RULES_FROM, countLeaveDays, seedLeaveRules } from "./leave";
 export { DEFAULT_TRAINING_COURSES, HR_TRAINING_ACTOR, seedTrainingCourses, trainingStatus } from "./training";
 export { HR_LEAVE_CONSUMER, accrueLeave, closeLeaveYear, hrLeaveConsumer } from "./leave-jobs";
+export { NOTICE_CORRECTION_DECIDED, NOTICE_CORRECTION_REQUEST } from "./my-hr";

@@ -70,6 +70,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/housekeeping/reports` | `apps/web/src/screens/hk-reports` |
 | `/housekeeping/rota` | `apps/web/src/screens/hk-rota` |
 | `/housekeeping/setup` | `apps/web/src/screens/hk-setup` |
+| `/hr/requests` | `apps/web/src/screens/hr-requests` |
 | `/hr/staff` | `apps/web/src/screens/hr-staff` |
 | `/hr/training` | `apps/web/src/screens/hr-training` |
 | `/icu` | `apps/web/src/screens/icu-station` |
@@ -125,6 +126,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/materials/items` | `(redirect)` |
 | `/materials/transfers` | `(redirect)` |
 | `/materials/vendors` | `(redirect)` |
+| `/me/hr` | `apps/web/src/screens/my-hr` |
 | `/me/reach` | `apps/web/src/screens/my-reach` |
 | `/merge` | `apps/web/src/screens/merge-review` |
 | `/my-day` | `apps/web/src/screens/my-day` |
