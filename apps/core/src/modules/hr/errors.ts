@@ -21,15 +21,18 @@ export const HR_ERROR_CODES = [
   "not_linked", "request_open", "not_open", "correction_not_found",
   // #1183 HR-5 — letters.
   "letter_not_found", "monthly_gross_required", "monthly_gross_not_for_kind", "letter_not_for_type", "not_confirmed", "not_leaving",
+  // #1184 HR-6 — case files.
+  "case_not_found", "complainant_required", "complainant_is_subject", "late_needs_reason", "step_out_of_order", "reply_window_open",
+  "appeal_window_open",
 ] as const;
 export type HrErrorCode = (typeof HR_ERROR_CODES)[number];
 
 const NOT_FOUND: readonly HrErrorCode[] = [
   "staff_not_found", "unknown_pin", "unknown_department", "unknown_manager", "unknown_checklist_item", "credential_not_found", "privilege_not_found",
-  "course_not_found", "training_record_not_found", "correction_not_found", "letter_not_found",
+  "course_not_found", "training_record_not_found", "correction_not_found", "letter_not_found", "case_not_found",
 ];
 const BAD: readonly HrErrorCode[] = ["bad_grade", "bad_mobile", "contract_end_required", "bad_dates", "no_change", "last_day_in_future", "change_before_joining",
-  "monthly_gross_required", "monthly_gross_not_for_kind"];
+  "monthly_gross_required", "monthly_gross_not_for_kind", "complainant_required", "complainant_is_subject", "late_needs_reason"];
 
 export class HrError extends Error {
   constructor(readonly code: HrErrorCode, readonly detail: Record<string, unknown> = {}) { super(code); }

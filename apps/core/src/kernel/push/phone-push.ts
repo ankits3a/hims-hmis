@@ -136,6 +136,8 @@ const BY_ALERT_KIND: Record<string, { category: PushCategory; link: PushLink }> 
   // #1182 HR-4 — a correction request (HR) and its answer (the person): no phone screen fits yet, so home.
   hr_correction_request: { category: "alert", link: "home" },
   hr_correction_decided: { category: "alert", link: "home" },
+  // #1184 HR-6 — a case needs you: case files are web-only, so home.
+  hr_case_needs_you: { category: "alert", link: "home" },
 };
 export function routeOfAlertKind(kind: string): { category: PushCategory; link: PushLink } {
   return BY_ALERT_KIND[kind] ?? { category: "alert", link: "home" };

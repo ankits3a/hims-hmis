@@ -186,3 +186,35 @@ Spec: `docs/specs/1183-hr-letters.md` (D1..D6).
   `apps/web/src/lib/hr-letters-api.ts`. The print window is opened IN THE CLICK, before the POST, then the letter's HTML
   is written into it (`openReportPdf` pattern), so a pop-up blocker does not eat it. History shows `letter_issued`
   (label only). Migration is `0258_hr_letters` (stacked on HR-4's 0257).
+
+## 10. HR-6 (#1184) — staff-relations case files
+Spec: `docs/specs/1184-hr-staff-relations.md` (D1..D6).
+- `kernel/db/schema/hr-relations.ts` — `hr_cases` (number unique, kind, subject/complainant staff, clock dates, status =
+  last step), `hr_case_steps` (never updated or deleted), `hr_case_reads` (one row per read of one case). Migration
+  `0259_hr_relations`. Contracts: `packages/contracts/src/hr-cases.ts` — kinds, codes GR/IC/DC, `HR_CASE_PERMISSIONS`,
+  and `nextCaseSteps`, the ONE order table (the server's `step_out_of_order` and the web's "Add step" list).
+- `cases.ts` — `openCase`, `addCaseStep`, `listCases`, `readCase` (the read row and `hr.case_read` in the read's own
+  transaction), `nextDueOf` (the clock that runs at a status), `casePeople`, `tellOfNewCase`, `sendCaseReminders`.
+  `cases.controller.ts` — `/hr/cases…`.
+- Permissions: one per kind (`hr.grievance.manage`, `hr.posh.manage`, `hr.discipline.manage`). The route guard admits
+  any of the three (`alsoAdmits`); each handler then asks the kind's own (query, body or the stored case) and answers
+  403 before reading anything else, so a refused read writes no read row. POSH is held ONLY by `posh_internal_committee`.
+- Clocks (IST dates, set only by the server): grievance `decide_by` = opened + 30 (runs at received/acknowledged);
+  POSH `inquiry_by` = opened + 90 (received/inquiry), `action_by` = report + 60 (report); discipline `reply_due` =
+  opened + 7 (charge_issued), `appeal_until` = decision + 15 (decision). Due soon = the running clock ≤ asOf + 7.
+  `GET /hr/cases` takes `asOf` so tests never pin a date. A case opens on today; a step is dated today or earlier and
+  never before the last step (`bad_dates`).
+- Discipline: a decision dated ON or before `reply_due` with no `reply_received` step → `reply_window_open`; `closed`
+  only after `appeal_until`, or at once after an `appeal_decided` step (`appeal_window_open`).
+- Late: grievance incident more than 12 calendar months before opening, POSH more than 3 → `late_needs_reason` (400)
+  unless `lateReason` is given.
+- Privacy: events carry the case id only (`hr.case_opened`, `hr.case_step_recorded`, `hr.case_read`) — no staff id, so
+  `historyOf` never finds one. Notice `hr_case_needs_you`: title "A case needs you", empty body, refType `hr_case`; to
+  the kind's other hospital-scope holders on opening, and to every holder when the running clock is ≤ 2 days away or
+  past (once per clock date: the source key). The reminder rides `sendCredentialReminders`' daily 07:00 IST run (no
+  new job, so no alerts.yml change); its failure is logged and never stops the credential reminders.
+- `GET /hr/cases/people` — name and code of every record not left, for the New case form: a committee member need not
+  hold `hr.staff.read`.
+- Web: `apps/web/src/screens/hr-cases.tsx` (`HrCases`, `/hr/cases`; the "Cases" tab in `HrTabs` and a nav row with
+  `anyOf`, both for holders of any case permission; Staff and Training tabs now show only to `hr.staff.read`) over
+  `apps/web/src/lib/hr-cases-api.ts`.

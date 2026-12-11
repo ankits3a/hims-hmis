@@ -14,6 +14,14 @@ import { HR_LEAVE_CONSUMER } from "./leave-jobs";
  */
 export const HR_STAFF_READ = "hr.staff.read";
 export const HR_STAFF_MANAGE = "hr.staff.manage";
+/**
+ * HR-6 (#1184) — THE CASE FILES, one permission per kind and no other way in: `hr.grievance.manage` (HR head and
+ * the Grievance Committee), `hr.posh.manage` (the POSH Internal Committee ONLY — not HR, not the owner, unless
+ * they are members), `hr.discipline.manage` (HR head and the owner). Each opens, reads and steps its own kind.
+ */
+export const HR_GRIEVANCE_MANAGE = "hr.grievance.manage";
+export const HR_POSH_MANAGE = "hr.posh.manage";
+export const HR_DISCIPLINE_MANAGE = "hr.discipline.manage";
 
 export const hrManifest: ModuleManifest = {
   key: "hr",
@@ -22,8 +30,10 @@ export const hrManifest: ModuleManifest = {
     { label: "Staff", path: "/hr/staff", permission: HR_STAFF_READ },
     // #1181 HR-3 — the training register.
     { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
+    // #1184 HR-6 — the case files. The web's row also admits the POSH and discipline holders (`anyOf`).
+    { label: "Cases", path: "/hr/cases", permission: HR_GRIEVANCE_MANAGE },
   ],
-  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE],
+  permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_GRIEVANCE_MANAGE, HR_POSH_MANAGE, HR_DISCIPLINE_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The
   // handler is `hrLeaveConsumer` (`leave-jobs.ts`), passed in `workerConsumers` — the one-edit rule.
   subscriptions: [

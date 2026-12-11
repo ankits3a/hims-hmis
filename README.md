@@ -1709,6 +1709,12 @@ existing staff. The new role `hr_head` holds `hr.staff.read`,
 and nothing more of HR. `hr_payroll` is unchanged, and login creation stays with the administrator.
 Nobody is assigned to `hr_head` by any seed.
 
+**HR case files (owner authorization, 2026-12-10, #1184).** Grievances, POSH complaints and discipline are
+confidential files, each kind behind its own permission. `hr.grievance.manage` is held by `hr_head` and the new
+role `grievance_committee`; `hr.posh.manage` only by the new role `posh_internal_committee`;
+`hr.discipline.manage` by `hr_head` and `owner`. The admin role holds none of the three, and nobody is assigned
+to either committee by any seed.
+
 **Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
 hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
 the same item table and ledger as the pharmacy. `stores.masters.manage` is held by `materials_head`; the new roles
