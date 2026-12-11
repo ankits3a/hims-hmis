@@ -124,12 +124,13 @@ describe("MUST", () => {
     expect(drawer).toHaveTextContent("Housekeeping F1");
   });
 
-  it("#3 another keeper's live claim reads 'Taken by <name>' and offers no button", async () => {
+  it("#3 another keeper's live claim reads 'Taken by <first name>' (the full name in its title) and offers no button", async () => {
     mock({ "GET /stores/tickets/to-pick": { body: { tickets: [approved({ id: "t5", indentNo: "MIN2611100005", claim: { by: { id: "k2", name: "Ramesh Yadav" }, at: ago(5), lapsesAt: ago(-25) } }), approved({ id: "t6", indentNo: "MIN2611100006", claim: { by: { id: "u1", name: "Me" }, at: ago(5), lapsesAt: ago(-25) } })] } } });
     const user = userEvent.setup();
     renderWithRouter(<StoresPick />);
     const theirs = await screen.findByTestId("pick-t5");
-    await waitFor(() => expect(within(theirs).getByText("Taken by Ramesh Yadav")).toBeInTheDocument());
+    // #1154 (phase-2 join): the row's pill is short so it never cuts off at 1366; the drawer and the title say it in full.
+    await waitFor(() => expect(within(theirs).getByText("Taken by Ramesh")).toHaveAttribute("title", "Taken by Ramesh Yadav"));
     // #1154 R7: the row opens its drawer; another keeper's request offers no act there (the server would refuse it).
     await user.click(theirs);
     const drawer = await screen.findByTestId("pick-drawer");
