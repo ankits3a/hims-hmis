@@ -20,12 +20,15 @@ acting within 60 days (POSH Act 2013). These files are the most sensitive in HR.
 
 | Kind | Who opens and reads it | Permission |
 | --- | --- | --- |
-| Grievance | HR head and Grievance Committee members | `hr.grievance.manage` |
+| Grievance | Holders of role `grievance_committee` (the Grievance Committee; the HR head is given this role) | `hr.grievance.manage` |
 | POSH complaint | Internal Committee members only. Not HR, not the owner, unless they are members. | `hr.posh.manage` |
-| Discipline | HR head and the owner | `hr.discipline.manage` |
+| Discipline | Holders of role `disciplinary_authority` (the HR head is given this role) and the owner | `hr.discipline.manage` |
 
-- **Roles:** new roles `grievance_committee` and `posh_internal_committee`. HR head gets `hr.grievance.manage` and
-  `hr.discipline.manage`. The owner gets `hr.discipline.manage` only.
+- **Roles:** new roles `grievance_committee` (`hr.grievance.manage`), `posh_internal_committee` (`hr.posh.manage`) and
+  `disciplinary_authority` (`hr.discipline.manage`). `hr_head` gets none of the three. The HR head reaches grievance
+  and discipline files by being given the `grievance_committee` and `disciplinary_authority` roles in Admin → Users
+  (a login can hold several roles). The owner gets `hr.discipline.manage` only.
+  AMENDED 2026-12-11 before push: spec #1178 D1 pins hr_head's exact permissions, so HR head reaches these files through the two roles.
 - **Case table** `hr_cases`: kind, subject staff id (and complainant staff id for grievance and POSH), opened on,
   status per kind, and the clock dates computed at opening (grievance decide-by = opened + 30 days; POSH inquiry-by =
   opened + 90 days). A step log `hr_case_steps` (step, date, by, text) is never edited.

@@ -199,6 +199,8 @@ Spec: `docs/specs/1184-hr-staff-relations.md` (D1..D6).
 - Permissions: one per kind (`hr.grievance.manage`, `hr.posh.manage`, `hr.discipline.manage`). The route guard admits
   any of the three (`alsoAdmits`); each handler then asks the kind's own (query, body or the stored case) and answers
   403 before reading anything else, so a refused read writes no read row. POSH is held ONLY by `posh_internal_committee`.
+  Grievance by `grievance_committee`, discipline by `disciplinary_authority` and `owner`. `hr_head` holds NONE of the
+  three (spec #1178 D1 pins its exact list): the HR head is given the two roles in Admin → Users.
 - Clocks (IST dates, set only by the server): grievance `decide_by` = opened + 30 (runs at received/acknowledged);
   POSH `inquiry_by` = opened + 90 (received/inquiry), `action_by` = report + 60 (report); discipline `reply_due` =
   opened + 7 (charge_issued), `appeal_until` = decision + 15 (decision). Due soon = the running clock ≤ asOf + 7.

@@ -15,9 +15,10 @@ import { HR_LEAVE_CONSUMER } from "./leave-jobs";
 export const HR_STAFF_READ = "hr.staff.read";
 export const HR_STAFF_MANAGE = "hr.staff.manage";
 /**
- * HR-6 (#1184) — THE CASE FILES, one permission per kind and no other way in: `hr.grievance.manage` (HR head and
- * the Grievance Committee), `hr.posh.manage` (the POSH Internal Committee ONLY — not HR, not the owner, unless
- * they are members), `hr.discipline.manage` (HR head and the owner). Each opens, reads and steps its own kind.
+ * HR-6 (#1184) — THE CASE FILES, one permission per kind and no other way in: `hr.grievance.manage` (role
+ * `grievance_committee`), `hr.posh.manage` (role `posh_internal_committee` ONLY — not HR, not the owner, unless
+ * they are members), `hr.discipline.manage` (role `disciplinary_authority`, and the owner). `hr_head` holds none:
+ * the HR head is given the two roles in Admin → Users. Each opens, reads and steps its own kind.
  */
 export const HR_GRIEVANCE_MANAGE = "hr.grievance.manage";
 export const HR_POSH_MANAGE = "hr.posh.manage";

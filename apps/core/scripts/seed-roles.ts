@@ -2139,10 +2139,7 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * notice and exit (`hr.staff.manage`), and everyone's attendance (`attendance.all.read`). Login
    * creation stays with the administrator; `hr_payroll` is unchanged. Seeded with no holders.
    */
-  { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read",
-    // HR-6 (#1184, owner 2026-12-10) — grievance and discipline case files. NEVER `hr.posh.manage`: POSH is the
-    // Internal Committee's alone, unless the HR head is made a member.
-    "hr.grievance.manage", "hr.discipline.manage"] },
+  { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read"] },
   /**
    * HR-6 (#1184, owner 2026-12-10) — THE GRIEVANCE COMMITTEE: grievance case files and nothing else (no staff
    * records). Seeded with no holders.
@@ -2153,6 +2150,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * nothing else. The only holders of `hr.posh.manage`. Seeded with no holders.
    */
   { roleKey: "posh_internal_committee", permissions: ["hr.posh.manage"] },
+  /**
+   * HR-6 (#1184, amended 2026-12-11) — THE DISCIPLINARY AUTHORITY: discipline case files and nothing else. The
+   * HR head reaches grievance and discipline files by ALSO holding `grievance_committee` and this role (Admin →
+   * Users): spec #1178 D1 pins `hr_head`'s exact permissions. Seeded with no holders.
+   */
+  { roleKey: "disciplinary_authority", permissions: ["hr.discipline.manage"] },
 ];
 
 /**
@@ -2429,8 +2432,9 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   // STORES S5a (#1115) — the buyer of the non-drug store.
   purchase_officer: "Purchase Officer (the Stores buying desk: requests, quotes and suppliers; approves nothing)",
   hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
-  hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance; grievance and discipline files)",
+  hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance)",
   grievance_committee: "Grievance Committee (grievance case files only)",
+  disciplinary_authority: "Disciplinary authority (discipline case files only)",
   posh_internal_committee: "POSH Internal Committee (POSH complaint files only)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
 };

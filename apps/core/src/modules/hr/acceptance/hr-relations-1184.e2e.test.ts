@@ -85,16 +85,19 @@ describe("HR-6 staff relations case files (spec #1184)", () => {
   const token = async (username: string): Promise<{ Authorization: string }> =>
     ({ Authorization: `Bearer ${(await http().post("/auth/login").send({ username, password: PW }).expect(201)).body.token as string}` });
 
-  async function mk(username: string, fullName: string, roleKey: string, permissions: string[]): Promise<string> {
+  /** One login; each `[roleKey, permissions]` pair is a role it holds (a login can hold several roles). */
+  async function mk(username: string, fullName: string, ...held: [string, string[]][]): Promise<string> {
     const { id } = await createUser(db, { username, fullName, password: PW });
-    await db.insert(roles).values({ key: roleKey, title: roleKey }).onConflictDoNothing();
-    for (const p of permissions) await grantPermissionToRole(db, registry, roleKey, p);
-    await assignRole(db, { userId: id, roleKey, scopeType: "hospital" });
+    for (const [roleKey, permissions] of held) {
+      await db.insert(roles).values({ key: roleKey, title: roleKey }).onConflictDoNothing();
+      for (const p of permissions) await grantPermissionToRole(db, registry, roleKey, p);
+      await assignRole(db, { userId: id, roleKey, scopeType: "hospital" });
+    }
     return id;
   }
 
   type Auth = { Authorization: string };
-  let hr: Auth; // HR head: staff records, grievances and discipline — NOT posh
+  let hr: Auth; // HR head: `hr_head` (staff records) plus the grievance_committee and disciplinary_authority roles — NOT posh
   let gc: Auth; // a Grievance Committee member
   let ic1: Auth; // two POSH Internal Committee members
   let ic2: Auth;
@@ -110,12 +113,13 @@ describe("HR-6 staff relations case files (spec #1184)", () => {
     await seedConfirmedUnits(db);
     await seedLeaveRules(db);
     const deptId = (await teamByCode(db, "MED-U1"))!.departmentId;
-    ids.hr = await mk("hr.head", "Meena Sinha", "hr_head", ["hr.staff.read", "hr.staff.manage", "hr.grievance.manage", "hr.discipline.manage"]);
-    ids.gc = await mk("gc.member", "Grievance Member", "grievance_committee", ["hr.grievance.manage"]);
-    ids.ic1 = await mk("ic.one", "Committee One", "posh_internal_committee", ["hr.posh.manage"]);
-    ids.ic2 = await mk("ic.two", "Committee Two", "posh_internal_committee", ["hr.posh.manage"]);
-    ids.owner = await mk("the.owner", "The Owner", "owner_t", ["hr.discipline.manage"]);
-    ids.reader = await mk("hr.reader", "Reader Only", "hr_reader_only", ["hr.staff.read"]);
+    ids.hr = await mk("hr.head", "Meena Sinha", ["hr_head", ["hr.staff.read", "hr.staff.manage"]],
+      ["grievance_committee", ["hr.grievance.manage"]], ["disciplinary_authority", ["hr.discipline.manage"]]);
+    ids.gc = await mk("gc.member", "Grievance Member", ["grievance_committee", ["hr.grievance.manage"]]);
+    ids.ic1 = await mk("ic.one", "Committee One", ["posh_internal_committee", ["hr.posh.manage"]]);
+    ids.ic2 = await mk("ic.two", "Committee Two", ["posh_internal_committee", ["hr.posh.manage"]]);
+    ids.owner = await mk("the.owner", "The Owner", ["owner_t", ["hr.discipline.manage"]]);
+    ids.reader = await mk("hr.reader", "Reader Only", ["hr_reader_only", ["hr.staff.read"]]);
     hr = await token("hr.head");
     gc = await token("gc.member");
     ic1 = await token("ic.one");

@@ -1710,10 +1710,11 @@ and nothing more of HR. `hr_payroll` is unchanged, and login creation stays with
 Nobody is assigned to `hr_head` by any seed.
 
 **HR case files (owner authorization, 2026-12-10, #1184).** Grievances, POSH complaints and discipline are
-confidential files, each kind behind its own permission. `hr.grievance.manage` is held by `hr_head` and the new
+confidential files, each kind behind its own permission. `hr.grievance.manage` is held only by the new
 role `grievance_committee`; `hr.posh.manage` only by the new role `posh_internal_committee`;
-`hr.discipline.manage` by `hr_head` and `owner`. The admin role holds none of the three, and nobody is assigned
-to either committee by any seed.
+`hr.discipline.manage` by the new role `disciplinary_authority` and `owner`. `hr_head` holds none of the three: the
+HR head is given `grievance_committee` and `disciplinary_authority` in Admin → Users. The admin role holds none of
+the three, and nobody is assigned to the three new roles by any seed.
 
 **Non-drug Stores (decision 0099, S1 #1111, 2026-11-18).** One master register for every item the
 hospital keeps that is not a medicine, the central store `GEN-MAIN` and each department's shelves, on
