@@ -9,6 +9,7 @@ import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { assetLookup } from "../lib/assets-api";
 import { printDocumentHere, readPrintSetting } from "../lib/browser-print";
+import { dateLocale } from "../lib/date-locale";
 import {
   acceptReturn, claimTicket, confirmLateScan, issueTicket, lateScans, receiveReturn, returnsToReceive, storesErrorCode, ticketsComingBack, ticketsToPick,
 } from "../lib/stores-api";
@@ -480,7 +481,7 @@ function LateScans(): React.ReactElement | null {
 }
 
 const dayTime = (iso: string): string =>
-  new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  new Date(iso).toLocaleString(dateLocale(undefined, "en-GB"), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
 function OneTapRow({ testId, no, label, sub, word, action, done, act, invalidate }: {
   testId: string; no?: React.ReactNode; label: string; sub?: string; word: string; action: string; done: string; act: () => Promise<unknown>; invalidate: string[];
