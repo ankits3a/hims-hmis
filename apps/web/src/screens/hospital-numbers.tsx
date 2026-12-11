@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { fmtPaise } from "../lib/format";
 import { PaperScreen, ScreenTitle } from "../components/paper-screen";
 import { LabMetricsPanel, PeriodPicker, QueryState, Table, Time, usePeriodRange } from "./lab-metrics";
+import { COUNTER_STEPS } from "../lib/reports-api";
 import type { LabTiming } from "./lab-metrics";
 
 /**
@@ -42,6 +43,8 @@ export type WirePharmacyMetrics = {
   netPaise: number;
   prescriptions: { received: number; full: number; part: number; none: number };
   receivedToDispensed: LabTiming;
+  /** #1071 — the counter's medians per step over the range (`pharmacy/counter-times.ts`); absent from an older server. */
+  counterTimes?: Record<(typeof COUNTER_STEPS)[number], LabTiming>;
   topItems: { itemId: string; itemCode: string; itemName: string; qtyBase: number; amountPaise: number }[];
   purchases: { grns: number; valuePaise: number };
   margin?: { revenuePaise: number; costPaise: number; profitPaise: number; marginBps: number | null };
@@ -135,6 +138,13 @@ function PharmacyPanel({ range, valid }: { range: { from: string; to: string }; 
               row("time", <Time key="time" t={m.receivedToDispensed} />),
             ]}
           />
+          {m.counterTimes === undefined ? null : (
+            <Table
+              testId="pharmacy-metrics-counter" title={t("hospitalNumbers.pharmacy.counter")}
+              head={[t("labMetrics.cols.step"), t("labMetrics.cols.time")]}
+              rows={COUNTER_STEPS.map((k) => [t(`pharmacyOffice.reports.counter.steps.${k}`), <Time key={k} t={m.counterTimes![k]} />])}
+            />
+          )}
           <Table
             testId="pharmacy-metrics-top" title={t("hospitalNumbers.pharmacy.top")}
             head={[t("hospitalNumbers.pharmacy.cols.item"), t("hospitalNumbers.pharmacy.cols.qty"), t("hospitalNumbers.pharmacy.cols.amount")]}

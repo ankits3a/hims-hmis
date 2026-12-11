@@ -13793,6 +13793,7 @@
     },
     "reports": {
       "refKind": {"contract": "contract", "lastReceipt": "last purchase"},
+      "counter": {"steps": {"wait": "Waiting for the counter", "verify": "Check", "pick": "Pick", "bill": "Bill and pay", "handOver": "Hand over", "counter": "Counter time"}, "cellNote": "Minutes. A step cell is median / 90th percentile.", "mineTitle": "Your times", "yourMedian": "Your median", "your90": "Your 90th", "yourTickets": "Your tickets", "pharmacyMedian": "Pharmacy median", "pharmacy90": "Pharmacy 90th", "floors": "Yours: from 10 tickets. Pharmacy: 3 people, 30 tickets.", "leftOut": "Left out", "cancelled_one": "{{count}} cancelled", "cancelled_other": "{{count}} cancelled", "long_one": "{{count}} over 8 h", "long_other": "{{count}} over 8 h", "byDay": "By day", "byHour": "By hour", "byPerson": "By person", "slowest": "Slowest 20 tickets", "balance": "Balance tickets, shown apart ({{count}})", "step": "Step", "median": "Median", "p90": "90th", "tickets": "Tickets", "day": "Day", "hour": "Hour", "person": "Person", "pno": "P-number", "token": "Token", "received": "Received", "range": "Whole range"},
       "discountPct": "Disc %",
       "allVendors": "All vendors",
       "intro": "Every report reads; nothing is changed from here. Press a number to open one.",
@@ -13848,6 +13849,7 @@
       "credit": {"no": "Credit note", "bill": "Against bill", "reason": "Reason", "value": "Value", "settled": "Money", "kept": "Kept as credit", "refund": "Refund", "count": "Credit notes", "total": "Total", "byPatient": "by patient", "view": "Show", "views": {"document": "Each credit note", "patient": "By patient"}, "summary_one": "{{count}} credit note", "summary_other": "{{count}} credit notes", "keptTotal": "Kept as pharmacy credit", "refundTotal": "Refund asked", "paidTotal": "Refund paid", "settlement": {"kept_as_credit": "Kept as pharmacy credit", "refund_paid": "Refund paid", "refund_approved": "Refund approved, not paid yet", "refund_requested": "Refund waiting for approval", "refund_refused": "Refund refused", "none": "—"}},
       "name": {
         "purchaseAnalysis": "Purchase analysis",
+        "counterTimes": "Counter times",
         "sales": "Sales register",
         "purchases": "Purchase register",
         "vendorDiscounts": "Vendor discounts",
@@ -13870,6 +13872,7 @@
       },
       "about": {
         "purchaseAnalysis": "Lines bought more than 2% above the last purchase or the contract rate, with the reason and the extra paid.",
+        "counterTimes": "Time at each step of the dispense counter, by day, hour and person, with the slowest tickets.",
         "sales": "Every sale and refund, by bill, item, doctor, patient, pharmacist or tender.",
         "purchases": "Supplier bills, our debit notes and vendor credits, with input GST.",
         "vendorDiscounts": "Each vendor's trade discount on booked bills: gross, discount, taxable and GST.",
@@ -17323,6 +17326,7 @@
       "rx": "Prescriptions",
       "top": "Top 10 items",
       "purchases": "Purchases received",
+      "counter": "Counter times",
       "cols": {
         "figure": "Figure",
         "value": "Value",
