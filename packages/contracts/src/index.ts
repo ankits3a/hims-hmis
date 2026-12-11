@@ -60,3 +60,4 @@ export * from "./hr-training";
 export * from "./stores-floor";
 export * from "./hr-me";
 export * from "./hr-letters";
+export * from "./hr-cases";

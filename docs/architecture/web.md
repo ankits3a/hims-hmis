@@ -70,6 +70,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/housekeeping/reports` | `apps/web/src/screens/hk-reports` |
 | `/housekeeping/rota` | `apps/web/src/screens/hk-rota` |
 | `/housekeeping/setup` | `apps/web/src/screens/hk-setup` |
+| `/hr/cases` | `apps/web/src/screens/hr-cases` |
 | `/hr/requests` | `apps/web/src/screens/hr-requests` |
 | `/hr/staff` | `apps/web/src/screens/hr-staff` |
 | `/hr/training` | `apps/web/src/screens/hr-training` |

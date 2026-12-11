@@ -577,7 +577,8 @@ it("a front desk's seven places are a flat row with no group buttons", async () 
   renderShell(["opd.visits.open", "patients.register", "opd.appointments.manage", "opd.appointments.read", "patients.update", "membership.instrument.read"]);
   await act(async () => { await router.navigate({ to: "/merge" }); });
   await waitFor(() => expect(screen.getByRole("link", { name: "Desk One" })).toBeInTheDocument());
-  expect(screen.getAllByRole("link").map((a) => a.getAttribute("href")).filter((h) => h !== "/")).toHaveLength(7);
+  // HR-4 (#1182): "My HR" sits in the header beside Log out for every login; it is not one of the desk's places.
+  expect(screen.getAllByRole("link").map((a) => a.getAttribute("href")).filter((h) => h !== "/" && h !== "/me/hr")).toHaveLength(7);
   expect(screen.queryByRole("button", { name: "OPD" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Desk" })).not.toBeInTheDocument();
 });

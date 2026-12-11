@@ -1125,6 +1125,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
       "pharmacy.exceptions.view",
       // HR-0 (#1178, owner 2026-12-10) — reads every staff record (job, contact, links, checklist, history). Acts are HR's.
       "hr.staff.read",
+      // HR-6 (#1184, owner 2026-12-10) — discipline case files, with the HR head. NOT grievances, NOT POSH (the
+      // Internal Committee's alone, unless the owner is made a member).
+      "hr.discipline.manage",
     ],
   },
   {
@@ -2611,6 +2614,22 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
    * creation stays with the administrator; `hr_payroll` is unchanged. Seeded with no holders.
    */
   { roleKey: "hr_head", permissions: ["hr.staff.read", "hr.staff.manage", "attendance.all.read"] },
+  /**
+   * HR-6 (#1184, owner 2026-12-10) — THE GRIEVANCE COMMITTEE: grievance case files and nothing else (no staff
+   * records). Seeded with no holders.
+   */
+  { roleKey: "grievance_committee", permissions: ["hr.grievance.manage"] },
+  /**
+   * HR-6 (#1184, owner 2026-12-10) — THE POSH INTERNAL COMMITTEE (POSH Act 2013): POSH complaint files and
+   * nothing else. The only holders of `hr.posh.manage`. Seeded with no holders.
+   */
+  { roleKey: "posh_internal_committee", permissions: ["hr.posh.manage"] },
+  /**
+   * HR-6 (#1184, amended 2026-12-11) — THE DISCIPLINARY AUTHORITY: discipline case files and nothing else. The
+   * HR head reaches grievance and discipline files by ALSO holding `grievance_committee` and this role (Admin →
+   * Users): spec #1178 D1 pins `hr_head`'s exact permissions. Seeded with no holders.
+   */
+  { roleKey: "disciplinary_authority", permissions: ["hr.discipline.manage"] },
 ];
 
 /**
@@ -2908,6 +2927,9 @@ export const LOCAL_ROLE_TITLES: Readonly<Record<string, string>> = {
   agency_nurse: "Agency Nurse (beside Ward Nurse: no narcotic keys, no narcotic count)",
   hr_payroll: "HR & payroll (reads everyone's attendance with check-in and check-out times; downloads the register; no meeting requests)",
   hr_head: "HR head (staff records: joining, job changes, notice and exit; reads attendance)",
+  grievance_committee: "Grievance Committee (grievance case files only)",
+  disciplinary_authority: "Disciplinary authority (discipline case files only)",
+  posh_internal_committee: "POSH Internal Committee (POSH complaint files only)",
   radiology_resident: "Radiology Resident (drafts, issues prelims, calls criticals; signs for a consultant's co-sign — publishes nothing alone)",
   // ICU IC-1 (#984).
   intensivist: "Intensivist (ICU consultant: decides ICU requests, sets alarm limits, the alarm ladder's last rung, the family's daily update)",

@@ -1,9 +1,11 @@
+import { Logger } from "@nestjs/common";
 import { inArray } from "drizzle-orm";
 import { HR_CREDENTIAL_NAMES, HR_CREDENTIAL_REMINDER_DAYS } from "@hmis/contracts";
 import { hrCredentialReminders, hrStaff, users } from "../../kernel/db/schema";
 import { raiseNotice } from "../../kernel/alerts/notices";
 import { expiringCredentials, leaveDeciders } from "../roster";
 import { addDays, daysBetween, istDate, istMidnight, longDate } from "./dates";
+import { sendCaseReminders } from "./cases";
 import { jobsOf } from "./staff";
 import type { HrCredentialKey } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -28,6 +30,9 @@ export const NOTICE_CREDENTIAL_EXPIRING = "hr_credential_expiring";
 const LOOKAHEAD_DAYS = Math.max(...HR_CREDENTIAL_REMINDER_DAYS);
 
 export async function sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }> {
+  // HR-6 (#1184) — the case clocks ride this daily run rather than a job of their own. A failure there is
+  // logged and never stops the credential reminders.
+  await sendCaseReminders(db, now).catch((e: unknown) => { new Logger("HrReminders").warn(`case reminders failed: ${String(e)}`); });
   const today = istDate(now);
   const rows = await expiringCredentials(db, istMidnight(addDays(today, 1)), istMidnight(addDays(today, LOOKAHEAD_DAYS + 1)));
   if (rows.length === 0) return { due: 0, reminded: 0, notified: 0 };

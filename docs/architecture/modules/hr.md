@@ -17,6 +17,9 @@ Source: `apps/core/src/modules/hr/`
 
 ## Public API (`index.ts`), by declaring file
 
+- `cases.ts`
+  - `NOTICE_CASE_NEEDS_YOU`
+  - `sendCaseReminders(db: Db, now: Date = new Date()): Promise<{ due: number; notified: number }>`
 - `errors.ts`
   - `HR_ERROR_CODES`
   - `class HrError`
@@ -24,6 +27,9 @@ Source: `apps/core/src/modules/hr/`
 - `events.ts`
   - `HR_EVENTS`
   - `hrAttendancePinLinked`
+  - `hrCaseOpened`
+  - `hrCaseRead`
+  - `hrCaseStepRecorded`
   - `hrChecklistItemUpdated`
   - `hrCorrectionApplied`
   - `hrCorrectionDeclined`
@@ -63,6 +69,9 @@ Source: `apps/core/src/modules/hr/`
   - `countLeaveDays(exec: Db | Tx, userId: string | null, from: string, to: string): Promise<number>`
   - `seedLeaveRules(exec: Db | Tx): Promise<number>`
 - `manifest.ts`
+  - `HR_DISCIPLINE_MANAGE`
+  - `HR_GRIEVANCE_MANAGE`
+  - `HR_POSH_MANAGE`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
   - `hrManifest: ModuleManifest`
@@ -86,6 +95,7 @@ Foreign keys into: `auth`, `org`
 
 ## HTTP routes
 
+- `cases.controller.ts` — `/hr/cases`
 - `hr.controller.ts` — `/hr/staff`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
 - `letters.controller.ts` — `/hr/letters`, `/hr/staff`

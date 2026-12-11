@@ -134,6 +134,7 @@ import { OpsMode } from "./screens/ops-mode";
 import { HrStaff } from "./screens/hr-staff";
 import { HrTraining } from "./screens/hr-training";
 import { HrRequests } from "./screens/hr-requests";
+import { HrCases } from "./screens/hr-cases";
 import { MyHr } from "./screens/my-hr";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
@@ -388,6 +389,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/hr/staff", label: "nav.hrStaff", permission: "hr.staff.read", group: "admin" },
   // #1181 HR-3 — the mandatory training register (`hr.staff.read`; acts need `hr.staff.manage`).
   { to: "/hr/training", label: "nav.hrTraining", permission: "hr.staff.read", group: "admin" },
+  // #1184 HR-6 — the case files: each kind's own holders (a committee member may hold nothing else of HR).
+  { to: "/hr/cases", label: "nav.hrCases", permission: "hr.grievance.manage", anyOf: ["hr.posh.manage", "hr.discipline.manage"], group: "admin" },
   { to: "/attendance/links", label: "nav.attendanceLinks", permission: "attendance.all.read", anyOf: ["auth.users.manage"], group: "admin" },
   // MEDICAL CAMPS (#1156) — `campsManifest.menu`'s row: the camp team, the front desk that works the calls, the owner.
   { to: "/camps", label: "nav.camps", permission: "camps.read", group: "desk" },
@@ -2598,6 +2601,12 @@ const hrRequestsRoute = createRoute({
   path: "/hr/requests",
   component: HrRequests,
 });
+// #1184 HR-6 — the case files (each kind behind its own permission; the server guards every route and every read).
+const hrCasesRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/hr/cases",
+  component: HrCases,
+});
 // #1182 HR-4 — a person's own HR record. NO NAV ROW: every signed-in person holds it; the header's "My HR" links it.
 const myHrRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -2882,6 +2891,7 @@ export const router = createRouter({
       hrStaffRoute,
       hrTrainingRoute,
       hrRequestsRoute,
+      hrCasesRoute,
       myHrRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, erDeskRoute, erBoardRoute, erTriageRoute, erPatientRoute, erMlcRoute, erBillRoute, erCodesRoute, erMciRoute, icuHallsRoute, icuStationRoute, icuBedRoute, icuChartRoute, icuMyBedsRoute, icuNightRoute, icuRequestsRoute, icuInchargeRoute, ipdBedsRoute, ipdAdmitRoute, ipdBillRoute, ipdBillDeskRoute, ipdTpaRoute, ipdFamilyCallbacksRoute, ipdRoundsRoute, ipdRoundPatientRoute, ipdMarRoute, ipdPharmacyRoute, ipdNarcoticsRoute, ipdHandoversRoute, ipdWardRoute, ipdWardAssignRoute, ipdWardCockpitRoute, ipdWardSafetyRoute, ipdMyShiftRoute, ipdDischargeRoute, ipdPassesRoute, passesScanRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
