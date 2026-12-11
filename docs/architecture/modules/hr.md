@@ -13,7 +13,7 @@ Source: `apps/core/src/modules/hr/`
 
 - **Depends on modules:** `roster`
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `tokens`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `printing`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
@@ -32,6 +32,7 @@ Source: `apps/core/src/modules/hr/`
   - `hrCredentialVerified`
   - `hrLeaveEntryWritten`
   - `hrLeaveRuleAdded`
+  - `hrLetterIssued`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
   - `hrPrivilegeGranted`
@@ -87,6 +88,7 @@ Foreign keys into: `auth`, `org`
 
 - `hr.controller.ts` — `/hr/staff`
 - `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
+- `letters.controller.ts` — `/hr/letters`, `/hr/staff`
 - `me.controller.ts` — `/hr/corrections`, `/hr/me`
 - `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`

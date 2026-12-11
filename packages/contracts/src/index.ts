@@ -39,3 +39,4 @@ export * from "./hr-credentials";
 export * from "./hr-leave";
 export * from "./hr-training";
 export * from "./hr-me";
+export * from "./hr-letters";

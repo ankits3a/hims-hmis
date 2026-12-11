@@ -161,3 +161,28 @@ Spec: `docs/specs/1182-hr-my-hr.md` (D1..D5).
   hospital-scope `hr.staff.manage` holder but the asker, no field or value; `hr_correction_decided` to the
   record's login, "applied" / "not applied". Both raised after the act commits.
 - Events: `hr.correction_requested`, `hr.correction_applied`, `hr.correction_declined` (field name only).
+
+## 9. HR-5 (#1183) — HR letters
+Spec: `docs/specs/1183-hr-letters.md` (D1..D6).
+- `kernel/db/schema/hr-letters.ts` — `hr_letters` (number unique, kind, staff, issued on/by, `fields` jsonb snapshot,
+  `superseded_by` → another letter). Its own file so the migration can be renumbered alone. Contracts:
+  `packages/contracts/src/hr-letters.ts` (kinds, codes APT/CNF/REL/EXP, bodies, reply shapes, `HrLetterFields`).
+- `letters.ts` — `issueLetter` (checks, snapshot, number, supersede, one `hr.letter_issued`), `lettersOf` (the register,
+  newest first), `renderLetter` / `letterHtml` (pure: the A4 letter from the snapshot), `leaveSummary` (HR-2's `ruleFor`).
+  `letters.controller.ts` — `POST /hr/staff/:id/letters`, `GET /hr/staff/:id/letters`, `GET /hr/letters/:id/print`.
+- Number `HR/<code>/<yyyy>/<seq>`: seq per kind per IST year of ISSUE (`issued_on` = today), from the max existing
+  number under `pg_advisory_xact_lock(hashtext('hr_letters:<kind>'))`; the same lock serialises superseding.
+- The printed date (`fields.letterDate`) is today, except relieving and experience: the last working day. `issued_on`
+  stays the real day of issue, so the register is honest about when HR pressed the button.
+- Refusals: appointment without `monthlyGross` → `monthly_gross_required` (400); any other kind WITH it →
+  `monthly_gross_not_for_kind` (400); appointment for outsourced / to_confirm → `letter_not_for_type`; confirmation
+  before `confirmedOn` → `not_confirmed`; relieving / experience unless on_notice or left → `not_leaving`.
+- Privacy: the pay figure lives ONLY in an appointment letter's `fields`. `GET …/letters` adds `fields` only when the
+  caller also holds `hr.staff.manage` (checked in the handler with `hasPermission`); printing needs manage. The event
+  carries number, kind, ids. No field holds the exit reason, and the wording never names one (D4 reads the text).
+- Print: the house shape `{html, title, page}` plus `format`. The core has no PDF engine: `pdf` returns the same
+  document, which the browser saves as PDF. Not queued to the relay (no `PrintDocument` registration).
+- Web: `apps/web/src/screens/hr-staff-letters.tsx` (`LettersSection`, `allowedKinds` mirrors the server's refusals) over
+  `apps/web/src/lib/hr-letters-api.ts`. The print window is opened IN THE CLICK, before the POST, then the letter's HTML
+  is written into it (`openReportPdf` pattern), so a pop-up blocker does not eat it. History shows `letter_issued`
+  (label only). Migration is `0258_hr_letters` (stacked on HR-4's 0257).

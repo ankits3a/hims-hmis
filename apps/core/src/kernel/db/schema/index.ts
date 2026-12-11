@@ -137,3 +137,6 @@ export * from "./hr-training";
 // HR-4 (#1182) — correction requests a person files about their own details. References `hr_staff`;
 // read and written only by `modules/hr`.
 export * from "./hr-requests";
+// HR-5 (#1183) — the HR letter register (numbered letters with their printed snapshot). References
+// `hr_staff`; read and written only by `modules/hr`.
+export * from "./hr-letters";
