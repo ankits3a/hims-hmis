@@ -164,8 +164,8 @@ describe("HR follow-up: a person's own health due dates (spec #1205 D2)", () => 
       exposureFollowUpsDueOn: [addDays(old, 42)],
       healthCheckDueOn: addMonths(checkedOn, 12),
     });
-    // Nothing that reveals a result, a value, the kind or the source of an exposure, or who anyone is.
-    expect(JSON.stringify(mine)).not.toMatch(/7\.5|needle|splash|referred|fit|source|immune|low|pep|status|kind|Person|EMP-|staffId/i);
+    // Nothing that reveals a result (whole words: "low" is inside the key name "exposureFollowUpsDueOn"), a value, the kind or the source of an exposure, or who anyone is.
+    expect(JSON.stringify(mine)).not.toMatch(/7\.5|needle|splash|referred|\bfit|source|immune|\blow\b|titre_low|pep|status|kind|Person|EMP-|staffId/i);
 
     expect(await health(r.auth)).toEqual({
       linked: true, asOf: today, hepbDoseDueOn: null, titreDueOn: addMonths(s3, 1), exposureFollowUpsDueOn: [], healthCheckDueOn: null,

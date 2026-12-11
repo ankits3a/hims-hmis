@@ -7,10 +7,11 @@ import { withTx } from "../../kernel/db/client";
 import { istDate, isIsoDate } from "./dates";
 import { hrHttp } from "./errors";
 import { HR_STAFF_MANAGE } from "./manifest";
+import { myHealthDue } from "./occhealth";
 import {
   applyCorrection, correctionsList, declineCorrection, fileCorrection, meReply, myCorrections, tellHrOfRequest, tellPersonOfDecision,
 } from "./my-hr";
-import type { Actor, HrCorrectionsReply, HrMeReply, HrMyCorrection, HrMyCorrectionsReply } from "@hmis/contracts";
+import type { Actor, HrCorrectionsReply, HrMeHealthReply, HrMeReply, HrMyCorrection, HrMyCorrectionsReply } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -34,6 +35,17 @@ export class HrMeController {
     const { asOf } = parse(asOfQuery, query);
     if (asOf !== undefined && !isIsoDate(asOf)) throw new BadRequestException({ code: "bad_query" });
     return meReply(this.db, actor, asOf ?? istDate(new Date())).catch(hrHttp);
+  }
+
+  /**
+   * #1205 — the caller's own health due dates (dates only), apart from `GET /hr/me` so nothing from the
+   * occupational health register reaches that reply (spec #1185 D5). No permission: own record only.
+   */
+  @Get("me/health")
+  async health(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<HrMeHealthReply> {
+    const { asOf } = parse(asOfQuery, query);
+    if (asOf !== undefined && !isIsoDate(asOf)) throw new BadRequestException({ code: "bad_query" });
+    return myHealthDue(this.db, actor, asOf ?? istDate(new Date()));
   }
 
   @Get("me/corrections")
