@@ -129,6 +129,9 @@ const SITES: { file: string; expr: string }[] = [
   // owe this declaration on main.
   { file: "src/modules/canteen/money.ts", expr: "330 * 60_000" },
   { file: "src/modules/ipd/bed-days.ts", expr: "330 * 60_000" },
+  // #1178 HR-0 — HR dates (joining, notice, last working day, probation) are IST calendar days end to end
+  // (`modules/hr/dates.ts` istDate); derived from the kernel's export, the mwl shape.
+  { file: "src/modules/hr/dates.ts", expr: "IST_UTC_OFFSET_MINUTES * 60_000" },
 ];
 
 /** A product of number literals, with `IST_UTC_OFFSET_MINUTES` resolved. No eval, no Function. */

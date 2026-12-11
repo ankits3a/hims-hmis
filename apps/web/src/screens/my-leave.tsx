@@ -5,6 +5,8 @@ import { todayIst } from "../lib/opd-api";
 import { rosterErrorText } from "../lib/roster-api";
 import { SELF_LEAVE_KINDS, cancelLeave, decideLeave, fetchLeaveToDecide, fetchMyLeave, fileLeave } from "../lib/leave-api";
 import type { SelfLeaveKind, WireLeaveToDecide, WireMyLeave } from "../lib/leave-api";
+import { leaveBeyondBalance, previewMyLeave } from "../lib/hr-leave-api";
+import { BeyondLine, MyBalances } from "./hr-leave";
 
 /**
  * ═══ E2.2 (decision 0069) — MY LEAVE ═══
@@ -37,6 +39,12 @@ export function MyLeave(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const refresh = (): void => { setError(null); void qc.invalidateQueries({ queryKey: ["leave"] }); };
   const cancel = useMutation({ mutationFn: cancelLeave, onSuccess: refresh, onError: (e) => setError(rosterErrorText(e, t)) });
+  // #1180 HR-2 — how far each waiting request goes beyond its person's balance (hr answers; roster cannot import hr).
+  const decideIds = (toDecide.data ?? []).map((r) => r.id);
+  const beyond = useQuery({
+    queryKey: ["leave", "beyond", decideIds], queryFn: () => leaveBeyondBalance(decideIds), enabled: decideIds.length > 0,
+  });
+  const beyondOf = (id: string): number | undefined => (beyond.data?.items ?? []).find((i) => i.absenceId === id)?.beyondBalanceDays;
 
   return (
     <div className="page" data-testid="my-leave" style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
@@ -46,9 +54,11 @@ export function MyLeave(): React.ReactElement {
       {(toDecide.data ?? []).length > 0 && (
         <section className="box" data-testid="leave-to-decide" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "13px 15px" }}>
           <h2 className="tag" style={{ margin: 0 }}>{t("myLeave.toDecide")}</h2>
-          {toDecide.data!.map((r) => <DecideRow key={r.id} r={r} lang={lang} onDone={refresh} onError={(e) => setError(rosterErrorText(e, t))} />)}
+          {toDecide.data!.map((r) => <DecideRow key={r.id} r={r} lang={lang} beyondDays={beyondOf(r.id)} onDone={refresh} onError={(e) => setError(rosterErrorText(e, t))} />)}
         </section>
       )}
+
+      <MyBalances />
 
       <AskForm onFiled={refresh} onError={(e) => setError(rosterErrorText(e, t))} />
 
@@ -88,6 +98,12 @@ function AskForm({ onFiled, onError }: { onFiled: () => void; onError: (e: unkno
   const [to, setTo] = useState(today);
   const [reason, setReason] = useState("");
   const [done, setDone] = useState(false);
+  // #1180 HR-2 — once the person has chosen a kind or a day, the server says how much goes beyond their balance.
+  const [touched, setTouched] = useState(false);
+  const last = to < from ? from : to;
+  const preview = useQuery({
+    queryKey: ["leave", "preview", kind, from, last], queryFn: () => previewMyLeave({ kind, from, to: last }), enabled: touched && from !== "" && last !== "",
+  });
   const file = useMutation({
     mutationFn: () => fileLeave({ kind, from, to: to < from ? from : to, ...(reason.trim() === "" ? {} : { reason: reason.trim() }) }),
     onSuccess: () => { setReason(""); setDone(true); onFiled(); },
@@ -102,29 +118,30 @@ function AskForm({ onFiled, onError }: { onFiled: () => void; onError: (e: unkno
       <h2 className="tag" style={{ margin: 0, flexBasis: "100%" }}>{t("myLeave.ask")}</h2>
       <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span>{t("myLeave.kindLabel")}</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as SelfLeaveKind)} data-testid="leave-kind">
+        <select value={kind} onChange={(e) => { setKind(e.target.value as SelfLeaveKind); setTouched(true); }} data-testid="leave-kind">
           {SELF_LEAVE_KINDS.map((k) => <option key={k} value={k}>{kindLabel(k, t)}</option>)}
         </select>
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span>{t("myLeave.from")}</span>
-        <input type="date" value={from} min={today} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} data-testid="leave-from" />
+        <input type="date" value={from} min={today} onChange={(e) => { setFrom(e.target.value); setTouched(true); if (to < e.target.value) setTo(e.target.value); }} data-testid="leave-from" />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span>{t("myLeave.to")}</span>
-        <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} data-testid="leave-to" />
+        <input type="date" value={to} min={from} onChange={(e) => { setTo(e.target.value); setTouched(true); }} data-testid="leave-to" />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
         <span>{t("myLeave.reason")}</span>
         <input type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("myLeave.reasonHint")} data-testid="leave-reason" />
       </label>
+      <BeyondLine days={preview.data?.beyondBalanceDays} testId="leave-beyond-balance" />
       <button type="submit" className="agdo" disabled={file.isPending} data-testid="leave-send">{t("myLeave.send")}</button>
       {done && <span className="dim" data-testid="leave-sent" style={{ flexBasis: "100%" }}>{t("myLeave.sent")}</span>}
     </form>
   );
 }
 
-function DecideRow({ r, lang, onDone, onError }: { r: WireLeaveToDecide; lang: string; onDone: () => void; onError: (e: unknown) => void }): React.ReactElement {
+function DecideRow({ r, lang, beyondDays, onDone, onError }: { r: WireLeaveToDecide; lang: string; beyondDays: number | undefined; onDone: () => void; onError: (e: unknown) => void }): React.ReactElement {
   const { t } = useTranslation();
   const [refusing, setRefusing] = useState(false);
   const [note, setNote] = useState("");
@@ -135,6 +152,7 @@ function DecideRow({ r, lang, onDone, onError }: { r: WireLeaveToDecide; lang: s
       {r.department !== null && <span className="dim">{r.department}</span>}
       <span>{kindLabel(r.kind, t)} · {leaveDays(r, t, lang)}</span>
       {r.reason !== null && <span style={{ flexBasis: "100%", fontSize: 13 }}>{t("myLeave.theirReason", { why: r.reason })}</span>}
+      <BeyondLine days={beyondDays} testId="decide-beyond-balance" />
       {!refusing ? (
         <span style={{ display: "flex", gap: 8 }}>
           <button type="button" className="agdo" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })} data-testid="decide-approve">{t("myLeave.approve")}</button>

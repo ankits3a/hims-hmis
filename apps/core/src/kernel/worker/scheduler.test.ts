@@ -35,6 +35,7 @@ import * as opdAliasRunnerMod from "../../modules/opd/alias-runner";
 import * as attendanceSyncMod from "../../modules/attendance/sync";
 import * as hrExitMod from "../../modules/hr/exit";
 import * as hrRemindersMod from "../../modules/hr/reminders";
+import * as hrLeaveJobsMod from "../../modules/hr/leave-jobs";
 import * as doctorDeskReportMod from "../../modules/doctor-desk/report";
 import * as opdTeleMod from "../../modules/opd/tele";
 import * as dispatcherMod from "../events/dispatcher";
@@ -488,6 +489,16 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       invoked.push("sendCredentialReminders");
       return { due: 0, reminded: 0, notified: 0 };
     }),
+    // HR-2 (#1180) — the thirty-fifth and thirty-sixth, stubbed on `modules/hr/leave-jobs` (the file the index
+    // re-exports FROM). Their behaviour (credit once per period) is in the hr acceptance tests.
+    jest.spyOn(hrLeaveJobsMod, "accrueLeave").mockImplementation(async () => {
+      invoked.push("accrueLeave");
+      return { ran: false, credited: 0 };
+    }),
+    jest.spyOn(hrLeaveJobsMod, "closeLeaveYear").mockImplementation(async () => {
+      invoked.push("closeLeaveYear");
+      return { ran: false, people: 0 };
+    }),
     // TELE-CALL (owner 2026-10-09) — the twenty-eighth, stubbed on `modules/opd/tele` (the file jobs.ts imports FROM).
     jest.spyOn(opdTeleMod, "openDueTeleVisits").mockImplementation(async () => {
       invoked.push("openDueTeleVisits");
@@ -620,6 +631,9 @@ const THE_EIGHTEEN = [
   "sendUnitReports",
   // HR-1 (#1179) — the THIRTY-FOURTH, `dailyIst("07:00")`: credential expiry reminders.
   "sendCredentialReminders",
+  // HR-2 (#1180) — the THIRTY-FIFTH and THIRTY-SIXTH, `dailyIst("01:00")` and `dailyIst("02:00")`: leave accrual and year end.
+  "accrueLeave",
+  "closeLeaveYear",
 ];
 
 /**

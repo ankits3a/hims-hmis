@@ -71,6 +71,7 @@ From `apps/web/src/router.tsx`. Screen = the file the route's component comes fr
 | `/housekeeping/rota` | `apps/web/src/screens/hk-rota` |
 | `/housekeeping/setup` | `apps/web/src/screens/hk-setup` |
 | `/hr/staff` | `apps/web/src/screens/hr-staff` |
+| `/hr/training` | `apps/web/src/screens/hr-training` |
 | `/icu` | `apps/web/src/screens/icu-station` |
 | `/icu/bed/$admissionId` | `apps/web/src/screens/icu-bed` |
 | `/icu/chart/$admissionId` | `apps/web/src/screens/icu-chart` |

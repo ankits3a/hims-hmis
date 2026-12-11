@@ -50,7 +50,7 @@ import { buildDueLists } from "../../modules/diet";
 import { cancelStaleBedOrders } from "../../modules/canteen";
 import { runRoundsClock } from "../../modules/housekeeping";
 import { runLinenClock } from "../../modules/linen";
-import { closeAccessDue, sendCredentialReminders } from "../../modules/hr";
+import { accrueLeave, closeAccessDue, closeLeaveYear, sendCredentialReminders } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import { isModuleOn, runIfModuleOn } from "../modules/switch";
 import type { DarkModuleKey } from "../modules/switch";
@@ -91,6 +91,10 @@ const RADIOLOGY_UNREAD_WATCHMAN_IST = "08:00";
 const DOCTOR_DESK_UNIT_REPORT_IST = "08:00";
 /** HR-1 (#1179) — credential expiry reminders, before the day shift reads its bell. */
 const HR_CREDENTIAL_REMINDERS_IST = "07:00";
+/** HR-2 (#1180) — the monthly EL accrual (works on the 1st only), after midnight and before the 01:15 sweep. */
+const HR_LEAVE_ACCRUAL_IST = "01:00";
+/** HR-2 (#1180) — the leave year end (works on 1 January only), after the accrual has credited December. */
+const HR_LEAVE_YEAR_END_IST = "02:00";
 // Plan 11a D6: an hour after the new month's partitions exist and well inside the quiet window —
 // a partition DROP takes ACCESS EXCLUSIVE on `events`, which is not a lock to take during a
 // clinic. Like its neighbours it is a code constant, not a deployment knob: WHAT retention does
@@ -976,6 +980,22 @@ export function registerAllJobs(
     name: "sendCredentialReminders",
     dailyIst: HR_CREDENTIAL_REMINDERS_IST,
     run: async (now) => { await sendCredentialReminders(db, now); },
+  });
+  /**
+   * HR-2 (#1180) — LEAVE. `accrueLeave` credits the month before on the 1st (EL, pro rata to the days
+   * employed); `closeLeaveYear` closes the year on 1 January (lapse, carry forward up to the cap, the
+   * encash list, the new year's CL/ML/academic). Both are `dailyIst`, heartbeat every day and work on
+   * their day only; a ledger period makes a second run write nothing.
+   */
+  scheduler.register({
+    name: "accrueLeave",
+    dailyIst: HR_LEAVE_ACCRUAL_IST,
+    run: async (now) => { await accrueLeave(db, now); },
+  });
+  scheduler.register({
+    name: "closeLeaveYear",
+    dailyIst: HR_LEAVE_YEAR_END_IST,
+    run: async (now) => { await closeLeaveYear(db, now); },
   });
 }
 

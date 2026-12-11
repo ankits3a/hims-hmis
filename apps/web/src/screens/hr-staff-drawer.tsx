@@ -9,6 +9,8 @@ import {
 } from "../lib/hr-api";
 import { CloseIcon } from "./admin-user-drawer";
 import { CredentialsSection, PrivilegesSection } from "./hr-staff-credentials";
+import { LeaveSection } from "./hr-leave";
+import { TrainingSection } from "./hr-staff-training";
 import { HR_EXIT_NOW_REASONS, HR_GENDERS_WEB, HR_GRADES, HR_NOTICE_REASONS, HR_TYPES, initials, istToday, showDate } from "./hr-staff-model";
 import type { HrChecklistItemView, HrDetailsBody, HrJobView, HrStaffRecord } from "../../../../packages/contracts/src/hr-staff";
 
@@ -142,6 +144,8 @@ export function HrStaffDrawer({ id, manage, departments = [], onClose, onChanged
 
             <CredentialsSection id={id} holderUserId={r.links.login?.userId ?? null} manage={manage} open={open} />
             <PrivilegesSection id={id} manage={manage} open={open} />
+            <LeaveSection id={id} manage={manage} open={open} />
+            <TrainingSection id={id} manage={manage} open={open} />
 
             <section data-testid="hr-section-history">
               <h3 className="sh">{t("hrStaff.section.history")}</h3>

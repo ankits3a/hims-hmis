@@ -62,7 +62,7 @@ export {
   verifyCredential, verifyCredentialForHr,
 } from "./credentials";
 export type { RecordCredentialInput, StaffCredentialRow } from "./credentials";
-export { rosterAbsenceApproved, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";
+export { rosterAbsenceApproved, rosterAbsenceCancelled, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";
 export {
   LEAVE_REASON_MAX, MAX_LEAVE_DAYS, SELF_LEAVE_KINDS, cancelOwnLeave, checkLeave, decideLeave, fileOwnLeave,
   homeDepartmentOf, leaveDeciders, leaveForAlert, leaveToDecide, myLeave,

@@ -31,6 +31,7 @@ import { maintenanceManifest } from "../../modules/maintenance";
 import { passesManifest } from "../../modules/passes";
 import { dietManifest } from "../../modules/diet";
 import { ipdManifest } from "../../modules/ipd";
+import { hrManifest } from "../../modules/hr";
 import { doctorDeskManifest } from "../../modules/doctor-desk";
 
 /**
@@ -104,6 +105,7 @@ const MANIFEST_BY_IDENTIFIER: Record<string, ModuleManifest> = {
   ipdManifest, // E3.3 (#731) — both processes (the family-link stop consumer)
   dietManifest, // E4.4 DIET (#736) — both processes (the `diet.reconcile` consumer)
   doctorDeskManifest, // DOCTOR DESK DD-0 — app-only
+  hrManifest, // HR-2 (#1180) — both processes: the leave consumer
 };
 
 /** The argument of every `registry.install(<identifier>)` call, in source order. Throws if there are none. */
@@ -261,7 +263,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     expect(manifestKeys(extras, "app.module.ts")).toEqual([]);
   });
 
-  it("the worker's registry differs from ALL_MANIFESTS in exactly twenty-one enumerated, intentional ways", () => {
+  it("the worker's registry differs from ALL_MANIFESTS in exactly twenty enumerated, intentional ways", () => {
     const workerKeys = manifestKeys(
       installArguments(readFileSync(WORKER_MODULE, "utf8"), "worker.module.ts"),
       "worker.module.ts",
@@ -403,7 +405,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
     // (1p) CN-1 CANTEEN (#977) — `canteen`, APP-ONLY: no subscription; its stale bed-order sweep rides the task-clock tick.
     // (1n) HR-0 (#1178) — the TWENTY-EIGHTH, `hr`, APP-ONLY on the attendance terms: two permissions, no
     //      subscription; the worker runs its exit job (`closeAccessDue`) and needs no permission to.
-    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "tasks", "bmw", "linen", "maintenance", "transport", "emergency", "doctor-desk", "stores", "icu", "canteen", "camps", "hr"]);
+    expect(appOnly).toEqual(["ops", "membership", "formulary", "resources", "desk", "orders", "aerb", "roster", "attendance", "tasks", "bmw", "linen", "maintenance", "transport", "emergency", "doctor-desk", "stores", "icu", "canteen", "camps"]);
 
     /**
      * ═══ THE COUNT IS THE FRICTION, AND UNTIL NOW NOTHING ENFORCED IT ═══
@@ -494,7 +496,9 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
       // E3.3 (#731) — the family link's stop consumer (`ipd.family_stop`): death and absconding revoke the link. `ipd` moves
       // from the app-only list to the shared one in the commit that declares its first subscription and registers its handler.
       "ipd",
+      // HR-2 (#1180) — the leave ledger's roster consumer (`hr.leave`); installed in both processes.
+      "hr",
     ]);
-    expect(workerKeys).toHaveLength(24); // IPD/ER train B3: +diet; IPD/ER train B2: +passes, +ipd (family stop); E1.4 HOUSEKEEPING: 20 -> 21, `housekeeping`; DECISION 0067: 19 -> 20, `ordering`; // PHASE O T1: 16 -> 17, `obligations`; ABDM S2: 17 -> 18, `abdm`; MOBILE M6b: 18 -> 19, `phone_push`
+    expect(workerKeys).toHaveLength(25); // stage-all HR (#1178/#1179): ours + the lane's delta; IPD/ER train B3: +diet; IPD/ER train B2: +passes, +ipd (family stop); E1.4 HOUSEKEEPING: 20 -> 21, `housekeeping`; DECISION 0067: 19 -> 20, `ordering`; // PHASE O T1: 16 -> 17, `obligations`; ABDM S2: 17 -> 18, `abdm`; MOBILE M6b: 18 -> 19, `phone_push`
   });
 });

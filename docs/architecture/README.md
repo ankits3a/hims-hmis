@@ -229,7 +229,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | subsystem | used by modules | depends on kernel | serves HTTP |
 |---|---|---|---|
 | `alerts` | attendance, bmw, diet, doctor-desk, emergency, housekeeping, hr, icu, ipd, lab, maintenance, opd, pharmacy, radiology, roster, stores, tasks, transport | approvals, auth, db, events, modules, notify, ops, realtime, reminders, tokens, workflow | yes |
-| `approvals` | abdm, aerb, attendance, billing, bmw, canteen, diet, doctor-desk, emergency, formulary, icu, ipd, lab, linen, materials, membership, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, auth, db, events, modules, phi, tokens, workflow | yes |
+| `approvals` | abdm, aerb, attendance, billing, bmw, canteen, diet, doctor-desk, emergency, formulary, hr, icu, ipd, lab, linen, materials, membership, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, auth, db, events, modules, phi, tokens, workflow | yes |
 | `auth` | abdm, aerb, attendance, billing, bmw, camps, canteen, diet, doctor-desk, emergency, formulary, housekeeping, hr, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | config, crypto, db, events, modules, printing, push, ratelimit, tokens | yes |
 | `config` | abdm, attendance, billing, camps, canteen, emergency, formulary, housekeeping, ipd, lab, membership, opd, ot, partners, patients, pharmacy, radiology, stores | modules | — |
 | `consent` | ot, radiology | — | — |

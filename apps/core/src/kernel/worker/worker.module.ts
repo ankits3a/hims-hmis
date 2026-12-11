@@ -55,6 +55,7 @@ import "../../modules/transport";
 // DEFINES the two diet task kinds (meal delivery, ward notice) for the task clock.
 import { DIET_CONSUMER, DIET_DELIVERY_TASK, DIET_WARD_NOTICE_TASK, backfillOtNpo, dietConsumer, dietManifest } from "../../modules/diet";
 import { IPD_EMAR_ALLERGY_CONSUMER, IPD_FAMILY_STOP_CONSUMER, backfillEmarAllergyFlags, emarAllergyConsumer, familyStopConsumer, ipdManifest } from "../../modules/ipd";
+import { HR_LEAVE_CONSUMER, hrLeaveConsumer, hrManifest } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import { collectOrderKinds } from "../orders/kinds";
 import type { Handler } from "../events/subscriptions";
@@ -240,6 +241,9 @@ export const WORKER_TASK_KINDS: readonly string[] = [LINEN_CHANGE_TASK.kind, DIE
         // E3.3 (#731) — `ipdManifest`'s one subscription: `ipd.admission.deceased` / `.absconded` -> `ipd.family_stop`
         // (death and absconding revoke the family link). The install and the `workerConsumers` entry are ONE edit.
         registry.install(ipdManifest);
+        // HR-2 (#1180) — `hrManifest` declares roster.absence_approved / absence_cancelled -> `hr.leave`;
+        // its handler is `hrLeaveConsumer` in `workerConsumers` below. ONE edit (`buildSubscriptionBus`).
+        registry.install(hrManifest);
         // ══ PLAN 13 CLOSE / M2's CARRY-FORWARD, CLOSED HERE (Plan 14 DD2, Spike Q6) ══
         //
         // This is `app.module.ts:73`'s line, in the process that did not have it. Plan 13's close
@@ -360,6 +364,8 @@ export function workerConsumers(db: Db, cfg: AppConfig | null = null): Record<st
     // E1.4 HOUSEKEEPING — the other half of `housekeepingManifest`'s three bed subscriptions. One without the other
     // is a boot error.
     [HOUSEKEEPING_BED_CONSUMER]: bedTurnoverConsumer(db),
+    // HR-2 (#1180) — the other half of `hrManifest`'s roster absence declarations: the leave ledger's taken / returned rows.
+    [HR_LEAVE_CONSUMER]: hrLeaveConsumer(db),
     [PHARMACY_RX_ISSUED_CONSUMER]: rxIssuedConsumer(db),
     // PHARMACY P6 (patient messages) — the bill's message, once per invoice. `pharmacyManifest` declares
     // `dispense.handed_over` and `retail.sold` -> `pharmacy.patient_messages` in the commit that adds this

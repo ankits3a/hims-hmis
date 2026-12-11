@@ -13,7 +13,7 @@ Source: `apps/core/src/modules/hr/`
 
 - **Depends on modules:** `roster`
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `auth`, `db`, `events`, `modules`, `tokens`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
@@ -27,6 +27,8 @@ Source: `apps/core/src/modules/hr/`
   - `hrChecklistItemUpdated`
   - `hrCredentialRecorded`
   - `hrCredentialVerified`
+  - `hrLeaveEntryWritten`
+  - `hrLeaveRuleAdded`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
   - `hrPrivilegeGranted`
@@ -36,12 +38,26 @@ Source: `apps/core/src/modules/hr/`
   - `hrStaffImported`
   - `hrStaffJoined`
   - `hrStaffLeft`
+  - `hrTrainingCourseSaved`
+  - `hrTrainingRecordVoided`
+  - `hrTrainingRecorded`
+  - `hrTrainingSessionRecorded`
 - `exit.ts`
   - `HR_EXIT_ACTOR: Actor`
   - `NOTICE_DUTIES_TO_COVER`
   - `closeAccessDue(db: Db, now: Date = new Date()): Promise<{ closed: number; refused: number }>`
 - `hr.module.ts`
   - `class HrModule`
+- `leave-jobs.ts`
+  - `HR_LEAVE_CONSUMER`
+  - `accrueLeave(db: Db, now: Date = new Date()): Promise<{ ran: boolean; credited: number }>`
+  - `closeLeaveYear(db: Db, now: Date = new Date()): Promise<{ ran: boolean; people: number }>`
+  - `hrLeaveConsumer(db: Db): Handler`
+- `leave.ts`
+  - `HR_LEAVE_ACTOR: Actor`
+  - `LEAVE_RULES_FROM`
+  - `countLeaveDays(exec: Db | Tx, userId: string | null, from: string, to: string): Promise<number>`
+  - `seedLeaveRules(exec: Db | Tx): Promise<number>`
 - `manifest.ts`
   - `HR_STAFF_MANAGE`
   - `HR_STAFF_READ`
@@ -49,6 +65,11 @@ Source: `apps/core/src/modules/hr/`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
+- `training.ts`
+  - `DEFAULT_TRAINING_COURSES: readonly CourseSeed[]`
+  - `HR_TRAINING_ACTOR: Actor`
+  - `seedTrainingCourses(exec: Db | Tx): Promise<number>`
+  - `trainingStatus(course: Pick<HrTrainingCourseView, "audience" | "dueAfterJoiningDays">, staff: Pick<StaffRow, "lifecycle" | "joiningDate">, …`
 
 ## Tables (`kernel/db/schema/hr.ts`)
 
@@ -59,6 +80,8 @@ Foreign keys into: `auth`, `org`
 ## HTTP routes
 
 - `hr.controller.ts` — `/hr/staff`
+- `leave.controller.ts` — `/hr/leave`, `/hr/me`, `/hr/staff`
+- `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 
 Full list: `grep -rnE "@(Get|Post|Put|Patch|Delete)\(" apps/core/src/modules/hr`

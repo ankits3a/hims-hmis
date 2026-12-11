@@ -3198,6 +3198,15 @@
     "refuseSend": "Refuse",
     "span_one": "{{from}}–{{to}} · {{count}} day",
     "span_other": "{{from}}–{{to}} · {{count}} days",
+    "balances": "Balance",
+    "beyond_one": "{{count}} day beyond balance: unpaid",
+    "beyond_other": "{{count}} days beyond balance: unpaid",
+    "balanceKind": {
+      "EL": "EL",
+      "CL": "CL",
+      "ML": "Sick",
+      "academic": "Academic"
+    },
     "kind": {
       "CL": "Casual leave",
       "EL": "Earned leave",

@@ -90,3 +90,54 @@ Spec: `docs/specs/1179-hr-credentials.md` (D1..D6).
   job's department. A notice raised after the spend commits; a crash between the two loses that reminder.
 - Trap: `sendCredentialReminders` needs its name in `docker/prod/prometheus/alerts.yml` (daily leg 1b and an
   `absent()` term); until then `test/alerts-parity.test.ts` is red on that file alone.
+
+## 6. HR-2 (#1180) — leave balances
+Spec: `docs/specs/1180-hr-leave-balances.md` (D1..D7).
+- `kernel/db/schema/hr-leave.ts` — `hr_leave_rules` (dated; HR adds a row, never edits) and `hr_leave_ledger`
+  (signed days in 0.5 steps; never updated or deleted; balance = sum of rows). Contracts: `packages/contracts/src/hr-leave.ts`.
+- `leave.ts` — `DEFAULT_LEAVE_RULES` / `seedLeaveRules` (idempotent; run by `HrModule.onModuleInit` and by each job),
+  `ruleFor` (greatest `effective_from` ≤ date), `writeEntry` (the ONLY writer: insert on conflict do nothing + one
+  `hr.leave_entry_written`), `countLeaveDays`, `balancesOf`, `belowZeroByTaken`, `beyondFor`.
+- `leave-jobs.ts` — `accrueLeave` (dailyIst 01:00, works on the 1st; period 'YYYY-MM'), `closeLeaveYear` (dailyIst
+  02:00, works on 1 Jan; close rows period = the closed year, credits period = the new year), `creditOnJoin`
+  (called from `joinStaff` and from `changeJob` when the type changes), and `hrLeaveConsumer` (`hr.leave`).
+- `leave-desk.ts` + `leave.controller.ts` — the routes (`/hr/staff/:id/leave…`, `/hr/leave/…`, `/hr/me/leave…`).
+- Web: `apps/web/src/screens/hr-leave.tsx` (drawer Leave section, Opening balances modal, My leave balances and
+  the beyond-balance line) over `apps/web/src/lib/hr-leave-api.ts`; phone: `apps/mobile/src/screens/my-leave.tsx`.
+- Invariants: one `taken` and one `returned` per absence (unique `(absence_id, source)`); one row per person, kind,
+  source and period (unique, period not null); one `opening` per person and kind (period `'opening'`).
+- Counting: calendar days − `roster_holidays` (not `restricted`, only those with empty `applies_to`; the table has no
+  department) − days rostered `off` in EFFECTIVE assignments (roster's `dutiesOf`). Counted when the approval is
+  consumed, not when filed.
+- Year end: a capped kind lapses the excess (EL also gets an `encash_list` row of 0 days; the encash list reads the
+  EL `lapse` row beside it); an uncapped kind lapses all; a NEGATIVE balance is cleared by a positive `lapse`
+  (its days were already on that month's unpaid list). Kinds with no rule for the type are left alone.
+- Join credits only for a joining year ≥ the current year; earlier joiners come in through opening balances.
+- Unpaid: per `taken` row dated in the month, the days it pushed below zero (credits before leave on one date;
+  returned leave left out; EL before 6 months of service draws on at most zero).
+- Traps: roster cannot import hr, so every "beyond balance" figure is hr's (`/hr/me/leave/preview`,
+  `/hr/leave/beyond-balance`). `accrueLeave` and `closeLeaveYear` need their names in
+  `docker/prod/prometheus/alerts.yml` (leg 1b and `absent()`); until then `test/alerts-parity.test.ts` is red there.
+  The worker now installs `hrManifest` (the consumer); its cursor is seeded at `max(seq)`.
+
+## 7. HR-3 (#1181) — mandatory training register
+Spec: `docs/specs/1181-hr-training.md` (D1..D6).
+- `kernel/db/schema/hr-training.ts` — `hr_training_courses` (key pk; audience, validity months or null = once,
+  due-after-joining days, active), `hr_training_sessions`, `hr_training_records` (never updated except one void with a
+  reason; a check makes the three void columns all-or-none). Contracts: `packages/contracts/src/hr-training.ts`.
+- `training.ts` — `DEFAULT_TRAINING_COURSES` / `seedTrainingCourses` (idempotent on the key; run by
+  `HrModule.onModuleInit` only — there is no training job), `inAudience`, `trainingStatus` (the ONE status rule),
+  `recordSession`, `voidRecord`, `staffTraining`, `dueList`, `trainingOverdueIds` (the `/hr/staff?training=overdue` chip).
+  `training.controller.ts` — `/hr/training/…` and `GET /hr/staff/:id/training`.
+- Audience: "everyone" = not left (outsourced included); "clinical" = any `clinicalGroupOf` group; "nurses" = `nurse`.
+  A session reads each person's job on the session date; anyone outside → `not_in_audience` and nothing is written.
+- Status at `asOf` from the newest non-void record done on or before `asOf`: `valid_until` is the LAST valid day
+  (held on + validity months). Done when null or > asOf + 30; due soon within 30 (inclusive); overdue once past. No
+  record: due on joining + window; due soon until then (a person still joining reads due soon). Statuses are never stored.
+- A switched-off course is in no status, due list, count or chip; its records stay.
+- Events: `hr.training_course_saved` (field names), `hr.training_session_recorded`, one `hr.training_recorded` per
+  person (so the staff history lists it), `hr.training_record_voided` (no reason). Future-dated sessions → `bad_dates`.
+- Web: `apps/web/src/screens/hr-training.tsx` (`HrTraining`, `/hr/training`; `HrTabs` links it with `/hr/staff`;
+  the session picker greys out people outside the audience with `clinicalGroupOf`, the same rule as the server),
+  `apps/web/src/screens/hr-staff-training.tsx` (the drawer section, Void), `apps/web/src/lib/hr-training-api.ts`; chip `trainingOverdue`.
+- Not built: a BLS record does not become roster's `bls` credential (follow-up).

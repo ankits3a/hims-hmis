@@ -66,7 +66,45 @@ export const hrPrivilegeWithdrawn = defineEvent("hr.privilege_withdrawn", MODULE
   staffId: id, privilegeId: id, withdrawnOn: isoDate,
 }).strict());
 
+/**
+ * #1180 HR-2 — one leave ledger row written: by HR (opening, adjustment), by the jobs (accrual, year_credit,
+ * lapse, encash_list) or by the roster consumer (taken, returned). Numbers, codes and dates; the reason
+ * stays on the row and is never in the log.
+ */
+export const hrLeaveEntryWritten = defineEvent("hr.leave_entry_written", MODULE, z.object({
+  staffId: id, entryId: id, kind: z.enum(["EL", "CL", "ML", "academic"]),
+  source: z.enum(["opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list"]),
+  days: z.number(), onDate: isoDate, period: z.string().max(16).nullable(), absenceId: id.nullable(),
+}).strict());
+
+/** #1180 HR-2 — a dated leave rule added by HR. */
+export const hrLeaveRuleAdded = defineEvent("hr.leave_rule_added", MODULE, z.object({
+  ruleId: id, employmentType: z.string().min(1).max(32), kind: z.enum(["EL", "CL", "ML", "academic"]), effectiveFrom: isoDate,
+}).strict());
+
+/** #1181 HR-3 — a training course added or changed by HR (field NAMES only). */
+export const hrTrainingCourseSaved = defineEvent("hr.training_course_saved", MODULE, z.object({
+  courseKey: z.string().min(1).max(40), kind: z.enum(["added", "changed"]), fields: z.array(z.string().min(1)),
+}).strict());
+
+/** #1181 HR-3 — a training session recorded; each person trained gets its own `hr.training_recorded`. */
+export const hrTrainingSessionRecorded = defineEvent("hr.training_session_recorded", MODULE, z.object({
+  sessionId: id, courseKey: z.string().min(1).max(40), heldOn: isoDate, attendees: z.number().int().positive(),
+}).strict());
+
+/** #1181 HR-3 — one person's training record. */
+export const hrTrainingRecorded = defineEvent("hr.training_recorded", MODULE, z.object({
+  staffId: id, recordId: id, courseKey: z.string().min(1).max(40), doneOn: isoDate, validUntil: isoDate.nullable(), sessionId: id.nullable(),
+}).strict());
+
+/** #1181 HR-3 — a training record voided. The reason is on the row, never in the log. */
+export const hrTrainingRecordVoided = defineEvent("hr.training_record_voided", MODULE, z.object({
+  staffId: id, recordId: id, courseKey: z.string().min(1).max(40),
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
+  hrLeaveEntryWritten, hrLeaveRuleAdded,
+  hrTrainingCourseSaved, hrTrainingSessionRecorded, hrTrainingRecorded, hrTrainingRecordVoided,
 ] as const;

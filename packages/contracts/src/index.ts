@@ -55,3 +55,5 @@ export * from "./one-time-notices";
 export * from "./stores-goods";
 export * from "./hr-staff";
 export * from "./hr-credentials";
+export * from "./hr-leave";
+export * from "./hr-training";

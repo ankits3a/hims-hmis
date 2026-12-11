@@ -132,6 +132,7 @@ import { BillingOffice } from "./screens/billing-office";
 import { AdminWorkflows } from "./screens/admin-workflows";
 import { OpsMode } from "./screens/ops-mode";
 import { HrStaff } from "./screens/hr-staff";
+import { HrTraining } from "./screens/hr-training";
 import { AdminUsers } from "./screens/admin-users";
 import { AttendanceLinks } from "./screens/attendance-links";
 import { AttendanceRegister } from "./screens/attendance-register";
@@ -383,6 +384,8 @@ const NAV: readonly NavEntry[] = [
   { to: "/attendance", label: "nav.attendanceRegister", permission: "attendance.all.read", group: "admin" },
   // #1178 HR-0 — one staff record per person (`hr.staff.read`; acts need `hr.staff.manage`).
   { to: "/hr/staff", label: "nav.hrStaff", permission: "hr.staff.read", group: "admin" },
+  // #1181 HR-3 — the mandatory training register (`hr.staff.read`; acts need `hr.staff.manage`).
+  { to: "/hr/training", label: "nav.hrTraining", permission: "hr.staff.read", group: "admin" },
   { to: "/attendance/links", label: "nav.attendanceLinks", permission: "attendance.all.read", anyOf: ["auth.users.manage"], group: "admin" },
   // MEDICAL CAMPS (#1156) — `campsManifest.menu`'s row: the camp team, the front desk that works the calls, the owner.
   { to: "/camps", label: "nav.camps", permission: "camps.read", group: "desk" },
@@ -2579,6 +2582,12 @@ const hrStaffRoute = createRoute({
   path: "/hr/staff",
   component: HrStaff,
 });
+// #1181 HR-3 — the training register (`hr.staff.read`; the server guards every route, acts need `hr.staff.manage`).
+const hrTrainingRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/hr/training",
+  component: HrTraining,
+});
 
 // STORES S1 (#1111) — the materials head's desk (`/stores`, 16:9) and a department's shelf on the phone. The
 // server asks every shelf act at the shelf's department; the screens show what it allows.
@@ -2854,6 +2863,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       // #1178 — HR staff records, on its own line.
       hrStaffRoute,
+      hrTrainingRoute,
       indexRoute, myDayRoute, staffReportsRoute, copilotHealthRoute, erDeskRoute, erBoardRoute, erTriageRoute, erPatientRoute, erMlcRoute, erBillRoute, erCodesRoute, erMciRoute, icuHallsRoute, icuStationRoute, icuBedRoute, icuChartRoute, icuMyBedsRoute, icuNightRoute, icuRequestsRoute, icuInchargeRoute, ipdBedsRoute, ipdAdmitRoute, ipdBillRoute, ipdBillDeskRoute, ipdTpaRoute, ipdFamilyCallbacksRoute, ipdRoundsRoute, ipdRoundPatientRoute, ipdMarRoute, ipdPharmacyRoute, ipdNarcoticsRoute, ipdHandoversRoute, ipdWardRoute, ipdWardAssignRoute, ipdWardCockpitRoute, ipdWardSafetyRoute, ipdMyShiftRoute, ipdDischargeRoute, ipdPassesRoute, passesScanRoute, crkFormularyRoute, opdDayReportRoute, counterDeskRoute, patientRoute, mergeRoute, approvalsRoute, myReachRoute, opdAdminRoute, opdAppointmentsRoute,
       opdDeskRoute, opdConsultRoute, opdConsultFocusRoute, opdScribeRoute, paperConsultsRoute, opdSetsRoute, opdDisplayRoute, billingRoute, billingDuesRoute,
       billingSessionRoute, billingOfficeRoute, opsModeRoute, opsDowntimeKitRoute, adminUsersRoute, attendanceLinksRoute, attendanceRegisterRoute, campsRoute, campDayRoute, storesDeskRoute, storesStockRoute, storesSetupRoute, storesBulkRoute, storesShelfRoute, storesApproveRoute, storesPickRoute, storesReceiveRoute, storesPorterRoute, storesGateRoute, storesPassesRoute, storesTowerRoute, storesAssetsRoute, storesAssetRoute, storesTagUnitsRoute, storesRoundRoute, storesCondemnRoute, storesBuyRoute, storesBuyingRoute, storesPayRoute, storesServicesRoute, storesTopUpRoute, storesParRoute, storesTicketRoute, storesRequestsRoute, storesGoodsInRoute, storesCountsRoute,

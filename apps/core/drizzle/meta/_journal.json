@@ -2178,6 +2178,20 @@
       "when": 1796938750132,
       "tag": "0311_hr_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1796941204547,
+      "tag": "0312_hr_leave",
+      "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1796943016327,
+      "tag": "0313_hr_training",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ import { PHARMACY_MESSAGES_CONSUMER, PHARMACY_RX_ISSUED_CONSUMER, PHARMACY_SHORT
 import { LAB_INTERFACE_CONSUMER } from "../../modules/lab";
 import { ABDM_CARE_CONTEXT_CONSUMER } from "../../modules/abdm";
 import { ORDERING_FREE_TESTS_CONSUMER } from "../../modules/ordering";
+import { HR_LEAVE_CONSUMER } from "../../modules/hr";
 import { PATIENTS_APPROVAL_REJECTED_CONSUMER } from "../../modules/patients";
 import { HOUSEKEEPING_BED_CONSUMER } from "../../modules/housekeeping";
 import * as housekeepingTurnover from "../../modules/housekeeping/turnover";
@@ -211,6 +212,12 @@ describe("seedCursors", () => {
          * every OT booking since the mini-OT (writing an NPO for each past case). Seeded at `max(seq)`.
          */
         DIET_CONSUMER,
+        /**
+         * HR-2 (#1180) — the leave ledger's roster consumer. Unseeded, it would walk every approval since
+         * roster's leave opened and write `taken` rows for leave older than any opening balance, putting
+         * people below zero. Seeded at `max(seq)`, it takes only leave approved after it ships.
+         */
+        HR_LEAVE_CONSUMER,
       ].sort());
   });
 

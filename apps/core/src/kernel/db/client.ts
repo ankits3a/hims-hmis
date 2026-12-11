@@ -59,8 +59,11 @@ const DEFAULT_POOL_MAX = 20;
  * jobs: 21 + 8 = 29. 20 (API) + 29 (worker) still fits `max_connections = 100` with the exporter and pgBackRest.
  * 29 -> 30 (ICU IC-1 #984): the ICU clock `sweepIcuAlarms` (10 s, registered dark) — TWENTY-TWO interval jobs: 22 + 8 = 30.
  * 20 (API) + 30 (worker) still fits `max_connections = 100` with the exporter and pgBackRest.
+ *
+ * 26 -> 27 (2026-12-10, HR-0 #1178): the leaver exit job `closeAccessDue` (120 s), the NINETEENTH
+ * interval job: 19 + 8 = 27. 20 (API) + 27 (worker) still fits `max_connections = 100`.
  */
-export const DEFAULT_WORKER_POOL_MAX = 30;
+export const DEFAULT_WORKER_POOL_MAX = 31;
 const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 
 function readPositiveInt(key: string, fallback: number): number {

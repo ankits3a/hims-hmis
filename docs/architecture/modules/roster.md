@@ -139,6 +139,7 @@ Source: `apps/core/src/modules/roster/`
 - `events.ts`
   - `ROSTER_EVENTS`
   - `rosterAbsenceApproved`
+  - `rosterAbsenceCancelled`
   - `rosterAbsenceRefused`
   - `rosterAbsenceRequested`
   - `rosterAmendmentApplied`

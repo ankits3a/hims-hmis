@@ -231,6 +231,10 @@ const THE_EIGHTEEN = [
   "sendUnitReports",
   /** HR-1 (#1179) — `dailyIst("07:00")`: credential expiry reminders at 90, 60 and 30 days. */
   "sendCredentialReminders",
+  /** HR-2 (#1180) — `dailyIst("01:00")`: the monthly EL accrual, working on the 1st only. */
+  "accrueLeave",
+  /** HR-2 (#1180) — `dailyIst("02:00")`: the leave year end, working on 1 January only. */
+  "closeLeaveYear",
 ];
 
 type Frame = { type: string } & Record<string, unknown>;
@@ -445,6 +449,8 @@ describe("worker runtime e2e (boot shape + the loop + the drain)", () => {
         ["abdm.care_contexts", ["consultation.completed", "imaging.report_published", "lab.report_published"]],
         // E4.4 DIET (#736) — admission, transfer, swap, stay endings and OT booking/cancel keep the meal lists true. `abdm.` < `diet.` < `housekeeping.`.
         ["diet.reconcile", ["case.cancelled", "case.postponed", "daycare.booked", "ipd.admission.absconded", "ipd.admission.admitted", "ipd.admission.deceased", "ipd.admission.discharged", "ipd.admission.lama", "ipd.bed.swapped", "ipd.transfer.accepted", "list.published"]],
+        // HR-2 (#1180) — the leave ledger: approved leave takes days, a cancelled approval returns them. Sorted, after `abdm.`.
+        ["hr.leave", ["roster.absence_approved", "roster.absence_cancelled"]],
         // Plan 11c T1: `ops.mode_changed` is the alerts consumer's THIRD subscription (D4). The
         // array is `.sort()`ed above, so it lands after `notification.failed`.
         // 18a-iii T5 / D7: the radiology chasers are the alerts consumer's FOURTH and FIFTH

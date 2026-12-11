@@ -38,6 +38,9 @@ flowchart LR
   hr_credentials[hr-credentials] --> auth[auth]
   hr_credentials[hr-credentials] --> hr[hr]
   hr_credentials[hr-credentials] --> roster[roster]
+  hr_leave[hr-leave] --> hr[hr]
+  hr_leave[hr-leave] --> roster[roster]
+  hr_training[hr-training] --> hr[hr]
   hr[hr] --> auth[auth]
   hr[hr] --> org[org]
   icu[icu] --> auth[auth]
@@ -155,6 +158,8 @@ flowchart LR
 | `formulary.ts` | module formulary | `formulary_crk_entries`, `formulary_crk_signatures`, `formulary_drug_disease`, `formulary_generic_substances`, `formulary_generics`, `formulary_interactions`, `formulary_mapping_proposals`, `formulary_medicine_salts`, `formulary_medicines`, `formulary_monographs`, `formulary_reference_labels`, `formulary_reference_names`, `formulary_renal_doses`, `formulary_salts`, `formulary_staging`, `formulary_substances` |
 | `housekeeping.ts` | module housekeeping | `hk_areas`, `hk_checklists`, `hk_contractors`, `hk_door_requests`, `hk_floor_stores`, `hk_inspections`, `hk_rota_places`, `hk_rotas`, `hk_rounds`, `hk_staff`, `hk_work` |
 | `hr-credentials.ts` | kernel | `hr_credential_reminders`, `hr_privileges` |
+| `hr-leave.ts` | kernel | `hr_leave_ledger`, `hr_leave_rules` |
+| `hr-training.ts` | kernel | `hr_training_courses`, `hr_training_records`, `hr_training_sessions` |
 | `hr.ts` | module hr | `hr_checklist_items`, `hr_staff`, `hr_staff_jobs` |
 | `icu.ts` | module icu | `icu_alarm_events`, `icu_alarm_limits`, `icu_alarms`, `icu_bundles`, `icu_chart_hours`, `icu_chart_values`, `icu_device_links`, `icu_family_updates`, `icu_feed_batches`, `icu_feed_gaps`, `icu_gateway_codes`, `icu_gateways`, `icu_lines`, `icu_numerics`, `icu_numerics_minute`, `icu_request_events`, `icu_requests`, `icu_slots`, `icu_visit_slots` |
 | `ipd-copilot.ts` | kernel | `ipd_copilot_drafts` |

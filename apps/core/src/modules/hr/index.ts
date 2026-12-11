@@ -5,3 +5,6 @@ export { NOTICE_CREDENTIAL_EXPIRING, sendCredentialReminders } from "./reminders
 export { HR_ERROR_CODES, HrError } from "./errors";
 export type { HrErrorCode } from "./errors";
 export * from "./events";
+export { HR_LEAVE_ACTOR, LEAVE_RULES_FROM, countLeaveDays, seedLeaveRules } from "./leave";
+export { DEFAULT_TRAINING_COURSES, HR_TRAINING_ACTOR, seedTrainingCourses, trainingStatus } from "./training";
+export { HR_LEAVE_CONSUMER, accrueLeave, closeLeaveYear, hrLeaveConsumer } from "./leave-jobs";

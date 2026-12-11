@@ -113,6 +113,8 @@ export const hrListQuery = z.object({
   credentials: z.enum(["expired", "expiring", "missing", "unverified"]).optional(),
   /** #1179 HR-1 — a person with a privilege whose review falls within 60 days (or is past). */
   privilegeReview: z.enum(["due"]).optional(),
+  /** #1181 HR-3 — a person overdue on any active training course at `asOf`. */
+  training: z.enum(["overdue"]).optional(),
 });
 export type HrListQuery = z.infer<typeof hrListQuery>;
 
@@ -154,7 +156,9 @@ export type HrStaffRecord = HrStaffRow & {
 export type HrHistoryItem = {
   kind: "joined" | "job_changed" | "details_changed" | "confirmed" | "attendance_pin_linked" | "login_linked" | "notice_recorded" | "left" | "imported" | "checklist_item_updated"
     // #1179 HR-1
-    | "credential_recorded" | "credential_verified" | "privilege_granted" | "privilege_withdrawn";
+    | "credential_recorded" | "credential_verified" | "privilege_granted" | "privilege_withdrawn"
+    // #1181 HR-3
+    | "training_recorded" | "training_voided";
   /** When it was recorded. */
   at: string;
   /** A job row's own date. */
