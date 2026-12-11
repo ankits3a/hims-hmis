@@ -182,3 +182,7 @@ Spec: `docs/specs/1183-hr-letters.md` (D1..D6).
   carries number, kind, ids. No field holds the exit reason, and the wording never names one (D4 reads the text).
 - Print: the house shape `{html, title, page}` plus `format`. The core has no PDF engine: `pdf` returns the same
   document, which the browser saves as PDF. Not queued to the relay (no `PrintDocument` registration).
+- Web: `apps/web/src/screens/hr-staff-letters.tsx` (`LettersSection`, `allowedKinds` mirrors the server's refusals) over
+  `apps/web/src/lib/hr-letters-api.ts`. The print window is opened IN THE CLICK, before the POST, then the letter's HTML
+  is written into it (`openReportPdf` pattern), so a pop-up blocker does not eat it. History shows `letter_issued`
+  (label only). Migration is `0258_hr_letters` (stacked on HR-4's 0257).

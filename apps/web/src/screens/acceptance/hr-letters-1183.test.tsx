@@ -70,7 +70,7 @@ describe("HR-5 letters in the staff drawer (spec #1183)", () => {
     expect(within(section).getByTestId("hr-letters-issue")).toBeTruthy();
     await waitFor(() => expect(within(section).getByTestId("hr-letter-l2")).toHaveTextContent("HR/APT/2026/0002"));
     expect(within(section).getByTestId("hr-letter-l1")).toHaveTextContent("HR/APT/2026/0001");
-    expect(within(section).getByTestId("hr-letter-l1")).toHaveTextContent(/superseded/i);
-    expect(within(section).getByTestId("hr-letter-l2")).not.toHaveTextContent(/superseded/i);
+    expect(within(section).getByTestId("hr-letter-l1")).toHaveTextContent("Replaced");
+    expect(within(section).getByTestId("hr-letter-l2")).not.toHaveTextContent("Replaced");
   });
 });

@@ -29,6 +29,7 @@ flowchart LR
   hr_credentials[hr-credentials] --> roster[roster]
   hr_leave[hr-leave] --> hr[hr]
   hr_leave[hr-leave] --> roster[roster]
+  hr_letters[hr-letters] --> hr[hr]
   hr_requests[hr-requests] --> hr[hr]
   hr_training[hr-training] --> hr[hr]
   hr[hr] --> auth[auth]
@@ -108,6 +109,7 @@ flowchart LR
 | `formulary.ts` | module formulary | `formulary_crk_entries`, `formulary_crk_signatures`, `formulary_drug_disease`, `formulary_generic_substances`, `formulary_generics`, `formulary_interactions`, `formulary_mapping_proposals`, `formulary_medicine_salts`, `formulary_medicines`, `formulary_monographs`, `formulary_reference_labels`, `formulary_reference_names`, `formulary_renal_doses`, `formulary_salts`, `formulary_staging`, `formulary_substances` |
 | `hr-credentials.ts` | kernel | `hr_credential_reminders`, `hr_privileges` |
 | `hr-leave.ts` | kernel | `hr_leave_ledger`, `hr_leave_rules` |
+| `hr-letters.ts` | kernel | `hr_letters` |
 | `hr-requests.ts` | kernel | `hr_correction_requests` |
 | `hr-training.ts` | kernel | `hr_training_courses`, `hr_training_records`, `hr_training_sessions` |
 | `hr.ts` | module hr | `hr_checklist_items`, `hr_staff`, `hr_staff_jobs` |

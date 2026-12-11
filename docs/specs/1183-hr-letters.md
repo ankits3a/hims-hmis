@@ -1,6 +1,6 @@
 ---
 issue: 1183
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-5: HR letters from the staff record (#1183)

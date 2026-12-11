@@ -158,7 +158,9 @@ export type HrHistoryItem = {
     // #1179 HR-1
     | "credential_recorded" | "credential_verified" | "privilege_granted" | "privilege_withdrawn"
     // #1181 HR-3
-    | "training_recorded" | "training_voided";
+    | "training_recorded" | "training_voided"
+    // #1183 HR-5 (the number and kind only; never what the letter prints)
+    | "letter_issued";
   /** When it was recorded. */
   at: string;
   /** A job row's own date. */
