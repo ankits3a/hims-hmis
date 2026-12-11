@@ -7,7 +7,8 @@
       "label": "HR स्क्रीन",
       "staff": "स्टाफ़",
       "training": "प्रशिक्षण",
-      "requests": "अनुरोध"
+      "requests": "अनुरोध",
+      "cases": "केस"
     },
     "record": "सत्र दर्ज करें",
     "department": "विभाग",
@@ -349,7 +350,8 @@
     "rosterMonth": "रोस्टर — यूनिट का महीना",
     "rosterMyDuties": "मेरी ड्यूटी",
     "rosterEvidence": "ड्यूटी का साक्ष्य",
-    "rosterAebas": "AEBAS कार्य-सूची"
+    "rosterAebas": "AEBAS कार्य-सूची",
+    "hrCases": "HR केस"
   },
   "palette": {
     "title": "खोज",
@@ -20568,6 +20570,84 @@
       "correction_not_found": "अनुरोध नहीं मिला।",
       "bad_mobile": "नंबर सही मोबाइल नहीं है।",
       "bad_body": "नोट लिखें।"
+    }
+  },
+  "hrCases": {
+    "heading": "केस",
+    "new": "नया केस",
+    "newHeading": "नया केस",
+    "forbidden": "केस सिर्फ़ केस समितियाँ देख सकती हैं।",
+    "kindLabel": "प्रकार",
+    "none": "कोई केस नहीं।",
+    "dueSoonOnly": "सिर्फ़ जल्द देय",
+    "dueSoon": "जल्द देय",
+    "openedOn": "{{date}} को खुला",
+    "subject": "किसके बारे में",
+    "charged": "आरोपित",
+    "complainant": "शिकायतकर्ता",
+    "pick": "चुनें…",
+    "incidentOn": "घटना की तारीख़",
+    "text": "क्या हुआ",
+    "open": "केस खोलें",
+    "cancel": "रद्द करें",
+    "close": "बंद करें",
+    "lateReason": {
+      "grievance": "1 साल से ज़्यादा देर हो तो कारण",
+      "posh": "3 महीने से ज़्यादा देर हो तो कारण"
+    },
+    "lateWhy": "देर का कारण",
+    "ackHint": "2 कार्य-दिवस में पावती दें।",
+    "addStep": "कदम जोड़ें",
+    "stepLabel": "कदम",
+    "onDate": "तारीख़",
+    "stepText": "क्या किया गया",
+    "save": "सहेजें",
+    "kind": {
+      "grievance": "शिकायत",
+      "posh": "POSH शिकायत",
+      "discipline": "अनुशासन"
+    },
+    "clock": {
+      "decide_by": "निर्णय तक",
+      "inquiry_by": "जाँच तक",
+      "action_by": "कार्रवाई तक",
+      "reply_due": "जवाब की तारीख़",
+      "appeal_until": "अपील तक"
+    },
+    "dates": {
+      "decideBy": "निर्णय तक",
+      "inquiryBy": "जाँच तक",
+      "actionBy": "कार्रवाई तक",
+      "replyDue": "जवाब की तारीख़",
+      "appealUntil": "अपील तक"
+    },
+    "step": {
+      "received": "प्राप्त",
+      "acknowledged": "पावती दी",
+      "decided": "निर्णय हुआ",
+      "referred": "सुलह अधिकारी को भेजा",
+      "closed": "बंद",
+      "inquiry": "जाँच",
+      "report": "रिपोर्ट",
+      "employer_action": "कार्रवाई हुई",
+      "charge_issued": "आरोप पत्र दिया",
+      "reply_received": "जवाब मिला",
+      "no_reply": "जवाब नहीं",
+      "findings": "निष्कर्ष",
+      "decision": "निर्णय",
+      "appeal_decided": "अपील पर निर्णय"
+    },
+    "error": {
+      "late_needs_reason": "यह देर से है। कारण लिखें।",
+      "step_out_of_order": "यह कदम अभी नहीं आ सकता।",
+      "reply_window_open": "जवाब का समय अभी बाकी है।",
+      "appeal_window_open": "अपील का समय अभी बाकी है।",
+      "complainant_required": "शिकायतकर्ता चुनें।",
+      "complainant_is_subject": "दोनों व्यक्ति अलग होने चाहिए।",
+      "bad_dates": "तारीख़ जाँचें: भविष्य की नहीं, पिछले कदम से पहले की नहीं।",
+      "staff_not_found": "व्यक्ति नहीं मिला।",
+      "case_not_found": "केस नहीं मिला।",
+      "bad_body": "हर खाना भरें।"
     }
   }
 }

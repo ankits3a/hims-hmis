@@ -7,7 +7,8 @@
       "label": "HR screens",
       "staff": "Staff",
       "training": "Training",
-      "requests": "Requests"
+      "requests": "Requests",
+      "cases": "Cases"
     },
     "record": "Record a session",
     "department": "Department",
@@ -349,7 +350,8 @@
     "rosterMonth": "Roster — the unit's month",
     "rosterMyDuties": "My duties",
     "rosterEvidence": "Duty evidence",
-    "rosterAebas": "AEBAS to-do"
+    "rosterAebas": "AEBAS to-do",
+    "hrCases": "HR cases"
   },
   "palette": {
     "title": "Search",
@@ -20568,6 +20570,84 @@
       "correction_not_found": "Request not found.",
       "bad_mobile": "The number is not a valid mobile.",
       "bad_body": "Write a note."
+    }
+  },
+  "hrCases": {
+    "heading": "Cases",
+    "new": "New case",
+    "newHeading": "New case",
+    "forbidden": "Only the case committees can see cases.",
+    "kindLabel": "Kind",
+    "none": "No cases.",
+    "dueSoonOnly": "Due soon only",
+    "dueSoon": "Due soon",
+    "openedOn": "Opened {{date}}",
+    "subject": "About",
+    "charged": "Charged",
+    "complainant": "Complaint by",
+    "pick": "Choose…",
+    "incidentOn": "Happened on",
+    "text": "What happened",
+    "open": "Open case",
+    "cancel": "Cancel",
+    "close": "Close",
+    "lateReason": {
+      "grievance": "Reason if over 1 year late",
+      "posh": "Reason if over 3 months late"
+    },
+    "lateWhy": "Late because",
+    "ackHint": "Acknowledge within 2 working days.",
+    "addStep": "Add step",
+    "stepLabel": "Step",
+    "onDate": "On",
+    "stepText": "What was done",
+    "save": "Save",
+    "kind": {
+      "grievance": "Grievance",
+      "posh": "POSH complaint",
+      "discipline": "Discipline"
+    },
+    "clock": {
+      "decide_by": "Decide by",
+      "inquiry_by": "Inquiry by",
+      "action_by": "Act by",
+      "reply_due": "Reply due",
+      "appeal_until": "Appeal until"
+    },
+    "dates": {
+      "decideBy": "Decide by",
+      "inquiryBy": "Inquiry by",
+      "actionBy": "Act by",
+      "replyDue": "Reply due",
+      "appealUntil": "Appeal until"
+    },
+    "step": {
+      "received": "Received",
+      "acknowledged": "Acknowledged",
+      "decided": "Decided",
+      "referred": "Referred to conciliation",
+      "closed": "Closed",
+      "inquiry": "Inquiry",
+      "report": "Report",
+      "employer_action": "Action taken",
+      "charge_issued": "Charge issued",
+      "reply_received": "Reply received",
+      "no_reply": "No reply",
+      "findings": "Findings",
+      "decision": "Decision",
+      "appeal_decided": "Appeal decided"
+    },
+    "error": {
+      "late_needs_reason": "This is late. Write the reason.",
+      "step_out_of_order": "That step cannot come now.",
+      "reply_window_open": "The reply time is still open.",
+      "appeal_window_open": "The appeal time is still open.",
+      "complainant_required": "Choose who complained.",
+      "complainant_is_subject": "The two people must differ.",
+      "bad_dates": "Check the date: not in the future, not before the last step.",
+      "staff_not_found": "Person not found.",
+      "case_not_found": "Case not found.",
+      "bad_body": "Fill in every field."
     }
   }
 }

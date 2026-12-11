@@ -1,6 +1,6 @@
 ---
 issue: 1184
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-6: staff relations case files: grievances, POSH Internal Committee, discipline (#1184)
