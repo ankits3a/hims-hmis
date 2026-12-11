@@ -149,7 +149,8 @@ async function recordViews(exec: Db | Tx, rows: readonly RecordRow[]): Promise<M
  *
  * #1200: a course whose key is also a credential kind roster records (today `bls`) also gives each
  * attendee WITH an active login that credential, in the same transaction, through roster's
- * `recordCredentialForHr`: valid from the session date to the record's valid-until, recorded by the same
+ * `recordCredentialForHr`: valid from the session date until the day after the record's valid-until (a
+ * credential stores the day it EXPIRES; the record its last valid day), so both lapse together; by the same
  * person, reference "Training session <id>", NOT verified (verifying stays another person's act). An
  * attendee without a login, or whose login is switched off, gets the training record only.
  */
@@ -196,7 +197,7 @@ async function recordTrainingCredentials(
     const userId = s.userId;
     const recorded = await recordCredentialForHr(tx, actor, {
       userId, credentialKey, reference: `Training session ${sessionId}`,
-      validFrom: istMidnight(heldOn), validTo: validUntil === null ? null : istMidnight(validUntil),
+      validFrom: istMidnight(heldOn), validTo: validUntil === null ? null : istMidnight(addDays(validUntil, 1)),
     }).catch((e: unknown) => {
       if (e instanceof RosterError && e.code === "unknown_user") return null; // login switched off: the record only
       throw e;

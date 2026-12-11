@@ -257,12 +257,12 @@ Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
 Specs: `docs/specs/1200-hr-bls-training-credential.md`, `docs/specs/1205-hr-exposure-phone-and-own-health-dates.md`.
 - #1200: `training.ts` `recordSession` → `recordTrainingCredentials`: a course whose key is in `HR_CREDENTIAL_KEYS`
   (today only `bls`) gives each attendee with a login that credential through roster's `recordCredentialForHr`, in the
-  session's transaction: validFrom = held on, validTo = the record's `valid_until` (both 00:00 IST; null for a course
-  with no validity), reference `Training session <id>`, created by the recorder, NOT verified, plus one
+  session's transaction: validFrom = held on, validTo = the record's `valid_until` + 1 day (both 00:00 IST; null for a
+  course with no validity), reference `Training session <id>`, created by the recorder, NOT verified, plus one
   `hr.credential_recorded`. No login, or a switched-off login (`unknown_user`): the training record only. Voiding the
   record leaves the credential alone. Maker and checker: the recorder is the adder, so `verifier_conflict` holds.
-- Trap: training's `valid_until` is the LAST valid day, a credential's `validTo` is the day it EXPIRES. The spec maps one
-  to the other as written, so the credential reads Expired on the training record's last valid day.
+- Trap: training's `valid_until` is the LAST valid day, a credential's `validTo` is the day it EXPIRES (held while
+  `valid_to > at`). Hence the + 1 day: the credential and the training lapse on the same day.
 - #1205: `occhealth.ts` `myHealthDue` behind `GET /hr/me/health` (`me.controller.ts`; no permission, own record only,
   `{linked:false}` without one). Same rules and 14-day window as `occHealthDue`, but the health check shows from 14 days
   ahead (not only once overdue). Dates only: contract `hrMeHealthReply` in `packages/contracts/src/hr-occhealth.ts`.

@@ -12,7 +12,7 @@ import { assignRole, grantPermissionToRole, syncPermissions } from "../../../ker
 import { authManifest } from "../../../kernel/auth/manifest";
 import { ModuleRegistry } from "../../../kernel/modules/loader";
 import { attendanceManifest } from "../../attendance";
-import { rosterManifest, teamByCode } from "../../roster";
+import { holdsCredential, rosterManifest, teamByCode } from "../../roster";
 import { hrManifest, seedTrainingCourses } from "..";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Db } from "../../../kernel/db/client";
@@ -33,6 +33,8 @@ function addDays(date: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+/** Noon IST on a date, as an instant. */
+const istNoon = (date: string): Date => new Date(`${date}T12:00:00+05:30`);
 const istToday = (): string => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
 type Auth = { Authorization: string };
@@ -114,7 +116,7 @@ describe("HR follow-up: BLS training records the roster BLS credential (spec #12
   const creds = async (staffId: string): Promise<CredView[]> =>
     (await http().get(`/hr/staff/${staffId}/credentials?asOf=${today}`).set(hr).expect(200)).body.credentials as CredView[];
 
-  it("spec #1200 D1: a BLS session for a person with a login creates exactly one bls credential, from the session date to the record's valid-until, not verified, the session id in its reference", async () => {
+  it("spec #1200 D1: a BLS session for a person with a login creates exactly one bls credential, from the session date until the day after the record's valid-until, not verified, the session id in its reference", async () => {
     const p = await withLogin(1);
     const heldOn = addDays(today, -5);
     const { sessionId, records } = await bls(heldOn, [p.id]);
@@ -128,7 +130,12 @@ describe("HR follow-up: BLS training records the roster BLS credential (spec #12
 
     const view = (await creds(p.id)).filter((c) => c.credentialKey === "bls");
     expect(view).toHaveLength(1);
-    expect(view[0]).toMatchObject({ validFrom: heldOn, validTo: validUntil, verifiedAt: null, status: "not_verified" });
+    // A credential stores the day it EXPIRES; the training record its last valid day: they lapse together.
+    expect(view[0]).toMatchObject({ validFrom: heldOn, validTo: addDays(validUntil!, 1), verifiedAt: null, status: "not_verified" });
+
+    // Roster's own read: still held on the training's valid-until date, no longer the day after.
+    expect(await holdsCredential(db, p.userId, "bls", istNoon(validUntil!))).toBe(true);
+    expect(await holdsCredential(db, p.userId, "bls", istNoon(addDays(validUntil!, 1)))).toBe(false);
   });
 
   it("spec #1200 D2: a BLS session for a person without a login saves the training record and creates no credential", async () => {
