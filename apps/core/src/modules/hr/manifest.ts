@@ -39,6 +39,8 @@ export const hrManifest: ModuleManifest = {
     { label: "Training", path: "/hr/training", permission: HR_STAFF_READ },
     // #1184 HR-6 — the case files. The web's row also admits the POSH and discipline holders (`anyOf`).
     { label: "Cases", path: "/hr/cases", permission: HR_GRIEVANCE_MANAGE },
+    // #1185 HR-7 — the occupational health register: the staff health doctor alone.
+    { label: "Occupational health", path: "/hr/occhealth", permission: HR_OCCHEALTH_MANAGE },
   ],
   permissions: [HR_STAFF_READ, HR_STAFF_MANAGE, HR_GRIEVANCE_MANAGE, HR_POSH_MANAGE, HR_DISCIPLINE_MANAGE, HR_OCCHEALTH_MANAGE],
   // HR-2 (#1180) — approved leave takes days from the ledger and a cancelled approval returns them. The

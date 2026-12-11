@@ -89,6 +89,8 @@ export type HrOccHealthRegister = HrOccPerson & { asOf: string; hepb: HrHepbView
 /** `GET /hr/occhealth/due?asOf=` — due on or before `asOf` + 14 days (hepatitis B, titre, follow-ups); checks only once past due. */
 export type HrOccHealthDue = {
   asOf: string;
+  /** Everyone not left, by name: the doctor opens anyone's register from here (a first dose, a check). */
+  people: HrOccPerson[];
   hepbDue: (HrOccPerson & { dose: "2" | "3"; dueOn: string })[];
   titreDue: (HrOccPerson & { dueOn: string })[];
   exposureFollowUpsDue: (HrOccPerson & { exposureId: string; followUp: HrFollowUp; dueOn: string })[];

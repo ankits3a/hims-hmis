@@ -147,10 +147,11 @@ const byDue = <T extends { dueOn: string; fullName: string }>(a: T, b: T): numbe
 export async function occHealthDue(exec: Db | Tx, asOf: string): Promise<HrOccHealthDue> {
   const horizon = addDays(asOf, OCC_DUE_AHEAD_DAYS);
   const staff = await (exec as Db).select(staffCols).from(hrStaff).where(ne(hrStaff.lifecycle, "left")).orderBy(asc(hrStaff.fullName));
-  const reply: HrOccHealthDue = { asOf, hepbDue: [], titreDue: [], exposureFollowUpsDue: [], checksOverdue: [] };
+  const reply: HrOccHealthDue = { asOf, people: [], hepbDue: [], titreDue: [], exposureFollowUpsDue: [], checksOverdue: [] };
   if (staff.length === 0) return reply;
   const ids = staff.map((s) => s.id);
   const people = await peopleOf(exec, staff, asOf);
+  reply.people = staff.map((s) => people.get(s.id)!);
   const doses = groupBy(await (exec as Db).select().from(hrHepbDoses).where(inArray(hrHepbDoses.hrStaffId, ids)));
   const titres = groupBy(await (exec as Db).select().from(hrHepbTitres).where(inArray(hrHepbTitres.hrStaffId, ids)));
   const exposures = groupBy(await (exec as Db).select().from(hrExposures).where(inArray(hrExposures.hrStaffId, ids)));

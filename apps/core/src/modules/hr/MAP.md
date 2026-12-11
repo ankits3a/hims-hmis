@@ -245,3 +245,8 @@ Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
 - Privacy: `recordOf`, `historyOf`, `meReply` and the list never read these tables. Events are one name,
   `hr.occhealth_recorded {personId, recordId, act}` — `personId`, not `staffId`, so `historyOf` never matches it.
 - Trap: HR-0's joining checklist has an item KEYED `health_check`; it is HR's tick box, not this register.
+- Due reply also carries `people` (everyone not left, name/code/department) so the doctor can open anyone's register.
+- Web: `apps/web/src/screens/hr-occhealth.tsx` (`HrOccHealth`, `/hr/occhealth`) over `apps/web/src/lib/hr-occhealth-api.ts`;
+  `HrTabs` shows the tab only to `hr.occhealth.manage`; a login without it sees one sentence and nothing is fetched.
+  PEP time is typed as IST wall-clock (`datetime-local`) and sent as `<local>:00+05:30`. Nav row and manifest menu
+  entry "Occupational health". The exposure REPORT (anyone) has no web or phone button yet.

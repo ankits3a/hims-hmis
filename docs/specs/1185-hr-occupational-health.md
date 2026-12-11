@@ -1,6 +1,6 @@
 ---
 issue: 1185
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-7: occupational health register (#1185)
