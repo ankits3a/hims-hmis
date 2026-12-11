@@ -11,6 +11,7 @@ import type { HrListFilters } from "../lib/hr-api";
 import { HrStaffDrawer } from "./hr-staff-drawer";
 import { NewStaffDrawer } from "./hr-staff-new";
 import { OpeningBalancesModal } from "./hr-leave";
+import { HrTabs } from "./hr-training";
 import { CHIP_TEST_ID, CREDENTIAL_CHIPS, HR_CHIPS, HR_STATUSES, HR_TYPES, PROBATION_WINDOW_DAYS, initials, showDate } from "./hr-staff-model";
 import type { HrChip } from "./hr-staff-model";
 import type { HrImportReply, HrStaffRow } from "../../../../packages/contracts/src/hr-staff";
@@ -53,6 +54,7 @@ export function HrStaff(): React.ReactElement {
     needsLogin: chips.has("needsLogin"), noPin: chips.has("noPin"), toConfirm: chips.has("toConfirm"),
     probationDueDays: chips.has("probation") ? PROBATION_WINDOW_DAYS : undefined,
     credentials: CREDENTIAL_CHIPS.find((c) => chips.has(c)), privilegeReview: chips.has("reviewDue"),
+    trainingOverdue: chips.has("trainingOverdue"),
   };
   const list = useQuery({ queryKey: ["hr", "staff", filters], queryFn: () => listHrStaff(filters), placeholderData: keepPreviousData });
   const rows = list.data?.rows ?? [];
@@ -71,6 +73,7 @@ export function HrStaff(): React.ReactElement {
       <div className="au hr" style={{ display: "contents" }}>
         <div className="au-head">
           <h1>{t("hrStaff.heading")}</h1>
+          <HrTabs current="staff" />
           {list.data !== undefined && <span className="au-count" data-testid="hr-staff-count">{t("hrStaff.count", { count: list.data.total })}</span>}
           <span className="au-grow" />
           {manage && <button type="button" className="sec" data-testid="hr-import-open" onClick={() => setImporting(true)}>{t("hrStaff.import.open")}</button>}

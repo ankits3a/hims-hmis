@@ -1,6 +1,6 @@
 ---
 issue: 1181
-status: approved
+status: built
 approved: 2026-12-10
 ---
 # SPEC — HR-3: mandatory training register (#1181)

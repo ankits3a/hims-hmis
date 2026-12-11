@@ -137,6 +137,9 @@ Spec: `docs/specs/1181-hr-training.md` (D1..D6).
 - A switched-off course is in no status, due list, count or chip; its records stay.
 - Events: `hr.training_course_saved` (field names), `hr.training_session_recorded`, one `hr.training_recorded` per
   person (so the staff history lists it), `hr.training_record_voided` (no reason). Future-dated sessions → `bad_dates`.
+- Web: `apps/web/src/screens/hr-training.tsx` (`HrTraining`, `/hr/training`; `HrTabs` links it with `/hr/staff`;
+  the session picker greys out people outside the audience with `clinicalGroupOf`, the same rule as the server),
+  `apps/web/src/screens/hr-staff-training.tsx` (the drawer section, Void), `apps/web/src/lib/hr-training-api.ts`; chip `trainingOverdue`.
 - Not built: a BLS record does not become roster's `bls` credential (follow-up).
 
 ## 8. HR-4 (#1182) — My HR and correction requests
