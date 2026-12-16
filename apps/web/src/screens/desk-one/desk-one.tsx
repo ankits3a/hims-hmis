@@ -1470,8 +1470,10 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [s.overlay, s.stage, s.issued, bill.free, bill.totalPaise, cash.data, clearDesk, startEnrolment, settle]);
 
+  /* The one-column desk (≤ 900px): it draws `.d1-body.phone` below and the find stage reads it (#1212). */
+  const phone = useMedia("(max-width: 900px)");
   const desk: DeskApi = {
-    s, patch, seat, lane,
+    s, patch, seat, lane, phone,
     departments: departments.data?.items ?? [],
     summaries: summaries.data?.items ?? [],
     queues,
@@ -1517,7 +1519,6 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
     jsdom has no `matchMedia`, so every suite renders the wide desk and its DOM is unchanged.
   */
   const compactHeader = useMedia("(max-width: 1099px)");
-  const phone = useMedia("(max-width: 900px)");
   const narrowPhone = useMedia("(max-width: 560px)");
   const [menuOpen, setMenuOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);

@@ -7,7 +7,7 @@ import { listDues } from "../../lib/billing-api";
 import { dayMonthIst, fmtPaise } from "../../lib/format";
 import { listPatientAppointments, patientTimeline, todayIst } from "../../lib/opd-api";
 import { slotClock, upcomingOf } from "../../lib/appointment-view";
-import { guardianRelationKey } from "../../lib/patients-api";
+import { guardianRelationLabel } from "../../lib/patients-api";
 import type { WirePatientHit } from "../../lib/patients-api";
 import { usePatientCredit } from "../../components/patient-credit";
 import { ageOf, rs } from "./model";
@@ -49,11 +49,23 @@ function useSettled<T>(value: T, ms: number): T {
 }
 
 /** A heading that is ALWAYS drawn, so nothing below it moves when its read lands. */
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+function Section({ title, compact, side = false, children }: {
+  title: string; compact: boolean; children: React.ReactNode;
+  /** #1212 — on the narrow row a short section sits BESIDE its label, one line instead of two. */
+  side?: boolean;
+}): React.ReactElement {
+  if (compact && side) {
+    return (
+      <section style={{ display: "flex", flexWrap: "nowrap", gap: 10, alignItems: "baseline", marginTop: 10 }}>
+        <div className="tag" style={{ color: "var(--dim)", width: 92, flexShrink: 0 }}>{title}</div>
+        <div style={{ minWidth: 0, flex: "1 1 0" }}>{children}</div>
+      </section>
+    );
+  }
   return (
-    <section style={{ marginTop: 18 }}>
+    <section style={{ marginTop: compact ? 12 : 18 }}>
       <div className="tag" style={{ color: "var(--dim)" }}>{title}</div>
-      <div style={{ marginTop: 7 }}>{children}</div>
+      <div style={{ marginTop: compact ? 5 : 7 }}>{children}</div>
     </section>
   );
 }
@@ -64,7 +76,11 @@ const plain = { fontSize: 13, color: "var(--dim)", lineHeight: "19px" } as const
 /** A fetched section's placeholder: quiet, and the height of one row so the column does not jump. */
 const quiet = { fontSize: 12, color: "var(--faint)", lineHeight: "19px" } as const;
 
-export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElement {
+/**
+ * #1212 — ONE source for the preview's reads, used by the wide rail (`SearchPreview`) and by the
+ * narrow desk's row (`InlinePreview`). Keyed and settled exactly as #1208 built it.
+ */
+function usePreviewData(hit: WirePatientHit) {
   const d = useDesk();
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -106,33 +122,136 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
   });
   const credit = usePatientCredit(ready && takesMoney ? id : null);
 
-  const refused = ready && timeline.error instanceof ApiError && timeline.error.status === 403;
   const reading = t("registrationCounter.history.reading");
+  const p = ready ? detail.data?.patient : undefined;
+  const addressParts = p === undefined
+    ? [hit.district]
+    : [p.addressLine, p.district ?? hit.district, p.stateName, p.pincode];
+  const address = addressParts.map((x) => (x ?? "").trim()).filter((x) => x !== "").join(", ");
+
+  return {
+    ready, takesMoney, mayBook, timeline, theirs, dues, credit, reading, address,
+    refused: ready && timeline.error instanceof ApiError && timeline.error.status === 403,
+    addressText: address !== "" ? address : ready && detail.isPending ? reading : t("registrationCounter.preview.noAddress"),
+    /* ── history: newest first, three, date · department · doctor ── */
+    visits: [...(timeline.data?.items ?? [])]
+      .sort((a, b) => (b.openedAt || b.serviceDate).localeCompare(a.openedAt || a.serviceDate))
+      .slice(0, VISITS),
+    next: upcomingOf(theirs.data?.items, todayIst())[0],
+    duesPaise: (dues.data?.items ?? []).reduce((sum, row) => sum + row.outstandingPaise, 0),
+    doctorOf: (doctorId: string): string | undefined => d.summaries.find((x) => x.doctor.id === doctorId)?.doctor.displayName,
+    deptOf: (deptId: string): string | undefined => d.departments.find((x) => x.id === deptId)?.name,
+  };
+}
+
+type PreviewData = ReturnType<typeof usePreviewData>;
+
+/** Visits, the next booking, and dues with credit — or, on a refused history, a line saying so (D7). */
+function PreviewSections({ data, compact }: { data: PreviewData; compact: boolean }): React.ReactElement {
+  const { t } = useTranslation();
+  const { ready, timeline, theirs, dues, credit, reading, visits, next, duesPaise, doctorOf, deptOf } = data;
+  if (data.refused) {
+    return <div data-testid="preview-refused" style={{ ...plain, marginTop: compact ? 10 : 18 }}>{t("registrationCounter.preview.refused")}</div>;
+  }
+  return (
+    <>
+      {/* A list stacks under its label; "no visits yet" (or a placeholder) sits beside it, one line. */}
+      <Section compact={compact} side={!ready || timeline.isPending || visits.length === 0} title={t(compact ? "registrationCounter.preview.short.visits" : "registrationCounter.preview.visits")}>
+        {!ready || timeline.isPending ? <div style={quiet}>{reading}</div>
+          : timeline.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
+          : visits.length === 0 ? <div data-testid="preview-visits-none" style={plain}>{t("registrationCounter.preview.noVisits")}</div>
+          : (
+            <div data-testid="preview-visit-list">
+              {visits.map((v, i) => (
+                <div
+                  key={v.encounterId}
+                  data-testid="preview-visit"
+                  style={{ display: "flex", flexWrap: "nowrap", gap: 10, alignItems: "baseline", padding: compact ? "3px 0" : "5px 0", borderTop: i === 0 ? "none" : "1px solid var(--line2)" }}
+                >
+                  <span className="mo" style={{ fontSize: 12, color: "var(--dim)", width: 46, flexShrink: 0 }}>{dayMonthIst(v.serviceDate)}</span>
+                  <span style={{ ...body, minWidth: 0, flex: "1 1 0", overflowWrap: "anywhere" }}>
+                    {v.departmentName ?? t("registrationCounter.history.unknownDept")}
+                    {v.doctorName === null ? null : <span style={{ color: "var(--dim)" }}> · {v.doctorName.replace(/^Dr\.\s+/, "Dr.\u00a0")}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+      </Section>
+
+      {data.mayBook ? (
+        <Section compact={compact} side title={t(compact ? "registrationCounter.preview.short.upcoming" : "registrationCounter.preview.upcoming")}>
+          {!ready || theirs.isPending ? <div style={quiet}>{reading}</div>
+            : theirs.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
+            : next === undefined ? <div data-testid="preview-upcoming-none" style={plain}>{t("registrationCounter.preview.noneBooked")}</div>
+            : (
+              <div data-testid="preview-upcoming" style={body}>
+                <span className="mo" style={{ fontWeight: 700, color: "var(--green)" }}>{dayMonthIst(next.serviceDate)} · {slotClock(next.slotStart)}</span>
+                {[doctorOf(next.doctorId), deptOf(next.departmentId)].some((x) => x !== undefined) ? (
+                  <div style={{ color: "var(--dim)" }}>{[doctorOf(next.doctorId), deptOf(next.departmentId)].filter((x) => x !== undefined && x !== "").join(" · ")}</div>
+                ) : null}
+              </div>
+            )}
+        </Section>
+      ) : null}
+
+      {data.takesMoney ? (
+        <Section compact={compact} side title={t(compact ? "registrationCounter.preview.short.money" : "registrationCounter.preview.money")}>
+          {!ready || dues.isPending ? <div style={quiet}>{reading}</div> : dues.isError ? null : duesPaise > 0 ? (
+            <div data-testid="preview-dues" style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+              <span className="mo" style={{ fontSize: compact ? 17 : 19, fontWeight: 700, color: "var(--gold)" }}>{rs(duesPaise)}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--gold)" }}>{t("registrationCounter.preview.dueWord")}</span>
+            </div>
+          ) : (
+            <div data-testid="preview-dues" style={plain}>{t("registrationCounter.preview.noDues")}</div>
+          )}
+          {ready && credit !== undefined ? (
+            <div data-testid="preview-credit" style={{ ...body, marginTop: 3, color: credit.totalAvailablePaise > 0 ? "var(--green)" : "var(--dim)", fontWeight: credit.totalAvailablePaise > 0 ? 600 : 400 }}>
+              {t("profile.credit.chip", { amount: fmtPaise(credit.totalAvailablePaise) })}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * #1212 — THE NARROW DESK'S PREVIEW, under the tapped row and inside its card (no card of its own).
+ * The row above it already says name, UHID, age, gender, phone and guardian, so this adds only what
+ * the row cannot: the address, the visits, the next booking and the money. No key hint — a phone
+ * is tapped. A tap inside it must not reach the row (which would close it).
+ */
+export function InlinePreview({ hit }: { hit: WirePatientHit }): React.ReactElement {
+  const { t } = useTranslation();
+  const data = usePreviewData(hit);
+  return (
+    <div
+      data-testid="inline-preview"
+      onClick={(e) => e.stopPropagation()}
+      style={{ flex: "1 1 100%", width: "100%", minWidth: 0, marginTop: 4, paddingTop: 10, borderTop: "1px solid var(--line2)", cursor: "default" }}
+    >
+      <section style={{ display: "flex", flexWrap: "nowrap", gap: 10, alignItems: "baseline" }}>
+        <div className="tag" style={{ color: "var(--dim)", width: 92, flexShrink: 0 }}>{t("registrationCounter.preview.address")}</div>
+        <div data-testid="preview-address" style={{ ...(data.address === "" ? plain : body), minWidth: 0, flex: "1 1 0" }}>{data.addressText}</div>
+      </section>
+      <PreviewSections data={data} compact />
+    </div>
+  );
+}
+
+export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElement {
+  const { t } = useTranslation();
+  const data = usePreviewData(hit);
+  const { address, addressText } = data;
 
   /* ── identity: from the hit at once, the address when the detail read lands ── */
   const age = ageOf(hit.dob);
   const sex = t(`registrationCounter.preview.sex.${hit.administrativeGender.toLowerCase()}`, { defaultValue: hit.administrativeGender });
   const who = [age === "" ? null : /^\d+$/.test(age) ? t("registrationCounter.preview.years", { n: age }) : age, sex, hit.phone ?? t("registrationCounter.preview.noMobile")]
     .filter((x) => x !== null).join(" · ");
-  const p = ready ? detail.data?.patient : undefined;
-  const addressParts = p === undefined
-    ? [hit.district]
-    : [p.addressLine, p.district ?? hit.district, p.stateName, p.pincode];
-  const address = addressParts.map((x) => (x ?? "").trim()).filter((x) => x !== "").join(", ");
-  const addressText = address !== "" ? address : ready && detail.isPending ? reading : t("registrationCounter.preview.noAddress");
-
   const relation = hit.guardian == null ? null
-    : t(guardianRelationKey(hit.guardian.relation, hit.administrativeGender), { defaultValue: hit.guardian.relation ?? "" });
-
-  /* ── history: newest first, three, date · department · doctor ── */
-  const visits = [...(timeline.data?.items ?? [])]
-    .sort((a, b) => (b.openedAt || b.serviceDate).localeCompare(a.openedAt || a.serviceDate))
-    .slice(0, VISITS);
-  const next = upcomingOf(theirs.data?.items, todayIst())[0];
-  const duesPaise = (dues.data?.items ?? []).reduce((sum, row) => sum + row.outstandingPaise, 0);
-
-  const doctorOf = (doctorId: string): string | undefined => d.summaries.find((x) => x.doctor.id === doctorId)?.doctor.displayName;
-  const deptOf = (deptId: string): string | undefined => d.departments.find((x) => x.id === deptId)?.name;
+    : guardianRelationLabel(t, hit.guardian.relation, hit.administrativeGender);
 
   /*
     #1208, REVISED 2026-12-16 — the preview OWNS the left column, edge to edge: no card inside the
@@ -151,68 +270,7 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
       </div>
       <div data-testid="preview-address" style={{ ...(address === "" ? plain : body), marginTop: 2 }}>{addressText}</div>
 
-      {refused ? (
-        <div data-testid="preview-refused" style={{ ...plain, marginTop: 18 }}>{t("registrationCounter.preview.refused")}</div>
-      ) : (
-        <>
-          <Section title={t("registrationCounter.preview.visits")}>
-            {!ready || timeline.isPending ? <div style={quiet}>{reading}</div>
-              : timeline.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
-              : visits.length === 0 ? <div data-testid="preview-visits-none" style={plain}>{t("registrationCounter.preview.noVisits")}</div>
-              : (
-                <div data-testid="preview-visit-list">
-                  {visits.map((v, i) => (
-                    <div
-                      key={v.encounterId}
-                      data-testid="preview-visit"
-                      style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "5px 0", borderTop: i === 0 ? "none" : "1px solid var(--line2)" }}
-                    >
-                      <span className="mo" style={{ fontSize: 12, color: "var(--dim)", width: 46, flexShrink: 0 }}>{dayMonthIst(v.serviceDate)}</span>
-                      <span style={{ ...body, minWidth: 0, overflowWrap: "anywhere" }}>
-                        {v.departmentName ?? t("registrationCounter.history.unknownDept")}
-                        {v.doctorName === null ? null : <span style={{ color: "var(--dim)" }}> · {v.doctorName.replace(/^Dr\.\s+/, "Dr.\u00a0")}</span>}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-          </Section>
-
-          {mayBook ? (
-            <Section title={t("registrationCounter.preview.upcoming")}>
-              {!ready || theirs.isPending ? <div style={quiet}>{reading}</div>
-                : theirs.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
-                : next === undefined ? <div data-testid="preview-upcoming-none" style={plain}>{t("registrationCounter.preview.noneBooked")}</div>
-                : (
-                  <div data-testid="preview-upcoming" style={body}>
-                    <span className="mo" style={{ fontWeight: 700, color: "var(--green)" }}>{dayMonthIst(next.serviceDate)} · {slotClock(next.slotStart)}</span>
-                    {[doctorOf(next.doctorId), deptOf(next.departmentId)].some((x) => x !== undefined) ? (
-                      <div style={{ color: "var(--dim)" }}>{[doctorOf(next.doctorId), deptOf(next.departmentId)].filter((x) => x !== undefined && x !== "").join(" · ")}</div>
-                    ) : null}
-                  </div>
-                )}
-            </Section>
-          ) : null}
-
-          {takesMoney ? (
-            <Section title={t("registrationCounter.preview.money")}>
-              {!ready || dues.isPending ? <div style={quiet}>{reading}</div> : dues.isError ? null : duesPaise > 0 ? (
-                <div data-testid="preview-dues" style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span className="mo" style={{ fontSize: 19, fontWeight: 700, color: "var(--gold)" }}>{rs(duesPaise)}</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--gold)" }}>{t("registrationCounter.preview.dueWord")}</span>
-                </div>
-              ) : (
-                <div data-testid="preview-dues" style={plain}>{t("registrationCounter.preview.noDues")}</div>
-              )}
-              {ready && credit !== undefined ? (
-                <div data-testid="preview-credit" style={{ ...body, marginTop: 3, color: credit.totalAvailablePaise > 0 ? "var(--green)" : "var(--dim)", fontWeight: credit.totalAvailablePaise > 0 ? 600 : 400 }}>
-                  {t("profile.credit.chip", { amount: fmtPaise(credit.totalAvailablePaise) })}
-                </div>
-              ) : null}
-            </Section>
-          ) : null}
-        </>
-      )}
+      <PreviewSections data={data} compact={false} />
 
       <div style={{ marginTop: "auto", paddingTop: 16 }}>
         <div style={{ fontSize: 11, color: "var(--dim)", lineHeight: "16px", borderTop: "1px solid var(--line2)", paddingTop: 9 }}>

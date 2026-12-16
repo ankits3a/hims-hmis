@@ -7970,7 +7970,7 @@
       "noDistrict": "क्षेत्र दर्ज नहीं",
       "onFileSince": "{{since}} से दर्ज",
       "noGuardian": "अभिभावक दर्ज नहीं",
-      "guardian": { "fatherHusband": "पिता/पति", "father": "पिता", "mother": "माता", "husband": "पति", "wife": "पत्नी", "spouse": "पति/पत्नी", "sibling": "भाई/बहन", "legal_guardian": "कानूनी अभिभावक", "other": "अभिभावक" }
+      "guardian": { "fatherHusband": "पिता/पति", "father": "पिता", "mother": "माता", "husband": "पति", "wife": "पत्नी", "spouse": "पति/पत्नी", "sibling": "भाई/बहन", "legal_guardian": "कानूनी अभिभावक", "other": "अभिभावक", "son": "पुत्र", "daughter": "पुत्री", "brother": "भाई", "sister": "बहन", "other_relative": "अन्य रिश्तेदार", "attendant": "परिचारक" }
     },
     "register": {
       "title": "नया मरीज़",
@@ -8294,6 +8294,12 @@
       },
       "noMobile": "मोबाइल नहीं",
       "noAddress": "पता दर्ज नहीं",
+      "address": "पता",
+      "short": {
+        "visits": "विज़िट",
+        "upcoming": "बुकिंग",
+        "money": "पैसा"
+      },
       "visits": "पिछली विज़िट",
       "noVisits": "अभी कोई विज़िट नहीं",
       "upcoming": "अगला अपॉइंटमेंट",
