@@ -1765,6 +1765,13 @@
       "when": 1796736322081,
       "tag": "0252_stores_bulk_items",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1797428170657,
+      "tag": "0253_stores_bill_reads",
+      "breakpoints": true
     }
   ]
 }

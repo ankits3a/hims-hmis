@@ -8,6 +8,7 @@ import {
 } from "../../kernel/db/schema";
 import { decidePaymentRun, getPaymentRun, getSupplierBill, listPaymentRuns, payables, submitPaymentRun, unbilledGrns } from "../materials";
 import { STORES_HOLDS_RELEASE } from "./access";
+import { draftedBillsToBook } from "./bill-read";
 import { apportion, holdsRole, usersWithRole } from "./buying-common";
 import { StoresError } from "./errors";
 import { heldBillIds, holdsForBill, holdsToClear, requirePayingReader } from "./holds";
@@ -95,6 +96,8 @@ export async function payingDesk(db: Db, actor: Actor, now: Date = new Date()): 
     owner: await holdsRole(db, actor, "owner"), export: await can(db, actor, "pharmacy.tally.export"),
   };
   const grnsToBook = flags.book ? await unbilledGrns(db, actor) : [];
+  // #1166 (decision 0110): a delivery whose bill was drafted from its photo stays To book until the draft is booked.
+  const drafted = flags.book ? await draftedBillsToBook(db) : [];
   const sesToBook = flags.book ? await unbilledServiceEntries(db) : [];
   const p = await payables(db, actor, now);
   const openBills = p.bills.filter((b) => b.outstandingPaise > 0);
@@ -117,13 +120,17 @@ export async function payingDesk(db: Db, actor: Actor, now: Date = new Date()): 
   const pays = await db.select({ p: supplierPayments, runNo: supplierPaymentRuns.runNo, legal: vendors.legalName, trade: vendors.tradeName }).from(supplierPayments)
     .innerJoin(supplierPaymentRuns, eq(supplierPaymentRuns.id, supplierPayments.runId)).innerJoin(vendors, eq(vendors.id, supplierPayments.vendorId))
     .orderBy(desc(supplierPayments.recordedAt)).limit(50);
-  const grnSource = await sourcesOfGrns(db, grnsToBook.map((g) => g.grnId));
+  const grnSource = await sourcesOfGrns(db, [...grnsToBook.map((g) => g.grnId), ...drafted.map((d) => d.grnId)]);
   return {
     can: flags,
     toBook: [
       ...grnsToBook.map((g) => ({
         kind: "grn" as const, id: g.grnId, no: g.grnNo, vendorId: g.vendorId, vendorName: g.vendorName, at: g.postedAt, poNo: g.poNo,
         source: grnSource.get(g.grnId) ?? "pharmacy", invoiceNo: g.invoiceNo,
+      })),
+      ...drafted.map((d) => ({
+        kind: "grn" as const, id: d.grnId, no: d.grnNo, vendorId: d.vendorId, vendorName: d.vendorName, at: d.postedAt, poNo: d.poNo,
+        source: grnSource.get(d.grnId) ?? "stores", invoiceNo: d.vendorBillNo, drafted: { billId: d.billId, billNo: d.billNo },
       })),
       // A service entry is always a Stores line (decision 7's scope).
       ...sesToBook.map((s) => ({ kind: "ses" as const, id: s.id, no: s.sesNo, vendorId: s.vendorId, vendorName: s.vendorName, at: s.at, poNo: s.poNo, source: "stores" as const, invoiceNo: null })),

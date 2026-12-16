@@ -160,10 +160,10 @@ export type { BulkDeps, BulkSaveLine } from "./bulk";
 // The bulk-add batch uses it; the GRN's "fill from the supplier's bill or sheet" is the next caller.
 export {
   DOC_PAGE_PROMPT, DOC_PAGE_SCHEMA, DOC_READ_DEFAULT_CAP_INR, assertDocumentReadRoom, docPageCeilingMicroInr, docReadState, matchDocumentLines,
-  matchDocumentNames, normalUnit, parseDocumentPage, readDocumentPages, readDocuments, sheetGridToDocLines, sheetLinesToDocLines,
+  billDateOf, matchDocumentNames, mergeDocHeaders, normalUnit, parseDocumentPage, readDocumentPages, readDocuments, sheetGridToDocLines, sheetLinesToDocLines,
 } from "./doc-reader";
 export type {
-  DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
+  DocHeader, DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
 } from "./doc-reader";
 // #1154 (spec items 3 and 4, slice R2): Today (one work list composed from the tower, the planner's levels, the POs,
 // the counts and the holds) and Stock (every Stores item: central store, departments, on the way — D3, from the ledger).
@@ -172,4 +172,10 @@ export { EXPIRING_DAYS, NOT_MOVED_DAYS, STOCK_READ, USE_WINDOW_DAYS, centralStor
 // #1154 (R3): Requests (the board's own read, the slip from the browser), Receive goods and Counts for Stores places only.
 export { goodsInView, goodsItems, receiveGoods, startStoresCount, storesCounts, storesPlacesFor } from "./goods-in";
 export type { GoodsInInput, StoresPlaceUse } from "./goods-in";
+// #1166 (decision 0110): Receive goods filled from the bill's photo or sheet; the same reading drafts the bill at post.
+export {
+  BILL_READ_INTENT, BILL_READ_MAX_PAGES, addBillPage, addBillSheet, billPageImage, billReadSetup, draftBillFromRead, getBillRead, readBillPages,
+  startBillRead,
+} from "./bill-read";
+export type { BillReadDeps } from "./bill-read";
 export { issueSlip, requestBoard } from "./request-board";

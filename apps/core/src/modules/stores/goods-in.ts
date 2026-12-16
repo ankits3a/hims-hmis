@@ -6,6 +6,7 @@ import {
   loadMaterialsSettings, myCounts, receivableLines, scheduleCount,
 } from "../materials";
 import { STORES_GRN_QC, holds, recordAct } from "./access";
+import { linkBillRead } from "./bill-read";
 import { StoresError } from "./errors";
 import { searchStoresItems } from "./items";
 import { listStoresStores } from "./shelves";
@@ -70,6 +71,15 @@ const isDated = (klass: string): boolean => (BATCH_MANDATORY_CLASSES as readonly
 async function lastCosts(db: Db, itemIds: readonly string[]): Promise<Map<string, number>> {
   const last = await lastPurchaseByItem(db, [...new Set(itemIds)]);
   return new Map([...last].map(([id, l]) => [id, Math.round(l.ratePaise / Math.max(1, l.multiplier))] as const));
+}
+
+/** #1166: what the delivery form needs of items a bill's lines matched: batch-and-expiry, and the last cost. */
+export async function goodsItemFacts(db: Db, itemIds: readonly string[]): Promise<Record<string, { dated: boolean; lastCostPaise: number | null }>> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return {};
+  const klass = new Map((await db.select({ id: items.id, klass: items.class }).from(items).where(inArray(items.id, ids))).map((r) => [r.id, r.klass] as const));
+  const costs = await lastCosts(db, ids);
+  return Object.fromEntries(ids.map((id) => [id, { dated: isDated(klass.get(id) ?? ""), lastCostPaise: costs.get(id) ?? null }] as const));
 }
 
 /** The delivery form's item search: Stores items only (never a drug), with the batch-and-expiry flag and the last cost. */
@@ -153,9 +163,13 @@ async function personNames(db: Db, ids: readonly (string | null)[]): Promise<Map
 
 export type GoodsInInput = {
   storeId: string; vendorId: string; purchaseOrderId?: string | null; challanNo: string; challanDate: string; invoiceNo?: string | null;
+  /** #1166 (decision 0110): the reading of the supplier's bill this delivery was filled from; it goes with this receipt. */
+  billReadId?: string | null;
   lines: {
     itemId: string; uom: string; qtyInUom: number; unitCostPaise: number; batchNo?: string | null; expiryDate?: string | null;
     priceReason?: { code: PriceReasonCode; text?: string | null } | null;
+    /** #1166: the bill's line this receipt line was filled from (so the draft bill takes that line's rate). */
+    billLineId?: string | null;
   }[];
 };
 
@@ -187,6 +201,13 @@ export async function receiveGoods(db: Db, actor: Actor, input: GoodsInInput, no
       after: { grnNo: r.grnNo, vendorId: input.vendorId, challanNo: input.challanNo.trim(), purchaseOrderId: input.purchaseOrderId ?? null },
       lines: input.lines.map((l) => ({ itemId: l.itemId, uom: l.uom, qty: l.qtyInUom })),
     });
+    // #1166: the bill's reading goes with this receipt, in the same transaction (one reading, one receipt).
+    if (input.billReadId != null) {
+      await linkBillRead(tx, actor, input.billReadId, {
+        grnId: r.grnId, storeId: place.id,
+        picks: input.lines.flatMap((l) => (l.billLineId == null ? [] : [{ billLineId: l.billLineId, itemId: l.itemId }])),
+      }, now);
+    }
     return r;
   });
 }

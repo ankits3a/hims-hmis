@@ -1780,3 +1780,42 @@ export const storesBulkBatches = pgTable(
     check("stores_bulk_batches_status_ck", sql`${t.status} in ('draft', 'to_sign', 'done', 'declined', 'discarded')`),
   ],
 );
+
+/**
+ * #1166 (decision 0110) — A READING OF THE SUPPLIER'S BILL AT RECEIVE GOODS: photos, a PDF or a sheet read into lines the
+ * storekeeper checks while counting.
+ *
+ * `sources` holds each file's name, kind (photo, pdf, sheet), sha, state, failure and what the reader took the page to be
+ * (a photo's or PDF's bytes live in the document store under `documentKey`, `stores-bill/YYYY/MM/<read>/<source>.jpg`);
+ * `header` what the bill's head said (bill number, date, totals, GST, the supplier's name as printed; each may be null);
+ * `lines` what was read (name, unit, quantity sent, rate, GST, batch, expiry, the line's box). Matching is NOT stored: it
+ * is done on every read, the order's items first. `grn_id` is set in the same transaction as the receipt's capture (one
+ * reading feeds at most one receipt); when that receipt posts, one draft supplier bill is tried: `draft_bill_id`, and
+ * `draft_outcome` says what came of it (`made`, `no_bill_number`, `duplicate_bill`, `bill_invalid`, `not_a_bill`) with
+ * `draft_code` the refusal's code.
+ */
+export const STORES_BILL_DRAFT_OUTCOMES = ["made", "no_bill_number", "duplicate_bill", "bill_invalid", "not_a_bill"] as const;
+
+export const storesBillReads = pgTable(
+  "stores_bill_reads",
+  {
+    id: text("id").primaryKey(),
+    madeBy: text("made_by").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+    storeId: text("store_id").notNull().references(() => resources.id),
+    purchaseOrderId: text("purchase_order_id").references(() => purchaseOrders.id),
+    sources: jsonb("sources").$type<Record<string, unknown>[]>().notNull(),
+    header: jsonb("header").$type<Record<string, unknown>>().notNull(),
+    lines: jsonb("lines").$type<Record<string, unknown>[]>().notNull(),
+    grnId: text("grn_id").references(() => grns.id),
+    draftBillId: text("draft_bill_id").references(() => supplierBills.id),
+    draftOutcome: text("draft_outcome"),
+    draftCode: text("draft_code"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("stores_bill_reads_grn_ux").on(t.grnId),
+    index("stores_bill_reads_made_idx").on(t.madeBy, t.madeAt),
+    check("stores_bill_reads_outcome_ck", sql`${t.draftOutcome} is null or ${t.draftOutcome} in ('made', 'no_bill_number', 'duplicate_bill', 'bill_invalid', 'not_a_bill')`),
+  ],
+);
