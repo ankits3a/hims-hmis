@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { useF8OpensSearch } from "../../lib/keyboard";
 import type { NeedTone, WireNeedClock, WireNeedFact, WireNeedRow, WireOfficeNeeds } from "../../lib/office-needs-api";
 
 /**
@@ -141,6 +142,8 @@ export function TodayDesk(p: DeskProps): React.ReactElement {
   const askRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [clocksOpen, setClocksOpen] = useState(false);
+  // #1168: while F8 opens the search here, the header's search button shows F8 (elsewhere it shows `/`).
+  useF8OpensSearch(p.keysLive && p.onCommand !== null);
 
   // A row that left the list (acted on elsewhere) leaves the lane too.
   useEffect(() => { if (inHandId !== null && p.data !== undefined && inHand === null) setInHandId(null); }, [inHandId, inHand, p.data]);
