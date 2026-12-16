@@ -8,8 +8,14 @@ import type {
  * never pinned, so the "late" and "sealed" rules are read against the same clock the code reads.
  */
 export const DAY_MS = 86_400_000;
-export const iso = (offsetDays: number): string => new Date(Date.now() + offsetDays * DAY_MS).toISOString();
-export const istDayOffset = (offsetDays: number): string => new Date(Date.now() + offsetDays * DAY_MS + 330 * 60_000).toISOString().slice(0, 10);
+/*
+  ONE clock reading for the whole module, still the real clock the code reads. Read per call, two asks made a
+  millisecond apart carried different `raisedAt`s, and the Buying list (newest first) swapped them: CI went red at
+  random on `stores-buy-model.test.ts` (2026-12-16, on a PR that touched no Stores file).
+*/
+const NOW = Date.now();
+export const iso = (offsetDays: number): string => new Date(NOW + offsetDays * DAY_MS).toISOString();
+export const istDayOffset = (offsetDays: number): string => new Date(NOW + offsetDays * DAY_MS + 330 * 60_000).toISOString().slice(0, 10);
 
 export const ICU = { id: "d1", code: "ICU", name: "ICU" };
 
