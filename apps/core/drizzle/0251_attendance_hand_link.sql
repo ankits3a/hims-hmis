@@ -1,0 +1,2 @@
+ALTER TABLE "att_staff" DROP CONSTRAINT "att_staff_link_source_chk";--> statement-breakpoint
+ALTER TABLE "att_staff" ADD CONSTRAINT "att_staff_link_source_chk" CHECK ("att_staff"."link_source" is null or "att_staff"."link_source" in ('mobile', 'aadhaar', 'hand'));

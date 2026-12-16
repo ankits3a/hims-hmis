@@ -17,9 +17,9 @@ import { RADIOLOGY_RESOURCE_KINDS } from "../radiology";
 import { storesManifest } from "./manifest";
 import {
   StoresError, acceptUnitTransfer, addAssetDetails, approveTicket, assetAdditions, assetLedgerCheck, assetPassport, assetsCostUnknown, assetsDue,
-  claimPicking, closeRepair, closeVerification, createShelf, deliverTicket, departmentSpendByMonth, equipmentReceivedByMonth, issueTicket,
+  assetRegister, claimPicking, closeRepair, closeVerification, createShelf, deliverTicket, departmentSpendByMonth, equipmentReceivedByMonth, grnLineTagging, issueTicket,
   linkDevice, listCategories, openRepair, openStore, openUnit, proposeUnitTransfer, raiseGatePass, raiseTicket, recordShelfUse, registerStoresItem,
-  reportFault, reportFoundHere, retag, runStoresChaser, scanGatePass, scanVerification, seedStoresMasters, startVerification, tagUnits, towerView,
+  reportFault, reportFoundHere, retag, roundView, runStoresChaser, scanGatePass, scanVerification, seedStoresMasters, startVerification, tagUnits, towerView,
   voidTag,
 } from "./index";
 import type { Actor, WireAssetPassportFull } from "@hmis/contracts";
@@ -230,6 +230,33 @@ describe("Stores S4a: the passport, beyond the done-means (#1114)", () => {
     // A third chair can only go out by its tag.
     expect(await refusal(raiseGatePass(db, keeper.actor, { kind: "returnable", storeId: genMain, purpose: "repair", party: "Carpenter", dueBack: "2026-11-12", lines: [{ itemId: chair, qty: 1 }] }, NOW))).toBe("units_required");
     void cheap;
+  });
+
+  it("#1154 R9: the passport carries the whole life and the day it was bought; the register a serial; a delivery its store; a round what it has seen", async () => {
+    const { unitIds, tags, grnLineId } = await threeMonitors();
+    const line = await grnLineTagging(db, grnLineId, at(-99));
+    expect(line?.place).toBe("Central store (non-drug)");
+    // Seven facts after the tag: more than the passport's last five, so "Its life" must reach back to the tag.
+    await deliverUnits(shelfA, inA, hodA, inA, monitor, 1, [unitIds[0]!], 0);
+    await addAssetDetails(db, head.actor, unitIds[0]!, { warrantyEnd: "2027-11-09", installedOn: "2026-11-10" }, at(10));
+    await reportFault(db, inA.actor, unitIds[0]!, { text: "screen flickers" }, at(20));
+    await openRepair(db, head.actor, unitIds[0]!, { note: "sent to biomedical" }, at(21));
+    await closeRepair(db, head.actor, unitIds[0]!, { outcome: "repaired" }, at(22));
+    const p = await passport(head, unitIds[0]!, at(30));
+    expect(p.events).toHaveLength(5);
+    expect(p.life!.length).toBeGreaterThan(5);
+    expect(p.life![0]!.kind).toBe(p.events[0]!.kind);
+    expect(p.life![p.life!.length - 1]).toMatchObject({ kind: "tagged", note: tags[0] });
+    expect(p.boughtOn).toBe("2026-11-08");
+    const reg = (await assetRegister(db, head.actor, at(30))).rows;
+    expect(reg.find((r) => r.unitId === unitIds[1])?.serial).toBe("SN-002");
+    // A round lists the units it has scanned, open and closed.
+    await deliverUnits(shelfA, inA, hodA, inA, monitor, 1, [unitIds[1]!], 40);
+    const { roundId } = await startVerification(db, inA.actor, { departmentId: deptA.id }, at(60));
+    await scanVerification(db, inA.actor, roundId, { code: tags[1]!, shelfId: shelfA }, at(61));
+    expect((await roundView(db, roundId)).seenUnits).toEqual([{ unitId: unitIds[1], tagNo: tags[1], name: "Patient monitor", place: "ICU shelf" }]);
+    await closeVerification(db, inA.actor, roundId, at(62));
+    expect((await roundView(db, roundId)).seenUnits?.map((u) => u.unitId)).toEqual([unitIds[1]]);
   });
 
   it("the typed last four opens the unit; four digits no tag ends in are refused", async () => {

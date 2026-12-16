@@ -59,6 +59,8 @@ export type ImportResult = { dryRun: boolean; created: number; wouldCreate: numb
 export type ItemRequestView = {
   id: string; name: string; note: string | null; status: "open" | "created" | "use_existing";
   requestedBy: string; shelfId: string | null; departmentId: string | null;
+  /** #1154 (R8): the asker's and the department's names, for Setup's "New item asks". */
+  requestedByName: string | null; departmentName: string | null;
   resolvedItemId: string | null; createdAt: string;
   /** The duplicate finder's guesses (decision 5): existing items whose name is close. */
   similar: { itemId: string; code: string; name: string }[];

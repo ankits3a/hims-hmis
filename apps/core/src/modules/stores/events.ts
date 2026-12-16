@@ -66,6 +66,13 @@ export const STORES_ACTS = [
   // the suggestion), the settings and the owner's T3 approval (refId = the row), the night's marker.
   "planner_warning", "planner_recovered", "planner_draft", "planner_send", "planner_not_now", "planner_return", "planner_withdraw", "planner_slow",
   "planner_par_accept", "planner_par_keep", "planner_settings", "planner_t3_approve", "planner_night",
+  // #1164: a bulk-add batch closes with ONE act (refId = the batch): saved with nothing to sign, signed, declined or
+  // discarded; `after` names its source files, who confirmed and who signed. Its items come in through the `import` act
+  // and its quantities through the `open` act, as they would by hand.
+  "bulk_batch",
+  // #1154 (R3): a supplier's delivery received into a Stores place from Receive goods (refId = the GRN; storeId the place).
+  // The count a manager starts at a Stores place is recorded by materials' own `stock_count.scheduled` event.
+  "grn_capture",
 ] as const;
 export type StoresAct = (typeof STORES_ACTS)[number];
 

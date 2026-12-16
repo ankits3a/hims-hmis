@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Query,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Query, Res,
 } from "@nestjs/common";
 import { z } from "zod";
 import { CONFIG, DB } from "../../kernel/tokens";
@@ -9,18 +9,22 @@ import { withTx } from "../../kernel/db/client";
 import { teamOf } from "../../kernel/desk/home.controller";
 import { appendEvent } from "../../kernel/events/append";
 import { users } from "../../kernel/db/schema";
+import { contentDisposition, toCsv } from "../../kernel/report/csv";
 import { attendanceRead } from "./events";
 import { isIsoDate, istDate } from "./ist";
 import { ATTENDANCE_ALL_READ } from "./manifest";
 import {
-  AttendanceRangeError, daysOfPins, needsConfirm, peopleOfUsers, personOf, personOfUser, personRange, punchesOf, readRange, selfDays, selfToday, summary, syncState,
+  AttendanceRangeError, MAX_PERSON_DAYS, MAX_READ_DAYS, daysOfPins, needsConfirm, peopleOfUsers, personOf, personOfUser, personRange, punchesOf, readRange, selfDays, selfToday, summary, syncState,
   todayList, todayOf, unlinkedReason,
 } from "./reads";
 import { MAX_OPEN_REQUESTS, NOTE_MAX, RequestError, closeRequest, listRequests, markSeen, ownRequests, requestMeeting } from "./requests";
 import { apiKeyOf } from "./secrets";
 import { MarkError, latestMarks, markAttendance, marksOfPins, selfMarks } from "./marks";
 import type { MarkView, SelfMarkView } from "./marks";
+import { MAX_REGISTER_DAYS, registerCsvRows, registerOf, yearCsvRows, yearOf } from "./register";
+import type { RegisterPerson, YearPerson } from "./register";
 import { inArray } from "drizzle-orm";
+import type { Response } from "express";
 import type { Actor } from "@hmis/contracts";
 import type { AppConfig } from "../../kernel/config";
 import type { Db } from "../../kernel/db/client";
@@ -37,6 +41,10 @@ const note = z.string().trim().max(NOTE_MAX).optional().transform((v) => (v === 
 const requestBody = z.object({ date: z.string(), note }).strict();
 const closeBody = z.object({ note }).strict();
 const requestsQuery = z.object({ status: z.enum(["open", "seen", "closed"]).optional() });
+/** #1175 — the register and the year: a department (exact) and a name or pin (contains / starts with). */
+const filterShape = { dept: z.string().trim().min(1).max(120).optional(), q: z.string().trim().min(1).max(60).optional() };
+const registerQuery = rangeQuery.extend(filterShape);
+const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional(), ...filterShape });
 const summaryQuery = rangeQuery.extend({ groupBy: z.enum(["dept", "status", "day"]).optional() });
 /** The phone's one reading, or null when it has none. Nothing else is accepted — and none of it is kept (`marks.ts`). */
 const markBody = z.object({
@@ -48,8 +56,8 @@ function q<T>(schema: z.ZodType<T>, value: unknown): T {
   if (!r.success) throw new BadRequestException({ code: "bad_query" });
   return r.data;
 }
-function rangeOf(query: { from?: string; to?: string }, today: string): { from: string; to: string } {
-  try { return readRange(query, today); } catch (e) {
+function rangeOf(query: { from?: string; to?: string }, today: string, maxDays: number = MAX_READ_DAYS): { from: string; to: string } {
+  try { return readRange(query, today, maxDays); } catch (e) {
     if (e instanceof AttendanceRangeError) throw new BadRequestException({ code: e.code });
     throw e;
   }
@@ -103,7 +111,7 @@ export class AttendanceController {
 
   private configured(): boolean { return apiKeyOf(this.cfg.attendance) !== null; }
 
-  private async audit(actor: Actor, payload: { view: "today" | "person" | "team_today" | "team"; scope: "all" | "team"; subjectPin: string | null; from: string; to: string; people: number; rows: number }): Promise<void> {
+  private async audit(actor: Actor, payload: { view: "today" | "person" | "team_today" | "team" | "register" | "year"; scope: "all" | "team"; subjectPin: string | null; from: string; to: string; people: number; rows: number; format?: "csv" }): Promise<void> {
     await withTx(this.db, (tx) => appendEvent(tx, attendanceRead.make({ actor, payload })));
   }
 
@@ -225,7 +233,7 @@ export class AttendanceController {
   @Get("person/:pin")
   async person(@CurrentActor() actor: Actor, @Param("pin") pin: string, @Query() query: unknown): Promise<({ detail: "full"; person: PersonView; from: string; to: string; today: TodayView; marks: MarkView[] } & RangeView) | ({ detail: "self"; showsTimes: boolean } & SelfRange)> {
     const today = istDate(new Date());
-    const { from, to } = rangeOf(q(rangeQuery, query), today);
+    const asked = q(rangeQuery, query);
     if (actor.type !== "user") throw new ForbiddenException();
     const found = await personOf(this.db, pin);
     // WHO MAY — decided before "does this pin exist" is answered, so a caller with no right to a pin
@@ -235,6 +243,8 @@ export class AttendanceController {
     const team = own || all || found === null || found.userId === null ? false : (await teamOf(this.db, actor.id, new Date())).userIds.includes(found.userId);
     if (!own && !all && !team) throw new ForbiddenException();
     if (found === null) throw new NotFoundException({ code: "unknown_pin" });
+    // #1175 — a manager of this person may read a whole year; one's own words stay at 92 days.
+    const { from, to } = rangeOf(asked, today, (own && !all) ? MAX_READ_DAYS : MAX_PERSON_DAYS);
     const person: PersonView = { pin: found.pin, name: found.name, dept: found.dept, post: found.post };
     // THE SELF SHAPE CANNOT BE BYPASSED THROUGH THIS DOOR: somebody asking for their OWN pin gets
     // the machine's full detail only as a manager (`attendance.all.read`). `teamOf` never puts a
@@ -293,6 +303,54 @@ export class AttendanceController {
     }));
     await this.audit(actor, { view: "team", scope: "team", subjectPin: null, from, to, people: members.length, rows: out.reduce((n, m) => n + m.days.length, 0) });
     return { from, to, members: out };
+  }
+
+  /* ═══ #1175 — THE REGISTER AND THE YEAR, for HR & payroll and every other `attendance.all.read` holder ═══ */
+
+  private async registerFor(actor: Actor, query: unknown, format?: "csv"): Promise<{ from: string; to: string; depts: string[]; people: RegisterPerson[] }> {
+    const p = q(registerQuery, query);
+    const { from, to } = rangeOf(p, istDate(new Date()), MAX_REGISTER_DAYS);
+    const reg = await registerOf(this.db, from, to, { ...(p.dept === undefined ? {} : { dept: p.dept }), ...(p.q === undefined ? {} : { q: p.q }) });
+    await this.audit(actor, { view: "register", scope: "all", subjectPin: null, from, to, people: reg.people.length, rows: reg.rows, ...(format === undefined ? {} : { format }) });
+    return { from, to, depts: reg.depts, people: reg.people };
+  }
+  private async yearFor(actor: Actor, query: unknown, format?: "csv"): Promise<{ year: number; depts: string[]; people: YearPerson[] }> {
+    const p = q(yearQuery, query);
+    const today = istDate(new Date());
+    const year = p.year ?? Number(today.slice(0, 4));
+    const y = await yearOf(this.db, year, today, { ...(p.dept === undefined ? {} : { dept: p.dept }), ...(p.q === undefined ? {} : { q: p.q }) });
+    await this.audit(actor, { view: "year", scope: "all", subjectPin: null, from: `${year}-01-01`, to: `${year}-12-31`, people: y.people.length, rows: y.rows, ...(format === undefined ? {} : { format }) });
+    return { year, depts: y.depts, people: y.people };
+  }
+
+  @RequirePermission(ATTENDANCE_ALL_READ, "hospital")
+  @Get("register")
+  async register(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<{ from: string; to: string; depts: string[]; people: RegisterPerson[] }> {
+    return this.registerFor(actor, query);
+  }
+
+  @RequirePermission(ATTENDANCE_ALL_READ, "hospital")
+  @Get("register/csv")
+  async registerCsv(@CurrentActor() actor: Actor, @Query() query: unknown, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const reg = await this.registerFor(actor, query, "csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", contentDisposition(`attendance-register-${reg.from}-to-${reg.to}.csv`));
+    return toCsv(registerCsvRows(reg.people));
+  }
+
+  @RequirePermission(ATTENDANCE_ALL_READ, "hospital")
+  @Get("year")
+  async year(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<{ year: number; depts: string[]; people: YearPerson[] }> {
+    return this.yearFor(actor, query);
+  }
+
+  @RequirePermission(ATTENDANCE_ALL_READ, "hospital")
+  @Get("year/csv")
+  async yearCsv(@CurrentActor() actor: Actor, @Query() query: unknown, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const y = await this.yearFor(actor, query, "csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", contentDisposition(`attendance-year-${String(y.year)}.csv`));
+    return toCsv(yearCsvRows(y.people));
   }
 
   @RequirePermission(ATTENDANCE_ALL_READ, "hospital")

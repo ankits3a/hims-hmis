@@ -9,7 +9,6 @@ import type { AgentLine } from "../components/agent-dock";
 import { DeskModal } from "../components/desk-modal";
 import { SubmitButton } from "../components/submit-button";
 import { UserPhones } from "./admin-user-phones";
-import { UserIdentity } from "./admin-user-identity";
 import { PrintComputers } from "./admin-print-computers";
 import { UserDrawer } from "./admin-user-drawer";
 import { NewUserDrawer } from "./admin-user-new";
@@ -21,7 +20,8 @@ import {
   adminErrorCode, adminErrorMessage, assignRole, createUser, deactivateUser, listRoles, listUserIdentity, listUsers,
   reactivateUser, resetPassword, resetPin, revokeRole, setUserIdentity,
 } from "../lib/admin-api";
-import type { WireAdminUser, WireRole, WireUserIdentity, WireUserRole } from "../lib/admin-api";
+import type { WireAdminUser, WireRole, WireTodayWord, WireUserIdentity, WireUserRole } from "../lib/admin-api";
+import { LINK_COLOUR } from "./admin-user-identity";
 import "./admin-users.css";
 
 /**
@@ -76,7 +76,6 @@ export function AdminUsers(): React.ReactElement {
   const [revealed, setRevealed] = useState(false);
   const [phonesOf, setPhonesOf] = useState<WireAdminUser | null>(null);
   const [printComputers, setPrintComputers] = useState(false);
-  const [identityOf, setIdentityOf] = useState<WireAdminUser | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -237,6 +236,10 @@ export function AdminUsers(): React.ReactElement {
     if (v.mobile !== "") {
       try { await setUserIdentity(id, { mobile: v.mobile }); } catch (e) { refused.push(t("adminUsers.newUser.notSaved", { what: t("adminUsers.drawer.mobile"), why: adminErrorMessage(e) })); }
     }
+    // Its own request (#1161): a refused Aadhaar must not cost the mobile saved above. Never kept here.
+    if (v.aadhaar !== "") {
+      try { await setUserIdentity(id, { aadhaar: v.aadhaar }); } catch (e) { refused.push(t("adminUsers.newUser.notSaved", { what: t("adminUsers.drawer.aadhaar"), why: adminErrorMessage(e) })); }
+    }
     for (const key of v.roleKeys) {
       try { await assignRole(id, { roleKey: key, scopeType: scope as "hospital" }); } catch (e) { refused.push(t("adminUsers.newUser.notSaved", { what: roleTitle(key, roles), why: refusal(e) })); }
     }
@@ -359,10 +362,11 @@ export function AdminUsers(): React.ReactElement {
                 <span>{t("adminUsers.roles")}</span>
                 <span>{t("adminUsers.status")}</span>
                 <span>{t("adminUsers.list.colSignIn")}</span>
+                <span>{t("adminUsers.list.colAttendance")}</span>
               </div>
               <div className="au-rows" data-testid="admin-rows">
                 {shown.length === 0 && <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: "var(--dim)" }}>{t("adminUsers.list.noMatch")}</p>}
-                {shown.map((u) => <UserRow key={u.id} u={u} roles={roles} identity={identityFor(u.id)} ticked={selected.has(u.id)} open={u.id === openId} onOpen={() => openPerson(u)} onTick={() => toggle(u.id)} />)}
+                {shown.map((u) => <UserRow key={u.id} u={u} roles={roles} identity={identityFor(u.id)} todayShown={identity.data?.todayShown === true} ticked={selected.has(u.id)} open={u.id === openId} onOpen={() => openPerson(u)} onTick={() => toggle(u.id)} />)}
               </div>
               <div className="au-foot" data-testid="admin-shown">{t("adminUsers.list.shown", { n: shown.length, total: rows.length })}</div>
             </>
@@ -373,6 +377,7 @@ export function AdminUsers(): React.ReactElement {
       {openUser !== null && !creating && (
         <UserDrawer
           user={openUser} catalogue={roles} assignableScope={scope} identity={identityFor(openUser.id)} users={rows}
+          aadhaarConfigured={identity.data?.aadhaarConfigured === true}
           error={errorAt === "drawer" ? rowError : null}
           onClose={closePerson}
           onRevoke={async (r: WireUserRole) => { await run(() => revokeRole(openUser.id, r.assignmentId), t("adminUsers.roleRevoked", { roleKey: r.roleKey, username: openUser.username })); }}
@@ -383,12 +388,12 @@ export function AdminUsers(): React.ReactElement {
           }}
           onReset={(kind) => openReset(openUser, kind)}
           onPhones={() => { clearOutcome(); setPhonesOf(openUser); }}
-          onIdentity={() => { clearOutcome(); setIdentityOf(openUser); }}
+          onIdentityChanged={(said) => { clearOutcome(); setNotice(said); void qc.invalidateQueries({ queryKey: ["admin", "users", "identity"] }); }}
           onDeactivate={() => { clearOutcome(); setConfirm({ users: [openUser] }); }}
           onReactivate={async () => { await run(() => reactivateUser(openUser.id), t("adminUsers.reactivated", { username: openUser.username })); }}
         />
       )}
-      {creating && <NewUserDrawer catalogue={roles} users={rows} error={createError} onClose={() => setCreating(false)} onCreate={create} />}
+      {creating && <NewUserDrawer catalogue={roles} users={rows} error={createError} aadhaarConfigured={identity.data?.aadhaarConfigured === true} onClose={() => setCreating(false)} onCreate={create} />}
 
       {/* The rail: an outcome follows the eye to wherever the roster has been scrolled. */}
       {(notice !== null || (rowError !== null && errorAt === "rail")) && (
@@ -466,12 +471,6 @@ export function AdminUsers(): React.ReactElement {
       </DeskModal>
 
       <UserPhones user={phonesOf} onClose={() => setPhonesOf(null)} />
-      <UserIdentity
-        user={identityOf} identity={identityOf === null ? null : identityById.get(identityOf.id) ?? null}
-        aadhaarConfigured={identity.data?.aadhaarConfigured === true}
-        onClose={() => setIdentityOf(null)}
-        onChanged={(_next, said) => { setNotice(said); void qc.invalidateQueries({ queryKey: ["admin", "users", "identity"] }); }}
-      />
       <PrintComputers open={printComputers} onClose={() => setPrintComputers(false)} />
 
       <AgentDock
@@ -484,13 +483,12 @@ export function AdminUsers(): React.ReactElement {
 }
 
 /** One person, one line. The whole row opens the drawer; the name is the keyboard's way in. */
-function UserRow({ u, roles, identity, ticked, open, onOpen, onTick }: {
-  u: WireAdminUser; roles: readonly WireRole[] | undefined; identity: WireUserIdentity | null | undefined;
+function UserRow({ u, roles, identity, todayShown, ticked, open, onOpen, onTick }: {
+  u: WireAdminUser; roles: readonly WireRole[] | undefined; identity: WireUserIdentity | null | undefined; todayShown: boolean;
   ticked: boolean; open: boolean; onOpen: () => void; onTick: () => void;
 }): React.ReactElement {
   const { t } = useTranslation();
   const titles = [...new Set(u.roles.map((r) => roleTitle(r.roleKey, roles)))];
-  const linked = identity?.attendance === "linked";
   return (
     <div className={`au-grid au-row${ticked ? " sel" : ""}${open ? " open" : ""}`} data-testid={`admin-user-${u.username}`} onClick={onOpen}>
       <input type="checkbox" aria-label={t("adminUsers.list.selectUser", { name: u.fullName })} checked={ticked}
@@ -517,14 +515,36 @@ function UserRow({ u, roles, identity, ticked, open, onOpen, onTick }: {
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
           <span className="sr-only">{t(u.hasPin ? "adminUsers.list.pinSet" : "adminUsers.list.noPin")}</span>
         </span>
-        {identity !== undefined && (
-          /* The state is a WORD for the screen reader and the tooltip; the clock icon only repeats it. */
-          <span className={linked ? undefined : "dim"} title={t(`adminUsers.identity.state.${identity?.attendance ?? "not_linked"}`)} data-testid={`admin-attendance-${u.username}`}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={identity?.attendance === "two_matches" ? "var(--gold)" : "currentColor"} strokeWidth="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></svg>
-            <span className="sr-only">{t(`adminUsers.identity.state.${identity?.attendance ?? "not_linked"}`)}</span>
-          </span>
-        )}
       </div>
+      <AttendanceCell username={u.username} identity={identity} todayShown={todayShown} />
+    </div>
+  );
+}
+
+const TODAY_COLOUR: Record<WireTodayWord, string> = { in: "var(--green)", out: "var(--ink)", not_in: "var(--red)", leave: "#2f5d9e", off: "var(--dim)" };
+
+/**
+ * THE ATTENDANCE COLUMN (#1161, owner 2026-12-08). To a viewer the server sent today's word to
+ * (`todayShown`, `attendance.all.read`): In 09:05 / Out 17:02 / Not in / Leave / Off for a mapped
+ * person. To anyone else, and for an unmapped person: the mapping state in words. Nothing while the
+ * identity list is unreadable.
+ */
+function AttendanceCell({ username, identity, todayShown }: { username: string; identity: WireUserIdentity | null | undefined; todayShown: boolean }): React.ReactElement {
+  const { t } = useTranslation();
+  const state = identity?.attendance ?? "not_linked";
+  const today = identity?.today;
+  let text: string;
+  let colour: string;
+  if (identity === undefined) { text = ""; colour = "var(--dim)"; }
+  else if (state === "linked" && todayShown && today !== undefined) {
+    const time = today.word === "in" ? today.firstIn : today.word === "out" ? today.lastOut : null;
+    text = `${t(`adminUsers.today.${today.word}`)}${time === null ? "" : ` ${time}`}`;
+    colour = TODAY_COLOUR[today.word];
+  } else { text = t(`adminUsers.identity.state.${state}`); colour = LINK_COLOUR[state]; }
+  return (
+    <div className="au-att" data-testid={identity === undefined ? undefined : `admin-attendance-${username}`} style={{ color: colour, fontWeight: state === "linked" ? 600 : 500 }}
+      title={identity === undefined ? undefined : t(`adminUsers.identity.state.${state}`)}>
+      {text}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle
 import { newId } from "@hmis/contracts";
 import { withTx } from "../../kernel/db/client";
 import { raiseNotice } from "../../kernel/alerts/notices";
-import { itemCategories, itemUoms, items, storesItemRequests } from "../../kernel/db/schema";
+import { itemCategories, itemUoms, items, orgDepartments, storesItemRequests, users } from "../../kernel/db/schema";
 import { BATCH_MANDATORY_CLASSES, MaterialsError, createStore, findStoreByCode, registerItem, similarNames } from "../materials";
 import { recordAct, requireMasters, requireShelf, requireShelfAct } from "./access";
 import { categoryRules } from "./asset-rules";
@@ -371,8 +371,14 @@ export async function listNewItemRequests(db: Db, actor: Actor, filter: { status
     .where(filter.status === undefined ? undefined : eq(storesItemRequests.status, filter.status))
     .orderBy(desc(storesItemRequests.createdAt)).limit(200);
   const master = rows.length === 0 ? [] : await listStoresItems(db);
+  // #1154 (R8, Setup's "New item asks"): who asked and from where, by name — the ids stay beside them.
+  const askers = [...new Set(rows.map((r) => r.requestedBy))];
+  const people = new Map(askers.length === 0 ? [] : (await db.select({ id: users.id, n: users.fullName }).from(users).where(inArray(users.id, askers))).map((u) => [u.id, u.n] as const));
+  const deptIds = [...new Set(rows.map((r) => r.departmentId).filter((d): d is string => d !== null))];
+  const depts = new Map(deptIds.length === 0 ? [] : (await db.select({ id: orgDepartments.id, n: orgDepartments.name }).from(orgDepartments).where(inArray(orgDepartments.id, deptIds))).map((d) => [d.id, d.n] as const));
   return rows.map((r) => ({
     id: r.id, name: r.name, note: r.note, status: r.status as ItemRequestView["status"], requestedBy: r.requestedBy,
+    requestedByName: people.get(r.requestedBy) ?? null, departmentName: r.departmentId === null ? null : depts.get(r.departmentId) ?? null,
     shelfId: r.shelfId, departmentId: r.departmentId, resolvedItemId: r.resolvedItemId, createdAt: r.createdAt.toISOString(),
     similar: r.status === "open" ? master.filter((m) => similarNames(m.name, r.name) || m.name.toLowerCase().includes(r.name.toLowerCase())).slice(0, 5)
       .map((m) => ({ itemId: m.id, code: m.code, name: m.name })) : [],

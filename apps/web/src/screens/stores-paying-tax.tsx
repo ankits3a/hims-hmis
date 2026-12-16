@@ -23,18 +23,22 @@ import type { WireAuditFlag, WireGstCredit, WireGstCreditRule, WirePayToBook, Wi
  *                  since; Upheld (one line: what was done) or Dismiss (a reason); the owner's monthly list of upheld flags.
  * Every status is a word; loading is grey rows; empty is "Nothing here"; a refusal is a sentence naming who to ask.
  */
-const btn: React.CSSProperties = { minHeight: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--ink, #222)", background: "transparent", color: "var(--ink, #222)", flexShrink: 0 };
-const primary: React.CSSProperties = { ...btn, background: "var(--ink, #222)", color: "var(--paper, #fff)", fontWeight: 600 };
-const word: React.CSSProperties = { flexShrink: 0, fontWeight: 600, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--ink, #222)", fontSize: 13, whiteSpace: "nowrap" };
-const red: React.CSSProperties = { ...word, borderColor: "var(--state-danger, #b42318)", color: "var(--state-danger, #b42318)" };
-const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0", borderBottom: "1px solid var(--rule, #e3e3e3)", minWidth: 0 };
-const input: React.CSSProperties = { minHeight: 40, minWidth: 0, boxSizing: "border-box", maxWidth: "100%" };
-const card: React.CSSProperties = { border: "1px solid var(--rule, #e3e3e3)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 6, minWidth: 0 };
+// #1154 (R10): the house look (paper and pine), as the paying desk's other pieces (`stores-pay-parts.tsx`).
+const btn: React.CSSProperties = {
+  display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 14px", borderRadius: 6, border: "1px solid var(--line, #dfe7e1)",
+  background: "var(--card, #fff)", color: "var(--ink, #132420)", fontWeight: 500, flexShrink: 0,
+};
+const primary: React.CSSProperties = { ...btn, background: "var(--green, #0e6b4e)", borderColor: "var(--green, #0e6b4e)", color: "#fff", fontWeight: 600 };
+const word: React.CSSProperties = { flexShrink: 0, fontWeight: 600, padding: "3px 10px", borderRadius: 999, background: "var(--wash, #eef3ef)", color: "var(--dim, #5c6f66)", fontSize: 12, whiteSpace: "nowrap" };
+const red: React.CSSProperties = { ...word, background: "var(--red-soft, rgba(178, 58, 48, .08))", color: "var(--red, #b23a30)" };
+const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--line2, #ecf1ed)", minWidth: 0 };
+const input: React.CSSProperties = { minHeight: 44, minWidth: 0, boxSizing: "border-box", maxWidth: "100%" };
+const card: React.CSSProperties = { border: "1px solid var(--line, #dfe7e1)", borderRadius: 8, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8, minWidth: 0, background: "var(--card, #fff)" };
 const wrap: React.CSSProperties = { minWidth: 0, overflowWrap: "anywhere" };
-const label: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 };
+const label: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, minWidth: 0 };
 const page: React.CSSProperties = {
-  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "12px 16px 24px", display: "flex", flexDirection: "column", gap: 10,
-  background: "var(--paper, #fff)", minHeight: "100%",
+  maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box", padding: "16px 20px 24px", display: "flex", flexDirection: "column", gap: 12,
+  background: "var(--paper, #f4f7f4)", minHeight: "100%",
 };
 
 const money = (paise: number): string => `₹${(paise / 100).toLocaleString("en-IN", paise % 100 === 0 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,14 +49,15 @@ const today = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/K
 const day = (d: string): string => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(dateLocale());
 
 function GreyRows({ n = 3 }: { n?: number }): React.ReactElement {
-  return <div aria-busy="true">{Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" style={{ height: 40, background: "var(--rule, #eee)", borderRadius: 4, marginBottom: 6 }} />)}</div>;
+  return <div aria-busy="true">{Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" style={{ height: 44, background: "var(--line2, #ecf1ed)", borderRadius: 6, marginBottom: 6 }} />)}</div>;
 }
 function Note({ n }: { n: { text: string; ok: boolean } | null }): React.ReactElement | null {
   if (n === null) return null;
   return (
     <p role="status" data-tone={n.ok ? "ok" : "refused"} style={{
-      margin: 0, fontWeight: 700, padding: "6px 10px", borderRadius: 6, borderLeft: `6px solid ${n.ok ? "var(--state-settled, #1a7f37)" : "var(--state-danger, #b42318)"}`,
-      background: "var(--line, #eef2ef)",
+      margin: 0, fontWeight: 600, padding: "8px 12px", borderRadius: 6, color: n.ok ? "var(--green, #0e6b4e)" : "var(--red, #b23a30)",
+      border: `1px solid ${n.ok ? "var(--green-line, rgba(14, 107, 78, .35))" : "var(--red-line, rgba(178, 58, 48, .4))"}`,
+      background: n.ok ? "var(--green-soft, rgba(14, 107, 78, .08))" : "var(--red-soft, rgba(178, 58, 48, .08))",
     }}>{n.text}</p>
   );
 }
@@ -430,7 +435,7 @@ export function AuditFlags(): React.ReactElement {
   });
   return (
     <div className="stores-ui" data-testid="audit-flags" style={page}>
-      <h1 style={{ margin: 0, fontSize: 20 }}>{t("stores.paying.flags.title")}</h1>
+      <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{t("stores.paying.flags.title")}</h1>
       <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {(["open", "upheld", "dismissed", "month"] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={status === k} style={status === k ? primary : btn} onClick={() => setStatus(k)}>{t(`stores.paying.flags.tab.${k}`)}</button>

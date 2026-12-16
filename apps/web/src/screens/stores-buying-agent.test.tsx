@@ -111,13 +111,13 @@ describe("the buyer agent on the buying desk (#1115 S5c)", () => {
     expect(await within(sheet).findByText("Approval due")).toBeInTheDocument();
   });
 
-  it("the owner approves an equipment advance on the PO sheet: percent, amount and the bank guarantee are shown; pay after GRN until then", async () => {
+  it("the owner approves an equipment advance on the PO sheet: percent, amount and the bank guarantee are shown; pay after the goods are received until then", async () => {
     window.innerWidth = 390;
     const calls = mock();
     const user = userEvent.setup();
     renderWithRouter(<StoresBuying />, "/stores/buying?po=po1");
     const box = await screen.findByTestId("advance-decision");
-    expect(screen.getByText("Pay after GRN")).toBeInTheDocument();
+    expect(screen.getByText("Pay after goods are received")).toBeInTheDocument();
     expect(within(box).getByText(/BG-1 · A bank/)).toBeInTheDocument();
     await user.click(within(box).getByRole("button", { name: "Approve advance" }));
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/stores/buying/advances/ad1/decide"]);

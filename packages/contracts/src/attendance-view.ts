@@ -188,3 +188,75 @@ export function clockOf(text: string | null | undefined): string | null {
   const m = /(?:^|\s)(\d{2}:\d{2})(?::\d{2})?$/.exec(text ?? "");
   return m === null ? null : m[1]!;
 }
+
+/* ═══ #1175 — minutes late and early, and what a manager reads instead of "Partial" (owner 2026-12-10) ═══ */
+
+/** Minutes after midnight of `HH:MM` or `HH:MM:SS`; anything else is null. */
+export function minutesOfClock(text: string | null | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(text ?? "");
+  if (m === null) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  return h > 23 || min > 59 ? null : h * 60 + min;
+}
+
+/** The roster's plan for one person's date, as far as late and early need it. */
+export type RosterSlot = { start: string | null; end: string | null; off: boolean; leave: boolean; holiday: string | null };
+
+/**
+ * Minutes late = check-in after the rostered start, shown only PAST the shift's grace (so it agrees
+ * with the machine's own "late"); minutes early = the last punch before the rostered end, no grace.
+ * Only for a DAY shift (start before end) on a planned working day: an overnight shift's morning punch
+ * is its check-OUT, and off, leave and holiday plan no start. No roster, no number.
+ */
+export function lateEarly(day: { firstIn: string | null; lastOut: string | null }, slot: RosterSlot | undefined, graceMinutes: number | null): { lateMinutes: number | null; earlyMinutes: number | null } {
+  const none = { lateMinutes: null, earlyMinutes: null };
+  if (slot === undefined || slot.off || slot.leave || slot.holiday !== null) return none;
+  const start = minutesOfClock(slot.start), end = minutesOfClock(slot.end);
+  if (start === null || end === null || start >= end) return none;
+  const firstIn = minutesOfClock(day.firstIn), lastOut = minutesOfClock(day.lastOut);
+  const lateBy = firstIn === null ? null : firstIn - start;
+  const earlyBy = lastOut === null ? null : end - lastOut;
+  return {
+    lateMinutes: lateBy !== null && lateBy > Math.max(0, graceMinutes ?? 0) ? lateBy : null,
+    earlyMinutes: earlyBy !== null && earlyBy > 0 ? earlyBy : null,
+  };
+}
+
+/** What a manager's view prints beside a day. "Partial" is never one of them (ruling 4). */
+export type DayNote =
+  | { kind: "late" | "early"; hours: number; minutes: number }
+  | { kind: "late_flag" }
+  | { kind: "one_punch" }
+  | { kind: "short" };
+
+export function splitMinutes(total: number): { hours: number; minutes: number } {
+  return { hours: Math.floor(total / 60), minutes: total % 60 };
+}
+
+/**
+ * The notes for one day, in order: late, early, then why a short day was short. A machine "late" with
+ * no roster to count from is the bare flag. A short day with nothing else known reads "Short day".
+ */
+export function dayNotes(d: { word: DayWord; status: string; lateMinutes: number | null; earlyMinutes: number | null }): DayNote[] {
+  const out: DayNote[] = [];
+  if (d.lateMinutes !== null && d.lateMinutes > 0) out.push({ kind: "late", ...splitMinutes(d.lateMinutes) });
+  else if (d.status === "late") out.push({ kind: "late_flag" });
+  if (d.earlyMinutes !== null && d.earlyMinutes > 0) out.push({ kind: "early", ...splitMinutes(d.earlyMinutes) });
+  if (d.status === "single_punch") out.push({ kind: "one_punch" });
+  else if (d.word === "partial" && out.length === 0) out.push({ kind: "short" });
+  return out;
+}
+
+/** English, for the downloaded file: "12 Min late", "1 hr 5 Min late", "4 hr early", "One punch", "Short day". */
+export function dayNoteEnglish(n: DayNote): string {
+  if (n.kind === "late_flag") return "Late";
+  if (n.kind === "one_punch") return "One punch";
+  if (n.kind === "short") return "Short day";
+  const span = n.hours === 0 ? `${n.minutes} Min` : n.minutes === 0 ? `${n.hours} hr` : `${n.hours} hr ${n.minutes} Min`;
+  return `${span} ${n.kind}`;
+}
+
+/** The word a manager's file prints for a day: the five words, with "Partial" read as "Short day". */
+export const MANAGER_WORD_ENGLISH: Readonly<Record<DayWord, string>> = {
+  present: "Present", absent: "Absent", leave: "Leave", off: "Off", partial: "Short day", unknown: "—",
+};

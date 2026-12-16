@@ -334,7 +334,7 @@ export async function activeRoutingFeed(db: Db, enabled: boolean, now: () => num
 /** The desk's own chooser, built the way the triage route builds it, for the nightly evaluation. */
 export function routingChooserFor(config: AppConfig): TriageChoice | null {
   const client = chooserFor({
-    order: config.triageChooserOrder, typesafe: config.triageChoice, decisions: config.decisions,
+    order: config.triageChooserOrder, typesafe: config.triageChoice, decisions: config.decisions, gemini: config.geminiDecisions,
     openaiKeyFile: config.openaiKeyFile, minConfidence: config.triageChoice.minConfidence,
   });
   return client === null ? null : { client, minConfidence: config.triageChoice.minConfidence };

@@ -1,0 +1,105 @@
+/*
+  #1154 (R10) — THE PAYING DESK, the board's Paying artboard (Paying.dc.html) in paper and pine. It sits on R3's `.sw`
+  primitives (search, chips, list, drawer, pills; `stores-work.css`) and adds the desk's own: the heading (title over its
+  line, the buttons at its foot), the four-column bill grid (SUPPLIER · BILL · AMOUNT ₹ · DUE · STATE), the "Show" filter,
+  the drawer's facts as label/value pairs and the hold sentence in gold. At 900 px and below the drawer is the whole page;
+  at 640 px a row is a card (supplier and state on top, the bill line, then amount and due) and every target is 44 px.
+*/
+.sp .grow { flex: 1 1 auto; }
+.sp .mo { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+
+/* The heading: title over its line; Exports, More and "+ Book a bill" at its foot (the board). */
+.sp .sp-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.sp .sp-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp .sp-title h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.sp .sp-title > span { color: var(--dim); font-size: 14px; }
+.pp.sw.sp .sw-btn { white-space: nowrap; }
+.pp.sw.sp .sw-btn.on { border-color: var(--ink); }
+.sp .sp-more { position: relative; }
+.sp .sp-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px rgba(19, 36, 32, .14); padding: 4px 0; display: flex; flex-direction: column; }
+.pp.sw.sp .sp-menu button, .pp.sw.sp .sp-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; text-align: left; color: var(--ink); text-decoration: none; font-size: 14px; background: none; border: 0; width: 100%; }
+.pp.sw.sp .sp-menu button:hover, .pp.sw.sp .sp-menu a:hover { background: var(--wash); }
+
+/* Chips, then "Show" at the right of the same row. */
+.sp .sp-filters { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+.sp .sp-show { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+.pp.sw.sp .sp-show select { height: 36px; min-height: 36px; width: auto; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; font-size: 13px; color: var(--ink); background: var(--card); }
+
+/* The bill grid: SUPPLIER · BILL | AMOUNT ₹ | DUE | STATE (the board's 1fr 110 120 140). */
+.sp .sp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 110px 150px 150px; gap: 12px; align-items: center; padding: 0 16px; }
+.sp .sp-colhead { min-height: 38px; background: var(--wash); border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.sp .sp-colhead span { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.pp.sw.sp[data-lang="hi"] .sp-colhead span { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.pp.sw.sp .sp-row { width: 100%; min-height: 60px; padding-top: 12px; padding-bottom: 12px; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line2); background: var(--card); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.pp.sw.sp .sp-row:hover { background: #f7faf8; }
+.pp.sw.sp .sp-row[aria-current="true"] { background: rgba(14, 107, 78, .06); box-shadow: inset 3px 0 0 var(--green); }
+.sp .sp-row .who { display: flex; flex-direction: column; min-width: 0; }
+.sp .sp-row .who .w { font-weight: 500; overflow-wrap: anywhere; }
+.sp .sp-row .who .i { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp .sp-row .amt { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+.sp .sp-row .due { font-size: 13px; }
+.sp .sp-row .due.gd { color: #7a4c08; }
+.sp .sp-list .sw-pill { max-width: 100%; }
+
+/* "Make a run from what is due", above the runs. */
+.sp .sp-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--dim); }
+
+/* A view (Exports, the MSME clock, tax tables and settings, the desk by step): the way back, its name, its body. */
+.sp .sp-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sp .sp-view-head { display: flex; flex-direction: column; gap: 4px; }
+.sp .sp-view-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.pp.sw.sp .sp-back { align-self: flex-start; min-height: 36px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--green); font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer; }
+.sp .sp-sheet { max-width: 560px; }
+
+/* The drawer: label/value pairs, the hold in one sentence, lines under mono tags. */
+.sp .sp-drawer .dh .top { flex-wrap: nowrap; align-items: flex-start; }
+.sp .sp-drawer .dh h2 { flex: 1 1 auto; font-size: 19px; overflow-wrap: anywhere; min-width: 0; padding-top: 8px; }
+.sp .sp-sub { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.sp .sp-db { gap: 14px; }
+.sp .sp-kv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 16px; font-size: 13px; }
+.sp .sp-kv > span:nth-child(odd) { color: var(--dim); }
+.sp .sp-why { display: flex; flex-direction: column; gap: 4px; background: rgba(221, 143, 28, .08); border: 1px solid rgba(221, 143, 28, .45); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #7a4c08; }
+.sp .sp-why-sub { color: var(--dim); }
+.sp .sp-tag { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.pp.sw.sp[data-lang="hi"] .sp-tag { letter-spacing: 0; text-transform: none; font-size: 12px; }
+.sp .sp-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line2); font-size: 13px; }
+.sp .sp-picks { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pp.sw.sp .sp-pick { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 10px 14px; min-height: 56px; border: 0; border-bottom: 1px solid var(--line2); background: var(--card); color: var(--ink); cursor: pointer; }
+.pp.sw.sp .sp-pick:hover { background: var(--wash); }
+.pp.sw.sp .sp-drawer input:not([type="checkbox"]), .pp.sw.sp .sp-drawer select, .pp.sw.sp .sp-view input:not([type="checkbox"]), .pp.sw.sp .sp-view select { height: 44px; }
+.sp .sp-drawer .df { gap: 10px; }
+/* On a desktop the drawer is one viewport tall beside the list (`--sp-dh`, measured): its body scrolls, its act stays in sight. */
+@media (min-width: 901px) {
+  .sp .sp-drawer { position: sticky; top: 0; align-self: flex-start; height: var(--sp-dh, auto); box-sizing: border-box; }
+  .sp .sp-drawer .db { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+}
+
+@media (max-width: 1100px) {
+  .sp .sp-grid { grid-template-columns: minmax(0, 1fr) 96px 130px 130px; }
+}
+@media (max-width: 640px) {
+  .sp .sp-head { position: relative; }
+  .sp .sp-head .sp-title { flex: 1 1 100%; padding-right: 56px; box-sizing: border-box; }
+  .sp .sp-head > .gd-help-btn { position: absolute; top: 0; right: 0; }
+  .sp .sp-head .sp-title h1 { font-size: 22px; }
+  .sp .sp-head > .grow { display: none; }
+  .pp.sw.sp .sp-head > .sw-btn, .sp .sp-head > .sp-more { flex: 1 1 0; justify-content: center; }
+  .sp .sp-head > .sp-more > .sw-btn { width: 100%; justify-content: center; }
+  .pp.sw.sp .sp-head .sw-btn.pri { flex: 1 1 100%; justify-content: center; order: 5; }
+  /* One column that does not wrap: a wrapping column would stretch to the chips' whole width and push the page sideways. */
+  .sp .sp-filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .sp .sp-filters .sw-chips { min-width: 0; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+  .sp .sp-filters > .grow { display: none; }
+  .sp .sp-show { justify-content: space-between; }
+  .pp.sw.sp .sp-show select { height: 44px; min-height: 44px; flex: 1; }
+  .sp .sp-colhead { display: none; }
+  .sp .sp-grid { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who pill" "amt due"; row-gap: 6px; padding: 12px 14px; }
+  .sp .sp-row > :nth-child(1) { grid-area: who; }
+  .sp .sp-row > :nth-child(2) { grid-area: amt; }
+  .sp .sp-row > :nth-child(3) { grid-area: due; justify-self: end; text-align: right; }
+  .sp .sp-row > :nth-child(4) { grid-area: pill; justify-self: end; }
+  .sp .sp-row .who .i { white-space: normal; }
+  .sp .sp-kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .sp .sp-kv > span:nth-child(even) { margin-bottom: 8px; }
+  .sp .sp-drawer .dh, .sp .sp-drawer .db, .sp .sp-drawer .df { padding-left: 16px; padding-right: 16px; }
+}

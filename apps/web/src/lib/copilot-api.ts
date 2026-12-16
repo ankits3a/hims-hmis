@@ -70,6 +70,18 @@ export function dismissCopilotNotice(): Promise<void> {
   return api<void>("POST", "/copilot/notice");
 }
 
+/**
+ * #1154 D8 — another one-time notice in the same store: a role's walkthrough (`@hmis/contracts` `ONE_TIME_NOTICES`).
+ * Skipped or finished once, remembered for this person on every computer.
+ */
+export function getOneTimeNotice(key: string): Promise<{ seen: boolean }> {
+  return api<{ seen: boolean }>("GET", `/copilot/notice?key=${encodeURIComponent(key)}`);
+}
+
+export function dismissOneTimeNotice(key: string): Promise<void> {
+  return api<void>("POST", `/copilot/notice?key=${encodeURIComponent(key)}`);
+}
+
 export type CopilotRouteTimings = { asks: number; p50Ms: number | null; p95Ms: number | null };
 
 /** `GET /copilot/health` — one IST day's totals. Aggregate only: it names nobody. */

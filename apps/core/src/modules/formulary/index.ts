@@ -46,6 +46,9 @@ export { admitStaging, getStagingRow, rejectStaging, searchStaging } from "./sta
 export type { StagingRow } from "./staging";
 
 export { medicinesByBrandPrefix, searchMedicines } from "./search";
+/** #1213 — OPD registers its look-alike check with the search's spelling rule; without it nothing is corrected. */
+export { registerLookAlikeCheck } from "./doctor-words";
+export type { LookAlikeCheck } from "./doctor-words";
 /** Decision 0051 — the catalogue rows an unmatched term could mean, for the alias pipeline (`opd/alias-pipeline.ts`). Offline, never a typeahead. */
 export { ALIAS_POOL_SIZE, ALIAS_WORD_SIMILARITY, aliasCandidatePool } from "./alias-candidates";
 export type { AliasCandidateRow } from "./alias-candidates";

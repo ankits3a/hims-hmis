@@ -35,7 +35,7 @@ export function aliasDepsFrom(db: Db, config: AppConfig): AliasDeps {
     candidates: (words, numbers) => aliasCandidatePool(db, words, numbers),
     lasa: () => lasaPairs(db),
     chooser: !enabled ? null : chooserFor({
-      order: chooserOrder, typesafe: config.triageChoice, decisions: config.decisions, openaiKeyFile: config.openaiKeyFile, minConfidence: chooserLine,
+      order: chooserOrder, typesafe: config.triageChoice, decisions: config.decisions, gemini: config.geminiDecisions, openaiKeyFile: config.openaiKeyFile, minConfidence: chooserLine,
     }),
     reviewer: !enabled ? null : openAiDecisionsClient(config.decisions, () => openAiKeyFromFile(config.openaiKeyFile)),
     chooserLine,

@@ -123,7 +123,7 @@ describe("the paying desk's S6c screens (#1116)", () => {
     expect(await within(report).findByText("SB-1")).toBeInTheDocument();
     expect(within(report).getByText("60 days")).toBeInTheDocument();
     const obj = screen.getByTestId("msme-objections");
-    await user.selectOptions(within(obj).getByLabelText("GRN or service entry"), "grn:g1");
+    await user.selectOptions(within(obj).getByLabelText("Goods received or service done"), "grn:g1");
     await user.type(within(obj).getByLabelText("Reason"), "12 pieces torn");
     await user.click(within(obj).getByRole("button", { name: "Raise objection" }));
     expect(calls.find((c) => c.method === "POST" && c.path === "/stores/pay/msme-objections")?.body).toMatchObject({ grnId: "g1", kind: "qc_rejection", reason: "12 pieces torn" });

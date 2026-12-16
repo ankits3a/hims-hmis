@@ -27,7 +27,16 @@ export type SearchEntity =
    * union and the union is closed; the membership module registers its provider on its own
    * manifest and edits no route (the rule above, applied).
    */
-  | "instrument";
+  | "instrument"
+  /**
+   * #1154 (spec item 9, D5) — F8 finds Stores things: an item by name, code or other name, a request by its four
+   * digits, a gate pass by number and an asset by its tag. The stores module registers one provider per entity on
+   * its own manifest (`stores/search-providers.ts`); each opens the Stores screen that holds it.
+   */
+  | "stores_item"
+  | "stores_request"
+  | "gate_pass"
+  | "asset";
 
 /** A resolved entity scope — `@doctor Mehra` once it has become an id rather than text (DD2). */
 export type SearchChip = { entity: SearchEntity; id: string; label: string };

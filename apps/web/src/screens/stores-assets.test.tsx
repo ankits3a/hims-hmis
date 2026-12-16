@@ -54,19 +54,22 @@ describe("the asset passport, beyond the acceptance pair (spec #1114)", () => {
     mock({ "GET /stores/assets/mine": { rows: [] } });
     renderWithRouter(<StoresAssetPassport />);
     expect(await screen.findByText("No tagged assets")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("Tag units: one serial box per unit owed; Tag and print sends them and says Labels printed", async () => {
+  it("Tag new units (#1154 R9): the item is the delivery, how many and the serials one per line; Tag and print sends them and says Labels printed", async () => {
     const calls = mock({
-      "GET /stores/assets/grns": { lines: [LINE] },
+      "GET /stores/assets/grns": { lines: [{ ...LINE, place: "Central store" }] },
       "POST /stores/assets/tag": { units: [{ id: "a", tagNo: "AST2611000001" }, { id: "b", tagNo: "AST2611000002" }], line: { ...LINE, tagged: 2 } },
     });
     const user = userEvent.setup();
     renderWithRouter(<StoresTagUnits />);
-    await user.click(await screen.findByRole("button", { name: "Tag 2 units" }));
-    await user.type(screen.getByLabelText("Serial (scan or type) 1"), "SN-1");
-    await user.click(screen.getByRole("button", { name: "Tag and print" }));
+    const form = await screen.findByTestId("asset-tag-form");
+    expect(within(form).getByLabelText("Item")).toHaveDisplayValue("Patient monitor · delivery 0001 · 2 to tag");
+    expect(within(form).getByLabelText("How many units")).toHaveValue("2");
+    expect(within(form).getByTestId("tag-place")).toHaveTextContent("Central store");
+    await user.type(within(form).getByLabelText("Serial numbers, one per line"), "SN-1");
+    await user.click(within(form).getByRole("button", { name: "Tag and print 2 labels" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Labels printed"));
     expect(calls.find((c) => c.method === "POST" && c.path === "/stores/assets/tag")?.body).toEqual({ grnLineId: "gl1", units: [{ serial: "SN-1" }, { serial: null }] });
   });

@@ -119,6 +119,22 @@ export function guardianRelationKey(relation: string | null, administrativeGende
 }
 
 /**
+ * #1212 — THE ONE LABEL for a guardian's relation, wherever a desk prints it (the search row, the
+ * preview, the opened file). Every relation the registration form and the "Who came?" sheet offer
+ * has an en + hi label under `registrationCounter.find.guardian`; a value outside them (an older
+ * import, a new server value) reads with its first letter capitalised — "Nephew", never "nephew".
+ */
+export function guardianRelationLabel(
+  t: (key: string, options: { defaultValue: string }) => string,
+  relation: string | null,
+  administrativeGender: string,
+): string {
+  const raw = (relation ?? "").replace(/_/g, " ").trim();
+  const fallback = raw === "" ? "" : raw.charAt(0).toUpperCase() + raw.slice(1);
+  return t(guardianRelationKey(relation, administrativeGender), { defaultValue: fallback });
+}
+
+/**
  * The seat's find. `limit` is the server's own cap language (`max(50)`); eight is what a counter
  * screen can show without scrolling, and a ninth row at a desk is a scroll a clerk does not do.
  */

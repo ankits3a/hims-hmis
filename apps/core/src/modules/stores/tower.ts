@@ -358,7 +358,8 @@ function median(xs: readonly number[]): number | null {
   return s.length % 2 === 1 ? s[m]! : Math.round((s[m - 1]! + s[m]!) / 2);
 }
 
-async function numbersOf(db: Db | Tx, now: Date, cards: readonly BoardCard[]): Promise<WireTowerNumbers> {
+/** #1154 (R2): Today's tiles read the same numbers (requests today, given and received). */
+export async function numbersOf(db: Db | Tx, now: Date, cards: readonly BoardCard[]): Promise<WireTowerNumbers> {
   const day = istDayWindow(now);
   const today = and(gte(storeIndents.requestedAt, day.start), lt(storeIndents.requestedAt, day.end));
   const [raised] = await (db as Db).select({ n: sql<number>`count(*)::int` }).from(storeIndents)

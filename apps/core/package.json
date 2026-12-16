@@ -51,7 +51,8 @@
     "validate:billing": "tsx scripts/validate-billing-config.ts",
     "validate:config": "tsx scripts/validate-config.ts",
     "check:config-present": "tsx scripts/check-config-present.ts",
-    "import:lab-catalogue": "tsx scripts/import-lab-catalogue.ts"
+    "import:lab-catalogue": "tsx scripts/import-lab-catalogue.ts",
+    "correct:lab-ranges": "tsx scripts/correct-lab-ranges.ts"
   },
   "dependencies": {
     "@hmis/contracts": "workspace:*",
@@ -66,7 +67,7 @@
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
     "web-push": "3.6.7",
-    "ws": "^8.18.0",
+    "ws": "^8.23.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {

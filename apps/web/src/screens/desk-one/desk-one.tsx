@@ -326,7 +326,12 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
       person,
       enrolling: false,
       duplicates: null,
-      query: "",
+      /*
+        #1208 D6 — the search is KEPT, not cleared: a wrong pick is undone with Esc, and Esc puts the
+        clerk back on the same text and the same result list (`clearDesk`). The find box is not on
+        screen while somebody is held, so keeping it shows nothing that should not be seen.
+      */
+      preview: null,
       stage: stageForSeat(seat, "appointment"),
       /*
         ═══ FD-15 — THE FACE BELONGS TO THE PERSON, AND IT IS CLEARED BEFORE IT IS LOADED ═══
@@ -1289,9 +1294,19 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
     */
     if (seat !== "counter") carrier?.release();
     setS((prev) => {
-      if (prev.person === null && !prev.enrolling) return { ...prev, overlay: null, query: "" };
+      /* Esc on an empty desk clears the find box: the "clear completely" act, a second Esc after a back. */
+      if (prev.person === null && !prev.enrolling) return { ...prev, overlay: null, query: "", preview: null };
+      /*
+        #1208 D6 — BACK FROM A FILE THAT WAS ONLY OPENED restores the search it was opened from. "Only
+        opened" is the test: no visit, no booking ahead and no invoice for this person, and not a
+        person this desk just registered. Once anything was DONE for them, Esc is "next patient" and
+        nothing carries — that was always this function's promise and it still is.
+      */
+      const onlyOpened = prev.person !== null && !prev.person.justRegistered
+        && prev.visit === null && prev.future === null && prev.issued === null;
       return {
         ...emptySession(),
+        query: onlyOpened ? prev.query : "",
         log: logged(prev.log, "desk cleared — nothing carries to the next person"),
         takenPaise: prev.takenPaise,
         drawer: prev.drawer,
@@ -1455,8 +1470,10 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [s.overlay, s.stage, s.issued, bill.free, bill.totalPaise, cash.data, clearDesk, startEnrolment, settle]);
 
+  /* The one-column desk (≤ 900px): it draws `.d1-body.phone` below and the find stage reads it (#1212). */
+  const phone = useMedia("(max-width: 900px)");
   const desk: DeskApi = {
-    s, patch, seat, lane,
+    s, patch, seat, lane, phone,
     departments: departments.data?.items ?? [],
     summaries: summaries.data?.items ?? [],
     queues,
@@ -1502,7 +1519,6 @@ export function DeskOne({ seat = "counter" }: { seat?: Seat } = {}): React.React
     jsdom has no `matchMedia`, so every suite renders the wide desk and its DOM is unchanged.
   */
   const compactHeader = useMedia("(max-width: 1099px)");
-  const phone = useMedia("(max-width: 900px)");
   const narrowPhone = useMedia("(max-width: 560px)");
   const [menuOpen, setMenuOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);

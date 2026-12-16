@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { searchMedicines } from "../lib/formulary-api";
 import type { WireMedicineHit } from "../lib/formulary-api";
@@ -164,6 +164,9 @@ export function DrugField({
       if (hit.alias !== undefined) tellNickname(nicknames, hit.alias.id, "accepted");
       else if (offered?.alias !== undefined) tellNickname(nicknames, offered.alias.id, "manual", hit.id);
     }
+    /* #1213 D6, decision 0110 — a picked spelling correction is a word the catalogue did not answer: told to the
+       nickname pipeline as one (the word alone, no visit, no patient), so the hospital learns it. */
+    if (nicknames !== undefined && hit.respelled !== undefined) tellMedicineMiss(value);
     picked.current = hit.name; onPick(hit); setOpen(false); setAt(-1); setAsk(null);
   };
 
@@ -262,7 +265,17 @@ export function DrugField({
           }}
         >
           {shown.map((h, i) => (
-            <li key={h.id} id={`${inputId}-opt-${h.id}`} data-on={i === at ? "true" : undefined} style={{ display: "flex", alignItems: "stretch", borderTop: "1px solid var(--line2)" }}>
+            <Fragment key={h.id}>
+            {/* #1213 — a group the server found through a spelling correction stands under its own line. */}
+            {h.respelled !== undefined && (i === 0 || shown[i - 1]?.respelled !== h.respelled) && (
+              <li
+                role="presentation" data-testid={`${inputId}-respelled-${h.respelled}`}
+                style={{ padding: "6px 10px 3px", borderTop: "1px solid var(--line2)", fontSize: 10.5, fontWeight: 600, letterSpacing: ".02em", color: "#92400e", background: "rgba(221,143,28,.06)" }}
+              >
+                {t("drugField.respelled", { name: h.respelled })}
+              </li>
+            )}
+            <li id={`${inputId}-opt-${h.id}`} data-on={i === at ? "true" : undefined} style={{ display: "flex", alignItems: "stretch", borderTop: "1px solid var(--line2)" }}>
               <button
                 type="button" data-testid={`${inputId}-hit-${h.id}`} tabIndex={-1}
                 onClick={() => { take(h); }}
@@ -322,6 +335,7 @@ export function DrugField({
                 >×</button>
               )}
             </li>
+            </Fragment>
           ))}
         </ul>
       )}

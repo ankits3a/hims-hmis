@@ -597,8 +597,9 @@ describe("the Firebase key for phone notifications (mobile M6b)", () => {
 /**
  * PHONE CONSULT (decision 0048) — THE OPENAI KEY FOR THE DOCTOR'S SPOKEN NOTE. The Firebase key's
  * rules, for the same reasons: the owner's file on the host, in no commit and no image, copied into
- * `$DEPLOY_DIR/openai/` when it exists, mounted as a DIRECTORY read-only into the api ONLY (the
- * worker types nothing), and an absent key never fails a deploy.
+ * `$DEPLOY_DIR/openai/` when it exists, mounted as a DIRECTORY read-only into the api AND the worker
+ * (#1220: the worker runs the medicine-nickname learner, whose reviewer reads this key), and an absent
+ * key never fails a deploy.
  */
 describe("the OpenAI key for the doctor's spoken note (phone consult)", () => {
   const deploySource = readFileSync(DEPLOY_SH, "utf8");
@@ -615,13 +616,17 @@ describe("the OpenAI key for the doctor's spoken note (phone consult)", () => {
     return block;
   }
 
-  it("the api alone is told the path and mounts the directory read-only — never the file, never the worker", () => {
+  it("the api and the worker are told the path and mount the directory read-only — never the file, no other service", () => {
     const api = compose.slice(compose.indexOf("\n  api:"), compose.indexOf("\n  worker:"));
-    expect(api).toContain(ENV_LINE);
-    expect(api).toContain(MOUNT);
+    const worker = compose.slice(compose.indexOf("\n  worker:"), compose.indexOf("\n  caddy:"));
+    for (const service of [api, worker]) {
+      expect(service).toContain(ENV_LINE);
+      expect(service).toContain(MOUNT);
+    }
     expect(compose).not.toMatch(/key\.txt:\/run/); // a single-file bind mount
-    expect(compose.split(MOUNT)).toHaveLength(2);
-    expect(compose.split(ENV_LINE)).toHaveLength(2);
+    // Exactly those two services: one mount and one path line each.
+    expect(compose.split(MOUNT)).toHaveLength(3);
+    expect(compose.split(ENV_LINE)).toHaveLength(3);
     // The key is never an environment VALUE: `docker inspect` must not be able to print it.
     expect(compose).not.toMatch(/OPENAI_API_KEY/);
     expect(readFileSync(ENV_EXAMPLE, "utf8")).not.toMatch(/OPENAI_API_KEY|sk-[A-Za-z0-9]/);

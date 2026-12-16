@@ -1,7 +1,8 @@
 import { Inject, Injectable, Module, OnModuleInit } from "@nestjs/common";
 import { CONFIG } from "../../kernel/tokens";
 import type { AppConfig } from "../../kernel/config";
-import { registerNicknameLookup } from "../formulary";
+import { registerLookAlikeCheck, registerNicknameLookup } from "../formulary";
+import { lasaPairs, lasaPartner } from "./consult-guards";
 import { nicknameLookupFor } from "./alias-store";
 import { setLearnedComplaintsOn } from "./complaints";
 // PLAN 17 PHASE 0 T3 — the registry moved to the kernel; billing re-exports the same names.
@@ -55,6 +56,18 @@ class OpdRealtimeRegistrar implements OnModuleInit {
  * one worker — REPLACES rather than double-registers. `registerConsultStartGuard`'s reasoning,
  * pointed the other way.
  */
+/**
+ * #1213 — the catalogue search's spelling rule asks OPD for the look-alike partners (`opd_lasa_pairs`, `lasaPartner`)
+ * of the salts it would correct a misspelt word towards; with no check registered it corrects nothing.
+ * Exported so a suite can register it without booting Nest; `onModuleInit` is the production path. Returns the unregister.
+ */
+export function registerOpdLookAlikeCheck(): () => void {
+  return registerLookAlikeCheck(async (db, saltNames) => {
+    const pairs = await lasaPairs(db);
+    return saltNames.map((name) => lasaPartner(pairs, [name])).filter((p): p is string => p !== null);
+  });
+}
+
 @Module({
   imports: [RealtimeModule],
   controllers: [OpdMastersController, OpdVisitsController, OpdQueueController, OpdCdsController, OpdAdviceController, OpdVocabularyController, OpdReportsController, OpdPaperController, OpdPhoneConsultController, OpdPaceController],
@@ -67,6 +80,8 @@ export class OpdModule implements OnModuleInit {
     // Decisions 0051/0055 — the prescriber's medicine search asks OPD for a learned nickname. The
     // lookup answers null, and reads nothing, while ALIAS_PIPELINE_ENABLED is off.
     registerNicknameLookup(nicknameLookupFor(this.config));
+    // #1213 — the catalogue search corrects a misspelt salt only when this check says it is not a listed look-alike.
+    registerOpdLookAlikeCheck();
     // #613 — learned complaint phrases are read only with the alias pipeline on (its switch, `ALIAS_PIPELINE_ENABLED`).
     setLearnedComplaintsOn(this.config.aliases.enabled);
     registerOpdEncounterResolver();
