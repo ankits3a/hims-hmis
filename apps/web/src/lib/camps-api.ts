@@ -35,11 +35,34 @@ export type WireRosterRow = {
   screening: WireScreening | null;
   consult: { doctorId: string; doctorName: string; findings: string | null; advice: string | null; medicines: WireMedicine[] } | null;
   pass: { id: string; code: string; validTo: string; doctorId: string | null; slotStart: string | null } | null;
+  dispensed: { itemName: string; batchNo: string; qty: number; dispensedAt: string }[];
+  messagesStopped: boolean;
 };
 export type WireHouseholdMember = { patientId: string; uhid: string; name: string; sex: string; ageYears: number | null };
+export type CallReason = "high_risk" | "no_show" | "booked_not_visited";
+export type CallOutcome = "coming" | "rebooked" | "not_coming" | "no_answer" | "call_later" | "wrong_number" | "stop_messages";
 export type WireCallRow = {
   registrationId: string; campId: string; campTitle: string; patientId: string; uhid: string; name: string;
-  phone: string | null; reason: "high_risk"; flags: string[]; dueBy: string;
+  phone: string | null; reason: CallReason; reasons: CallReason[]; flags: string[]; dueBy: string;
+  attempts: number; lastOutcome: CallOutcome | null; lastNote: string | null;
+  slotStart: string | null; passCode: string | null; passValidTo: string | null;
+};
+export type WireReconLine = {
+  itemId: string; itemName: string; batchId: string; batchNo: string;
+  issued: number; dispensed: number; returned: number; onHand: number; missing: number;
+};
+export type WireCampStock = {
+  reconciliation: { campStoreId: string | null; lines: WireReconLine[] };
+  inTransit: { in: number; back: number };
+  onHand: { itemId: string; itemName: string; onHand: number }[];
+  stores: { id: string; code: string; name: string }[];
+};
+export type WireStockItem = { itemId: string; itemName: string; available: number };
+export type WireCampReport = {
+  campId: string; registered: number; highRisk: number; booked: number; passes: number; visitedWithinPass: number;
+  revenue30Paise: number; revenue90Paise: number; revenue30Final: boolean; revenue90Final: boolean;
+  medicinesCostPaise: number; otherCostsPaise: number;
+  costs: { id: string; label: string; amountPaise: number; addedAt: string }[];
 };
 export type WireSlot = { start: string; end: string; booked: boolean; past: boolean };
 export type WirePassStanding = {
@@ -102,4 +125,31 @@ export function istParts(iso: string): { day: string; time: string } {
 /** Today and tomorrow on the hospital's clock, `YYYY-MM-DD`. */
 export function istDayPlus(days: number, now: Date = new Date()): string {
   return new Date(now.getTime() + 5.5 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+// ── PART 2 (#1156): stock (D5), the call log and rebook (D9), the report (D10) ──
+const C = (campId: string) => `/camps/${encodeURIComponent(campId)}`;
+const R = (registrationId: string) => `/camps/registrations/${encodeURIComponent(registrationId)}`;
+export const campStock = (campId: string) => api<WireCampStock>("GET", `${C(campId)}/stock`);
+export const stockItems = (campId: string, storeId: string, q: string) =>
+  api<WireStockItem[]>("GET", `${C(campId)}/stock/items?storeId=${encodeURIComponent(storeId)}&q=${encodeURIComponent(q)}`);
+export const issueStock = (campId: string, input: { fromStoreId: string; lines: { itemId: string; qty: number }[] }, key?: string) =>
+  api<unknown>("POST", `${C(campId)}/stock/issue`, input, key);
+export const receiveStock = (campId: string, direction: "in" | "back", key?: string) =>
+  api<{ received: number }>("POST", `${C(campId)}/stock/receive`, { direction }, key);
+export const returnStock = (campId: string, toStoreId: string, key?: string) =>
+  api<unknown>("POST", `${C(campId)}/stock/return`, { toStoreId }, key);
+export const dispense = (registrationId: string, lines: { itemId: string; qty: number }[], key?: string) =>
+  api<unknown>("POST", `${R(registrationId)}/dispense`, { lines }, key);
+export const logCall = (registrationId: string, input: { outcome: CallOutcome; note?: string; nextCallAt?: string }, key?: string) =>
+  api<unknown>("POST", `${R(registrationId)}/calls`, input, key);
+export const rebook = (registrationId: string, input: { slotStart: string; doctorId?: string }, key?: string) =>
+  api<unknown>("POST", `${R(registrationId)}/rebook`, input, key);
+export const campReport = (campId: string) => api<WireCampReport>("GET", `${C(campId)}/report`);
+export const addCost = (campId: string, input: { label: string; amountPaise: number }, key?: string) =>
+  api<unknown>("POST", `${C(campId)}/costs`, input, key);
+
+/** Paise → "₹1,23,456" (Indian grouping, no paise for a camp's round sums). */
+export function rupees(paise: number): string {
+  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }

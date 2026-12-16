@@ -39,6 +39,15 @@ every patient leaves with a printed card carrying a booked hospital slot and a c
   (`test/seed-roles.test.ts`). Camp vitals staff work under the front-desk role.
 - Risk thresholds are in `screening.ts` (`riskFlags`); a high-risk flag puts the patient on the 2-hour call list.
 
-## 4. Not yet (second PR, #1156)
-Camp stock and batches (D5), WhatsApp/SMS messages and the STOP reply (D7, D3), the full call list with outcomes (D9),
-the per-camp report (D10).
+## 4. Part 2 (D5, D7, D9, D10)
+- **Stock** (`stock.ts`): one materials store per camp (`camps.stock_store_id`). Issue → receive by ANOTHER person →
+  `consume` per patient (`camp_dispenses`, batch + pharmacist + landed cost) → return → receive back. Reconciliation
+  reads the camp store's ledger (receive +, consume −, issue −). Never bypass `transfer_self_receipt`.
+- **Messages** (`messages.ts`): queued on the pass and on a rebook, `ref_type = 'camp_registration'`; the opd
+  visit-opened hook (registered on import) expires them; a STOP (webhook or call) marks
+  `camp_registrations.messages_stopped_at` and nothing is queued again. The kernel STOP is not written by the webhook.
+- **Calls** (`call-list.ts`): computed when read; `camp_calls` is append-only; reasons and timings in the file header.
+- **Report** (`report.ts`): counts, revenue windows, medicine cost from `camp_dispenses`, manual `camp_costs`.
+
+## 5. Not yet
+SMS STOP (needs an inbound number), IVR, family card, transport, the test discount at the lab bill.

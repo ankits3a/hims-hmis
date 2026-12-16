@@ -1,6 +1,6 @@
 ---
 issue: 1156
-status: approved
+status: built
 approved: 2026-12-07
 ---
 # SPEC — Medical camps v1 (#1156)
@@ -39,11 +39,28 @@ DECIDED by the agent (standard practice; not money or law):
   browser's print dialog on the laptop, in a 72 mm thermal layout or an A4 layout. The card's QR is the patient's existing
   signed QR, which the desk scanner already reads.
 - **Consent is recorded per camp registration** (who, when, which channels). The kernel's existing STOP
-  (`patient_message_preferences`) silences every message, camp ones included; a STOP reply on WhatsApp sets it.
+  (`patient_message_preferences`) still silences every message, camp ones included.
 - **Risk flags use standard thresholds:** BP ≥ 180 systolic or ≥ 110 diastolic, random sugar ≥ 300 mg/dL or < 70,
   Hb < 7 g/dL, SpO2 < 92 %.
 - **Test discount %:** a per-camp setting printed on the card, default 0 %. Applying it at the lab bill waits for the
   owner's number (a later issue).
+
+Built against the spec (2026-12-16; recorded here rather than in a new ruling, none of it is money or law):
+
+- **Camp stock is two-person** (D5). Each camp gets its own materials store. The hospital pharmacist issues to it, and a
+  different person receives it at the camp; the return comes back the same way. The materials ledger refuses
+  self-receipt (`transfer_self_receipt`), and that control is kept for camps.
+- **What a STOP reply ends** (D3). A WhatsApp "STOP" arrives on a Meta-signed webhook (`/webhooks/whatsapp`, off until
+  `WHATSAPP_WEBHOOK_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET` are set). It ends every camp message to everyone on that
+  number. The kernel's hospital-wide STOP stays a desk act, because the kernel records the person who heard it. An SMS
+  STOP needs an inbound number from the SMS vendor and is not built.
+- **Channels follow consent** (D3). WhatsApp agreed: WhatsApp first, SMS behind it only if SMS was agreed too (the
+  `_wa` templates carry no SMS rung). SMS only: straight to SMS. Bodies never carry a reading or a finding.
+- **Messages** (D7): the camp-day message when the pass is issued, the reminder at 18:00 IST the day before the slot,
+  both again on a rebook; any hospital visit expires whatever is still queued.
+- **Call list reasons** (D9): high risk (due within 2 h), missed slot (from 09:00 the day after), pass unused (from
+  three days before it ends). "No answer" brings the patient back in 4 h; a reaching outcome closes the open reasons.
+- **Revenue** (D10): every bill of a camp patient from the camp day for 30 / 90 days, entered-in-error bills excluded.
 
 ## Done means
 
@@ -67,11 +84,11 @@ DECIDED by the agent (standard practice; not money or law):
 - **D10** The per-camp report shows registered, high-risk, booked, visited within 15 days, and revenue from camp patients
   at 30 and 90 days, against the camp's cost.
 
-## Build order
+## Build order (as built)
 
-First PR (`Refs #1156`), live before 26 December: D1, D2, D3 (consent capture), D4 (screening and flags), D6, D8, each
-with its acceptance test. Second PR (`Closes #1156`, sets `status: built`): D5, D7 (with the WhatsApp STOP reply), D9,
-D10 and the rest of D3 (no message without consent, STOP).
+Owner 2026-12-16: "Build part 2 before production". Both parts ship in one PR (#1158, `Closes #1156`): part 1 (D1,
+D2, D3 capture, D4, D6, D8) was staged on 2026-12-08; part 2 (D5, D7, D9, D10, D3 messages) followed. Acceptance:
+`modules/camps/acceptance/camps-1156.test.ts`, `camps-1156-part2.test.ts`, `modules/billing/acceptance/camp-pass-1156.test.ts`.
 
 ## Not in v1
 
