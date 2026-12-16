@@ -331,6 +331,11 @@ export type WireMedicineHit = {
    * `lasaGuard` asks the field for a second tap before it takes the pick.
    */
   alias?: { id: string; state: "suggestion" | "trusted"; lasaGuard: boolean };
+  /**
+   * #1213 — present only on a row the server found through a spelling correction: the salt name the typed word was
+   * read as ("Cetirizine" for "cetrizine"). The field shows each such group under its own "Spelled differently" line.
+   */
+  respelled?: string;
 };
 
 /** `rx` — a PRESCRIBING field is asking (the consult, the desk scribe): a learned nickname may add one row. */

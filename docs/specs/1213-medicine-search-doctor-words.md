@@ -1,6 +1,6 @@
 ---
 issue: 1213
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — The medicine search finds a drug by the words doctors type (#1213)
@@ -8,6 +8,8 @@ approved: 2026-12-16
 Status: APPROVED 2026-12-16 by the owner ("Yes to build #1213"). One rule was made stricter before the build, after a
 measurement on the full catalogue: trigram similarity put cefatrizine (0.57) close behind cetirizine (0.62) for
 "cetrizine", so "clearly closest" is now a count of letter changes and the two nearest names may both be shown.
+BUILT 2026-12-16. As built: if any salt within reach of a misspelt word is on the look-alike list, nothing is corrected
+(the search does not fall through to a farther name); and with no look-alike check registered, nothing is corrected.
 
 ## What
 
