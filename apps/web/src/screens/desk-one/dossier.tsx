@@ -13,6 +13,7 @@ import { useDesk } from "./session";
 import type { Person } from "./session";
 import { guardianRelationKey } from "../../lib/patients-api";
 import { PhotoPanel } from "./photo";
+import { SearchPreview } from "./search-preview";
 import { CreditChip } from "../../components/patient-credit";
 import { dateLocale } from "../../lib/date-locale";
 
@@ -218,6 +219,15 @@ export function Dossier(): React.ReactElement {
   const { s } = d;
   const { t } = useTranslation();
   const navigate = useNavigate();
+
+  /*
+    #1208, REVISED by the owner 2026-12-16 — a preview OWNS the column: "It should only show selected
+    patient's data." No day figures, no To collect, no keys and no "nobody in hand" line while it
+    shows; its own header says nobody is opened. They all come back when the preview goes.
+  */
+  if (s.person === null && !s.enrolling && s.stage === "find" && s.preview !== null) {
+    return <SearchPreview hit={s.preview} />;
+  }
 
   /* ── nobody in hand: the day's figures and the keys ── */
   if (s.person === null && !s.enrolling) {
