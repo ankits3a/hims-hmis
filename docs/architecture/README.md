@@ -61,6 +61,7 @@ flowchart LR
   billing --> opd
   billing --> patients
   billing --> tariff
+  camps --> materials
   camps --> opd
   camps --> patients
   cds --> formulary
@@ -123,12 +124,12 @@ flowchart LR
 | [aerb](modules/aerb.md) | patients | radiology |
 | [attendance](modules/attendance.md) | — | — |
 | [billing](modules/billing.md) | membership, opd, patients, tariff | lab, opd, ordering, ot, partners, pharmacy, radiology |
-| [camps](modules/camps.md) | opd, patients | — |
+| [camps](modules/camps.md) | materials, opd, patients | — |
 | [cds](modules/cds.md) | formulary | opd |
 | [doctor-desk](modules/doctor-desk.md) | lab, opd, patients, radiology, roster | — |
 | [formulary](modules/formulary.md) | — | cds, materials, opd, pharmacy |
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, ordering, radiology |
-| [materials](modules/materials.md) | formulary | opd, ot, pharmacy, stores |
+| [materials](modules/materials.md) | formulary | camps, opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
 | [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, camps, doctor-desk, lab, ordering, pharmacy, radiology |
 | [ordering](modules/ordering.md) | billing, lab, opd, radiology | — |
@@ -162,7 +163,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `events` | abdm, aerb, attendance, billing, camps, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | db, worker | — |
 | `inference` | formulary, lab, opd, stores | auth, config, db, ratelimit, search, tokens | yes |
 | `modules` | abdm, aerb, attendance, billing, camps, doctor-desk, formulary, lab, materials, membership, opd, ordering, ot, partners, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | alerts, approvals, auth, copilot, desk, ops, orders, resources, search, workflow | — |
-| `notify` | abdm, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
+| `notify` | abdm, camps, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
 | `obligations` | — | alerts, db, events, modules, workflow | — |
 | `ops` | lab, pharmacy | auth, config, crypto, db, events, modules, tokens | yes |
 | `orders` | lab, ordering, pharmacy, radiology | auth, db, episodes, events, modules, phi | — |

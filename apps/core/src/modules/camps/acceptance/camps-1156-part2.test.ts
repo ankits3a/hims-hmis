@@ -4,14 +4,13 @@ import { issuePaidInvoice, mkCashier, openSessionFor } from "../../../../test/he
 import { ensureRole, mkUser } from "../../../../test/helpers/opd";
 import { seedPharmacyBase, stockIn } from "../../../../test/helpers/pharmacy";
 import { grantPermissionToRole } from "../../../kernel/auth/permissions";
-import { notifications } from "../../../kernel/db/schema";
+import { campRegistrations, notifications } from "../../../kernel/db/schema";
 import { handleWhatsappInbound } from "../../../kernel/notify/inbound";
-import { messagePreferenceOf } from "../../../kernel/notify/preferences";
 import { availableQty } from "../../materials";
 import { openVisit } from "../../opd";
 import {
   addCampCost, campCallList, campReport, campStockReconciliation, campsManifest, createCamp, dispenseCampMedicines,
-  issueCampPass, issueCampStock, logCampCall, rebookCampVisit, recordScreening, registerAtCamp, returnCampStock,
+  issueCampPass, issueCampStock, logCampCall, rebookCampVisit, receiveCampStock, recordScreening, registerAtCamp, returnCampStock,
 } from "../index";
 import type { PharmacyFixture } from "../../../../test/helpers/pharmacy";
 import type { Db } from "../../../kernel/db/client";
@@ -27,6 +26,8 @@ import type { Db } from "../../../kernel/db/client";
 const CAMP_DAY = "2026-08-16"; // Sunday
 const AT_CAMP = new Date("2026-08-16T06:00:00.000Z"); // 11:30 IST
 const SLOT_MON = new Date("2026-08-17T04:00:00.000Z"); // Monday 09:30 IST
+/** One patient per slot: the doctor's grid gives each booking its own start. */
+const slotMon = (i: number) => new Date(SLOT_MON.getTime() + i * 10 * 60_000);
 const SLOT_WED = new Date("2026-08-19T04:00:00.000Z"); // Wednesday 09:30 IST
 const REMINDER_SUN = new Date("2026-08-16T12:30:00.000Z"); // 18:00 IST the day before the Monday slot
 const TUE_0930 = new Date("2026-08-18T04:00:00.000Z");
@@ -39,6 +40,7 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
   let fx: PharmacyFixture;
   let staff: Awaited<ReturnType<typeof mkUser>>;
   let pharm: Awaited<ReturnType<typeof mkUser>>;
+  let campPharm: Awaited<ReturnType<typeof mkUser>>;
   let campId: string;
 
   beforeAll(async () => { ({ db, teardown } = await setupTestDb()); });
@@ -53,7 +55,8 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
     staff = await mkUser(db, "camp.staff", ["t_camp_all"]);
     await ensureRole(db, "t_camp_pharm");
     for (const p of ["camps.read", "camps.dispense"]) await grantPermissionToRole(db, fx.registry, "t_camp_pharm", p);
-    pharm = await mkUser(db, "camp.pharm", ["t_camp_pharm"]);
+    pharm = await mkUser(db, "camp.pharm", ["t_camp_pharm"]); // the hospital pharmacist who issues
+    campPharm = await mkUser(db, "camp.pharm2", ["t_camp_pharm"]); // the pharmacist at the camp, who receives
     campId = (await createCamp(db, staff.actor, {
       title: "Village health camp", campDate: CAMP_DAY, place: "School", theme: "general", team: [], doctorIds: [fx.doctor.doctorId],
     }, AT_CAMP)).id;
@@ -70,8 +73,8 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
     const waOnly = await reg("Suresh Kumar", "9876522222", { whatsapp: true, sms: false });
     const smsOnly = await reg("Mahesh Kumar", "9876533333", { whatsapp: false, sms: true });
     const none = await reg("Dinesh Kumar", "9876544444", { whatsapp: false, sms: false });
-    for (const r of [both, waOnly, smsOnly, none]) {
-      await issueCampPass(db, staff.actor, r.registration.id, { slotStart: SLOT_MON }, AT_CAMP);
+    for (const [i, r] of [both, waOnly, smsOnly, none].entries()) {
+      await issueCampPass(db, staff.actor, r.registration.id, { slotStart: slotMon(i) }, AT_CAMP);
     }
     expect(await campRows(none.patientId)).toEqual([]);
     const booked = (rows: (typeof notifications.$inferSelect)[]) => rows.find((n) => n.templateKey.startsWith("patient_camp_booked"))!;
@@ -79,12 +82,15 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
     expect(booked(await campRows(waOnly.patientId))).toMatchObject({ templateKey: "patient_camp_booked_wa", rung: 0 }); // WhatsApp only
     expect(booked(await campRows(smsOnly.patientId))).toMatchObject({ templateKey: "patient_camp_booked", rung: 1 }); // straight to SMS
 
-    // The patient replies STOP on WhatsApp: everything stops, and nothing new is queued for them.
+    // The patient replies STOP on WhatsApp: every camp message stops, and nothing new is queued for them.
     const result = await handleWhatsappInbound(db, {
       entry: [{ changes: [{ value: { messages: [{ from: "919876511111", type: "text", text: { body: " Stop " } }] } }] }],
     }, TUE_0930);
     expect(result.stopped).toEqual([both.patientId]);
-    expect((await messagePreferenceOf(db, both.patientId))?.optedOut).toMatchObject({ via: "whatsapp_reply" });
+    const [stoppedReg] = await db.select().from(campRegistrations).where(eq(campRegistrations.id, both.registration.id));
+    expect(stoppedReg).toMatchObject({ messagesStoppedAt: TUE_0930, messagesStoppedVia: "whatsapp_reply" });
+    expect((await campRows(both.patientId)).every((n) => n.status !== "queued")).toBe(true);
+    await rebookCampVisit(db, staff.actor, both.registration.id, { slotStart: SLOT_WED }, TUE_0930);
     expect((await campRows(both.patientId)).every((n) => n.status !== "queued")).toBe(true);
     expect((await campRows(smsOnly.patientId)).some((n) => n.status === "queued")).toBe(true);
   });
@@ -94,17 +100,21 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
     const before = await availableQty(db, fx.storeId, fx.item.crocin);
     const issued = await issueCampStock(db, pharm.actor, campId, { fromStoreId: fx.storeId, lines: [{ itemId: fx.item.crocin, qty: 20 }] }, AT_CAMP);
     expect(issued.lines).toEqual([expect.objectContaining({ itemId: fx.item.crocin, batchNo: "CR-2601", qty: 20 })]);
+    // Two people: the issuer cannot receive their own transfer; the camp's pharmacist does.
+    await expect(receiveCampStock(db, pharm.actor, campId, { direction: "in" }, AT_CAMP)).rejects.toMatchObject({ code: "transfer_self_receipt" });
+    expect(await receiveCampStock(db, campPharm.actor, campId, { direction: "in" }, AT_CAMP)).toEqual({ received: 20 });
 
     const r = await reg("Ramesh Kumar", "9876511111", { whatsapp: true, sms: true });
-    const given = await dispenseCampMedicines(db, pharm.actor, r.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 6 }] }, AT_CAMP);
-    expect(given.lines).toEqual([expect.objectContaining({ itemId: fx.item.crocin, batchNo: "CR-2601", qty: 6, dispensedBy: pharm.id })]);
-    await expect(dispenseCampMedicines(db, pharm.actor, r.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 50 }] }, AT_CAMP))
+    const given = await dispenseCampMedicines(db, campPharm.actor, r.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 6 }] }, AT_CAMP);
+    expect(given.lines).toEqual([expect.objectContaining({ itemId: fx.item.crocin, batchNo: "CR-2601", qty: 6, dispensedBy: campPharm.id })]);
+    await expect(dispenseCampMedicines(db, campPharm.actor, r.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 50 }] }, AT_CAMP))
       .rejects.toMatchObject({ code: "not_enough_camp_stock" });
     const nobody = await mkUser(db, "camp.nobody", []);
     await expect(dispenseCampMedicines(db, nobody.actor, r.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 1 }] }, AT_CAMP))
       .rejects.toMatchObject({ code: "forbidden" });
 
-    await returnCampStock(db, pharm.actor, campId, { toStoreId: fx.storeId }, TUE_0930);
+    await returnCampStock(db, campPharm.actor, campId, { toStoreId: fx.storeId }, TUE_0930);
+    expect(await receiveCampStock(db, pharm.actor, campId, { direction: "back" }, TUE_0930)).toEqual({ received: 14 });
     expect(await availableQty(db, fx.storeId, fx.item.crocin)).toBe(before - 6);
     const rec = await campStockReconciliation(db, staff.actor, campId);
     expect(rec.lines).toEqual([expect.objectContaining({ itemId: fx.item.crocin, batchNo: "CR-2601", issued: 20, dispensed: 6, returned: 14, missing: 0 })]);
@@ -114,7 +124,7 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
     const a = await reg("Ramesh Kumar", "9876511111", { whatsapp: true, sms: true });
     const b = await reg("Suresh Kumar", "9876522222", { whatsapp: true, sms: true });
     await issueCampPass(db, staff.actor, a.registration.id, { slotStart: SLOT_MON }, AT_CAMP);
-    await issueCampPass(db, staff.actor, b.registration.id, { slotStart: SLOT_MON }, AT_CAMP);
+    await issueCampPass(db, staff.actor, b.registration.id, { slotStart: slotMon(1) }, AT_CAMP);
     const rowsA = await campRows(a.patientId);
     expect(rowsA.find((n) => n.templateKey === "patient_camp_booked")).toMatchObject({ status: "queued", scheduledFor: null });
     expect(rowsA.find((n) => n.templateKey === "patient_camp_reminder")).toMatchObject({ status: "queued", scheduledFor: REMINDER_SUN });
@@ -165,13 +175,14 @@ describe("#1156 — medical camps v1, part 2 (server)", () => {
   it("spec #1156 D10 — the per-camp report: registered, high risk, booked, visited within the pass, revenue at 30 and 90 days, against the cost", async () => {
     await stockIn(db, fx, { itemId: fx.item.crocin, batchNo: "CR-2601", qtyBase: 100 }); // landed cost 500 paise a tablet
     await issueCampStock(db, pharm.actor, campId, { fromStoreId: fx.storeId, lines: [{ itemId: fx.item.crocin, qty: 20 }] }, AT_CAMP);
+    await receiveCampStock(db, campPharm.actor, campId, { direction: "in" }, AT_CAMP);
     const a = await reg("Ramesh Kumar", "9876511111", { whatsapp: true, sms: true });
     const b = await reg("Suresh Kumar", "9876522222", { whatsapp: true, sms: true });
     await reg("Mahesh Kumar", "9876533333", { whatsapp: true, sms: true });
     await recordScreening(db, staff.actor, b.registration.id, { sugarMgdl: 350 }, AT_CAMP);
-    await dispenseCampMedicines(db, pharm.actor, a.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 6 }] }, AT_CAMP);
+    await dispenseCampMedicines(db, campPharm.actor, a.registration.id, { lines: [{ itemId: fx.item.crocin, qty: 6 }] }, AT_CAMP);
     await issueCampPass(db, staff.actor, a.registration.id, { slotStart: SLOT_MON }, AT_CAMP);
-    await issueCampPass(db, staff.actor, b.registration.id, { slotStart: SLOT_MON }, AT_CAMP);
+    await issueCampPass(db, staff.actor, b.registration.id, { slotStart: slotMon(1) }, AT_CAMP);
     await addCampCost(db, staff.actor, campId, { label: "Tent, transport and food", amountPaise: 150_000 }, AT_CAMP);
 
     // A comes on Monday (free consult) and pays for a test; again on day 40 (inside 90 days, outside 30).

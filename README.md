@@ -1819,11 +1819,17 @@ itself; automatic sending is off until the owner approves it for a department.
 and screen patients at the camp on a phone or laptop, the camp doctor records findings and the medicines given, and every
 patient leaves with a printed card (3-inch thermal or A4) carrying a booked hospital slot and a camp pass: one free OPD
 consult until the 15th day after the camp. At the hospital the pass makes the visit a free revisit, and the desk sees why.
-A high-risk screening puts the patient on a follow-up call list due within two hours.
+A high-risk screening puts the patient on a follow-up call list due within two hours; a missed slot and an unused pass
+join the same list. Patients who agreed get a WhatsApp or SMS message on camp day and a reminder the day before their
+slot; everything stops when they visit or reply STOP. Each camp has a report of who came and what they spent, against
+the camp's cost.
 `camps.manage` is held by `front_office_supervisor` and `owner`; `camps.read` by `front_office`, `front_office_supervisor`,
 `doctor` and `owner`; `camps.register`, `camps.pass.issue` and `camps.calls.work` by `front_office` and
 `front_office_supervisor`; `camps.consult` by `doctor`. `vitals_desk` holds none: registering a patient is the desk's
 work, so camp vitals staff work under the front-desk role.
+`camps.dispense` is held by `pharmacy` and `pharmacy_incharge`: the camp's medicines leave the pharmacy store for the
+camp's own store, are given there with their batch and the pharmacist's name, and the rest comes back, all in the
+materials ledger.
 
 **Copilot health (decision 0064, E0.1, 2026-10-10).** Every question put to the copilot leaves one
 row in its ledger for 180 days — the masked question only, never a name or number typed into it —

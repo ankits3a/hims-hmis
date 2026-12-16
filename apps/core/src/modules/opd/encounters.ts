@@ -24,6 +24,7 @@ import { enqueuePrintJob } from "../../kernel/printing/enqueue";
 import { istDate } from "./time";
 import { classifyVisit, REFERRAL_FREE_DAYS } from "./visit-type";
 import { passAnchorOf, usablePassForUpdate } from "./visit-pass";
+import { runVisitOpenedHooks } from "./visit-hooks";
 import { OPD_VISIT_DEF_KEY } from "./workflow-def";
 import type { OpdVisitState } from "./workflow-def";
 import type { VisitType } from "./visit-type";
@@ -249,6 +250,8 @@ async function openVisitCore(
       : { deskComplaint: deskWords, deskComplaintBy: actor.id, deskComplaintAt: now }),
     openedBy: actor.id, openedAt: now, updatedBy: actor.id, updatedAt: now,
   }).returning();
+  // MEDICAL CAMPS #1156 — a module whose messages were bringing this patient in stops them, in this transaction.
+  await runVisitOpenedHooks(tx, { patientId: input.patientId, chainIds: input.chainIds, encounterId, openedAt: now });
 
   const env = { actor, patientId: input.patientId, encounterId, correlationId: instanceId };
   const openedPayload = {

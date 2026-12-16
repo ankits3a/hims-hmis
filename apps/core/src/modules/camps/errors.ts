@@ -6,7 +6,9 @@ export type CampErrorCode =
   | "invalid_registration" | "unknown_registration" | "unknown_patient"
   | "invalid_screening"
   | "invalid_consult" | "doctor_not_at_camp"
-  | "no_doctor_for_pass";
+  | "no_doctor_for_pass"
+  | "no_camp_stock" | "not_enough_camp_stock" | "invalid_stock"
+  | "invalid_call" | "no_pass" | "invalid_cost";
 
 export class CampError extends Error {
   constructor(readonly code: CampErrorCode, message: string = code, readonly detail: Record<string, unknown> = {}) {

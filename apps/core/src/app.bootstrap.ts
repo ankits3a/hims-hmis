@@ -35,7 +35,7 @@ export function configureApp(
 }
 
 /** The paths (as the api sees them, after Caddy strips `/api`) whose handlers verify a signature over the raw body. */
-export const SIGNED_WEBHOOK_PATHS: ReadonlySet<string> = new Set(["/webhooks/bioattend"]);
+export const SIGNED_WEBHOOK_PATHS: ReadonlySet<string> = new Set(["/webhooks/bioattend", "/webhooks/whatsapp"]); // + MEDICAL CAMPS #1156: a patient's STOP
 
 function keepRawBodyForSignedWebhooks(req: { url?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer): void {
   if (SIGNED_WEBHOOK_PATHS.has((req.url ?? "").split("?")[0]!)) req.rawBody = buf;

@@ -1,3 +1,4 @@
+import { WhatsappWebhookController } from "./whatsapp-webhook.controller";
 import { Module } from "@nestjs/common";
 import { ReachController } from "./reach.controller";
 
@@ -13,5 +14,5 @@ import { ReachController } from "./reach.controller";
  *
  * Guards are NOT registered here — AuthGuard and PermissionGuard are global APP_GUARDs.
  */
-@Module({ controllers: [ReachController] })
+@Module({ controllers: [ReachController, WhatsappWebhookController] }) // + MEDICAL CAMPS #1156: the inbound WhatsApp webhook (a patient's STOP)
 export class ReachModule {}
