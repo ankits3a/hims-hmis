@@ -1,6 +1,6 @@
 ---
 issue: 1213
-status: built
+status: approved
 approved: 2026-12-16
 ---
 # SPEC — The medicine search finds a drug by the words doctors type (#1213)
@@ -31,8 +31,9 @@ searches) learns four rules. No model, always on.
 4. **Misspellings.** When a word of 5 or more letters is not part of any salt's name or stored names, and the search finds
    fewer than five products, the search also looks up the nearest salt names: at most 1 letter change away for a word of
    5 to 7 letters, at most 2 for a longer word. Up to two names are used, nearest first. Their products follow the exact
-   matches, each group under the line "Spelled differently: cetirizine". It never corrects towards a salt on the
-   look-alike list, and the doctor still picks the row. Brand names such as calpol, crocin and monte have no salt that
+   matches, each group under the line "Spelled differently: cetirizine". It does not correct when the word is near
+   both drugs of a look-alike pair (owner, 2026-12-16, decision 0110; the first rule refused any listed look-alike),
+   and the doctor still picks the row. Brand names such as calpol, crocin and monte have no salt that
    close, so they are never corrected.
 
 ## Decisions (DECIDED, standard practice; no money or law)
@@ -57,5 +58,7 @@ searches) learns four rules. No model, always on.
   that form falls back to the search without it.
 - **D4** "cetrizine" lists cetirizine products under the line "Spelled differently: cetirizine", after any product
   named Cetrizine; a word closest to a look-alike-listed salt is not corrected.
+- **D6** (added 2026-12-16, decision 0110) A doctor's pick of a row under "Spelled differently" logs the typed word as a
+  medicine word the catalogue did not answer, for the nickname pipeline; a pick from the ordinary rows logs nothing.
 - **D5** Searches that work today keep their first row: paracetamol, dolo, augmentin, amox clav, montelukast
   levocetirizine, oflox oz, ondem.
