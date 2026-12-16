@@ -152,7 +152,15 @@ export function letterChanges(a: string, b: string): number {
  * each under its own line. At most two names, nearest first, then the larger market. Any listed look-alike within
  * reach means no correction at all.
  */
-export async function nearestSalts(db: Db, word: string): Promise<string[]> {
+export type NearestSalt = {
+  /** The salt's word the typed word was read as, as the catalogue spells it ("Ondansetron"): the line the doctor sees. */
+  label: string;
+  /** The same word, lower case: what is searched. Never the salt's whole name: "ondansetron hydrochloride" would
+   *  search "hydrochloride", which thousands of products carry (measured: 1.09 s). */
+  search: string;
+};
+
+export async function nearestSalts(db: Db, word: string): Promise<NearestSalt[]> {
   if (lookAlike === null || !/^[a-z]{5,}$/.test(word)) return [];
   const like = `%${escapeLike(word)}%`;
   const known = await db.execute<{ hit: boolean }>(sql`
@@ -174,21 +182,24 @@ export async function nearestSalts(db: Db, word: string): Promise<string[]> {
   const near = res.rows
     .map((r) => {
       const name = String(r.name);
-      const parts = [name.toLowerCase(), ...name.toLowerCase().split(/[^a-z]+/).filter((p) => p.length >= 4)];
-      return { name, count: Number(r.product_count), d: Math.min(...parts.map((p) => letterChanges(word, p))) };
+      const parts = [name, ...name.split(/[^A-Za-z]+/).filter((p) => p.length >= 4)];
+      const best = parts
+        .map((p) => ({ label: p, d: letterChanges(word, p.toLowerCase()) }))
+        .sort((a, b) => a.d - b.d || a.label.length - b.label.length)[0]!;
+      return { name, label: best.label, search: best.label.toLowerCase(), count: Number(r.product_count), d: best.d };
     })
     .filter((x) => x.d <= reach)
-    .sort((a, b) => a.d - b.d || b.count - a.count || (a.name < b.name ? -1 : 1));
+    .sort((a, b) => a.d - b.d || b.count - a.count || (a.search < b.search ? -1 : 1));
   /*
     ANY look-alike within reach stops the correction outright, rather than skipping to the next name: the nearest
     name being a listed look-alike is the very sign that this word is the dangerous kind, and a farther name offered
     in its place would be a guess dressed as a correction.
   */
   if (near.length === 0 || await lookAlike(db, near.map((x) => x.name))) return [];
-  const out: string[] = [];
+  const out: NearestSalt[] = [];
   for (const x of near) {
     if (out.length === 2) break;
-    if (!out.some((n) => n.toLowerCase() === x.name.toLowerCase())) out.push(x.name);
+    if (!out.some((n) => n.search === x.search)) out.push({ label: x.label, search: x.search });
   }
   return out;
 }

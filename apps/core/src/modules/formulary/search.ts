@@ -91,6 +91,26 @@ export async function searchMedicines(db: Db, query: string, limit = 10): Promis
   if (q.length < 2) return [];
   const capped = Math.min(Math.max(limit, 1), 25);
   let words = parseDoctorWords(q);
+  /* The words searched again as another text, keeping the form the search asked for at that moment. */
+  const again = (text: string, form: string | null): Promise<MedicineHit[]> => searchCore(db, text, { ...parseDoctorWords(text), form }, capped);
+  const rewrite = (misspelt: string, to: string): string => words.text.map((w) => (w === misspelt ? to : w)).join(" ");
+
+  /*
+    THE SPELLING LOOKUP STARTS WITH THE SEARCH, NOT AFTER IT. It reads only the salts table (about 40 ms) and answers
+    nothing for any word a salt's name or stored name already holds, so for an ordinary search it costs one cheap
+    query and runs no second catalogue search. For a real misspelling, its catalogue search then runs beside the
+    first one instead of after it. Measured on the full catalogue: a correction took 0.85–1.09 s one step after
+    another. Its rows are used only when the first search found fewer than five products, exactly as before.
+  */
+  const misspelt = words.tokens.find((t) => /^[a-z]{5,}$/.test(t));
+  const startForm = words.form;
+  const nearestP = misspelt === undefined ? Promise.resolve([]) : nearestSalts(db, misspelt);
+  const correctedP = nearestP.then((list) => Promise.all(list.map((n) => again(rewrite(misspelt!, n.search), startForm))));
+  /* Handled here so a failure of the first search never leaves these rejected and unobserved (Node ends the process
+     on an unhandled rejection); each is still awaited, and still throws, below. */
+  void nearestP.catch(() => undefined);
+  void correctedP.catch(() => undefined);
+
   let direct = await searchCore(db, q, words, capped);
   if (direct.length === 0 && words.form !== null) {
     words = { ...words, form: null };
@@ -107,31 +127,20 @@ export async function searchMedicines(db: Db, query: string, limit = 10): Promis
       out.push(respelled === undefined ? r : { ...r, respelled });
     }
   };
-  /* The words searched again as another text, keeping the form the first search ended with. */
-  const again = async (text: string): Promise<MedicineHit[]> => {
-    const parsed = parseDoctorWords(text);
-    return searchCore(db, text, { ...parsed, form: words.form }, capped);
-  };
 
-  /*
-    The two lookups read only the salts table and do not depend on each other, so they run side by side, and so do
-    the searches they lead to; the rows are then added in the fixed order (synonyms, then corrections, nearest
-    first), so running in parallel never changes what the doctor sees. Measured: a correction ran 0.8–1.0 s one
-    step after another.
-  */
-  if (out.length >= capped) return out;
   const strengths = words.text.filter(isStrength);
-  const misspelt = direct.length < 5 ? words.tokens.find((t) => /^[a-z]{5,}$/.test(t)) : undefined;
-  const [synonyms, nearest] = await Promise.all([
-    synonymSalts(db, words.text),
-    misspelt === undefined ? Promise.resolve<string[]>([]) : nearestSalts(db, misspelt),
-  ]);
-  const [synonymRows, nearestRows] = await Promise.all([
-    Promise.all(synonyms.map((salt) => again([salt.toLowerCase(), ...strengths].join(" ")))),
-    Promise.all(nearest.map((salt) => again(words.text.map((w) => (w === misspelt ? salt.toLowerCase() : w)).join(" ")))),
+  const synonyms = out.length < capped ? await synonymSalts(db, words.text) : [];
+  const [synonymRows, nearest, correctedFirst] = await Promise.all([
+    Promise.all(synonyms.map((salt) => again([salt.toLowerCase(), ...strengths].join(" "), words.form))),
+    nearestP,
+    correctedP,
   ]);
   for (const rows of synonymRows) add(rows);
-  nearest.forEach((salt, i) => { add(nearestRows[i] ?? [], salt); });
+  if (direct.length < 5 && nearest.length > 0) {
+    /* The form was dropped after the speculative search ran: search the corrected words again without it (rare). */
+    const corrected = words.form === startForm ? correctedFirst : await Promise.all(nearest.map((n) => again(rewrite(misspelt!, n.search), words.form)));
+    nearest.forEach((n, i) => { add(corrected[i] ?? [], n.label); });
+  }
   return out;
 }
 
