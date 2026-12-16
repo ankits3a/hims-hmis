@@ -1,11 +1,12 @@
 ---
 issue: 1208
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — Desk One: preview a patient before "this is them" (#1208)
 
 Status: APPROVED 2026-12-16 by the owner, with the defaults below.
+Built 2026-12-16: `desk-one/search-preview.tsx` in the left rail, row selection and ↑ ↓ ⏎ in the find stage, and Esc back from an only-opened file restores the search; D1–D8 were all red first.
 
 ## What
 
