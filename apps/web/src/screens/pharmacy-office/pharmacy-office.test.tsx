@@ -15,12 +15,10 @@ type Call = { method: string; path: string; body: unknown };
 
 const EMPTY_NEEDS: WireOfficeNeeds = { rows: [], sides: ["BUY"], money: null, copilot: { po: null, pay: null, returns: null } };
 
-/** B2 — the Buy side is the header menu's second item now; the office opens on Today. */
+/** B2 — the office opens on Today; #1142 — Buy's orders are a page under More. */
 async function openBuy(): Promise<void> {
-  await userEvent.click(await screen.findByTestId("office-view-buy"));
-  // Owner 2026-10-04 — a person who raises orders also has Vendor rates on the Buy side, so Buy opens a menu.
-  const drop = screen.queryByTestId("office-drop-buy");
-  if (drop !== null) await userEvent.click(within(drop).getByTestId("office-entry-orders"));
+  await userEvent.click(await screen.findByTestId("office-more"));
+  await userEvent.click(within(await screen.findByTestId("office-drop-buy")).getByTestId("office-entry-orders"));
 }
 
 function mock(routes: Record<string, unknown | ((body: unknown) => unknown)>, perms: string[]): Call[] {
@@ -289,7 +287,12 @@ describe("PharmacyOffice — Today (gap-closure B2)", () => {
     // No filter tabs: the header menu, by grant.
     expect(screen.queryByRole("tablist")).toBeNull();
     const menu = screen.getByRole("navigation", { name: "Office" });
-    expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Buy", "Pay", "Stock", "Law"]);
+    // #1142 — this person holds no everyday page, so the header is Today and More; the sides are More's groups.
+    expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "More"]);
+    await userEvent.click(within(menu).getByTestId("office-more"));
+    expect([...screen.getByTestId("office-more-panel").querySelectorAll("[data-testid^='office-group-']")].map((g) => g.getAttribute("data-testid")))
+      .toEqual(["office-group-buy", "office-group-pay", "office-group-stock", "office-group-law"]);
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByTestId("pill-due")).toHaveTextContent("₹1,51,000 due this week");
     expect(screen.getByTestId("pill-law")).toHaveTextContent("licence lapses in 6 d");
     expect(screen.getByTestId("in-hand")).toHaveTextContent("Nothing in hand");
@@ -341,7 +344,7 @@ describe("PharmacyOffice — Today (gap-closure B2)", () => {
     expect(await screen.findByTestId("pay-view")).toBeInTheDocument();
     expect(await screen.findByTestId("bill-sheet")).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === "/materials/supplier-bills/b9")).toBe(true));
-    expect(screen.getByTestId("office-view-pay")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("office-more")).toHaveAttribute("aria-current", "page");
   });
 
   it("the copilot's purchase orders are reviewed in the existing plan sheet", async () => {

@@ -47,7 +47,7 @@ import { PharmacyItems } from "../pharmacy-items";
 import { PharmacyPharmacists } from "../pharmacy-pharmacists";
 import { PharmacyReorder } from "../pharmacy-reorder";
 import { PharmacyRetailLicence } from "../pharmacy-retail-licence";
-import { OFFICE_PAGES, OFFICE_REDIRECTS, SIDE_KEYS } from "./pages";
+import { EVERYDAY_PAGES, OFFICE_PAGES, OFFICE_REDIRECTS, SIDE_KEYS } from "./pages";
 import type { OfficePage } from "./pages";
 import type { Open as PayOpen } from "./pay";
 import type { Open as ReturnsOpen } from "./returns";
@@ -176,6 +176,12 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
   /* B3 — an entry shows when the person holds the grant its old nav row (or its side) required. */
   const pagesOf = (side: OfficeView): OfficePage[] => OFFICE_PAGES.filter((p) => p.side === side && p.perms.some((g) => can(g)));
   const views = MENU.filter((v) => (v === "today" ? canToday : pagesOf(v).length > 0));
+  /* #1142 — the everyday pages this person holds, for the header; every side's pages are under More. */
+  const everyday = EVERYDAY_PAGES.flatMap(({ side, key }) => {
+    const p = pagesOf(side).find((x) => x.key === key);
+    return p === undefined ? [] : [{ side, page: p }];
+  });
+  const moreSides = views.filter((v) => v !== "today");
 
   // The URL is the office's state: `?view=&page=` from the router, else the route's own side
   // (`/pharmacy/office/reports`), else the address bar as the browser loaded it.
@@ -187,6 +193,8 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
   const shown: OfficeView = views.includes(want) ? want : (views[0] ?? "today");
   const sidePages = shown === "today" ? [] : pagesOf(shown);
   const page: OfficePage | null = sidePages.find((p) => p.key === where.page) ?? sidePages[0] ?? null;
+  /* More is lit while the page open is not one of the header's own buttons. */
+  const onMore = shown !== "today" && !everyday.some((e) => e.side === shown && e.page.key === page?.key);
 
   // Only a holder of one of the list's sides asks for it; the owner and the billing office (reports
   // only) never fire a request for a list that would be empty — not even before the grants load.
@@ -201,19 +209,19 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(id); }, []);
 
-  /* B3 — the header menu's open dropdown (a side with more than one entry). */
-  const [drop, setDrop] = useState<OfficeView | null>(null);
+  /* #1142 — the header's More panel: every page this person holds, in its group. */
+  const [more, setMore] = useState(false);
 
   /** Every move inside the office is a URL, so reload and back/forward land where the person was. */
   const open = (v: OfficeView, pageKey?: string): void => {
-    setDrop(null); setMenuOpen(false); setNotice(null);
+    setMore(false); setMenuOpen(false); setNotice(null);
     void navigate({ to: "/pharmacy/office", search: pageKey === undefined ? { view: v } : { view: v, page: pageKey } });
   };
-  /** A side with one entry opens; a side with several opens its dropdown (from a key, focused on its first entry). */
-  const openSide = (v: OfficeView, fromKey: boolean): void => {
-    if (v === "today" || pagesOf(v).length <= 1) { open(v); return; }
-    setDrop((d) => (d === v && !fromKey ? null : v));
-    if (fromKey) setTimeout(() => document.querySelector<HTMLButtonElement>(`[data-drop="${v}"] [role="menuitem"]`)?.focus(), 0);
+  /** A side's key opens More with the focus on that side's first page (#1142: the sides live under More). */
+  const openSide = (v: OfficeView): void => {
+    if (v === "today") { open(v); return; }
+    setMore(true);
+    setTimeout(() => document.querySelector<HTMLButtonElement>(`[data-drop="${v}"] [role="menuitem"]`)?.focus(), 0);
   };
   const go = (g: Go): void => {
     if (g.to === "po") { setPo({ id: g.id, decide: g.decide, reject: g.reject === true }); return; }
@@ -229,34 +237,34 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
     open(g.view, g.page);
   };
 
-  // A dropdown closes on a click anywhere outside it.
+  // More closes on a click anywhere outside it.
   useEffect(() => {
-    if (drop === null) return;
+    if (!more) return;
     const onDown = (e: MouseEvent): void => {
-      if (!(e.target instanceof Node) || document.querySelector(`[data-navi="${drop}"]`)?.contains(e.target) !== true) setDrop(null);
+      if (!(e.target instanceof Node) || document.querySelector('[data-navi="more"]')?.contains(e.target) !== true) setMore(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [drop]);
+  }, [more]);
 
   /*
-   * The board's keys — B buy · Y pay · R returns · S stock · I items · L law · P reports — open a side's
-   * menu. They are live on Today and while a dropdown is open; on a side, its screen owns its letters
+   * The board's keys — B buy · Y pay · R returns · S stock · I items · L law · P reports — open More at that
+   * side's pages (#1142). They are live on Today and while More is open; on a side, its screen owns its letters
    * (the controlled cabinet's C and L, a sheet's A and R), so the menu never steals one. Never while
    * typing, never with a modifier (the owner's ruling: no chord a browser claims), never over a sheet.
    */
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape" && drop !== null) { e.preventDefault(); setDrop(null); return; }
+      if (e.key === "Escape" && more) { e.preventDefault(); setMore(false); return; }
       if (e.defaultPrevented || po !== null || planOpen || narrow) return;
       const el = e.target as HTMLElement | null;
       if (el !== null && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      if (shown !== "today" && drop === null) return;
+      if (shown !== "today" && !more) return;
       const side = views.find((v) => SIDE_KEYS[v] !== undefined && SIDE_KEYS[v] === e.key.toUpperCase());
       if (side === undefined) return;
       e.preventDefault();
-      openSide(side, true);
+      openSide(side);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -316,15 +324,25 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
             <span className="mo" style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".12em", flexGrow: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {t("pharmacyOffice.today.phoneWordmark", { view: viewTitle.toUpperCase() })}
             </span>
-            {views.length > 1 && (
+            {views.length + everyday.length > 1 && (
               <button type="button" className="pof-pmenu" aria-label={t("pharmacyOffice.today.menuAria")} aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} data-testid="office-menu">
                 {t("pharmacyOffice.today.menuButton")} ▾
               </button>
             )}
             {menuOpen && (
               <nav className="pof-drop" aria-label={t("pharmacyOffice.today.menuLabel")}>
-                {views.map((v) => {
-                  const list = v === "today" ? [] : pagesOf(v);
+                {/* #1142 — Today and the everyday pages first, then every side's pages. */}
+                {canToday && (
+                  <button type="button" aria-current={shown === "today" ? "page" : undefined} data-testid="office-view-today" onClick={() => open("today")}>{t("pharmacyOffice.today.menu.today")}</button>
+                )}
+                {everyday.map(({ side, page: p }) => (
+                  <button key={p.key} type="button" aria-current={side === shown && p.key === page?.key ? "page" : undefined} data-testid={`office-quick-${p.key}`} onClick={() => open(side, p.key)}>
+                    {t(`pharmacyOffice.today.quick.${p.key}`)}
+                  </button>
+                ))}
+                {moreSides.length > 0 && <div className="tag pof-drop-head">{t("pharmacyOffice.today.more")}</div>}
+                {moreSides.map((v) => {
+                  const list = pagesOf(v);
                   if (list.length <= 1) {
                     return <button key={v} type="button" aria-current={v === shown ? "page" : undefined} data-testid={`office-view-${v}`} onClick={() => open(v)}>{t(`pharmacyOffice.today.menu.${v}`)}</button>;
                   }
@@ -351,38 +369,57 @@ export function PharmacyOffice({ initialView }: { initialView?: OfficeView | "co
             <span className="mo" style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".12em", whiteSpace: "nowrap" }}>{t("pharmacyOffice.today.wordmark")}</span>
           </div>
           <nav aria-label={t("pharmacyOffice.today.menuLabel")} className="pof-nav">
-            {views.map((v) => {
-              const list = v === "today" ? [] : pagesOf(v);
-              const multi = list.length > 1;
+            {canToday && (
+              <span className="pof-navi" data-navi="today">
+                <button type="button" className={`nav${shown === "today" ? " on" : ""}`} aria-current={shown === "today" ? "page" : undefined} data-testid="office-view-today" onClick={() => open("today")}>
+                  {t("pharmacyOffice.today.menu.today")}
+                </button>
+              </span>
+            )}
+            {/* #1142 — the everyday pages, by name; the rest are one click away under More. */}
+            {everyday.map(({ side, page: p }) => {
+              const on = side === shown && p.key === page?.key;
               return (
-                <span key={v} className="pof-navi" data-navi={v}>
-                  <button
-                    type="button" className={`nav${v === shown ? " on" : ""}${multi ? " dd" : ""}`} aria-current={v === shown ? "page" : undefined}
-                    aria-haspopup={multi ? "menu" : undefined} aria-expanded={multi ? drop === v : undefined}
-                    data-testid={`office-view-${v}`} onClick={() => openSide(v, false)}
-                  >
-                    {t(`pharmacyOffice.today.menu.${v}`)}
+                <span key={p.key} className="pof-navi" data-navi={`quick-${p.key}`}>
+                  <button type="button" className={`nav${on ? " on" : ""}`} aria-current={on ? "page" : undefined} title={pageTitle(p)} data-testid={`office-quick-${p.key}`} onClick={() => open(side, p.key)}>
+                    {t(`pharmacyOffice.today.quick.${p.key}`)}
                   </button>
-                  {multi && drop === v && (
-                    <div className="pof-dd" role="menu" aria-label={t(`pharmacyOffice.today.menu.${v}`)} data-drop={v} data-testid={`office-drop-${v}`} onKeyDown={onDropKey}>
-                      <div className="tag pof-dd-head">
-                        {t(`pharmacyOffice.today.menu.${v}`)}
-                        {SIDE_KEYS[v] !== undefined && <span className="kb">{SIDE_KEYS[v]}</span>}
-                      </div>
-                      {list.map((p) => (
-                        <button
-                          key={p.key} type="button" role="menuitem" className={v === shown && p.key === page?.key ? "pof-ent on" : "pof-ent"}
-                          data-testid={`office-entry-${p.key}`} onClick={() => open(v, p.key)}
-                        >
-                          <b>{pageTitle(p)}</b>
-                          {wasLine(p)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </span>
               );
             })}
+            {moreSides.length > 0 && (
+              <span className="pof-navi pof-navi-more" data-navi="more">
+                <button
+                  type="button" className={`nav dd${onMore ? " on" : ""}`} aria-current={onMore ? "page" : undefined}
+                  aria-haspopup="menu" aria-expanded={more} data-testid="office-more" onClick={() => setMore((m) => !m)}
+                >
+                  {t("pharmacyOffice.today.more")}
+                </button>
+                {more && (
+                  <div className="pof-dd pof-more" data-testid="office-more-panel">
+                    {moreSides.map((v) => (
+                      <div key={v} className="pof-more-group" data-testid={`office-group-${v}`}>
+                        <div className="tag pof-dd-head">
+                          {t(`pharmacyOffice.today.menu.${v}`)}
+                          {SIDE_KEYS[v] !== undefined && <span className="kb">{SIDE_KEYS[v]}</span>}
+                        </div>
+                        <div role="menu" aria-label={t(`pharmacyOffice.today.menu.${v}`)} data-drop={v} data-testid={`office-drop-${v}`} onKeyDown={onDropKey}>
+                          {pagesOf(v).map((p) => (
+                            <button
+                              key={p.key} type="button" role="menuitem" className={v === shown && p.key === page?.key ? "pof-ent on" : "pof-ent"}
+                              data-testid={`office-entry-${p.key}`} onClick={() => open(v, p.key)}
+                            >
+                              <b>{pageTitle(p)}</b>
+                              {wasLine(p)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </span>
+            )}
           </nav>
           <div style={{ flexGrow: 1 }} />
           {duePaise > 0 && <span className="pill gd" data-testid="pill-due">{t("pharmacyOffice.today.pill.due", { amount: money0(duePaise) })}</span>}

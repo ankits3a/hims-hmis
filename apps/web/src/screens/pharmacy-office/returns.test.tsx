@@ -117,7 +117,8 @@ describe("the office returns (parity P4)", () => {
       "GET /pharmacy/office/returns": office({ creditPaise: 11_200 }),
     }, HEAD);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-returns"));
+    await userEvent.click(await screen.findByTestId("office-more"));
+    await userEvent.click(screen.getByTestId("office-entry-returns"));
     expect(await screen.findByTestId("returns-count-expired")).toHaveTextContent("2");
     expect(screen.getByTestId("returns-count-expired")).toHaveTextContent("₹125.00");
     expect(screen.getByTestId("returns-count-d30")).toHaveTextContent("1");

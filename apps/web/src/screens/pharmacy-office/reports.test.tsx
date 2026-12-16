@@ -109,7 +109,11 @@ describe("the office's reports (parity P5)", () => {
     const calls = mock({ "GET /pharmacy/office/reports/stores": STORES, "GET /pharmacy/office/reports/sales": register(true) }, OWNER, 150);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
     const list = await screen.findByTestId("reports-view");
-    expect(screen.queryByTestId("office-view-buy")).toBeNull();
+    // #1142 — every side is a group under More: the owner's is Reports alone, no Buy.
+    await userEvent.click(screen.getByTestId("office-more"));
+    expect([...screen.getByTestId("office-more-panel").querySelectorAll("[data-testid^='office-group-']")].map((g) => g.getAttribute("data-testid"))).toEqual(["office-group-reports"]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByTestId("office-more-panel")).toBeNull();
     // …and never asks for the buying side's day, which its grants would refuse (found by the browser walk).
     expect(calls.some((c) => c.path === "/pharmacy/office/today")).toBe(false);
     // B2 — nor for the Today list, none of whose sides it holds.

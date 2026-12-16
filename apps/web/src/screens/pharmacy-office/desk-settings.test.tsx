@@ -62,7 +62,7 @@ describe("Desk mode — the quick desk switch (owner ruling 2026-10-02)", () => 
 
     mock(["pharmacy.register.read", "pharmacy.pharmacists.manage"]);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-law"));
+    await userEvent.click(await screen.findByTestId("office-more"));
     const drop = await screen.findByTestId("office-drop-law");
     expect(within(drop).queryByTestId("office-entry-desk")).toBeNull();
   });

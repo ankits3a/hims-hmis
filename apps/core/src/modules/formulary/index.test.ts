@@ -113,6 +113,7 @@ const SURFACE = [
   "refreshRankSignals",
   "registerLookAlikeCheck", // #1213 — OPD registers its look-alike check with the search's spelling rule
   "registerNicknameLookup", // decisions 0051/0055 — OPD registers its nickname reader with the prescriber's search
+  "registerShelfLookup", // #1142 — the pharmacy registers the OPD shelf's marks with the prescriber's search
   "rejectStaging",
   "renalDoseFor",
   "renalRulesByMedicine", // #621 — each product's REVIEWED renal bands, for the opd renal dose check

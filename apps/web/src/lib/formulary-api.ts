@@ -332,6 +332,11 @@ export type WireMedicineHit = {
    */
   alias?: { id: string; state: "suggestion" | "trusted"; lasaGuard: boolean };
   /**
+   * #1142 — what the OPD pharmacy can do with this medicine, in a word. Present only on a PRESCRIBING search
+   * while the pharmacy is open; the rows it can sell come first. Never a count, never a price.
+   */
+  shelf?: "in_stock" | "low" | "out" | "not_stocked";
+  /**
    * #1213 — present only on a row the server found through a spelling correction: the salt name the typed word was
    * read as ("Cetirizine" for "cetrizine"). The field shows each such group under its own "Spelled differently" line.
    */

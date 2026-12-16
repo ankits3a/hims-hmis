@@ -66,9 +66,10 @@ describe("the office's header menu (gap-closure B3)", () => {
   it("each entry renders its screen inside the frame, at its own URL", async () => {
     mock(EVERY_GRANT);
     renderWithRouter(<><PharmacyOffice /><Where /></>, "/pharmacy/office");
-    await screen.findByTestId("office-view-stock");
+    await screen.findByTestId("office-more");
     for (const [side, page, title] of FOLDED) {
-      await userEvent.click(screen.getByTestId(`office-view-${side}`));
+      // #1142 — every page is under More, in its side's group.
+      await userEvent.click(screen.getByTestId("office-more"));
       const drop = await screen.findByTestId(`office-drop-${side}`);
       await userEvent.click(within(drop).getByTestId(`office-entry-${page}`));
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`/pharmacy/office?view=${side}&page=${page}`));
@@ -77,14 +78,14 @@ describe("the office's header menu (gap-closure B3)", () => {
       // Inside the frame, under the office's header, in the wrapper that keeps the shadcn controls.
       expect(await within(frame).findByRole("heading", { level: 1, name: i18next.t(title) })).toBeInTheDocument();
       expect(frame.querySelector(".pof-legacy h1")).not.toBeNull();
-      expect(screen.queryByTestId(`office-drop-${side}`)).toBeNull();
+      expect(screen.queryByTestId("office-more-panel")).toBeNull();
     }
   }, 30_000);
 
-  it("the dropdown names each entry and the address it had; the office's own sides are entries too", async () => {
+  it("More names each entry and the address it had; the office's own sides are entries too", async () => {
     mock(EVERY_GRANT);
     renderWithRouter(<><PharmacyOffice /><Where /></>, "/pharmacy/office");
-    await userEvent.click(await screen.findByTestId("office-view-law"));
+    await userEvent.click(await screen.findByTestId("office-more"));
     const drop = await screen.findByTestId("office-drop-law");
     expect(within(drop).getAllByRole("menuitem").map((b) => b.getAttribute("data-testid"))).toEqual([
       "office-entry-h1", "office-entry-controlled", "office-entry-retail", "office-entry-pharmacists", "office-entry-messages",
@@ -93,10 +94,13 @@ describe("the office's header menu (gap-closure B3)", () => {
     expect(within(drop).getByTestId("office-entry-controlled")).toHaveTextContent("Narcotics & Schedule X");
     await userEvent.click(within(drop).getByTestId("office-entry-controlled"));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/pharmacy/office?view=law&page=controlled"));
-    // A side with one entry opens straight away, no dropdown.
-    await userEvent.click(screen.getByTestId("office-view-pay"));
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/pharmacy/office?view=pay"));
-    expect(screen.queryByTestId("office-drop-pay")).toBeNull();
+    // #1142 — a side with one entry is a group of one under More.
+    await userEvent.click(screen.getByTestId("office-more"));
+    const pay = await screen.findByTestId("office-drop-pay");
+    expect(within(pay).getAllByRole("menuitem").map((b) => b.getAttribute("data-testid"))).toEqual(["office-entry-bills"]);
+    await userEvent.click(within(pay).getByTestId("office-entry-bills"));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/pharmacy/office?view=pay&page=bills"));
+    expect(screen.queryByTestId("office-more-panel")).toBeNull();
   });
 
   it("a URL opens its page directly — a reload lands where the person was", async () => {
@@ -105,20 +109,21 @@ describe("the office's header menu (gap-closure B3)", () => {
     const frame = await screen.findByTestId("office-page-stock");
     expect(frame).toHaveAttribute("data-page", "counts");
     expect(await within(frame).findByRole("heading", { level: 1, name: i18next.t("materialsCounts.title") })).toBeInTheDocument();
-    expect(screen.getByTestId("office-view-stock")).toHaveAttribute("aria-current", "page");
+    // Counts is not an everyday page, so More is the lit header item (#1142).
+    expect(screen.getByTestId("office-more")).toHaveAttribute("aria-current", "page");
   });
 
-  it("S on Today opens the Stock menu from the keyboard; ↓ and ⏎ choose; Esc closes", async () => {
+  it("S on Today opens More at the Stock pages from the keyboard; ↓ and ⏎ choose; Esc closes", async () => {
     mock(EVERY_GRANT);
     renderWithRouter(<><PharmacyOffice /><Where /></>, "/pharmacy/office");
-    await screen.findByTestId("office-view-stock");
+    await screen.findByTestId("office-more");
     await userEvent.keyboard("s");
     const drop = await screen.findByTestId("office-drop-stock");
     await waitFor(() => expect(within(drop).getByTestId("office-entry-grn")).toHaveFocus());
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(within(drop).getByTestId("office-entry-counts")).toHaveFocus();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByTestId("office-drop-stock")).toBeNull();
+    expect(screen.queryByTestId("office-more-panel")).toBeNull();
     await userEvent.keyboard("s");
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/pharmacy/office?view=stock&page=counts"));
@@ -128,9 +133,12 @@ describe("the office's header menu (gap-closure B3)", () => {
     mock(["materials.stock.read"]);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office");
     const nav = await screen.findByRole("navigation", { name: "Office" });
-    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Stock"]));
-    await userEvent.click(screen.getByTestId("office-view-stock"));
-    const drop = await screen.findByTestId("office-drop-stock");
+    // No everyday page is this person's (#1142): the header is More alone.
+    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["More"]));
+    await userEvent.click(screen.getByTestId("office-more"));
+    const panel = await screen.findByTestId("office-more-panel");
+    expect([...panel.querySelectorAll("[data-testid^='office-group-']")].map((g) => g.getAttribute("data-testid"))).toEqual(["office-group-stock"]);
+    const drop = within(panel).getByTestId("office-drop-stock");
     expect(within(drop).getAllByRole("menuitem").map((b) => b.getAttribute("data-testid"))).toEqual(["office-entry-grn", "office-entry-transfers", "office-entry-ledger"]);
   });
 
@@ -138,10 +146,11 @@ describe("the office's header menu (gap-closure B3)", () => {
     mock(["pharmacy.register.read"]);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office?view=law&page=h1");
     const nav = await screen.findByRole("navigation", { name: "Office" });
-    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Law"]));
+    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "H1 register", "More"]));
     const frame = await screen.findByTestId("office-page-law");
     expect(await within(frame).findByRole("heading", { level: 1, name: i18next.t("pharmacyH1.title") })).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("office-view-law"));
+    expect(screen.getByTestId("office-quick-h1")).toHaveAttribute("aria-current", "page");
+    await userEvent.click(screen.getByTestId("office-more"));
     const drop = await screen.findByTestId("office-drop-law");
     // The retail licence, the pharmacists and the messages are other people's.
     expect(within(drop).getAllByRole("menuitem").map((b) => b.getAttribute("data-testid"))).toEqual(["office-entry-h1", "office-entry-controlled"]);
@@ -174,9 +183,9 @@ describe("the office's menu carries the stage-D safety pages", () => {
   it("each stage-D entry is named in the dropdown and renders its register inside the frame, at its own URL", async () => {
     mock([...EVERY_GRANT, ...STAGE_D.map(([, , , g]) => g)]);
     renderWithRouter(<><PharmacyOffice /><Where /></>, "/pharmacy/office");
-    await screen.findByTestId("office-view-stock");
+    await screen.findByTestId("office-more");
     for (const [side, page, view] of STAGE_D) {
-      await userEvent.click(screen.getByTestId(`office-view-${side}`));
+      await userEvent.click(screen.getByTestId("office-more"));
       const drop = await screen.findByTestId(`office-drop-${side}`);
       const entry = within(drop).getByTestId(`office-entry-${page}`);
       expect(entry).toHaveTextContent(i18next.t(`pharmacyOffice.menu.page.${page}`));
@@ -193,7 +202,7 @@ describe("the office's menu carries the stage-D safety pages", () => {
     mock(["pharmacy.coldchain.record"]);
     renderWithRouter(<PharmacyOffice />, "/pharmacy/office?view=stock");
     const nav = await screen.findByRole("navigation", { name: "Office" });
-    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Stock"]));
+    await waitFor(() => expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "More"]));
     const frame = await screen.findByTestId("office-page-stock");
     await waitFor(() => expect(frame).toHaveAttribute("data-page", "cold"));
     expect(await within(frame).findByTestId("cold-chain-view")).toBeInTheDocument();
