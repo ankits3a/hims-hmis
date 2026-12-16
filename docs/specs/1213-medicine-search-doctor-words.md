@@ -1,6 +1,6 @@
 ---
 issue: 1213
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — The medicine search finds a drug by the words doctors type (#1213)
@@ -14,7 +14,8 @@ A correction searches the salt's word the typed word was read as ("ondansetron",
 and that word is the one on the line. Measured on staging's full catalogue (75 searches, 2026-12-16): slowest 0.66 s,
 none over 1 s; searches that worked before keep their first row. Known limit, for the owner: staging's look-alike list
 (24 pairs) holds cetirizine, metformin, glimepiride, tramadol and azithromycin, so misspellings of those are never
-corrected under this rule.
+corrected under this rule. Owner ruling the same day (decision 0110): a look-alike now blocks only when the word is
+near both drugs of the pair, and D6 feeds a picked correction to the nickname pipeline. Both built.
 
 ## What
 

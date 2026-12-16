@@ -57,14 +57,14 @@ class OpdRealtimeRegistrar implements OnModuleInit {
  * pointed the other way.
  */
 /**
- * #1213 — the catalogue search's spelling rule asks OPD whether a salt is on the look-alike list (`opd_lasa_pairs`,
- * `lasaPartner`) before it corrects a misspelt word towards it; with no check registered it corrects nothing.
+ * #1213 — the catalogue search's spelling rule asks OPD for the look-alike partners (`opd_lasa_pairs`, `lasaPartner`)
+ * of the salts it would correct a misspelt word towards; with no check registered it corrects nothing.
  * Exported so a suite can register it without booting Nest; `onModuleInit` is the production path. Returns the unregister.
  */
 export function registerOpdLookAlikeCheck(): () => void {
   return registerLookAlikeCheck(async (db, saltNames) => {
     const pairs = await lasaPairs(db);
-    return saltNames.some((name) => lasaPartner(pairs, [name]) !== null);
+    return saltNames.map((name) => lasaPartner(pairs, [name])).filter((p): p is string => p !== null);
   });
 }
 

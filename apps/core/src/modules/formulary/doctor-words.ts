@@ -117,14 +117,36 @@ export async function synonymSalts(db: Db, text: readonly string[]): Promise<str
  * `registerNicknameLookup`. WITHOUT IT NOTHING IS CORRECTED: a spelling correction towards a drug the hospital lists
  * as a look-alike is exactly the error the list exists to prevent, so no check means no correction.
  */
-/** True when ANY of the salt names is on the look-alike list: one read of the list for all of them. */
-export type LookAlikeCheck = (db: Db, saltNames: readonly string[]) => Promise<boolean>;
+/**
+ * The look-alike PARTNERS of the given salt names, by name ("sertraline" for Cetirizine): one read of the list for all
+ * of them, a partner per name that has one. Empty when none of them is on the list.
+ */
+export type LookAlikeCheck = (db: Db, saltNames: readonly string[]) => Promise<string[]>;
 let lookAlike: LookAlikeCheck | null = null;
 
 /** Keyed by being the only one: a second registration REPLACES the first. Returns the un-register, for a suite. */
 export function registerLookAlikeCheck(fn: LookAlikeCheck): () => void {
   lookAlike = fn;
   return () => { if (lookAlike === fn) lookAlike = null; };
+}
+
+/**
+ * ═══ OWNER 2026-12-16 (decision 0110): A LOOK-ALIKE BLOCKS ONLY WHEN THE TYPED WORD IS NEAR BOTH ═══
+ *
+ * The first rule refused any correction towards a listed look-alike. Measured on staging, that list (24 pairs) holds
+ * cetirizine, metformin, glimepiride, tramadol and azithromycin, so the commonest misspellings were never helped. The
+ * danger the list guards against is a word that could be EITHER drug of a pair. So the correction stops only when a
+ * candidate's look-alike partner is also near what was typed, within one letter change more than the correction
+ * itself may use: "hydroxizine" is 1 from hydroxyzine and 3 from its partner hydralazine, so it is not corrected;
+ * "metfromin" is 2 from metformin and far from metronidazole, so it is. A partner is read as a whole name and as each
+ * of its words.
+ */
+export function lookAlikeBlocks(word: string, reach: number, partners: readonly string[]): boolean {
+  return partners.some((p) => {
+    const lower = p.toLowerCase();
+    const parts = [lower, ...lower.split(/[^a-z]+/).filter((w) => w.length >= 4)];
+    return parts.some((part) => letterChanges(word, part) <= reach + 1);
+  });
 }
 
 /** Letter changes between two words: inserts, deletes and swaps of one letter for another. */
@@ -149,8 +171,8 @@ export function letterChanges(a: string, b: string): number {
  * 5 to 7 letters and 2 for a longer one, read against the salt's whole name and each of its words. Measured on the
  * catalogue first: trigram similarity put cefatrizine (0.57) right behind cetirizine (0.62) for "cetrizine", so a
  * similarity margin would have refused the commonest case; letter changes rank them 1 and 2, and both may be shown,
- * each under its own line. At most two names, nearest first, then the larger market. Any listed look-alike within
- * reach means no correction at all.
+ * each under its own line. At most two names, nearest first, then the larger market. A listed look-alike whose
+ * partner is also near the typed word means no correction at all (`lookAlikeBlocks`).
  */
 export type NearestSalt = {
   /** The salt's word the typed word was read as, as the catalogue spells it ("Ondansetron"): the line the doctor sees. */
@@ -190,12 +212,8 @@ export async function nearestSalts(db: Db, word: string): Promise<NearestSalt[]>
     })
     .filter((x) => x.d <= reach)
     .sort((a, b) => a.d - b.d || b.count - a.count || (a.search < b.search ? -1 : 1));
-  /*
-    ANY look-alike within reach stops the correction outright, rather than skipping to the next name: the nearest
-    name being a listed look-alike is the very sign that this word is the dangerous kind, and a farther name offered
-    in its place would be a guess dressed as a correction.
-  */
-  if (near.length === 0 || await lookAlike(db, near.map((x) => x.name))) return [];
+  if (near.length === 0) return [];
+  if (lookAlikeBlocks(word, reach, await lookAlike(db, near.map((x) => x.name)))) return [];
   const out: NearestSalt[] = [];
   for (const x of near) {
     if (out.length === 2) break;
