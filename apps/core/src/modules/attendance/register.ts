@@ -2,6 +2,7 @@ import { and, asc, eq, exists, gte, ilike, inArray, isNotNull, lte, or, sql } fr
 import { attDays, attStaff } from "../../kernel/db/schema";
 import { MANAGER_WORD_ENGLISH, dayNoteEnglish, dayNotes, dayWord, isLateDay } from "@hmis/contracts";
 import { addDays } from "./ist";
+import { exemptPins } from "./exempt";
 import { lateEarlyOf, rosterSlots, shiftGrace, type PersonView } from "./reads";
 import type { DayWord } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -66,7 +67,8 @@ export async function deptsOf(db: Db): Promise<string[]> {
     .map((r) => r.dept!);
 }
 
-export async function registerOf(db: Db, from: string, to: string, filter: RegisterFilter): Promise<{ people: RegisterPerson[]; depts: string[]; rows: number }> {
+/** `exempt` (decision 0060 ruling 3): the pins with no late or early, if the caller already has them; else read once here. */
+export async function registerOf(db: Db, from: string, to: string, filter: RegisterFilter, exempt?: ReadonlySet<string>): Promise<{ people: RegisterPerson[]; depts: string[]; rows: number }> {
   const hasDay = exists(db.select({ one: sql`1` }).from(attDays).where(and(eq(attDays.pin, attStaff.pin), gte(attDays.date, from), lte(attDays.date, to))));
   const conds = [or(eq(attStaff.status, "active"), hasDay)];
   if (filter.dept !== undefined) conds.push(eq(attStaff.dept, filter.dept));
@@ -88,8 +90,9 @@ export async function registerOf(db: Db, from: string, to: string, filter: Regis
     const grace = await shiftGrace(db);
     const slots = await rosterSlots(db, pins, from, to);
     const deptOf = new Map(staff.map((s) => [s.pin, s.dept] as const));
+    const exempted = exempt ?? await exemptPins(db, new Date(), pins);
     for (const r of dayRows) {
-      const le = lateEarlyOf(r, slots, grace, deptOf.get(r.pin) ?? null);
+      const le = lateEarlyOf(r, slots, grace, deptOf.get(r.pin) ?? null, exempted);
       byPin.get(r.pin)!.push({
         date: r.date, word: dayWord(r.status, r.firstIn !== null), status: r.status, firstIn: r.firstIn, lastOut: r.lastOut, hours: r.hoursWorked,
         lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, onePunch: r.status === "single_punch", lateKnown: le.lateKnown,
@@ -113,11 +116,12 @@ export async function yearOf(db: Db, year: number, today: string, filter: Regist
   let depts: string[] = [];
   let rows = 0;
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+  const exempt = await exemptPins(db, new Date()); // once for the whole year, not per month
   for (const [i, month] of months.entries()) {
     const from = `${month}-01`;
     if (from > today) continue;
     const next = i === 11 ? `${year + 1}-01-01` : `${months[i + 1]!}-01`;
-    const reg = await registerOf(db, from, addDays(next, -1), filter);
+    const reg = await registerOf(db, from, addDays(next, -1), filter, exempt);
     depts = reg.depts;
     rows += reg.rows;
     for (const p of reg.people) {

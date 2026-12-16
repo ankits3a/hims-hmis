@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzl
 import { attDays, attHolidays, attLeaves, attOnDuty, attPunches, attRoster, attShifts, attStaff, attSyncState, users } from "../../kernel/db/schema";
 import { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, lateEarly, selfWord } from "@hmis/contracts";
 import { addDays, daysInclusive, isIsoDate } from "./ist";
+import { EXEMPT_LATE_EARLY, exemptPins } from "./exempt";
 import { linkStates, normaliseMobile } from "./linking";
 import type { ConfirmReason, DayWord, RosterSlot, SelfWord } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -100,8 +101,12 @@ export async function rosterSlots(db: Db, pins: readonly string[], from: string,
   for (const r of rows) out.set(`${r.pin}|${r.date}`, r);
   return out;
 }
-/** Late and early for one stored day: the roster's shift name first (the plan), the day's own second. */
-export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null): LateEarly {
+/**
+ * Late and early for one stored day: the roster's shift name first (the plan), the day's own second. A pin in
+ * `exempt` (decision 0060 ruling 3, `exemptPins`) has none, whatever the day says.
+ */
+export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null, exempt: ReadonlySet<string>): LateEarly {
+  if (exempt.has(day.pin)) return EXEMPT_LATE_EARLY;
   const slot = slots.get(`${day.pin}|${day.date}`);
   return lateEarly(day, slot, grace(slot?.shiftName ?? day.shiftName, dept));
 }
@@ -138,7 +143,8 @@ export async function personRange(db: Db, person: PersonView, from: string, to: 
     .orderBy(asc(attHolidays.date), asc(attHolidays.name));
   const grace = await shiftGrace(db);
   const slots = new Map(roster.map((r) => [`${person.pin}|${r.date}`, { ...r, pin: person.pin }] as const));
-  return { days: days.map((r) => toDay(r, lateEarlyOf(r, slots, grace, person.dept))), leaves, roster, holidays };
+  const exempt = await exemptPins(db, new Date(), [person.pin]);
+  return { days: days.map((r) => toDay(r, lateEarlyOf(r, slots, grace, person.dept, exempt))), leaves, roster, holidays };
 }
 
 export async function todayOf(db: Db, pin: string, today: string): Promise<TodayView> {
@@ -156,7 +162,7 @@ export const NEEDS_CONFIRM_DAYS = 31;
 /**
  * A person's OWN day: the word (and why, for `confirm`), and — only with `ATTENDANCE_SELF_SHOWS_TIMES` on — the times. The time keys are ABSENT otherwise, not null.
  *
- * #1229 — ALWAYS, whatever that setting: `late` (the machine said late), `onePunch` (the machine said single punch), `lateKnown`, and
+ * #1229 — ALWAYS, whatever that setting: `late` (the machine said late; never for an exempt person, `exemptPins`), `onePunch` (the machine said single punch), `lateKnown`, and
  * the minutes late and early the register gives a manager for the same day (`lateEarlyOf`). A minutes key is present
  * only when there are minutes to show; absent means none, as `null` does in the register.
  */
@@ -183,11 +189,12 @@ export async function selfDays(db: Db, person: Pick<PersonView, "pin" | "dept">,
   const punched = await punchedDays(db, pin, from, to);
   const grace = await shiftGrace(db);
   const slots = await rosterSlots(db, [pin], from, to);
+  const exempt = await exemptPins(db, new Date(), [pin]);
   return days.map((d) => {
-    const le = lateEarlyOf(d, slots, grace, person.dept);
+    const le = lateEarlyOf(d, slots, grace, person.dept, exempt);
     return {
       date: d.date, ...selfWord(d.status, d.firstIn !== null || punched.has(d.date), d.date, today),
-      late: d.status === "late", onePunch: d.status === "single_punch", lateKnown: le.lateKnown,
+      late: d.status === "late" && !exempt.has(pin), onePunch: d.status === "single_punch", lateKnown: le.lateKnown,
       ...(le.lateMinutes === null ? {} : { lateMinutes: le.lateMinutes }), ...(le.earlyMinutes === null ? {} : { earlyMinutes: le.earlyMinutes }),
       ...(withTimes ? { firstIn: d.firstIn, lastOut: d.lastOut, hoursWorked: d.hoursWorked } : {}),
     };
@@ -296,7 +303,8 @@ export async function daysOfPins(db: Db, pins: readonly string[], from: string, 
   const grace = await shiftGrace(db);
   const slots = await rosterSlots(db, pins, from, to);
   const depts = new Map((await db.select({ pin: attStaff.pin, dept: attStaff.dept }).from(attStaff).where(inArray(attStaff.pin, [...pins]))).map((r) => [r.pin, r.dept] as const));
-  for (const r of rows) out.get(r.pin)!.push(toDay(r, lateEarlyOf(r, slots, grace, depts.get(r.pin) ?? null)));
+  const exempt = await exemptPins(db, new Date(), pins);
+  for (const r of rows) out.get(r.pin)!.push(toDay(r, lateEarlyOf(r, slots, grace, depts.get(r.pin) ?? null, exempt)));
   return out;
 }
 
