@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDockTitle } from "../agent-dock";
 import { usePaletteOptional } from "../command-palette";
+import { useF8OpensSearch } from "../../lib/keyboard";
 import { StoresCopilot } from "./stores-copilot";
 import { StoresGuideFrame } from "./stores-guide";
 import "../../styles/paper-pine.css";
@@ -23,9 +24,10 @@ import "./stores-frame.css";
  */
 export function StoresDock({ children }: { children?: React.ReactNode } = {}): React.ReactElement {
   const { t } = useTranslation();
-  // #1154 (D5, D10 job "Where is item X / request Y": F8, one step) — on every Stores screen F8 opens the finder, as the
-  // header's search button advertises (the shell leaves F8 to each seat: on a billing seat it takes payment).
+  // #1154 (D5, D10 job "Where is item X / request Y": F8, one step) — on every Stores screen F8 opens the finder, and
+  // the header's search button shows F8 while it does (#1168; the shell leaves F8 to each seat: on a billing seat it takes payment).
   const palette = usePaletteOptional();
+  useF8OpensSearch(palette !== null);
   useEffect(() => {
     if (palette === null) return undefined;
     const onKey = (e: KeyboardEvent): void => { if (e.key === "F8" && !palette.isOpen) { e.preventDefault(); palette.open(); } };

@@ -265,3 +265,37 @@ export function useScreenKeys(labels: readonly string[]): void {
     return () => setScreenKeys(null);
   }, [key]);
 }
+
+/*
+ * #1168 — THE HEADER'S SEARCH BUTTON NAMES A KEY THAT WORKS ON THE SCREEN UNDER IT. `/` opens the search on every
+ * shell screen (`shouldOpenPalette`, above). F8 opens it only where a screen binds it — every Stores screen
+ * (`StoresDock`) and the pharmacy office's Today — because the shell leaves F8 to each seat (§4d reserves it for take
+ * payment on a billing seat; see the F8/F9 note in `KeyboardProvider`). The keycap used to read F8 everywhere, so on
+ * most screens it taught a key that did nothing. A screen whose F8 opens the search calls `useF8OpensSearch()` while
+ * that binding is live; the header reads `useSearchKeycap()`. A count, not a flag: two such mounts may overlap.
+ */
+let f8SearchBinders = 0;
+const keycapListeners = new Set<() => void>();
+function subscribeKeycap(fn: () => void): () => void {
+  keycapListeners.add(fn);
+  return () => { keycapListeners.delete(fn); };
+}
+function readKeycap(): "F8" | "/" {
+  return f8SearchBinders > 0 ? "F8" : "/";
+}
+
+export function useF8OpensSearch(active = true): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    f8SearchBinders += 1;
+    for (const fn of keycapListeners) fn();
+    return () => {
+      f8SearchBinders -= 1;
+      for (const fn of keycapListeners) fn();
+    };
+  }, [active]);
+}
+
+export function useSearchKeycap(): "F8" | "/" {
+  return useSyncExternalStore(subscribeKeycap, readKeycap, readKeycap);
+}
