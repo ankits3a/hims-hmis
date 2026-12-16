@@ -48,3 +48,9 @@
 .pp .camps-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .pp .camps-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
 .pp .camps-tile b { font-size: 20px; }
+.pp .camps-call .drow { flex-wrap: wrap; }
+.pp .camps-call .camps-who { flex: 1 1 220px; }
+.pp .camps-money { justify-content: space-between; }
+@media (max-width: 720px) {
+  .pp .camps-call .camps-who { flex-basis: 100%; }
+}
