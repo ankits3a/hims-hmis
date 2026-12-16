@@ -172,9 +172,14 @@ services:
       HMIS_BIOATTEND_API_KEY_FILE: /run/hmis/bioattend/api-key.txt
       HMIS_BIOATTEND_WEBHOOK_SECRET_FILE: /run/hmis/bioattend/webhook-secret.txt
       HMIS_BIOATTEND_AADHAAR_KEY_FILE: /run/hmis/bioattend/aadhaar-key.txt
+      # #1220 — the medicine-nickname learner (decisions 0051, 0055, 0110) runs here, hourly; its reviewer is
+      # OpenAI's Decisions endpoint, which reads this file. Same directory mount as the api; absent, every
+      # proposal is refused as `reviewer_unavailable` and nothing is learned.
+      HMIS_OPENAI_KEY_FILE: /run/hmis/openai/key.txt
     volumes:
       - ./firebase:/run/hmis/firebase:ro
       - ./bioattend:/run/hmis/bioattend:ro
+      - ./openai:/run/hmis/openai:ro
     depends_on:
       db:
         condition: service_healthy
