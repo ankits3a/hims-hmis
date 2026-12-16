@@ -1,11 +1,11 @@
 ---
 issue: 1229
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — A person's own attendance screen shows minutes late or early, never "Partial" (#1229)
 
-Status: APPROVED 2026-12-16 by the owner ("Yes go ahead with your recommendation", answering four questions).
+Status: APPROVED 2026-12-16 by the owner ("Yes go ahead with your recommendation", answering four questions); rulings 5 and 6 added the same day. BUILT 2026-12-17; rulings recorded as decision 0112.
 
 ## What the owner asked (2026-12-16)
 
