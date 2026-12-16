@@ -10,6 +10,11 @@ measurement on the full catalogue: trigram similarity put cefatrizine (0.57) clo
 "cetrizine", so "clearly closest" is now a count of letter changes and the two nearest names may both be shown.
 BUILT 2026-12-16. As built: if any salt within reach of a misspelt word is on the look-alike list, nothing is corrected
 (the search does not fall through to a farther name); and with no look-alike check registered, nothing is corrected.
+A correction searches the salt's word the typed word was read as ("ondansetron", never "ondansetron hydrochloride"),
+and that word is the one on the line. Measured on staging's full catalogue (75 searches, 2026-12-16): slowest 0.66 s,
+none over 1 s; searches that worked before keep their first row. Known limit, for the owner: staging's look-alike list
+(24 pairs) holds cetirizine, metformin, glimepiride, tramadol and azithromycin, so misspellings of those are never
+corrected under this rule.
 
 ## What
 
