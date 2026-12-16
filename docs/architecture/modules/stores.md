@@ -120,6 +120,18 @@ Source: `apps/core/src/modules/stores/`
   - `BAND_A_MAX_PAISE`
   - `BAND_B_MAX_PAISE`
   - `bandFor(estimatePaise: number, opts: { equipment?: boolean } = {}): StoresBand`
+- `bill-read.ts`
+  - `BILL_READ_INTENT`
+  - `BILL_READ_MAX_PAGES`
+  - `addBillPage(db: Db, deps: BillReadDeps, actor: Actor, readId: string, input: { name: string; mimeType: string; image: Buffer }, now: Date =…`
+  - `addBillSheet(db: Db, actor: Actor, readId: string, input: SheetInput, now: Date = new Date()): Promise<WireBillRead>`
+  - `billPageImage(db: Db, store: DocumentStore, actor: Actor, readId: string, sourceId: string): Promise<{ mimeType: string; image: Buffer }>`
+  - `billReadSetup(db: Db, deps: BillReadDeps, actor: Actor, now: Date = new Date()): Promise<WireBillReadSetup>`
+  - `draftBillFromRead(db: Db, actor: Actor, grnId: string, now: Date = new Date()): Promise<StoresBillDraftOutcome | null>`
+  - `getBillRead(db: Db, actor: Actor, readId: string): Promise<WireBillRead>`
+  - `readBillPages(db: Db, deps: BillReadDeps, actor: Actor, readId: string, now: Date = new Date()): Promise<WireBillRead>`
+  - `startBillRead(db: Db, actor: Actor, input: { storeId: string; purchaseOrderId?: string | null; sheet?: SheetInput | null }, now: Date = new…`
+  - types: `BillReadDeps`
 - `budgets.ts`
   - `BUDGET_WORDS`
   - `OVER_BUDGET_WORDS`
@@ -249,17 +261,19 @@ Source: `apps/core/src/modules/stores/`
   - `DOC_PAGE_SCHEMA: Record<string, unknown>`
   - `DOC_READ_DEFAULT_CAP_INR`
   - `assertDocumentReadRoom(db: Db, deps: DocReadDeps, pages: number, now: Date = new Date()): Promise<VisionReader>`
+  - `billDateOf(raw: string | null): string | null`
   - `docPageCeilingMicroInr(model: string): number`
   - `docReadState(db: Db, deps: DocReadDeps, now: Date = new Date()): Promise<"on" | "off" | "paused" | "capped">`
   - `matchDocumentLines(db: Db | Tx, lines: readonly DocLine[], context: DocMatchContext = {}): Promise<WireDocLine[]>`
   - `matchDocumentNames(db: Db | Tx, names: readonly { name: string; unit?: string | null; code?: string | null }[], context: DocMatchContext = …`
+  - `mergeDocHeaders(headers: readonly (DocHeader | null | undefined)[]): DocHeader`
   - `normalUnit(raw: string | null): string`
-  - `parseDocumentPage(raw: string, sourceId: string): { lines: DocLine[] } | { failure: "not_a_page" | "unreadable_reply" }`
+  - `parseDocumentPage(raw: string, sourceId: string): { lines: DocLine[]; pageKind: DocPageKind; header: DocHeader | null } | { failure: "not_a…`
   - `readDocumentPages(db: Db, reader: VisionReader, actor: Actor, pages: readonly DocPage[], opts: { intent: string; screen: string; context?: …`
   - `readDocuments(db: Db, deps: DocReadDeps, actor: Actor, input: { pages?: readonly DocPage[]; sheets?: readonly { sourceId: string; grid: Sto…`
   - `sheetGridToDocLines(sourceId: string, grid: StoresSheetGrid, map: StoresSheetMap = storesSheetMap(grid)): { map: StoresSheetMap; lines: Doc…`
   - `sheetLinesToDocLines(sourceId: string, lines: readonly DocSheetLineInput[]): DocLine[]`
-  - types: `DocLine`, `DocMatchContext`, `DocPage`, `DocPageFailure`, `DocPageResult`, `DocReadContext`, `DocReadDeps`, `DocSheetLineInput`
+  - types: `DocHeader`, `DocLine`, `DocMatchContext`, `DocPage`, `DocPageFailure`, `DocPageResult`, `DocReadContext`, `DocReadDeps`, `DocSheetLineInput`
 - `errors.ts`
   - `STORES_ERROR_CODES`
   - `class StoresError`
@@ -570,13 +584,14 @@ Source: `apps/core/src/modules/stores/`
 
 ## Tables (`kernel/db/schema/stores.ts`)
 
-`stores_agent_proposal_steps`, `stores_agent_proposals`, `stores_asset_unit_events`, `stores_asset_units`, `stores_asset_verifications`, `stores_audit_flag_reviews`, `stores_audit_flags`, `stores_award_lines`, `stores_award_signatures`, `stores_awards`, `stores_bill_hold_steps`, `stores_bill_holds`, `stores_bulk_batches`, `stores_buy_exception_steps`, `stores_buy_exceptions`, `stores_buy_group_moves`, `stores_buy_groups`, `stores_client_keys`, `stores_committee_seats`, `stores_condemnation_signatures`, `stores_condemnation_steps`, `stores_condemnations`, `stores_custody_handoffs`, `stores_delegations`, `stores_delivery_lines`, `stores_department_budgets`, `stores_gate_pass_lines`, `stores_gate_pass_scans`, `stores_gate_passes`, `stores_item_requests`, `stores_msme_objection_closes`, `stores_msme_objections`, `stores_nudges`, `stores_over_budget_marks`, `stores_par_suggestions`, `stores_paying_settings`, `stores_picking_claims`, `stores_planner_drafts`, `stores_planner_forecasts`, `stores_planner_settings`, `stores_planner_warnings`, `stores_po_advance_steps`, `stores_po_advances`, `stores_pr_band_settings`, `stores_pr_deliveries`, `stores_purchase_request_lines`, `stores_purchase_request_stamps`, `stores_purchase_requests`, `stores_quote_admissions`, `stores_quote_lines`, `stores_quote_technical`, `stores_quotes`, `stores_rfq_invitees`, `stores_rfq_lines`, `stores_rfq_steps`, `stores_rfqs`, `stores_scan_confirmations`, `stores_scrap_sales`, `stores_service_entries`, `stores_service_entry_lines`, `stores_tag_decisions`, `stores_tally_ledgers`, `stores_tax_table_signs`, `stores_tax_tables`, `stores_tds_certificates`, `stores_ticket_details`, `stores_transit_resolutions`, `stores_vendor_category_approvals`
+`stores_agent_proposal_steps`, `stores_agent_proposals`, `stores_asset_unit_events`, `stores_asset_units`, `stores_asset_verifications`, `stores_audit_flag_reviews`, `stores_audit_flags`, `stores_award_lines`, `stores_award_signatures`, `stores_awards`, `stores_bill_hold_steps`, `stores_bill_holds`, `stores_bill_reads`, `stores_bulk_batches`, `stores_buy_exception_steps`, `stores_buy_exceptions`, `stores_buy_group_moves`, `stores_buy_groups`, `stores_client_keys`, `stores_committee_seats`, `stores_condemnation_signatures`, `stores_condemnation_steps`, `stores_condemnations`, `stores_custody_handoffs`, `stores_delegations`, `stores_delivery_lines`, `stores_department_budgets`, `stores_gate_pass_lines`, `stores_gate_pass_scans`, `stores_gate_passes`, `stores_item_requests`, `stores_msme_objection_closes`, `stores_msme_objections`, `stores_nudges`, `stores_over_budget_marks`, `stores_par_suggestions`, `stores_paying_settings`, `stores_picking_claims`, `stores_planner_drafts`, `stores_planner_forecasts`, `stores_planner_settings`, `stores_planner_warnings`, `stores_po_advance_steps`, `stores_po_advances`, `stores_pr_band_settings`, `stores_pr_deliveries`, `stores_purchase_request_lines`, `stores_purchase_request_stamps`, `stores_purchase_requests`, `stores_quote_admissions`, `stores_quote_lines`, `stores_quote_technical`, `stores_quotes`, `stores_rfq_invitees`, `stores_rfq_lines`, `stores_rfq_steps`, `stores_rfqs`, `stores_scan_confirmations`, `stores_scrap_sales`, `stores_service_entries`, `stores_service_entry_lines`, `stores_tag_decisions`, `stores_tally_ledgers`, `stores_tax_table_signs`, `stores_tax_tables`, `stores_tds_certificates`, `stores_ticket_details`, `stores_transit_resolutions`, `stores_vendor_category_approvals`
 
 Foreign keys into: `materials`, `org`, `resources`
 
 ## HTTP routes
 
 - `assets.controller.ts` — `/stores/assets`
+- `bill-read.controller.ts` — `/stores/bill-reads`
 - `bulk.controller.ts` — `/stores/bulk`
 - `buyer-agent.controller.ts` — `/stores/agent`, `/stores/budgets`, `/stores/buying`, `/stores/quotes`, `/stores/suppliers`
 - `buying-desk.controller.ts` — `/stores/awards`, `/stores/buying`, `/stores/committee`, `/stores/quotes`, `/stores/rfqs`

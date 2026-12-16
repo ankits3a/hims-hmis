@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { StoresAssetsController } from "./assets.controller";
+import { StoresBillReadController } from "./bill-read.controller";
 import { StoresBulkController } from "./bulk.controller";
 import { StoresBuyerAgentController } from "./buyer-agent.controller";
 import { StoresBuyingController } from "./buying.controller";
@@ -30,11 +31,13 @@ import type { OnModuleInit } from "@nestjs/common";
   // #1154 (R2): Today and Stock (`today.controller.ts`, `/stores/today`, `/stores/stock`, `/stores/stock/:itemId`).
   // #1154 (R3): Requests, Receive goods and Counts (`goods-in.controller.ts`: request-board, tickets/:id/slip, goods-in, counts).
   // #1154 (R7): the store floor's reads (`floor.controller.ts`: tickets/:id/pick, custody/done-today).
+  // #1166: Receive goods, filled from the bill (`bill-read.controller.ts`, `/stores/bill-reads/*`).
   controllers: [
     StoresController, StoresAssetsController, StoresBuyingController, StoresBuyingDeskController, StoresBuyerAgentController, StoresPayingController,
     StoresPlannerController, StoresBulkController, StoresTodayController,
     StoresGoodsInController,
     StoresFloorController,
+    StoresBillReadController,
   ],
 })
 export class StoresModule implements OnModuleInit {

@@ -16,10 +16,12 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD");
 const receiveBody = z.object({
   storeId: id, vendorId: id, purchaseOrderId: id.nullish(),
   challanNo: z.string().trim().min(1).max(64), challanDate: day, invoiceNo: z.string().trim().max(64).nullish(),
+  billReadId: id.nullish(),
   lines: z.array(z.object({
     itemId: id, uom: z.string().min(1).max(32), qtyInUom: z.number().int().positive(), unitCostPaise: z.number().int().nonnegative(),
     batchNo: z.string().trim().max(64).nullish(), expiryDate: day.nullish(),
     priceReason: z.object({ code: z.enum(PRICE_REASON_CODES), text: z.string().max(200).nullish() }).nullish(),
+    billLineId: id.nullish(),
   })).min(1).max(200),
 });
 

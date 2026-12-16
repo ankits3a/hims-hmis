@@ -1,6 +1,6 @@
 ---
 issue: 1166
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — Stores Receive goods: fill the lines from a photo of the bill or the supplier's sheet (#1166) — APPROVED by owner 2026-12-16
@@ -49,3 +49,20 @@ the PO is left to the existing three-way match on the Paying desk; who may use t
 ## Build slices
 One lane, one PR. A migration only if the receipt must carry the photo and header (a column or a side table; numbered
 at merge). Acceptance tests `spec #1166 D1`..`D7` red first.
+
+## As built
+- Table `stores_bill_reads` (migration `0253_stores_bill_reads`, renumbered at merge): the reading's files (photos and PDFs
+  in the document store under `stores-bill/YYYY/MM/<read>/<source>`), the bill's header and lines as read, the receipt it
+  went with (`grn_id`, unique), and the draft bill and its outcome. Lines are matched on every read, the order's items first.
+- Server: `apps/core/src/modules/stores/bill-read.ts` (+ `bill-read.controller.ts`); the reader asks each page for the
+  bill's header (`doc-reader.ts`); `receiveGoods` takes `billReadId` (and each line's `billLineId`) and links the reading in
+  its own transaction; `postStoresGrn` drafts the bill after the post commits (`draftBillFromRead`, never throws); the
+  paying desk lists that draft in To book and books it in place (`paying-reads.ts`, `paying-book.ts`).
+- Routes: `GET /stores/bill-reads/setup`, `POST /stores/bill-reads`, `GET /stores/bill-reads/:id`,
+  `POST /stores/bill-reads/:id/pages`, `POST /stores/bill-reads/:id/read`, `POST /stores/bill-reads/:id/sheet`,
+  `GET /stores/bill-reads/:id/pages/:sourceId/image`. Ledger intent `stores.bill_read`.
+- Web: `apps/web/src/screens/stores-goods-in.tsx`, `apps/web/src/screens/stores-goods-bill.tsx`, `apps/web/src/screens/stores-goods-bill-model.ts`,
+  `apps/web/src/lib/stores-files.ts`; strings under `stores.goodsIn.bill.*` in English and Hindi.
+- DECIDED in the build: the draft is made in the poster's name (materials asks `materials.bills.manage` of them; a poster
+  without it gets no draft and accounts is told why); a PDF is read whole as one page, without crops; a bill rate is taken
+  only where the bill's unit is the line's unit, else the order's rate stands for the three-way match.

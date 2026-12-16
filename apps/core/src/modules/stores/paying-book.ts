@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { itemCategories, items, vendors } from "../../kernel/db/schema";
-import { acceptSupplierBill, billDraftFromGrn, createSupplierBill, matchSupplierBill } from "../materials";
+import { acceptSupplierBill, billDraftFromGrn, createSupplierBill, getSupplierBill, matchSupplierBill, updateSupplierBill } from "../materials";
+import { draftedBillOf } from "./bill-read";
 import { openHoldKinds } from "./holds";
 import { billDraftFromSes } from "./service-entries";
 import { proposeCredit, signedTaxTable } from "./tax-on-bill";
@@ -34,8 +35,30 @@ async function proposals(db: Db, vendorId: string, itemIds: readonly string[], s
   return { marks, einvoiceApplicable: v?.einvoice === true, tdsChecked: (await signedTaxTable(db, "tds")) !== null };
 }
 
+type DeskDraft = {
+  vendorId: string; vendorName: string; poNo: string | null; vendorBillNo: string; billDate: string; interState: boolean; expectedTotalPaise: number;
+  lines: { itemId: string; itemName: string; uom: string; qtyPacks: number; ratePaise: number; gstRateBps: number }[];
+  /** #1166: the draft bill made from the delivery's photo, which booking edits and books instead of entering a second. */
+  billId?: string;
+} & ({ grnNo: string } | { sesNo: string });
+
+/**
+ * The prefill: materials' from the GRN (or the SES's) — or, #1166 (decision 0110), when the delivery's bill was drafted
+ * from its photo at post, that draft's own number, date, lines and rates.
+ */
+async function deskDraft(db: Db, actor: Actor, kind: "grn" | "ses", id: string): Promise<DeskDraft> {
+  const drafted = kind === "grn" ? await draftedBillOf(db, id) : null;
+  if (drafted === null) return kind === "grn" ? billDraftFromGrn(db, actor, id) : billDraftFromSes(db, actor, id);
+  const b = await getSupplierBill(db, actor, drafted);
+  return {
+    billId: b.id, vendorId: b.vendorId, vendorName: b.vendorName, poNo: b.poNo, vendorBillNo: b.vendorBillNo, billDate: b.billDate, interState: b.interState,
+    expectedTotalPaise: b.expectedTotalPaise, grnNo: b.lines[0]?.grnNo ?? "",
+    lines: b.lines.map((l) => ({ itemId: l.itemId, itemName: l.itemName, uom: l.uom, qtyPacks: l.qtyPacks, ratePaise: l.ratePaise, gstRateBps: l.gstRateBps })),
+  };
+}
+
 export async function bookDraft(db: Db, actor: Actor, kind: "grn" | "ses", id: string): Promise<WirePayBookDraft> {
-  const d = kind === "grn" ? await billDraftFromGrn(db, actor, id) : await billDraftFromSes(db, actor, id);
+  const d = await deskDraft(db, actor, kind, id);
   const p = await proposals(db, d.vendorId, d.lines.map((l) => l.itemId), kind === "ses");
   const no = "grnNo" in d ? d.grnNo : d.sesNo;
   return {
@@ -56,7 +79,7 @@ export async function bookFromDesk(
   },
   now: Date = new Date(),
 ): Promise<WirePayBooked> {
-  const draft = input.kind === "grn" ? await billDraftFromGrn(db, actor, input.id) : await billDraftFromSes(db, actor, input.id);
+  const draft = await deskDraft(db, actor, input.kind, input.id);
   const p = await proposals(db, draft.vendorId, draft.lines.map((l) => l.itemId), input.kind === "ses");
   const typed = new Map((input.lines ?? []).map((l) => [l.itemId, l] as const));
   const lines: BillLineInput[] = draft.lines.map((l) => {
@@ -70,10 +93,14 @@ export async function bookFromDesk(
       qtyPacks: t?.qtyPacks ?? l.qtyPacks, ratePaise: t?.ratePaise ?? l.ratePaise, gstRateBps: l.gstRateBps, ...marks,
     };
   });
-  const b = await createSupplierBill(db, actor, {
-    vendorId: draft.vendorId, vendorBillNo: input.vendorBillNo, billDate: input.billDate, interState: draft.interState, lines,
+  const header = {
+    vendorBillNo: input.vendorBillNo, billDate: input.billDate, interState: draft.interState, lines,
     ...(input.irn === undefined || input.irn === null ? {} : { irn: input.irn }),
-  }, { now });
+  };
+  // #1166: the photo's draft is edited to what the officer confirmed and booked; it is never entered twice.
+  const b = draft.billId !== undefined
+    ? await updateSupplierBill(db, actor, draft.billId, header, now)
+    : await createSupplierBill(db, actor, { vendorId: draft.vendorId, ...header }, { now });
   const m = await matchSupplierBill(db, actor, b.id, now);
   const done = m.status === "matched" ? await acceptSupplierBill(db, actor, b.id, now) : m;
   const kinds = await openHoldKinds(db, done.id, now);
