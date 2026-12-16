@@ -13,6 +13,7 @@ import {
 } from "../../kernel/db/schema/radiology";
 import { displayName } from "../patients";
 import { AUTOMATION_ACTOR } from "./automation-actor";
+import { AUTOMATION_DEFAULTS, automationEnabled, isAutomationKind } from "./switches";
 import { RadiologyError } from "./errors";
 import { imagingAutomationSwitched, imagingStudyScheduled } from "./events";
 import { NO_SHOW_REBOOK_DAYS } from "./money";
@@ -38,15 +39,11 @@ import type { Db, Tx } from "../../kernel/db/client";
  * **The switches** (`imaging_automation_settings`): a holder of `radiology.definitions.manage` turns one
  * off or on with a reason (`imaging.automation_switched`). No row = the default: on, except
  * `patient_reminders`, which stays OFF until the WhatsApp and SMS templates are approved (ruling 0098 §2).
- * An automation that is off writes no run row — it did nothing that day.
+ * An automation that is off writes no run row — it did nothing that day. #1108 adds the three #1084 aids to
+ * the same list (`switches.ts`); they are read where each aid is shown and never run in this sweep.
  */
 
-export const AUTOMATION_DEFAULTS: Readonly<Record<ImagingAutomationKind, boolean>> = {
-  no_show_sweep: true,
-  patient_reminders: false,
-  hod_digest: true,
-  register_completeness: true,
-};
+export { AUTOMATION_DEFAULTS, automationEnabled, isAutomationKind } from "./switches";
 
 /** The reason the sweep and the desk's one-tap no-show both write for a patient who never came. */
 export const NO_SHOW_REASON = "not arrived";
@@ -68,16 +65,6 @@ const daysBetween = (from: string, to: string): number =>
 
 /* ═══════════════════════════════ the switches ═══════════════════════════════ */
 
-export function isAutomationKind(kind: string): kind is ImagingAutomationKind {
-  return (IMAGING_AUTOMATION_KINDS as readonly string[]).includes(kind);
-}
-
-export async function automationEnabled(exec: Db | Tx, kind: ImagingAutomationKind): Promise<boolean> {
-  const row = (await (exec as Db).select({ enabled: imagingAutomationSettings.enabled }).from(imagingAutomationSettings)
-    .where(eq(imagingAutomationSettings.kind, kind)))[0];
-  return row?.enabled ?? AUTOMATION_DEFAULTS[kind];
-}
-
 export type AutomationSetting = {
   kind: ImagingAutomationKind;
   enabled: boolean;
@@ -90,7 +77,7 @@ export type AutomationSetting = {
   lastRun: { day: string; ranAt: string; counts: Record<string, unknown> } | null;
 };
 
-/** All four, in a fixed order, with who last switched each and its newest run. */
+/** All seven, in a fixed order (#1108: the three aids after the four morning automations), with who last switched each and its newest run (an aid never runs: null). */
 export async function automationSettings(db: Db): Promise<AutomationSetting[]> {
   const rows = await db.select({ s: imagingAutomationSettings, name: users.fullName }).from(imagingAutomationSettings)
     .leftJoin(users, eq(users.id, imagingAutomationSettings.changedBy));

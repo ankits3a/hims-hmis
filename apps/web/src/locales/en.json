@@ -11329,6 +11329,10 @@
       "fuOverdue": "Overdue since {{day}}",
       "fuDue": "Due {{day}}",
       "fuBook": "Book it",
+      "fuPromptOn": "Also counted in your waiting items",
+      "fuPromptHide": "Hide the reminder for me",
+      "fuPromptHidden": "Reminder hidden for you",
+      "fuPromptShow": "Show",
       "title": "Imaging results",
       "counts": "{{crit}} critical to read back · {{unread}} unread · {{read}} read, not acted on",
       "why": "Reports for your patients, what needs you first. Opening a report marks it read; the department's clock stops when you record what it changed.",
@@ -11726,12 +11730,15 @@
           "dose_missing": "No dose row",
           "drl_reason_missing": "Above the reference level, no reason"
         },
-        "autoTitle": "Morning automations",
+        "autoTitle": "Automations and aids",
         "auto": {
           "no_show_sweep": "Mark yesterday's no-shows",
           "patient_reminders": "Patient reminders",
           "hod_digest": "HOD morning digest",
-          "register_completeness": "Register check"
+          "register_completeness": "Register check",
+          "readiness_forecast": "Readiness forecast at booking",
+          "protocol_suggestion": "Protocol suggestion at the console",
+          "followup_prompt": "Follow-up reminder for doctors"
         },
         "on": "On",
         "off": "Off",
@@ -12619,7 +12626,10 @@
         "band": "Child in the {{from}}–{{to}} kg band",
         "say": "Say to the patient",
         "suggestedFor": "Suggested for “{{cue}}” in the indication",
-        "choose": "Protocol"
+        "choose": "Protocol",
+        "hideForMe": "Hide for me",
+        "hiddenForMe": "Suggestion hidden for you",
+        "show": "Show"
       },
       "phase": {
         "non_contrast": "Plain",

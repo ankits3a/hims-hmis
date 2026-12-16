@@ -10,6 +10,7 @@ import {
   sendAcquired, startAtBedside, suggestedContrastMl,
 } from "../../lib/radiology-room-api";
 import type { AcquiredBody, RepeatReason, WireProtocol, WireRoomView } from "../../lib/radiology-room-api";
+import { MY_AIDS_KEY, setMyAid } from "../../lib/radiology-aids-api";
 import type { WireGate } from "../../lib/radiology-api";
 import { SeatLink } from "./imaging-counter";
 
@@ -185,6 +186,16 @@ export function RoomConsole({ studyId, mode = "room", onDone }: {
     onError: fail,
   });
 
+  /**
+   * #1108 — the suggestion can be hidden by this radiographer ("Hide for me"), or switched off by the HOD; then
+   * the server sends none, the book's protocols stay to choose from, and Send records whatever was picked.
+   */
+  const suggestionState = v?.protocol.suggestion ?? "on";
+  const hideSuggestion = useMutation({
+    mutationFn: (hidden: boolean) => setMyAid("protocol_suggestion", hidden),
+    onSuccess: () => { setProtocolPick(null); void qc.invalidateQueries({ queryKey: ["radiology", "room", studyId] }); void qc.invalidateQueries({ queryKey: MY_AIDS_KEY }); },
+    onError: fail,
+  });
   const suggested: WireProtocol | null = v?.protocol.protocol ?? null;
   const choices: WireProtocol[] = v?.protocol.choices ?? [];
   const protocol: WireProtocol | null = (protocolPick === null ? undefined : choices.find((p) => p.name === protocolPick)) ?? suggested;
@@ -401,11 +412,31 @@ export function RoomConsole({ studyId, mode = "room", onDone }: {
           </>
         )}
 
+        {step === "acquire" && suggestionState === "hidden_for_me" && (
+          <p className="m-0 text-xs text-muted-foreground" data-testid="protocol-hidden">
+            {t("radiology.room.protocol.hiddenForMe")}{" · "}
+            <button type="button" className="underline" disabled={hideSuggestion.isPending} onClick={() => hideSuggestion.mutate(false)}>{t("radiology.room.protocol.show")}</button>
+          </p>
+        )}
+        {step === "acquire" && protocol === null && choices.length > 0 && (
+          <label className="block text-xs text-muted-foreground">
+            {t("radiology.room.protocol.choose")}
+            <select className={field} data-testid="protocol-choice" value="" onChange={(e) => setProtocolPick(e.target.value === "" ? null : e.target.value)}>
+              <option value="">—</option>
+              {choices.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
         {step === "acquire" && protocol !== null && (
               <>
                 <Card testid="protocol-card" title={<>{protocol.name}{kept && v.protocol.matchedOn === "modality" ? <span className="ml-2 text-xs font-normal text-muted-foreground">{t("radiology.room.protocol.default")}</span> : null}<span className="mo ml-2 text-xs font-normal text-muted-foreground">v{v.protocol.version}</span></>}>
                   {kept && v.protocol.matchedOn === "indication_cue" && (v.protocol.cue ?? null) !== null && (
                     <p className="m-0 mt-2 text-xs text-muted-foreground" data-testid="protocol-cue">{t("radiology.room.protocol.suggestedFor", { cue: v.protocol.cue })}</p>
+                  )}
+                  {suggested !== null && suggestionState === "on" && (
+                    <button type="button" className="mt-1 text-xs text-muted-foreground underline" data-testid="protocol-hide" disabled={hideSuggestion.isPending} onClick={() => hideSuggestion.mutate(true)}>
+                      {t("radiology.room.protocol.hideForMe")}
+                    </button>
                   )}
                   {choices.length > 1 && (
                     <label className="mt-2 block text-xs text-muted-foreground">

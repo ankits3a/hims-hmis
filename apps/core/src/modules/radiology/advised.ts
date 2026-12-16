@@ -8,7 +8,7 @@ import {
 } from "../../kernel/db/schema";
 import { RadiologyError } from "./errors";
 import { activeStudyTypes } from "./study-types";
-import { readinessForecast } from "./readiness-forecast";
+import { forecastSwitchedOn, readinessForecast } from "./readiness-forecast";
 import type { ReadinessForecast } from "./readiness-forecast";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -294,6 +294,8 @@ export async function imagingDoorFor(
     .where(and(eq(orders.encounterNo, encounter.visitNo), eq(orders.kind, "imaging")))
     .orderBy(orders.placedAt, orders.orderNo);
   const byOrder = new Map<string, ImagingVisitOrder>();
+  /** #1108 — the department can switch the forecast off: the order card then carries none. */
+  const forecasting = await forecastSwitchedOn(db);
   for (const r of visitRows) {
     let o = byOrder.get(r.orderId);
     if (!o) {
@@ -304,7 +306,7 @@ export async function imagingDoorFor(
       byOrder.set(r.orderId, o);
     }
     let forecast: ImagingStudyForecast | null = null;
-    if (r.studyId !== null && r.studyStatus !== null && FORECAST_STATES.includes(r.studyStatus)) {
+    if (forecasting && r.studyId !== null && r.studyStatus !== null && FORECAST_STATES.includes(r.studyStatus)) {
       /** The door must open even when the book no longer names an old study's type: no forecast, then. */
       try {
         const f = await readinessForecast(db, r.studyId, r.scheduledAt ?? now);

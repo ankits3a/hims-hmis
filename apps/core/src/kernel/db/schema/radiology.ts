@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { invoiceLines } from "./billing";
 import { orderItems, orders } from "./orders";
@@ -1667,8 +1667,22 @@ export const imagingTeleReads = pgTable(
  * No row means the automation's default — every one ON except `patient_reminders`, which stays OFF
  * until the WhatsApp and SMS templates are approved (ruling 0098 §2).
  */
-export const IMAGING_AUTOMATION_KINDS = ["no_show_sweep", "patient_reminders", "hod_digest", "register_completeness"] as const;
+export const IMAGING_AUTOMATION_KINDS = [
+  "no_show_sweep", "patient_reminders", "hod_digest", "register_completeness",
+  /**
+   * #1108 — the three #1084 aids join the department's switch list. They are not morning automations: the
+   * sweep never runs them, so they never have a run row. Each is read where its aid is shown.
+   */
+  "readiness_forecast", "protocol_suggestion", "followup_prompt",
+] as const;
 export type ImagingAutomationKind = (typeof IMAGING_AUTOMATION_KINDS)[number];
+
+/**
+ * #1108 — the aids a person may hide for themselves. DECIDED: the readiness forecast is NOT one — a doctor
+ * who mutes it alone leaves a patient to arrive fasting and be turned away; it has a department switch only.
+ */
+export const IMAGING_PERSONAL_AIDS = ["protocol_suggestion", "followup_prompt"] as const;
+export type ImagingPersonalAid = (typeof IMAGING_PERSONAL_AIDS)[number];
 
 export const imagingAutomationRuns = pgTable(
   "imaging_automation_runs",
@@ -1698,5 +1712,25 @@ export const imagingAutomationSettings = pgTable(
   (t) => [
     check("imaging_automation_settings_kind_ck", inList(t.kind, IMAGING_AUTOMATION_KINDS)),
     check("imaging_automation_settings_reason_ck", sql`char_length(btrim(${t.reason})) >= 3`),
+  ],
+);
+
+/**
+ * ═══ #1108 — WHAT ONE PERSON HAS HIDDEN FOR THEMSELVES ═══
+ *
+ * A row present means `user_id` hid `aid`; showing it again deletes the row. Each change appends
+ * `imaging.personal_aid_switched` naming who. A hide changes only that person's view, and never turns on
+ * an aid the department switched off (`imaging_automation_settings` wins).
+ */
+export const imagingPersonalAids = pgTable(
+  "imaging_personal_aids",
+  {
+    userId: text("user_id").notNull(),
+    aid: text("aid").notNull(),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.aid] }),
+    check("imaging_personal_aids_aid_ck", inList(t.aid, IMAGING_PERSONAL_AIDS)),
   ],
 );

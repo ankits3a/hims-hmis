@@ -671,7 +671,8 @@ function QualityView(): React.ReactElement {
 /**
  * The 08:00 sweep, read on the Quality view: this morning's digest (counts and minutes, no names), the
  * register gaps of yesterday by accession (live — nothing is corrected automatically; the in-charge and the
- * RSO were rung with a count), and the four automations with the HOD's switch. A switch needs a reason;
+ * RSO were rung with a count), and the seven switches (#1108: the four morning automations, then the readiness
+ * forecast, the protocol suggestion and the follow-up reminder) with the HOD's switch. A switch needs a reason;
  * patient reminders stay off until the WhatsApp and SMS templates are approved (ruling 0098 §2).
  */
 function MorningSweepCards(): React.ReactElement {
