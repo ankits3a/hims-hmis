@@ -85,7 +85,7 @@ ACTED UPON by the treating doctor; signed-but-unread does not count (`north-star
   `counterView` and `imagingDoorFor`; `creatinineOnFile(null)` is false, so the message always asks for a
   creatinine report. `room.ts` `RoomView.protocol.suggestion` carries the state; the console still offers the
   protocol book (blank) so Send records a choice. `waiting.ts` counts follow-ups only when `aidState` is `on`;
-  the web hide sits in `FollowupsToBook` (`imaging-results-inbox.tsx`). Gates are never switches.
+  the web hide sits in `FollowupsToBook` (`apps/web/src/components/radiology/imaging-results-inbox.tsx`). Gates are never switches.
 
 ## 4. Copilot and live lists
 - `copilot-intents.ts` (14 intents, cue-routed only, no chooser `menu`), `copilot-tools.ts` (reads + one
