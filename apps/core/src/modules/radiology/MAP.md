@@ -72,7 +72,20 @@ ACTED UPON by the treating doctor; signed-but-unread does not count (`north-star
   minutes only, no names), `completeness.ts` `registerCompleteness` (Form F, dose rows, DRL reasons).
 - Paid no-show: `money.ts` `carryNoShowInvoice` (from `handleOrderPlaced`) moves the original invoice line to
   the rebooked study within 30 days; never an automatic refund.
-- Switches for the readiness forecast, protocol suggestion and follow-up prompt are owed (#1108).
+- **Switches (#1108).** Seven department switches: the four above plus `readiness_forecast`,
+  `protocol_suggestion` and `followup_prompt` (default ON; they never "run", so `lastRun` stays null). The read
+  is `switches.ts` `automationEnabled` / `AUTOMATION_DEFAULTS` (a leaf file: `readiness-forecast.ts` importing
+  `automation.ts` would cycle through `schedule.ts`); the write stays `automation.ts` `switchAutomation`.
+- **Personal hides (#1108).** `aids.ts` `aidState` (`on` | `off_department` | `hidden_for_me`; department OFF
+  wins, a personal row never turns an aid on), `personalAids`, `setPersonalAid`. Table `imaging_personal_aids`
+  (a row = hidden), event `imaging.personal_aid_switched`. Only the protocol suggestion and the follow-up prompt
+  are personal; the readiness forecast is department-only (a muted forecast sends a fasting patient home).
+  `radiology-me.controller.ts` (`/radiology/me/aids`) has no permission and no `@Public`, pinned by `aids.test.ts`.
+- Forecast OFF: `readiness-forecast.ts` `forecastSwitchedOn` gates `forecastAtBooking` (returns null),
+  `counterView` and `imagingDoorFor`; `creatinineOnFile(null)` is false, so the message always asks for a
+  creatinine report. `room.ts` `RoomView.protocol.suggestion` carries the state; the console still offers the
+  protocol book (blank) so Send records a choice. `waiting.ts` counts follow-ups only when `aidState` is `on`;
+  the web hide sits in `FollowupsToBook` (`imaging-results-inbox.tsx`). Gates are never switches.
 
 ## 4. Copilot and live lists
 - `copilot-intents.ts` (14 intents, cue-routed only, no chooser `menu`), `copilot-tools.ts` (reads + one
