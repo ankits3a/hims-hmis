@@ -62,7 +62,10 @@ class OpdRealtimeRegistrar implements OnModuleInit {
  * Exported so a suite can register it without booting Nest; `onModuleInit` is the production path. Returns the unregister.
  */
 export function registerOpdLookAlikeCheck(): () => void {
-  return registerLookAlikeCheck(async (db, saltName) => lasaPartner(await lasaPairs(db), [saltName]) !== null);
+  return registerLookAlikeCheck(async (db, saltNames) => {
+    const pairs = await lasaPairs(db);
+    return saltNames.some((name) => lasaPartner(pairs, [name]) !== null);
+  });
 }
 
 @Module({
