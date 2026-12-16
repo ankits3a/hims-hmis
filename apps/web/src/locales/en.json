@@ -13650,6 +13650,29 @@
       "reasonRequired": "Say why — a correction with no reason cannot be reviewed later.",
       "submit": "Correct it — audited",
       "cancel": "leave it"
+    },
+    "preview": {
+      "title": "preview — not opened yet",
+      "years": "{{n}} y",
+      "sex": {
+        "male": "Male",
+        "female": "Female",
+        "other": "Other",
+        "unknown": "Gender not recorded"
+      },
+      "noMobile": "no mobile",
+      "noAddress": "no address on file",
+      "visits": "last visits",
+      "noVisits": "no visits yet",
+      "upcoming": "next appointment",
+      "noneBooked": "none booked",
+      "money": "dues and credit",
+      "due": "{{amount}} due",
+      "noDues": "nothing due",
+      "unavailable": "could not be read just now",
+      "refused": "Visits, bookings and money for this patient are not open to this seat.",
+      "move": "choose",
+      "hold": "this is them"
     }
   },
   "vitalsBay": {

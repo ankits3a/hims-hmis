@@ -13,6 +13,7 @@ import { useDesk } from "./session";
 import type { Person } from "./session";
 import { guardianRelationKey } from "../../lib/patients-api";
 import { PhotoPanel } from "./photo";
+import { SearchPreview } from "./search-preview";
 import { CreditChip } from "../../components/patient-credit";
 import { CampPassLine } from "../../components/camp-pass-line";
 import { dateLocale } from "../../lib/date-locale";
@@ -225,9 +226,12 @@ export function Dossier(): React.ReactElement {
     return (
       <div style={{ padding: "20px 18px" }}>
         <div className="tag">nobody in hand</div>
-        <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--dim)", lineHeight: "18px" }}>
-          Search or register — the person you pick lives in this column until <span className="kb">Esc</span>.
-        </div>
+        {/* #1208 — the selected search row, previewed; "nobody in hand" stays true above it. */}
+        {s.stage === "find" && s.preview !== null ? <SearchPreview hit={s.preview} /> : (
+          <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--dim)", lineHeight: "18px" }}>
+            Search or register — the person you pick lives in this column until <span className="kb">Esc</span>.
+          </div>
+        )}
 
         <div className="tag" style={{ marginTop: 26 }}>your day</div>
         {d.dayStats.map((stat) => (
