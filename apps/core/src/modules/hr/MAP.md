@@ -1,10 +1,10 @@
 ---
 type: module-notes
 title: "hr — module notes"
-description: "Why and traps of HR-0: one staff record per person, dated job rows, joining and exit in one step, the administrator's login task, and the import of existing staff."
+description: "The HR module at a glance (HR-0..HR-7 + follow-ups #1200 #1205), then the why and traps per slice: staff record, credentials, leave, training, My HR, letters, case files, occupational health."
 resource: apps/core/src/modules/hr
 tags: [hr]
-generated: { by: agent:claude, at: 2026-12-10 }
+generated: { by: agent:claude, at: 2026-12-16 }
 verified: []
 stale_after: 2027-03-10
 ---
@@ -20,6 +20,45 @@ Web: `apps/web/src/screens/hr-staff.tsx` (`HrStaff`, route `/hr/staff`) with `ap
 so the list's filtering lives only in `staff.ts`. Admin → Users shows "Waiting for a login" (`apps/web/src/screens/admin-users.tsx`) and
 sends `hrStaffId` with `POST /admin/users`. The list reply's `departments` are the ACTIVE org departments (for the
 filter and the New staff picker), not only the ones in use.
+
+## 0. At a glance — every slice (as of 2026-12-16)
+
+Start here. Section numbers below are the per-slice WHY and traps. Payroll is NOT here: it is outsourced and HMIS will
+only read it from the bioattend API (owner 2026-12-10, decision 0110; HR-8 spec #1186, blocked on the vendor's API).
+The programme state (PRs, lanes, staging, what the owner still owes) is NOT in this file — it goes stale; read
+`/opt/hmis-context/hr/HANDOFF-hr-programme.md` (outside git) and `gh issue list --milestone "Attendance & HR"`.
+
+| Slice | Spec | Tables | API (under `/api/hr`) | Web | Section |
+| --- | --- | --- | --- | --- | --- |
+| HR-0 staff record | #1178 | `hr_staff`, `hr_staff_jobs`, `hr_checklist_items` | `staff` list/join, `staff/:id` (+ `history`, `changes`, `confirm`, `attendance-pin`, `notice`, `exit-now`, `checklist`), `staff/import`; `admin/users/waiting-for-login` | `/hr/staff` + drawer | 1–4 |
+| HR-1 credentials | #1179 | `hr_privileges`, `hr_credential_reminders` (credentials themselves are roster's `staff_credentials`) | `staff/:id/credentials` (+ `verify`), `staff/:id/privileges` (+ `withdraw`) | drawer sections | 5 |
+| HR-2 leave | #1180 | `hr_leave_rules`, `hr_leave_ledger` | `staff/:id/leave` (+ `adjust`), `leave/rules`, `leave/opening-balances`, `leave/encash-list`, `leave/unpaid`, `leave/beyond-balance`, `me/leave` (+ `preview`) | drawer Leave; phone My leave | 6 |
+| HR-3 training | #1181 | `hr_training_courses`, `hr_training_sessions`, `hr_training_records` | `training/courses`, `training/sessions`, `training/due`, `training/records/:id/void`, `staff/:id/training` | `/hr/training` | 7 |
+| HR-4 My HR | #1182 | `hr_correction_requests` | `me`, `me/corrections`, `corrections` (+ `apply`, `decline`) | `/me/hr`, `/hr/requests`; phone My HR | 8 |
+| HR-5 letters | #1183 | `hr_letters` | `staff/:id/letters`, `letters/:id/print` | drawer Letters | 9 |
+| HR-6 case files | #1184 | `hr_cases`, `hr_case_steps`, `hr_case_reads` | `cases` (+ `:id`, `:id/steps`, `people`) | `/hr/cases` | 10 |
+| HR-7 occupational health | #1185 | `hr_hepb_doses`, `hr_hepb_titres`, `hr_exposures`, `hr_health_checks` | `occhealth/due`, `occhealth/staff/:id` (+ `hepb-doses`, `titres`, `checks`), `occhealth/exposures/:id`, `exposures/report` | `/hr/occhealth`; My HR report card | 11 |
+| Follow-ups | #1200, #1205 | — | `me/health` (own due dates only) | My HR Health card; phone report + Health cards | 12 |
+
+- **Permissions → roles** (`scripts/seed-roles.ts`): `hr.staff.read` + `hr.staff.manage` → `hr_head` (exactly these
+  plus `attendance.all.read`; spec #1178 D1 pins it). `hr.grievance.manage` → `grievance_committee`;
+  `hr.discipline.manage` → `disciplinary_authority` and `owner`; `hr.posh.manage` → `posh_internal_committee` only;
+  `hr.occhealth.manage` → `staff_health_doctor` only. The HR head gets case files by ALSO holding the two committee
+  roles (a login holds several roles). `hr_payroll` reads attendance only. Salary is never stored here.
+- **Worker jobs** (`kernel/worker/jobs.ts`): `closeAccessDue` (closes logins at 23:59 IST on the last working day),
+  `sendCredentialReminders` (daily; also runs the case-file clock reminders), `accrueLeave` (1st of the month),
+  `closeLeaveYear` (1 January). Each has an `alerts.yml` liveness term (alerts-parity).
+- **Notice kinds** (`kernel/notify/reach.ts`, `kernel/push/phone-push.ts`): `hr_duties_to_cover`,
+  `hr_credential_expiring`, `hr_correction_request`, `hr_correction_decided`, `hr_case_needs_you` (empty body),
+  `hr_exposure_reported` (name + call-back only; `now` lane).
+- **Privacy walls that tests pin:** case files never reach the staff record, history, exports or notices (#1184 D5);
+  nothing from the health register reaches `GET /hr/staff/:id` or `GET /hr/me` (#1185 D5) — own due dates live on
+  `GET /hr/me/health`, dates only; pay is typed into the appointment-letter snapshot only, readable by
+  `hr.staff.manage` holders (#1183).
+- **Cross-module seams:** roster owns credentials and duties (`recordCredentialForHr`, `verifyCredentialForHr`,
+  `holdsCredential`, `onDutyNow` through roster's `index.ts`); attendance owns the machine PIN feed; roster owns leave requests and approvals —
+  ROSTER → HR: `roster.absence_approved` writes a `taken` ledger row and `roster.absence_cancelled` a `returned` one,
+  consumed by `hrLeaveConsumer` (`leave-jobs.ts`).
 
 ## 1. Purpose
 One record per person who works here, with or without a login and with or without an attendance pin: college
@@ -140,7 +179,7 @@ Spec: `docs/specs/1181-hr-training.md` (D1..D6).
 - Web: `apps/web/src/screens/hr-training.tsx` (`HrTraining`, `/hr/training`; `HrTabs` links it with `/hr/staff`;
   the session picker greys out people outside the audience with `clinicalGroupOf`, the same rule as the server),
   `apps/web/src/screens/hr-staff-training.tsx` (the drawer section, Void), `apps/web/src/lib/hr-training-api.ts`; chip `trainingOverdue`.
-- Not built: a BLS record does not become roster's `bls` credential (follow-up).
+- A BLS session also records roster's `bls` credential: see section 12 (#1200).
 
 ## 8. HR-4 (#1182) — My HR and correction requests
 Spec: `docs/specs/1182-hr-my-hr.md` (D1..D5).
@@ -251,4 +290,22 @@ Spec: `docs/specs/1185-hr-occupational-health.md` (D1..D6).
   PEP time is typed as IST wall-clock (`datetime-local`) and sent as `<local>:00+05:30`. Nav row and manifest menu
   entry "Occupational health". My HR (`apps/web/src/screens/my-hr.tsx`, `ReportExposure`) has Needle-stick / Splash /
   Other report buttons for linked logins: one confirm, then `{occurredAt: now, kind}`; the kind goes to the register,
-  never the alert; nothing about the source. No phone button yet (#1205).
+  never the alert; nothing about the source. The phone has the same card since #1205 (section 12).
+
+## 12. Follow-ups #1200 and #1205
+Specs: `docs/specs/1200-hr-bls-training-credential.md`, `docs/specs/1205-hr-exposure-phone-and-own-health-dates.md`.
+- #1200: `training.ts` `recordSession` → `recordTrainingCredentials`: a course whose key is in `HR_CREDENTIAL_KEYS`
+  (today only `bls`) gives each attendee with a login that credential through roster's `recordCredentialForHr`, in the
+  session's transaction: validFrom = held on, validTo = the record's `valid_until` + 1 day (both 00:00 IST; null for a
+  course with no validity), reference `Training session <id>`, created by the recorder, NOT verified, plus one
+  `hr.credential_recorded`. No login, or a switched-off login (`unknown_user`): the training record only. Voiding the
+  record leaves the credential alone. Maker and checker: the recorder is the adder, so `verifier_conflict` holds.
+- Trap: training's `valid_until` is the LAST valid day, a credential's `validTo` is the day it EXPIRES (held while
+  `valid_to > at`). Hence the + 1 day: the credential and the training lapse on the same day.
+- #1205: `occhealth.ts` `myHealthDue` behind `GET /hr/me/health` (`me.controller.ts`; no permission, own record only,
+  `{linked:false}` without one). Same rules and 14-day window as `occHealthDue`, but the health check shows from 14 days
+  ahead (not only once overdue). Dates only: contract `hrMeHealthReply` in `packages/contracts/src/hr-occhealth.ts`.
+  `GET /hr/me` is unchanged (spec #1185 D5). A person who has left reads linked with nothing due.
+- Web: `Health` in `apps/web/src/screens/my-hr.tsx` (keys `myHr.health.*`). Phone: `ReportExposure`, `HealthCard` and
+  `healthLines` in `apps/mobile/src/screens/my-hr.tsx`; both reads happen on the My HR screen only, never on home, so
+  the home's pinned sign-in reads (`apps/mobile/__tests__/flow.test.tsx`) are unchanged.

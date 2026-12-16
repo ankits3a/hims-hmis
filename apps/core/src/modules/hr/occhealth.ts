@@ -10,7 +10,7 @@ import { hrOccHealthRecorded } from "./events";
 import { jobsForReading } from "./staff";
 import type {
   Actor, HrCheckOutcome, HrChecksView, HrExposureKind, HrExposureReportBody, HrExposureUpdateBody, HrExposureView, HrFollowUp,
-  HrHealthCheckBody, HrHepbDose, HrHepbDoseBody, HrHepbView, HrOccHealthDue, HrOccHealthRegister, HrOccPerson, HrPepBand, HrTitreBody,
+  HrHealthCheckBody, HrHepbDose, HrHepbDoseBody, HrHepbView, HrMeHealthReply, HrOccHealthDue, HrOccHealthRegister, HrOccPerson, HrPepBand, HrTitreBody,
 } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
 import type { HR_OCCHEALTH_ACTS } from "./events";
@@ -175,6 +175,34 @@ export async function occHealthDue(exec: Db | Tx, asOf: string): Promise<HrOccHe
   reply.titreDue.sort(byDue);
   reply.exposureFollowUpsDue.sort(byDue);
   reply.checksOverdue.sort(byDue);
+  return reply;
+}
+
+/**
+ * #1205 — `GET /hr/me/health`: the caller's OWN due dates at `asOf`, by the due lists' rules and window (on or
+ * before `asOf` + `OCC_DUE_AHEAD_DAYS`, or past): the next hepatitis B dose, the titre, each follow-up not done
+ * (earliest first), and the health check (here shown from 14 days ahead, not only once overdue: it is the
+ * person's own reminder). Dates only: no status, value, outcome, exposure kind or source. The record is the one
+ * whose login is the caller's; none → `{ linked: false }`. A person who has left is on no list, so nothing is due.
+ */
+export async function myHealthDue(exec: Db | Tx, actor: Actor, asOf: string): Promise<HrMeHealthReply> {
+  const s = actor.type !== "user" ? undefined
+    : (await (exec as Db).select({ id: hrStaff.id, joiningDate: hrStaff.joiningDate, lifecycle: hrStaff.lifecycle }).from(hrStaff).where(eq(hrStaff.userId, actor.id)))[0];
+  if (s === undefined) return { linked: false };
+  const reply: HrMeHealthReply = { linked: true, asOf, hepbDoseDueOn: null, titreDueOn: null, exposureFollowUpsDueOn: [], healthCheckDueOn: null };
+  if (s.lifecycle === "left") return reply;
+  const horizon = addDays(asOf, OCC_DUE_AHEAD_DAYS);
+  const doses = await (exec as Db).select().from(hrHepbDoses).where(eq(hrHepbDoses.hrStaffId, s.id));
+  const titres = await (exec as Db).select().from(hrHepbTitres).where(eq(hrHepbTitres.hrStaffId, s.id));
+  const exposures = await (exec as Db).select().from(hrExposures).where(eq(hrExposures.hrStaffId, s.id));
+  const checks = await (exec as Db).select().from(hrHealthChecks).where(eq(hrHealthChecks.hrStaffId, s.id));
+  const hepb = hepbView(doses, titres, asOf);
+  if (hepb.status === "in_progress" && hepb.nextDueOn !== null && hepb.nextDueOn <= horizon) reply.hepbDoseDueOn = hepb.nextDueOn;
+  if (hepb.status === "titre_due" && hepb.nextDueOn !== null && hepb.nextDueOn <= horizon) reply.titreDueOn = hepb.nextDueOn;
+  reply.exposureFollowUpsDueOn = exposures.flatMap((e) => exposureView(e).followUps)
+    .filter((f) => f.doneOn === null && f.dueOn <= horizon).map((f) => f.dueOn).sort();
+  const c = checksView(checks, s.joiningDate, asOf);
+  if (c.nextDueOn <= horizon) reply.healthCheckDueOn = c.nextDueOn;
   return reply;
 }
 
