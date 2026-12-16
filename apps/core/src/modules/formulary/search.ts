@@ -113,19 +113,25 @@ export async function searchMedicines(db: Db, query: string, limit = 10): Promis
     return searchCore(db, text, { ...parsed, form: words.form }, capped);
   };
 
-  if (out.length < capped) {
-    const strengths = words.text.filter(isStrength);
-    for (const salt of await synonymSalts(db, words.text)) add(await again([salt.toLowerCase(), ...strengths].join(" ")));
-  }
-  if (direct.length < 5 && out.length < capped) {
-    const misspelt = words.tokens.find((t) => /^[a-z]{5,}$/.test(t));
-    if (misspelt !== undefined) {
-      for (const salt of await nearestSalts(db, misspelt)) {
-        const text = words.text.map((w) => (w === misspelt ? salt.toLowerCase() : w)).join(" ");
-        add(await again(text), salt);
-      }
-    }
-  }
+  /*
+    The two lookups read only the salts table and do not depend on each other, so they run side by side, and so do
+    the searches they lead to; the rows are then added in the fixed order (synonyms, then corrections, nearest
+    first), so running in parallel never changes what the doctor sees. Measured: a correction ran 0.8–1.0 s one
+    step after another.
+  */
+  if (out.length >= capped) return out;
+  const strengths = words.text.filter(isStrength);
+  const misspelt = direct.length < 5 ? words.tokens.find((t) => /^[a-z]{5,}$/.test(t)) : undefined;
+  const [synonyms, nearest] = await Promise.all([
+    synonymSalts(db, words.text),
+    misspelt === undefined ? Promise.resolve<string[]>([]) : nearestSalts(db, misspelt),
+  ]);
+  const [synonymRows, nearestRows] = await Promise.all([
+    Promise.all(synonyms.map((salt) => again([salt.toLowerCase(), ...strengths].join(" ")))),
+    Promise.all(nearest.map((salt) => again(words.text.map((w) => (w === misspelt ? salt.toLowerCase() : w)).join(" ")))),
+  ]);
+  for (const rows of synonymRows) add(rows);
+  nearest.forEach((salt, i) => { add(nearestRows[i] ?? [], salt); });
   return out;
 }
 
@@ -221,7 +227,12 @@ async function searchCore(db: Db, q: string, words: DoctorWords, capped: number)
     ...rest.map((t) => sql`lower(
         h.brand_name || ' ' || coalesce(h.strength_label, '') || ' ' || h.form
       ) like ${`%${escapeLike(t)}%`} escape '\\'`),
-    ...words.phrases.map((p) => sql`regexp_replace(lower(h.brand_name), '[[:space:]-]+', ' ', 'g') ~ ${phrasePattern(p)}`),
+    ...words.phrases.map((p) => {
+      const { likes, regex } = phrasePattern(p);
+      /* CASE fixes the order: the two LIKEs rule out nearly every row before the regex runs. */
+      return sql`(case when lower(h.brand_name) like ${likes[0]} escape '\\' or lower(h.brand_name) like ${likes[1]} escape '\\'
+                       then lower(h.brand_name) ~ ${regex} else false end)`;
+    }),
     ...(words.form === null ? [] : [sql`lower(h.form) ~ ${words.form}`]),
   ];
   const restFilter = filters.length === 0 ? sql`true` : sql.join(filters, sql` and `);
