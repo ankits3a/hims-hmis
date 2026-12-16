@@ -316,6 +316,11 @@ export type DeskApi = {
    * default everywhere — is the identity that keeps Desk One what it was.
    */
   seat: Seat;
+  /**
+   * #1212 — the desk is drawn one column wide (≤ 900px, the same `useMedia` that adds `.d1-body.phone`).
+   * The find stage reads it: on a phone the preview opens under a tapped row, never by itself.
+   */
+  phone: boolean;
   lane: Lane;
   /** Server reads the whole screen shares. Undefined while loading, never invented. */
   departments: WireDepartment[];

@@ -1,11 +1,12 @@
 ---
 issue: 1212
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — Desk One: search preview on narrow screens, and guardian relation wording (#1212)
 
 Status: APPROVED 2026-12-16 by the owner ("do the needful" for the open items of #1208), with the defaults below.
+Built 2026-12-16: `InlinePreview` under a tapped row on the narrow desk (one data hook shared with the rail preview) and `guardianRelationLabel` for every relation; D1, D2 and D6 were red first, D3, D4 and D5 already held.
 
 ## What
 

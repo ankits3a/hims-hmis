@@ -193,10 +193,6 @@ function hitRows(): HTMLElement[] {
   return screen.queryAllByRole("button", { name: /this is them/i }).map((b) => b.parentElement!);
 }
 
-function preview(): HTMLElement {
-  return screen.getByTestId("search-preview");
-}
-
 afterEach(() => { setToken(null); vi.unstubAllGlobals(); viewport(false); });
 
 const inlines = (): HTMLElement[] => screen.queryAllByTestId("inline-preview");
