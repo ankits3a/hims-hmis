@@ -6,7 +6,7 @@ import { attendanceApi, type FullDay, type MarkView, type PersonRange, type Self
 import { MARK_COLOR, MarkLine } from "../attendance/mark-button";
 import { WORD_TONE, clampToToday, countWords, dayNotes, managerDay, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
 import {
-  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, periodTitle, step, wordText, type DayCell, type ViewKind,
+  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, ownCell, periodTitle, step, wordText, type DayCell, type ViewKind,
 } from "../attendance/views";
 import { istDay } from "../doctor/rules";
 import { useI18n } from "../i18n";
@@ -25,7 +25,8 @@ import { Band, MONO, Note } from "../ui";
  *
  * #1175 — a YEAR view for a manager (twelve monthly totals, from one read of up to 366 days), and the
  * minutes late and early beside the times. A manager never reads "Partial" (ruling 4): a short day shows
- * its minutes or "One punch". The words-only shape is unchanged.
+ * its minutes or "One punch". #1229: nor does the words-only shape — its days carry the same minutes, still
+ * with no time.
  *
  * APP MARKS (decision 0061) show on the day, beside the machine's in / out: a manager sees each with
  * its time, place and metres; the words-only shape shows them as words. They never change the word.
@@ -63,7 +64,7 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
       const notes = dayNotes({ word: m.word, status: f.status, lateMinutes: f.lateMinutes ?? null, earlyMinutes: f.earlyMinutes ?? null }).map((n) => noteLabel(t, n));
       return { date, word: m.word, late: m.late, onePunch: m.onePunch, notes, time: f.firstIn === null ? null : `${f.firstIn}${f.lastOut === null ? "" : `–${f.lastOut}`}` };
     }
-    return { date, word: selfBy.get(date)?.status ?? null };
+    return ownCell(t, date, selfBy.get(date));
   });
   const counts = countWords(cells.flatMap((c) => (c.word === null ? [] : [c.word])));
   const late = cells.filter((c) => c.late === true).length;
@@ -98,7 +99,7 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
           <Counts items={[
             { key: "present", label: t("attendance.word.present"), value: t("attendance.of", { n: counts.present, of: counts.days }), tone: "green", wide: true },
             ...(full ? [{ key: "late", label: t("attendance.manage.late"), value: String(late), tone: "amber" as const }] : []),
-            { key: "partial", label: t(full ? "attendance.manage.short" : "attendance.word.partial"), value: String(counts.partial), tone: "amber" },
+            { key: "partial", label: t("attendance.manage.short"), value: String(counts.partial), tone: "amber" },
             { key: "absent", label: t("attendance.word.absent"), value: String(counts.absent), tone: "red" },
             { key: "leave", label: t("attendance.word.leave"), value: String(counts.leave), tone: "blue" },
           ]} />
@@ -109,7 +110,7 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
           <View testID="att-day" style={{ backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: radius.lg, padding: space.lg, gap: space.md }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               <Text testID="att-day-word" numberOfLines={1} style={{ flex: 1, fontSize: 24, fontWeight: "700", color: word === null ? color.faint : TONE[WORD_TONE[word]].fg }}>
-                {word === null ? t("attendance.noRecord") : full && word === "partial" ? t("attendance.note.short") : wordText(t, word)}
+                {word === null ? t("attendance.noRecord") : wordText(t, word)}
               </Text>
               {dayCell?.notes === undefined && dayCell?.late === true && <ToneTag label={t("attendance.manage.late")} tone="amber" />}
               {dayCell?.notes === undefined && dayCell?.onePunch === true && <ToneTag label={t("attendance.manage.onePunch")} tone="warn" />}

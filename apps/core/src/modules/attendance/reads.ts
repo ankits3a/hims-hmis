@@ -150,8 +150,17 @@ export async function todayOf(db: Db, pin: string, today: string): Promise<Today
 /** A person's own "Confirm" days are listed for this many days back, for the home card. */
 export const NEEDS_CONFIRM_DAYS = 31;
 
-/** A person's OWN day: the word (and why, for `confirm`), and — only with `ATTENDANCE_SELF_SHOWS_TIMES` on — the times. The time keys are ABSENT otherwise, not null. */
-export type SelfDayView = { date: string; status: SelfWord; reason?: ConfirmReason; firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null };
+/**
+ * A person's OWN day: the word (and why, for `confirm`), and — only with `ATTENDANCE_SELF_SHOWS_TIMES` on — the times. The time keys are ABSENT otherwise, not null.
+ *
+ * #1229 — ALWAYS, whatever that setting: `late` (the machine said late), `onePunch` (the machine said single punch), and
+ * the minutes late and early the register gives a manager for the same day (`lateEarlyOf`). A minutes key is present
+ * only when there are minutes to show; absent means none, as `null` does in the register.
+ */
+export type SelfDayView = {
+  date: string; status: SelfWord; reason?: ConfirmReason; late: boolean; onePunch: boolean; lateMinutes?: number; earlyMinutes?: number;
+  firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null;
+};
 /**
  * Today, three states, BY COUNT of today's stored punches — the guide says a punch's direction is
  * unreliable ("many devices send `in` for every punch"): none = not in; an odd number = in; an even
@@ -165,13 +174,21 @@ async function punchedDays(db: Db, pin: string, from: string, to: string): Promi
   return new Set(rows.map((r) => r.day));
 }
 
-export async function selfDays(db: Db, pin: string, from: string, to: string, today: string, withTimes: boolean): Promise<SelfDayView[]> {
+export async function selfDays(db: Db, person: Pick<PersonView, "pin" | "dept">, from: string, to: string, today: string, withTimes: boolean): Promise<SelfDayView[]> {
+  const { pin } = person;
   const days = await db.select(dayCols).from(attDays).where(and(eq(attDays.pin, pin), gte(attDays.date, from), lte(attDays.date, to))).orderBy(asc(attDays.date));
   const punched = await punchedDays(db, pin, from, to);
-  return days.map((d) => ({
-    date: d.date, ...selfWord(d.status, d.firstIn !== null || punched.has(d.date), d.date, today),
-    ...(withTimes ? { firstIn: d.firstIn, lastOut: d.lastOut, hoursWorked: d.hoursWorked } : {}),
-  }));
+  const grace = await shiftGrace(db);
+  const slots = await rosterSlots(db, [pin], from, to);
+  return days.map((d) => {
+    const le = lateEarlyOf(d, slots, grace, person.dept);
+    return {
+      date: d.date, ...selfWord(d.status, d.firstIn !== null || punched.has(d.date), d.date, today),
+      late: d.status === "late", onePunch: d.status === "single_punch",
+      ...(le.lateMinutes === null ? {} : { lateMinutes: le.lateMinutes }), ...(le.earlyMinutes === null ? {} : { earlyMinutes: le.earlyMinutes }),
+      ...(withTimes ? { firstIn: d.firstIn, lastOut: d.lastOut, hoursWorked: d.hoursWorked } : {}),
+    };
+  });
 }
 
 /** The person's own days in the last 31 that read `confirm` — so a home card can warn without loading a month. */

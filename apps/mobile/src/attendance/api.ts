@@ -8,7 +8,11 @@ import type { Call } from "../doctor/api";
  * because the server leaves them OUT of the payload until the hospital switches times on
  * (`ATTENDANCE_SELF_SHOWS_TIMES`); a screen draws a time only when the key is there.
  */
-export type SelfDay = { date: string; status: SelfWord; reason?: ConfirmReason; firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null };
+/** #1229: `late`, `onePunch` and the minutes come with every own day from a new server; an older one sends none of them (read as none). */
+export type SelfDay = {
+  date: string; status: SelfWord; reason?: ConfirmReason; late?: boolean; onePunch?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null;
+  firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null;
+};
 export type SelfToday = { date: string; state: TodayState; status: SelfWord | null; firstIn?: string | null; lastOut?: string | null; inSince?: string | null };
 export type Person = { pin: string; name: string; dept: string | null; post: string | null };
 /** An app mark (decision 0061). A person's own: words only. A manager's: with the IST time and the metres. */
