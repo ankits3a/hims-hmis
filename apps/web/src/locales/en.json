@@ -13211,7 +13211,13 @@
         "spouse": "Spouse",
         "sibling": "Sibling",
         "legal_guardian": "Legal guardian",
-        "other": "Guardian"
+        "other": "Guardian",
+        "son": "Son",
+        "daughter": "Daughter",
+        "brother": "Brother",
+        "sister": "Sister",
+        "other_relative": "Other relative",
+        "attendant": "Attendant"
       }
     },
     "register": {
@@ -13672,7 +13678,13 @@
       "refused": "Visits, bookings and money for this patient are not open to this seat.",
       "move": "choose",
       "hold": "this is them",
-      "dueWord": "due"
+      "dueWord": "due",
+      "address": "address",
+      "short": {
+        "visits": "visits",
+        "upcoming": "booked",
+        "money": "money"
+      }
     }
   },
   "vitalsBay": {
