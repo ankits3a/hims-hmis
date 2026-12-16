@@ -52,6 +52,8 @@ export type DayView = {
   status: string; known: boolean; shiftName: string | null; locked: boolean;
   /** #1175 — past the shift's grace / before its end, for a day shift on the roster; else null. Managers only. */
   lateMinutes: number | null; earlyMinutes: number | null;
+  /** #1229 D8 — HMIS could judge late (day shift on the roster, a first-in): a null `lateMinutes` is "within the grace". */
+  lateKnown: boolean;
 };
 export type PersonView = { pin: string; name: string; dept: string | null; post: string | null };
 export type TodayView = {
@@ -70,9 +72,10 @@ const dayCols = {
   status: attDays.status, shiftName: attDays.shiftName, locked: attDays.locked,
 };
 type DayRow = { date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; shiftName: string | null; locked: boolean };
-const toDay = (r: DayRow, le: { lateMinutes: number | null; earlyMinutes: number | null }): DayView => ({
+type LateEarly = { lateMinutes: number | null; earlyMinutes: number | null; lateKnown: boolean };
+const toDay = (r: DayRow, le: LateEarly): DayView => ({
   date: r.date, firstIn: r.firstIn, lastOut: r.lastOut, hoursWorked: r.hoursWorked, status: r.status, known: isKnownStatus(r.status), shiftName: r.shiftName, locked: r.locked,
-  lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes,
+  lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, lateKnown: le.lateKnown,
 });
 
 /* ═══ #1175 — THE SHIFT'S GRACE AND THE DAY'S PLAN, FOR MINUTES LATE AND EARLY ═══ */
@@ -98,7 +101,7 @@ export async function rosterSlots(db: Db, pins: readonly string[], from: string,
   return out;
 }
 /** Late and early for one stored day: the roster's shift name first (the plan), the day's own second. */
-export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null): { lateMinutes: number | null; earlyMinutes: number | null } {
+export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null): LateEarly {
   const slot = slots.get(`${day.pin}|${day.date}`);
   return lateEarly(day, slot, grace(slot?.shiftName ?? day.shiftName, dept));
 }
@@ -153,12 +156,12 @@ export const NEEDS_CONFIRM_DAYS = 31;
 /**
  * A person's OWN day: the word (and why, for `confirm`), and — only with `ATTENDANCE_SELF_SHOWS_TIMES` on — the times. The time keys are ABSENT otherwise, not null.
  *
- * #1229 — ALWAYS, whatever that setting: `late` (the machine said late), `onePunch` (the machine said single punch), and
+ * #1229 — ALWAYS, whatever that setting: `late` (the machine said late), `onePunch` (the machine said single punch), `lateKnown`, and
  * the minutes late and early the register gives a manager for the same day (`lateEarlyOf`). A minutes key is present
  * only when there are minutes to show; absent means none, as `null` does in the register.
  */
 export type SelfDayView = {
-  date: string; status: SelfWord; reason?: ConfirmReason; late: boolean; onePunch: boolean; lateMinutes?: number; earlyMinutes?: number;
+  date: string; status: SelfWord; reason?: ConfirmReason; late: boolean; onePunch: boolean; lateKnown: boolean; lateMinutes?: number; earlyMinutes?: number;
   firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null;
 };
 /**
@@ -184,7 +187,7 @@ export async function selfDays(db: Db, person: Pick<PersonView, "pin" | "dept">,
     const le = lateEarlyOf(d, slots, grace, person.dept);
     return {
       date: d.date, ...selfWord(d.status, d.firstIn !== null || punched.has(d.date), d.date, today),
-      late: d.status === "late", onePunch: d.status === "single_punch",
+      late: d.status === "late", onePunch: d.status === "single_punch", lateKnown: le.lateKnown,
       ...(le.lateMinutes === null ? {} : { lateMinutes: le.lateMinutes }), ...(le.earlyMinutes === null ? {} : { earlyMinutes: le.earlyMinutes }),
       ...(withTimes ? { firstIn: d.firstIn, lastOut: d.lastOut, hoursWorked: d.hoursWorked } : {}),
     };

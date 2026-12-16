@@ -477,7 +477,7 @@ describe("staff attendance e2e (HTTP)", () => {
         for (const d of days) {
           // #1229: the word, late / one punch and the minutes (present only when there are some) — never a time.
           const minutes = ["earlyMinutes", "lateMinutes"].filter((k) => k in d);
-          expect(Object.keys(d).sort()).toEqual([...(d.status === "confirm" ? ["date", "reason", "status"] : ["date", "status"]), "late", "onePunch", ...minutes].sort());
+          expect(Object.keys(d).sort()).toEqual([...(d.status === "confirm" ? ["date", "reason", "status"] : ["date", "status"]), "late", "lateKnown", "onePunch", ...minutes].sort());
           expect(["present", "absent", "leave", "off", "partial", "unknown", "confirm"]).toContain(d.status);
         }
         // A past day with one punch reads `confirm` (never `partial`), and the last 31 days' are listed for the home card.
@@ -585,7 +585,7 @@ describe("staff attendance e2e (HTTP)", () => {
         await db.update(users).set({ phone: mobileOf("330") }).where(eq(users.id, ids.unlinked!));
         await db.update(attStaff).set({ userId: ids.unlinked!, linkSource: "mobile", linkedAt: new Date() }).where(eq(attStaff.pin, "330"));
         const own = await get("new.clerk", `/attendance/me?from=${addDays(today, -1)}&to=${addDays(today, -1)}`);
-        expect(own.body.days).toEqual([{ date: addDays(today, -1), status: "unknown", late: false, onePunch: false }]);
+        expect(own.body.days).toEqual([{ date: addDays(today, -1), status: "unknown", late: false, lateKnown: false, onePunch: false }]);
       });
 
       it("everyone-routes need attendance.all.read: a plain person, a unit head and a doctor are all refused", async () => {

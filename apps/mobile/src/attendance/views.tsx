@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "../text";
 import { color, radius, space, TOUCH, type } from "../theme";
 import { MONO } from "../ui";
-import { WORD_TONE, addDays, addMonths, dayNotes, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type DayNote, type SelfWord } from "./rules";
+import { WORD_TONE, addDays, addMonths, dayNotes, isLateDay, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type DayNote, type SelfWord } from "./rules";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type ViewKind = "day" | "week" | "month";
@@ -38,14 +38,14 @@ export function noteLabel(t: T, n: DayNote): string {
  * (`dayNotes`). A Confirm day has none: it is a request to the person, with its own reason. Keys an older server
  * did not send read as none, so a short day with nothing known reads "Short day".
  */
-export function ownNotes(d: { status: SelfWord; late?: boolean; onePunch?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null }): DayNote[] {
+export function ownNotes(d: { status: SelfWord; late?: boolean; onePunch?: boolean; lateKnown?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null }): DayNote[] {
   if (d.status === "confirm") return [];
-  return dayNotes({ word: d.status, status: d.onePunch === true ? "single_punch" : d.late === true ? "late" : "", lateMinutes: d.lateMinutes ?? null, earlyMinutes: d.earlyMinutes ?? null });
+  return dayNotes({ word: d.status, status: d.onePunch === true ? "single_punch" : d.late === true ? "late" : "", lateMinutes: d.lateMinutes ?? null, earlyMinutes: d.earlyMinutes ?? null, lateKnown: d.lateKnown });
 }
 /** One own day as a Week / Month cell: its word, its notes as words, and the late dot. */
 export function ownCell(t: T, date: string, d: Parameters<typeof ownNotes>[0] | undefined): DayCell {
   if (d === undefined) return { date, word: null };
-  return { date, word: d.status, late: d.late === true, notes: ownNotes(d).map((n) => noteLabel(t, n)) };
+  return { date, word: d.status, late: isLateDay({ status: d.late === true ? "late" : "", lateMinutes: d.lateMinutes, lateKnown: d.lateKnown }), notes: ownNotes(d).map((n) => noteLabel(t, n)) };
 }
 
 /** "Thu 9" */

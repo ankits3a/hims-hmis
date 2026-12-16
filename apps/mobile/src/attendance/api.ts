@@ -10,7 +10,7 @@ import type { Call } from "../doctor/api";
  */
 /** #1229: `late`, `onePunch` and the minutes come with every own day from a new server; an older one sends none of them (read as none). */
 export type SelfDay = {
-  date: string; status: SelfWord; reason?: ConfirmReason; late?: boolean; onePunch?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null;
+  date: string; status: SelfWord; reason?: ConfirmReason; late?: boolean; onePunch?: boolean; lateKnown?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null;
   firstIn?: string | null; lastOut?: string | null; hoursWorked?: number | null;
 };
 export type SelfToday = { date: string; state: TodayState; status: SelfWord | null; firstIn?: string | null; lastOut?: string | null; inSince?: string | null };
@@ -30,7 +30,7 @@ export type MyRequest = { id: string; date: string; reasonCode: string; note: st
 export type FullDay = {
   date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; known: boolean; shiftName: string | null; locked: boolean;
   /** #1175 — minutes past the shift's grace / before its end; absent from an older server. */
-  lateMinutes?: number | null; earlyMinutes?: number | null;
+  lateMinutes?: number | null; earlyMinutes?: number | null; lateKnown?: boolean;
 };
 export type TodayRow = Person & { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean; appMark?: MarkView | null };
 export type TodayList = { date: string; configured: boolean; people: TodayRow[]; summary: { total: number; byStatus: Record<string, number>; byDept: { dept: string | null; total: number }[] } };

@@ -1,6 +1,6 @@
 import { and, asc, eq, exists, gte, ilike, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { attDays, attStaff } from "../../kernel/db/schema";
-import { MANAGER_WORD_ENGLISH, dayNoteEnglish, dayNotes, dayWord } from "@hmis/contracts";
+import { MANAGER_WORD_ENGLISH, dayNoteEnglish, dayNotes, dayWord, isLateDay } from "@hmis/contracts";
 import { addDays } from "./ist";
 import { lateEarlyOf, rosterSlots, shiftGrace, type PersonView } from "./reads";
 import type { DayWord } from "@hmis/contracts";
@@ -24,6 +24,8 @@ export const MAX_REGISTER_DAYS = 31;
 export type RegisterDay = {
   date: string; word: DayWord; status: string; firstIn: string | null; lastOut: string | null; hours: number | null;
   lateMinutes: number | null; earlyMinutes: number | null; onePunch: boolean;
+  /** #1229 D8 — HMIS could judge late for this day: a null `lateMinutes` is "within the grace", not "cannot say". */
+  lateKnown: boolean;
 };
 export type RegisterTotals = {
   present: number; absent: number; leave: number; off: number; short: number; unknown: number;
@@ -39,7 +41,9 @@ export function totalsOf(days: readonly RegisterDay[]): RegisterTotals {
   const t = zeroTotals();
   for (const d of days) {
     if (d.word === "partial") t.short += 1; else t[d.word] += 1;
-    if (d.lateMinutes !== null) { t.lateDays += 1; t.lateMinutes += d.lateMinutes; }
+    // #1229 D8: minutes past the grace, or the machine's "late" when HMIS cannot judge.
+    if (isLateDay(d)) t.lateDays += 1;
+    t.lateMinutes += d.lateMinutes ?? 0;
     if (d.earlyMinutes !== null) t.earlyMinutes += d.earlyMinutes;
     t.hours += d.hours ?? 0;
   }
@@ -88,7 +92,7 @@ export async function registerOf(db: Db, from: string, to: string, filter: Regis
       const le = lateEarlyOf(r, slots, grace, deptOf.get(r.pin) ?? null);
       byPin.get(r.pin)!.push({
         date: r.date, word: dayWord(r.status, r.firstIn !== null), status: r.status, firstIn: r.firstIn, lastOut: r.lastOut, hours: r.hoursWorked,
-        lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, onePunch: r.status === "single_punch",
+        lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, onePunch: r.status === "single_punch", lateKnown: le.lateKnown,
       });
       rows += 1;
     }

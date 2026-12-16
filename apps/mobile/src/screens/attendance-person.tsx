@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { NetworkError } from "../api";
 import { attendanceApi, type FullDay, type MarkView, type PersonRange, type SelfDay, type SelfMark } from "../attendance/api";
 import { MARK_COLOR, MarkLine } from "../attendance/mark-button";
-import { WORD_TONE, clampToToday, countWords, dayNotes, managerDay, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
+import { WORD_TONE, clampToToday, countWords, dayNotes, isLateDay, managerDay, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
 import {
   BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, ownCell, periodTitle, step, wordText, type DayCell, type ViewKind,
 } from "../attendance/views";
@@ -61,8 +61,9 @@ export function AttendancePerson({ pin, name, nowMs = Date.now }: { pin: string;
     const f = fullBy.get(date);
     if (f !== undefined) {
       const m = managerDay(f.status, f.firstIn !== null);
-      const notes = dayNotes({ word: m.word, status: f.status, lateMinutes: f.lateMinutes ?? null, earlyMinutes: f.earlyMinutes ?? null }).map((n) => noteLabel(t, n));
-      return { date, word: m.word, late: m.late, onePunch: m.onePunch, notes, time: f.firstIn === null ? null : `${f.firstIn}${f.lastOut === null ? "" : `–${f.lastOut}`}` };
+      const notes = dayNotes({ word: m.word, status: f.status, lateMinutes: f.lateMinutes ?? null, earlyMinutes: f.earlyMinutes ?? null, lateKnown: f.lateKnown }).map((n) => noteLabel(t, n));
+      // #1229 D8: within the grace is not late, even when the machine said so.
+      return { date, word: m.word, late: isLateDay({ status: f.status, lateMinutes: f.lateMinutes, lateKnown: f.lateKnown }), onePunch: m.onePunch, notes, time: f.firstIn === null ? null : `${f.firstIn}${f.lastOut === null ? "" : `–${f.lastOut}`}` };
     }
     return ownCell(t, date, selfBy.get(date));
   });
@@ -153,7 +154,7 @@ function YearList({ t, year, days, today, onPick }: { t: ReturnType<typeof useI1
         const inMonth = days.filter((d) => d.date.startsWith(month));
         const words = inMonth.map((d) => managerDay(d.status, d.firstIn !== null).word);
         const c = countWords(words);
-        const late = inMonth.filter((d) => (d.lateMinutes ?? 0) > 0 || d.status === "late").length;
+        const late = inMonth.filter((d) => isLateDay({ status: d.status, lateMinutes: d.lateMinutes, lateKnown: d.lateKnown })).length;
         const started = `${month}-01` <= today;
         return (
           <Pressable key={month} testID={`att-year-${month}`} accessibilityRole="button" disabled={!started} onPress={() => onPick(month)}
