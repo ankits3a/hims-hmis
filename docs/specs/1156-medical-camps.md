@@ -5,7 +5,7 @@ approved: 2026-12-07
 ---
 # SPEC — Medical camps v1 (#1156)
 
-Status: APPROVED 2026-12-07 by the owner. First camp: 26 December 2026. Milestone "Medical camps". Decision 0103
+Status: APPROVED 2026-12-07 by the owner. First camp: 26 December 2026. Milestone "Medical camps". Decision 0107
 records the owner's answers.
 
 ## What
@@ -19,7 +19,7 @@ Camp equipment: phones and a laptop on 5G mobile internet, a 3-inch thermal prin
 
 ## Decisions
 
-Owner, 2026-12-07 (decision 0103): two camps a month; 5G at the camp; 3-inch thermal and A4 printers; the one-time pass
+Owner, 2026-12-07 (decision 0107): two camps a month; 5G at the camp; 3-inch thermal and A4 printers; the one-time pass
 covers the consult and is valid 15 days; the test discount % is not decided yet; SMS through the hospital's existing
 SMS vendor; a dedicated follow-up coordinator and the front desk both make the calls. The hospital is not empanelled
 under PM-JAY, so v1 has no Ayushman card path.

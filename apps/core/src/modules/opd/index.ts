@@ -115,7 +115,7 @@ export type { CompletedVisitRow, DoctorDayLine, DoctorPaceToday, OpenVisitRow } 
 export { registerKidneyFunctionReader } from "./kidney-function";
 export type { KidneyFunctionReader } from "./kidney-function";
 export type { KidneyReading, RenalHit } from "./rx-checks";
-// MEDICAL CAMPS #1156 (decision 0103) — the free-visit pass a camp hands out; `modules/camps` issues it.
+// MEDICAL CAMPS #1156 (decision 0107) — the free-visit pass a camp hands out; `modules/camps` issues it.
 export {
   attachAppointmentToPass, dayWords, issueVisitPass, istDayEnd, istDayStart, normalisePassCode, phoneKey, visitPassStanding, visitPassesByPhone,
 } from "./visit-pass";

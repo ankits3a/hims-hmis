@@ -1,6 +1,6 @@
 ---
 type: decision
-id: "0103"
+id: "0107"
 title: "Medical camps v1: two camps a month, a 15-day free-consult pass, thermal and A4 cards, the existing SMS vendor, coordinator and front desk call"
 description: "Owner's answers for the medical camps module (#1156): camp scale, equipment, the one-time pass, the messaging vendor and who makes follow-up calls. The test discount % is still open."
 generated: { by: agent:claude, at: 2026-12-07 }
@@ -13,7 +13,7 @@ superseded_by: []
 sources:
   - { id: spec-1156, resource: "docs/specs/1156-medical-camps.md", title: "Spec: Medical camps v1" }
 ---
-# 0103 — Medical camps v1: the owner's answers
+# 0107 — Medical camps v1: the owner's answers
 
 - **Date:** 2026-12-07   **Status:** Ruled (the test discount % is open)
 - **Area:** camps, OPD, billing, notify; money (#1156)

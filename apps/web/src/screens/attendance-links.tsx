@@ -21,9 +21,10 @@ const KEY = ["attendance", "links"] as const;
  *   Suggestions   — exact mobile matches, each linked by its own click (the Users administrator);
  *   Link by hand  — find a machine person, see which logins match by mobile or Aadhaar, confirm.
  *
- * The SERVER decides every link: it refuses a pair that matches by neither key, so this screen
- * offers "Link" only on a matching login and offers a login with no match its mobile and Aadhaar
- * boxes instead (the Users screen's own route). The Aadhaar lives only in its box while typed.
+ * The SERVER decides every link: without a reason it refuses a pair that matches by neither key, so
+ * this screen offers "Link" only on a matching login and offers a login with no match its mobile and
+ * Aadhaar boxes instead (the Users screen's own route). Mapping by hand WITH a reason (#1161) lives in
+ * the Users drawer's Map panel. The Aadhaar lives only in its box while typed.
  */
 export function AttendanceLinks(): React.ReactElement {
   const { t } = useTranslation();

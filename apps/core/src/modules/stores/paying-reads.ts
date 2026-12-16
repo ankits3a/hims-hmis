@@ -3,17 +3,20 @@ import { raiseNotice } from "../../kernel/alerts/notices";
 import { istDayString } from "../../kernel/approvals/cumulative";
 import { hasPermission } from "../../kernel/auth/permissions";
 import {
-  grns, itemCategories, items, orgDepartments, resources, storesServiceEntries, supplierBillLines, supplierPaymentRunLines, supplierPaymentRuns, supplierPayments,
-  supplierBills, vendors,
+  grnLines, grns, itemCategories, items, orgDepartments, purchaseOrders, resources, storesServiceEntries, supplierBillLines, supplierPaymentRunLines, supplierPaymentRuns,
+  supplierPayments, supplierBills, vendors,
 } from "../../kernel/db/schema";
-import { decidePaymentRun, getPaymentRun, listPaymentRuns, payables, submitPaymentRun, unbilledGrns } from "../materials";
+import { decidePaymentRun, getPaymentRun, getSupplierBill, listPaymentRuns, payables, submitPaymentRun, unbilledGrns } from "../materials";
 import { STORES_HOLDS_RELEASE } from "./access";
 import { apportion, holdsRole, usersWithRole } from "./buying-common";
 import { StoresError } from "./errors";
-import { heldBillIds, holdsToClear, requirePayingReader } from "./holds";
+import { heldBillIds, holdsForBill, holdsToClear, requirePayingReader } from "./holds";
 import { payingSettings } from "./paying-settings";
 import { unbilledServiceEntries } from "./service-entries";
-import type { Actor, WirePayDue, WirePayRun, WirePayablesByGroup, WirePayingDesk, WireRunToAuthorise } from "@hmis/contracts";
+import { signedTaxTable } from "./tax-on-bill";
+import type {
+  Actor, WirePayBill, WirePayBillDifference, WirePayBillStatus, WirePayDue, WirePayRun, WirePaySource, WirePayablesByGroup, WirePayingDesk, WireRunToAuthorise,
+} from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
 
 /**
@@ -96,12 +99,16 @@ export async function payingDesk(db: Db, actor: Actor, now: Date = new Date()): 
   const p = await payables(db, actor, now);
   const openBills = p.bills.filter((b) => b.outstandingPaise > 0);
   const held = await heldBillIds(db, openBills.map((b) => b.id), now);
+  // #1154 (R10): the list's words, read-only — where each bill belongs (Stores, pharmacy, both) and its PO number.
+  const billSource = await sourcesOfBills(db, openBills.map((b) => b.id));
+  const poNos = await poNumbers(db, openBills.map((b) => b.purchaseOrderId));
   const due: WirePayDue[] = openBills.filter((b) => b.dueDate !== null).map((b): WirePayDue => {
     const daysLeft = daysFrom(today, b.dueDate!);
     return {
       billId: b.id, billNo: b.billNo, vendorBillNo: b.vendorBillNo, vendorName: b.vendorName, msme: b.msme, dueDate: b.dueDate!, daysLeft,
       outstandingPaise: b.outstandingPaise, status: held.has(b.id) ? "on_hold" : b.reservedPaise > 0 ? "in_run" : "accepted",
       dueWord: daysLeft < 0 ? "overdue" : b.msme && daysLeft <= DUE_SOON_DAYS ? "due_soon" : null,
+      source: billSource.get(b.id) ?? "pharmacy", poNo: b.purchaseOrderId === null ? null : poNos.get(b.purchaseOrderId) ?? null,
     };
   }).sort((a, b) => Number(b.dueWord === "due_soon" && b.msme) - Number(a.dueWord === "due_soon" && a.msme) || a.dueDate.localeCompare(b.dueDate) || a.billNo.localeCompare(b.billNo));
   const runs: WirePayRun[] = [];
@@ -110,17 +117,109 @@ export async function payingDesk(db: Db, actor: Actor, now: Date = new Date()): 
   const pays = await db.select({ p: supplierPayments, runNo: supplierPaymentRuns.runNo, legal: vendors.legalName, trade: vendors.tradeName }).from(supplierPayments)
     .innerJoin(supplierPaymentRuns, eq(supplierPaymentRuns.id, supplierPayments.runId)).innerJoin(vendors, eq(vendors.id, supplierPayments.vendorId))
     .orderBy(desc(supplierPayments.recordedAt)).limit(50);
+  const grnSource = await sourcesOfGrns(db, grnsToBook.map((g) => g.grnId));
   return {
     can: flags,
     toBook: [
-      ...grnsToBook.map((g) => ({ kind: "grn" as const, id: g.grnId, no: g.grnNo, vendorId: g.vendorId, vendorName: g.vendorName, at: g.postedAt, poNo: g.poNo })),
-      ...sesToBook.map((s) => ({ kind: "ses" as const, id: s.id, no: s.sesNo, vendorId: s.vendorId, vendorName: s.vendorName, at: s.at, poNo: s.poNo })),
+      ...grnsToBook.map((g) => ({
+        kind: "grn" as const, id: g.grnId, no: g.grnNo, vendorId: g.vendorId, vendorName: g.vendorName, at: g.postedAt, poNo: g.poNo,
+        source: grnSource.get(g.grnId) ?? "pharmacy", invoiceNo: g.invoiceNo,
+      })),
+      // A service entry is always a Stores line (decision 7's scope).
+      ...sesToBook.map((s) => ({ kind: "ses" as const, id: s.id, no: s.sesNo, vendorId: s.vendorId, vendorName: s.vendorName, at: s.at, poNo: s.poNo, source: "stores" as const, invoiceNo: null })),
     ].sort((a, b) => a.at.localeCompare(b.at)),
     holds: await holdsToClear(db, actor, now), due, runs,
     payments: pays.map(({ p: x, runNo, legal, trade }) => ({
       id: x.id, paymentNo: x.paymentNo, runNo, vendorName: trade ?? legal, mode: x.mode, reference: x.reference, paidOn: x.paidOn, amountPaise: x.amountPaise,
     })),
     settings: await payingSettings(db),
+  };
+}
+
+/** A Stores line: a service, or an item Stores keeps (a tracking mode) that is not a drug — `holds.ts` `isStoresBill`'s rule. */
+const storesLine = (l: { sesId: string | null; trackMode: string | null; klass: string }): boolean => l.sesId !== null || (l.trackMode !== null && l.klass !== "drug");
+
+function sourceOf(lines: readonly boolean[]): WirePaySource {
+  const s = lines.some((x) => x);
+  const p = lines.some((x) => !x);
+  return s && p ? "both" : s ? "stores" : "pharmacy";
+}
+
+/** #1154 (R10): each bill's lines → Stores, pharmacy or both (a bill with no lines reads pharmacy, as payables' "other" does). */
+async function sourcesOfBills(db: Db, billIds: readonly string[]): Promise<Map<string, WirePaySource>> {
+  if (billIds.length === 0) return new Map();
+  const rows = await db.select({ billId: supplierBillLines.billId, sesId: supplierBillLines.sesId, trackMode: items.trackMode, klass: items.class })
+    .from(supplierBillLines).innerJoin(items, eq(items.id, supplierBillLines.itemId)).where(inArray(supplierBillLines.billId, [...billIds]));
+  const by = new Map<string, boolean[]>();
+  for (const r of rows) by.set(r.billId, [...(by.get(r.billId) ?? []), storesLine(r)]);
+  return new Map([...by].map(([k, v]) => [k, sourceOf(v)] as const));
+}
+
+/** #1154 (R10): each delivery's lines → Stores, pharmacy or both. */
+async function sourcesOfGrns(db: Db, grnIds: readonly string[]): Promise<Map<string, WirePaySource>> {
+  if (grnIds.length === 0) return new Map();
+  const rows = await db.select({ grnId: grnLines.grnId, trackMode: items.trackMode, klass: items.class })
+    .from(grnLines).innerJoin(items, eq(items.id, grnLines.itemId)).where(inArray(grnLines.grnId, [...grnIds]));
+  const by = new Map<string, boolean[]>();
+  for (const r of rows) by.set(r.grnId, [...(by.get(r.grnId) ?? []), storesLine({ sesId: null, ...r })]);
+  return new Map([...by].map(([k, v]) => [k, sourceOf(v)] as const));
+}
+
+async function poNumbers(db: Db, poIds: readonly (string | null)[]): Promise<Map<string, string>> {
+  const ids = [...new Set(poIds.filter((x): x is string => x !== null))];
+  if (ids.length === 0) return new Map();
+  return new Map((await db.select({ id: purchaseOrders.id, poNo: purchaseOrders.poNo }).from(purchaseOrders).where(inArray(purchaseOrders.id, ids))).map((r) => [r.id, r.poNo] as const));
+}
+
+/**
+ * #1154 (R10) — ONE BILL FOR THE PAYING DESK'S DRAWER (read-only; writes nothing). Composes materials' bill view (its lines'
+ * match against the PO and what was received), the bill's holds (S6a's view: who may release, else who to ask), the supplier's
+ * bank state (the same two facts the holds and KYC rules read), whether a CA-signed TDS table exists, and the open run carrying
+ * it. The status is the desk's: on hold, in a run, or ready to pay (accepted).
+ */
+export async function payingBill(db: Db, actor: Actor, billId: string, now: Date = new Date()): Promise<WirePayBill> {
+  await requirePayingReader(db, actor);
+  const b = await getSupplierBill(db, actor, billId);
+  const holds = await holdsForBill(db, actor, billId, now);
+  const held = (await heldBillIds(db, [billId], now)).has(billId);
+  const [v] = await db.select({ bank: vendors.bank, firstPaymentAllowedAt: vendors.firstPaymentAllowedAt }).from(vendors).where(eq(vendors.id, b.vendorId));
+  const [run] = await db.select({ id: supplierPaymentRuns.id, runNo: supplierPaymentRuns.runNo, status: supplierPaymentRuns.status })
+    .from(supplierPaymentRunLines).innerJoin(supplierPaymentRuns, eq(supplierPaymentRuns.id, supplierPaymentRunLines.runId))
+    .where(and(eq(supplierPaymentRunLines.billId, billId), isNull(supplierPaymentRunLines.paymentId), inArray(supplierPaymentRuns.status, ["draft", "pending_authorisation", "authorised"])))
+    .orderBy(desc(supplierPaymentRuns.createdAt)).limit(1);
+  const lineSources = await db.select({ sesId: supplierBillLines.sesId, trackMode: items.trackMode, klass: items.class })
+    .from(supplierBillLines).innerJoin(items, eq(items.id, supplierBillLines.itemId)).where(eq(supplierBillLines.billId, billId));
+  const payable = b.status === "accepted" || b.status === "part_paid";
+  const status: WirePayBillStatus = b.status === "paid" ? "paid" : b.status === "cancelled" ? "cancelled" : b.status === "held_for_match" ? "difference"
+    : b.status === "draft" ? "booked" : b.status === "matched" ? "matched" : held ? "on_hold" : run !== undefined ? "in_run" : "accepted";
+  const differences: WirePayBillDifference[] = [];
+  for (const l of b.lines) {
+    for (const m of l.mismatch) {
+      if (m === "not_received" || m === "qty_over" || m === "qty_under") differences.push({ item: l.itemName, uom: l.uom, kind: m, billed: l.qtyPacks, expected: l.expectedPacks });
+      else if (m === "rate") differences.push({ item: l.itemName, uom: l.uom, kind: m, billed: l.ratePaise, expected: l.expectedRatePaise });
+      else if (m === "gst_rate") differences.push({ item: l.itemName, uom: l.uom, kind: m, billed: l.gstRateBps, expected: l.expectedGstRateBps });
+      else differences.push({ item: l.itemName, uom: l.uom, kind: "value", billed: l.taxablePaise, expected: l.expectedTaxablePaise });
+    }
+  }
+  for (const u of b.unbilled) differences.push({ item: u.itemName, uom: "", kind: "not_billed", billed: 0, expected: u.expectedBase });
+  const today = istDayString(now);
+  const firstPay = v?.firstPaymentAllowedAt ?? null;
+  return {
+    billId: b.id, billNo: b.billNo, vendorBillNo: b.vendorBillNo, billDate: b.billDate, vendorName: b.vendorName, poNo: b.poNo,
+    source: lineSources.length === 0 ? "pharmacy" : sourceOf(lineSources.map(storesLine)),
+    status, totalPaise: b.totalPaise, outstandingPaise: b.outstandingPaise, msme: b.msme, dueDate: b.dueDate,
+    daysLeft: b.dueDate === null || !payable ? null : daysFrom(today, b.dueDate),
+    match: { ok: differences.length === 0, differences, acceptedReason: b.differenceReason },
+    gst: {
+      paise: b.cgstPaise + b.sgstPaise + b.igstPaise,
+      ratesBps: [...new Set(b.lines.map((l) => l.gstRateBps))].sort((x, y) => x - y),
+      reverseChargeLines: b.lines.filter((l) => l.reverseCharge === true).length,
+    },
+    tds: { paise: b.tdsPaise ?? null, checked: (await signedTaxTable(db, "tds")) !== null },
+    bank: (v?.bank ?? null) === null ? { state: "missing", until: null }
+      : firstPay === null || firstPay > now ? { state: "cooling_off", until: firstPay?.toISOString() ?? null } : { state: "checked", until: null },
+    holds,
+    run: run === undefined ? null : { id: run.id, runNo: run.runNo, status: run.status as WirePayRun["status"] },
   };
 }
 

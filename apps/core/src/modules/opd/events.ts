@@ -685,7 +685,7 @@ export const learningReset = defineEvent("suggestions.learning_reset", MODULE, z
 }));
 
 /**
- * MEDICAL CAMPS #1156 (decision 0103) — a free-visit pass was issued. "Used" is not an event of its own:
+ * MEDICAL CAMPS #1156 (decision 0107) — a free-visit pass was issued. "Used" is not an event of its own:
  * the visit that used it is `visit.opened`, whose encounter names the pass (`visit_pass_id`).
  */
 export const visitPassIssued = defineEvent("visit_pass.issued", MODULE, z.object({

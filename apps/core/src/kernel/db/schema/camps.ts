@@ -6,7 +6,7 @@ import { opdDoctors } from "./opd";
 import { patients } from "./patients";
 
 /**
- * ═══ MEDICAL CAMPS v1 (#1156, decision 0103, spec docs/specs/1156-medical-camps.md) ═══
+ * ═══ MEDICAL CAMPS v1 (#1156, decision 0107, spec docs/specs/1156-medical-camps.md) ═══
  *
  * A free village camp: who ran it, who came, what was found, what the doctor said and gave. The pass
  * a patient leaves with is OPD's (`opd_visit_passes`), because OPD owns the free visit it grants.

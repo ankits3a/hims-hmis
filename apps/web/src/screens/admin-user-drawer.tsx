@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { SubmitButton } from "../components/submit-button";
 import { listUserPhones } from "../lib/admin-api";
-import { LINK_COLOUR } from "./admin-user-identity";
+import { AttendanceMap } from "./admin-user-attendance-map";
+import { IdentityFields, LINK_COLOUR } from "./admin-user-identity";
 import { RolePicker } from "./admin-role-picker";
-import { areaOf, avatarColour, initials, maskMobile, roleTitle, shortAadhaar } from "./admin-users-model";
+import { areaOf, avatarColour, initials, roleTitle } from "./admin-users-model";
 import type { WireAdminUser, WireRole, WireUserIdentity, WireUserRole } from "../lib/admin-api";
 
 export const CloseIcon = (): React.ReactElement => (
@@ -16,16 +17,16 @@ export const CloseIcon = (): React.ReactElement => (
  * ═══ ONE PERSON, IN A DRAWER (users board, drawing 1, right) ═══
  *
  * Everything that used to be eight buttons on a table row lives here: the roles (with Remove, the
- * type-ahead and "Copy from another user"), sign-in (password, PIN, phones), and mobile, Aadhaar and
- * the attendance link. The drawer only ASKS: every write is the parent's (`admin-users.tsx`), so the
+ * type-ahead and "Copy from another user"), sign-in (password, PIN, phones), and — in one "Attendance
+ * & ID" section since #1161 — mobile and Aadhaar edited in place and the map to the attendance machine. The drawer only ASKS: every write is the parent's (`admin-users.tsx`), so the
  * refusal rules — one place, where the eye is — stay in one file.
  *
  * Not a modal: on a desktop the list stays usable beside it. At 900 px and below it is the whole
  * page (`admin-users.css`). Escape closes it when focus is inside it.
  */
 export function UserDrawer({
-  user, catalogue, assignableScope, identity, users, error,
-  onClose, onRevoke, onAssign, onCopy, onReset, onPhones, onIdentity, onDeactivate, onReactivate,
+  user, catalogue, assignableScope, identity, aadhaarConfigured, users, error,
+  onClose, onRevoke, onAssign, onCopy, onReset, onPhones, onIdentityChanged, onDeactivate, onReactivate,
 }: {
   user: WireAdminUser;
   /** Undefined when the catalogue is refused (403) or still loading: no assign controls at all. */
@@ -33,6 +34,8 @@ export function UserDrawer({
   assignableScope: string;
   /** `undefined`: the identity list is not readable; `null`: readable, nothing for this person. */
   identity: WireUserIdentity | null | undefined;
+  /** Whether the server can take an Aadhaar (its linking key is set up). */
+  aadhaarConfigured: boolean;
   users: readonly WireAdminUser[];
   /** A refusal that belongs here, because this is where the person is looking. */
   error: string | null;
@@ -42,7 +45,8 @@ export function UserDrawer({
   onCopy: (from: WireAdminUser, keys: string[]) => Promise<void>;
   onReset: (kind: "password" | "pin") => void;
   onPhones: () => void;
-  onIdentity: () => void;
+  /** A save in the "Attendance & ID" section succeeded: the parent shows `said` and refreshes. */
+  onIdentityChanged: (said: string) => void;
   onDeactivate: () => void;
   onReactivate: () => Promise<void>;
 }): React.ReactElement {
@@ -148,19 +152,21 @@ export function UserDrawer({
 
         <section aria-labelledby="au-id-h">
           <h3 id="au-id-h" className="sh">{t("adminUsers.drawer.idTitle")}</h3>
-          {identity !== undefined && (
+          {identity === undefined ? (
+            <p className="hint" style={{ margin: 0 }}>{t("adminUsers.drawer.identityUnreadable")}</p>
+          ) : (
             <>
-              <div className="kv"><span>{t("adminUsers.drawer.mobile")}</span><span className="mo">{maskMobile(identity?.mobile ?? null) ?? "—"}</span></div>
-              <div className="kv"><span>{t("adminUsers.drawer.aadhaar")}</span><span className="mo">{shortAadhaar(identity?.aadhaar ?? null) ?? "—"}</span></div>
+              <IdentityFields user={user} identity={identity} aadhaarConfigured={aadhaarConfigured} onChanged={(_next, said) => onIdentityChanged(said)} />
               <div className="kv">
                 <span>{t("adminUsers.drawer.attendance")}</span>
                 <span data-testid="admin-drawer-attendance" style={{ fontWeight: 600, color: LINK_COLOUR[identity?.attendance ?? "not_linked"] }}>
                   {t(`adminUsers.identity.state.${identity?.attendance ?? "not_linked"}`)}
                 </span>
               </div>
+              {identity?.attendance === "two_matches" && <p className="hint" style={{ margin: 0, color: "var(--gold)" }}>{t("adminUsers.identity.stateWhy.two_matches")}</p>}
+              <AttendanceMap user={user} onDone={onIdentityChanged} />
             </>
           )}
-          <button type="button" className="link" data-testid={`admin-identity-${user.username}`} onClick={onIdentity}>{t("adminUsers.drawer.editIdentity")}</button>
         </section>
 
         {error !== null && <p role="alert" data-testid="admin-row-error" className="err">{error}</p>}

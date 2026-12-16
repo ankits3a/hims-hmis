@@ -3,6 +3,7 @@ import type {
   WireImportResult, WireItemRequest, WireOverBookCard, WireReorderLine, WireShelfView, WireStoresCategory, WireStoresItem, WireStoresPickers,
   WireStoresShelf, WireStoresStore, WireTicket, WireTicketTimeline, WireCustodyResult, WirePorterRow, WireCustodyLookup, WireReturnTicket, WireLateScan,
   WireGatePass, WireGatePassForm, WireGatePassLookup, WireGatePassScanResult, WireTowerSummary, WireTowerView,
+  WireBulkBatch, WireBulkMatch, WireBulkSetup, WireBulkSummary, WireStockItem, WireStoresStock, WireStoresToday, StoresTrackMode,
 } from "@hmis/contracts";
 import type { WireRenderedDocument } from "./print-api";
 
@@ -45,8 +46,11 @@ export const addCategory = (b: { code: string; name: string; nameHi?: string | n
   api("POST", "/stores/categories", b);
 export const listItems = (): Promise<{ items: WireStoresItem[] }> => api("GET", "/stores/items");
 export const addItem = (b: {
-  code: string; name: string; class: string; baseUom: string; categoryId: string | null; trackMode: "expensed" | "shelf" | "durable" | null; searchAliases?: string[];
+  code: string; name: string; class: string; baseUom: string; categoryId: string | null; trackMode: StoresTrackMode | null; searchAliases?: string[];
 }): Promise<{ itemId: string }> => api("POST", "/stores/items", b);
+/** #1154 (R8, Setup's item drawer): the group, how it is kept and the other names — each its own audited act (decision 11). */
+export const editItem = (itemId: string, b: { categoryId?: string; trackMode?: string; searchAliases?: string[]; reason?: string | null }): Promise<{ ok: true }> =>
+  api("POST", `/stores/items/${enc(itemId)}`, b);
 export const importItems = (rows: { code: string; name: string; class: string; baseUom: string; category: string; trackMode: string; aliases?: string | null }[], dryRun: boolean): Promise<WireImportResult> =>
   api("POST", "/stores/items/import", { rows, dryRun });
 export const listStores = (): Promise<{ stores: WireStoresStore[] }> => api("GET", "/stores/stores");
@@ -126,3 +130,42 @@ export const scanGatePass = (code: string, act: "exit" | "entry", lines?: { item
 /* ── S3 (#1113): the control tower and the owner's one line ── */
 export const getTower = (): Promise<WireTowerView> => api("GET", "/stores/tower");
 export const getTowerSummary = (): Promise<WireTowerSummary> => api("GET", "/stores/tower/summary");
+
+/* ── #1164: add items in bulk from photos or any sheet ── */
+export const bulkSetup = (): Promise<WireBulkSetup> => api("GET", "/stores/bulk/setup");
+export const bulkBatches = (): Promise<{ batches: WireBulkSummary[] }> => api("GET", "/stores/bulk");
+export const startBulk = (): Promise<WireBulkBatch> => api("POST", "/stores/bulk", {});
+export const getBulk = (batchId: string): Promise<WireBulkBatch> => api("GET", `/stores/bulk/${enc(batchId)}`);
+export const addBulkPage = (batchId: string, b: { name: string; mimeType: "image/jpeg" | "image/png"; imageBase64: string }): Promise<WireBulkBatch> =>
+  api("POST", `/stores/bulk/${enc(batchId)}/pages`, b);
+export const readBulkPages = (batchId: string): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/read`, {});
+export const addBulkSheet = (batchId: string, b: {
+  name: string; sha256: string | null; rows: number; columns: Record<string, string>;
+  lines: { name: string; unit: string | null; qty: number | null; ratePaise: number | null; gstRateBps?: number | null; code: string | null; category: string | null; batchNo: string | null; expiry: string | null }[];
+}): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/sheet`, b);
+export const bulkPageImage = (batchId: string, sourceId: string): Promise<{ mimeType: string; imageBase64: string }> =>
+  api("GET", `/stores/bulk/${enc(batchId)}/pages/${enc(sourceId)}/image`);
+export const matchBulk = (lines: { name: string; unit?: string | null; code?: string | null }[]): Promise<{ matches: WireBulkMatch[] }> =>
+  api("POST", "/stores/bulk/match", { lines });
+export type BulkSaveLine = {
+  lineId: string; name: string; unit: string; qty: number | null; ratePaise: number | null;
+  use: { kind: "existing"; itemId: string } | { kind: "new"; code: string; class: string; category: string; trackMode: string; aliases?: string | null };
+};
+export const saveBulk = (batchId: string, b: { storeId: string | null; lines: BulkSaveLine[] }): Promise<WireBulkBatch> =>
+  api("POST", `/stores/bulk/${enc(batchId)}/save`, b);
+export const signBulk = (batchId: string): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/sign`, {});
+export const declineBulk = (batchId: string, reason: string): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/decline`, { reason });
+export const discardBulk = (batchId: string): Promise<WireBulkBatch> => api("POST", `/stores/bulk/${enc(batchId)}/discard`, {});
+/** The refusal's detail (`lines_refused` names each line), or null. */
+export function storesErrorDetail(e: unknown): Record<string, unknown> | null {
+  if (!(e instanceof ApiError)) return null;
+  const body = e.body as { detail?: unknown } | null;
+  return body !== null && typeof body === "object" && typeof body.detail === "object" && body.detail !== null ? body.detail as Record<string, unknown> : null;
+}
+
+/* ── #1154 (R2): Today and Stock ── */
+export const getToday = (): Promise<WireStoresToday> => api("GET", "/stores/today");
+export const getStock = (storeId?: string): Promise<WireStoresStock> =>
+  api("GET", storeId === undefined ? "/stores/stock" : `/stores/stock?store=${enc(storeId)}`);
+export const getStockItem = (itemId: string, storeId?: string): Promise<WireStockItem> =>
+  api("GET", `/stores/stock/${enc(itemId)}${storeId === undefined ? "" : `?store=${enc(storeId)}`}`);

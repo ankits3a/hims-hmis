@@ -1,5 +1,5 @@
 /**
- * MEDICAL CAMPS v1 (#1156, decision 0103) — the module's declared interface. A leaf: nothing imports it.
+ * MEDICAL CAMPS v1 (#1156, decision 0107) — the module's declared interface. A leaf: nothing imports it.
  */
 export { campsManifest } from "./manifest";
 export { CampsModule } from "./camps.module";

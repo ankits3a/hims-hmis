@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TeleHow, teleHowBody, teleHowFor, teleHowReady } from "../../components/tele-how";
 import type { TeleHowValue } from "../../components/tele-how";
 import { TeleDeskPay } from "../../components/tele-desk-pay";
 import { TeleMark } from "../../components/tele-mark";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { abhaCapability, guardianRelationKey, matchReasonKeys, matchReasonsDiscriminate, searchPatients } from "../../lib/patients-api";
+import { abhaCapability, guardianRelationLabel, matchReasonKeys, matchReasonsDiscriminate, searchPatients } from "../../lib/patients-api";
 import type { WirePatientHit } from "../../lib/patients-api";
 import {
   cancelAppointment, checkInAppointment, getContinuity, getSlots, listDayAppointments, listDoctors,
@@ -34,6 +34,7 @@ import { ScanSharePanel } from "../../components/abdm-scan-share";
 import type { WireAbhaFlow, WireShare } from "../../lib/abdm-api";
 import { EMPTY_COVERAGE, EMPTY_FORM, agePartsOf, ageOrDobText, ageReadingText, formAgeYears, formNeedsGuardian, parseAgeOrDob, useDesk } from "./session";
 import { RebookingRail } from "./rebooking-rail";
+import { InlinePreview } from "./search-preview";
 import { MoveDepartmentForm } from "./move-department";
 import { RegAllergies } from "./reg-allergies";
 import { useAuth } from "../../lib/auth";
@@ -103,7 +104,7 @@ function HitGuardian({ hit }: { hit: WirePatientHit }): React.ReactElement {
       </span>
     );
   }
-  const relation = t(guardianRelationKey(hit.guardian.relation, hit.administrativeGender), { defaultValue: hit.guardian.relation ?? "" });
+  const relation = guardianRelationLabel(t, hit.guardian.relation, hit.administrativeGender);
   return (
     <span title={`${relation}: ${hit.guardian.name}`} data-testid="hit-guardian">
       <span style={{ color: "var(--dim)" }}>{relation}:</span>{" "}
@@ -184,6 +185,30 @@ function StageFind(): React.ReactElement {
   */
   const reasonsTellApart = matchReasonsDiscriminate(rows);
   const searched = term.length >= 2 && !hits.isFetching;
+  /*
+    #1208 — THE SELECTED ROW. Tied to the result set it was chosen in, so a new or changed set starts
+    on its top row again without an effect lagging one render behind. Clicking a row's body, or ↑ ↓
+    in the box, moves it; Enter and the ⏎ hint follow it; the left column previews it.
+  */
+  const [picked, setPicked] = useState<{ set: unknown; i: number }>({ set: undefined, i: 0 });
+  const selected = picked.set === hits.data && picked.i < rows.length ? picked.i : 0;
+  const select = (i: number): void => setPicked({ set: hits.data, i });
+  /* A click on a row hands focus back to the box, so ↑ ↓ and Enter go on working from there. */
+  const box = useRef<HTMLInputElement>(null);
+  const selectedHit = rows[selected] ?? null;
+  /*
+    #1212 — ON THE NARROW DESK the preview opens UNDER A TAPPED ROW, and only there: nothing opens by
+    itself when results arrive, a tap on another row moves it, a tap on the open row closes it. The
+    selection above still drives Enter and the ⏎ hint for a keyboard; it previews nothing here.
+  */
+  const [opened, setOpened] = useState<{ set: unknown; i: number } | null>(null);
+  const openIndex = opened !== null && opened.set === hits.data && opened.i < rows.length ? opened.i : null;
+  const previewHit = d.phone ? (openIndex === null ? null : rows[openIndex] ?? null) : selectedHit;
+  const previewId = previewHit?.id ?? null;
+  useEffect(() => {
+    if ((d.s.preview?.id ?? null) !== previewId) d.patch({ preview: previewHit });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id; the hit object is re-created per fetch
+  }, [previewId]);
 
   return (
     <div style={{ maxWidth: 860 }}>
@@ -193,6 +218,7 @@ function StageFind(): React.ReactElement {
       </div>
 
       <input
+        ref={box}
         autoFocus
         className="in"
         style={{ height: 52, marginTop: 16, fontSize: 16 }}
@@ -200,8 +226,10 @@ function StageFind(): React.ReactElement {
         value={s.query}
         onChange={(e) => d.patch({ query: e.target.value })}
         onKeyDown={(e) => {
-          const top = rows[0];
-          if (e.key === "Enter" && top !== undefined) { e.preventDefault(); d.hold(personOf(top)); }
+          if (rows.length === 0) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); select(Math.min(rows.length - 1, selected + 1)); return; }
+          if (e.key === "ArrowUp") { e.preventDefault(); select(Math.max(0, selected - 1)); return; }
+          if (e.key === "Enter" && selectedHit !== null) { e.preventDefault(); d.hold(personOf(selectedHit)); }
         }}
       />
 
@@ -243,9 +271,17 @@ function StageFind(): React.ReactElement {
           <div
             key={hit.id}
             className="box"
+            data-testid="hit-row"
+            aria-selected={i === selected}
+            onClick={() => {
+              select(i);
+              /* On a phone, focusing the box would raise the keyboard over the preview just opened. */
+              if (d.phone) { setOpened(openIndex === i ? null : { set: hits.data, i }); return; }
+              box.current?.focus();
+            }}
             style={{
-              display: "flex", alignItems: "center", gap: 13, padding: "12px 15px",
-              ...(i === 0 ? { borderColor: "var(--green)", boxShadow: "0 0 0 3px var(--green-soft)" } : {}),
+              display: "flex", alignItems: "center", gap: 13, padding: "12px 15px", cursor: "pointer",
+              ...(i === selected ? { borderColor: "var(--green)", boxShadow: "0 0 0 3px var(--green-soft)" } : {}),
             }}
           >
             <div style={{
@@ -305,9 +341,10 @@ function StageFind(): React.ReactElement {
                 </span>
               )) : null}
             </div>
-            <button className={i === 0 ? "sec grn" : "sec"} onClick={() => d.hold(personOf(hit))}>
-              this is them{i === 0 ? <span className="kb">⏎</span> : null}
+            <button className={i === selected ? "sec grn" : "sec"} onClick={(e) => { e.stopPropagation(); d.hold(personOf(hit)); }}>
+              this is them{i === selected ? <span className="kb">⏎</span> : null}
             </button>
+            {d.phone && openIndex === i ? <InlinePreview hit={hit} /> : null}
           </div>
         ))}
 

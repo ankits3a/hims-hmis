@@ -1,3 +1,4 @@
+import { storesRequestLabel } from "@hmis/contracts";
 import { waitingItem } from "../../kernel/desk/waiting";
 import { STORES_AUDIT_READ, STORES_AWARD_SIGN, STORES_INDENTS_APPROVE, STORES_SES_CONFIRM, STORES_SHELF_WORK } from "./access";
 import { flagsToReview } from "./auditor-agent";
@@ -34,7 +35,7 @@ function card(key: string, titleKey: string, tickets: TicketView[], href: (t: Ti
     key, band: "now", titleKey,
     stats: [{ key: "count", value: String(tickets.length), href: href(tickets[0]!).split("?")[0] ?? null }],
     rows: tickets.slice(0, MAX_ROWS).map((t) => ({
-      id: t.id, badge: t.priority === "emergency" ? "!" : null, title: t.indentNo,
+      id: t.id, badge: t.priority === "emergency" ? "!" : null, title: storesRequestLabel(t.indentNo),
       subtitle: `${t.department.name} · ${String(t.lines.length)}`, action, href: href(t),
       severity: t.priority === "emergency" ? "hot" : t.priority === "urgent" ? "warn" : null,
     })),
@@ -84,9 +85,9 @@ export const storesTakeBackDesk: DeskProvider = {
       ticketsComingBack(ctx.db, ctx.actor, ctx.now), returnsToReceive(ctx.db, ctx.actor), lateScansToConfirm(ctx.db, ctx.actor),
     ]);
     const rows = [
-      ...tickets.map((t) => ({ id: t.id, badge: null, title: t.indentNo, subtitle: t.department.name, action: "Open", href: "/stores/pick", severity: null })),
+      ...tickets.map((t) => ({ id: t.id, badge: null, title: storesRequestLabel(t.indentNo), subtitle: t.department.name, action: "Open", href: "/stores/pick", severity: null })),
       ...returns.map((r) => ({ id: r.transferId, badge: null, title: r.shelf.name, subtitle: String(r.lines.length), action: "Open", href: "/stores/pick", severity: null })),
-      ...late.map((l) => ({ id: l.handoffId, badge: null, title: l.indentNo, subtitle: "Late scan", action: "Open", href: "/stores/pick", severity: "warn" as const })),
+      ...late.map((l) => ({ id: l.handoffId, badge: null, title: storesRequestLabel(l.indentNo), subtitle: "Late scan", action: "Open", href: "/stores/pick", severity: "warn" as const })),
     ];
     if (rows.length === 0) return [];
     return [{ key: "stores.back", band: "now", titleKey: "stores.now.toTakeBack", stats: [{ key: "count", value: String(rows.length), href: "/stores/pick" }], rows: rows.slice(0, MAX_ROWS) }];
@@ -108,7 +109,7 @@ export const storesStuckDesk: DeskProvider = {
       key: "stores.stuck", band: "now", titleKey: "stores.now.stuck",
       stats: [{ key: "count", value: String(stuck.length), href: "/stores/tower" }],
       rows: stuck.slice(0, MAX_ROWS).map(({ card: c }) => ({
-        id: c.id, badge: c.priority === "emergency" ? "!" : null, title: c.indentNo,
+        id: c.id, badge: c.priority === "emergency" ? "!" : null, title: storesRequestLabel(c.indentNo),
         subtitle: `${c.department.name} · ${c.clock!.kind} ${String(c.clock!.minutes)} min`, action: "Open", href: `/stores/tickets/${c.id}`,
         severity: "hot" as const,
       })),

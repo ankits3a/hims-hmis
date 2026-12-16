@@ -205,7 +205,7 @@ describe("ALL_MANIFESTS is the one manifest list (Plan 11d D2)", () => {
       "doctor-desk",
       // STORES S1 (#1111, decision 0099) — appended. A leaf over materials (through its index); nothing imports it.
       "stores",
-      // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd (through their indexes).
+      // MEDICAL CAMPS (#1156, decision 0107) — appended. A leaf over patients and opd (through their indexes).
       "camps",
     ]);
     expect(ALL_MANIFESTS).toHaveLength(28); // MEDICAL CAMPS (#1156): 28; STORES S1 (#1111): 27; DOCTOR DESK DD-0: 26; TEST ORDERING: 25; STAFF ATTENDANCE: 24; PHASE R R1: 23, the roster; PLAN 16c T1: 20 -> 21, the pharmacy; PLAN 18c T1: 22, the AERB registers

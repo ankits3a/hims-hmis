@@ -1,11 +1,15 @@
 import { Module } from "@nestjs/common";
 import { StoresAssetsController } from "./assets.controller";
+import { StoresBulkController } from "./bulk.controller";
 import { StoresBuyerAgentController } from "./buyer-agent.controller";
 import { StoresBuyingController } from "./buying.controller";
 import { StoresBuyingDeskController } from "./buying-desk.controller";
 import { StoresPayingController } from "./paying.controller";
 import { StoresPlannerController } from "./planner.controller";
 import { StoresController } from "./stores.controller";
+import { StoresGoodsInController } from "./goods-in.controller";
+import { StoresFloorController } from "./floor.controller";
+import { StoresTodayController } from "./today.controller";
 import { registerStoresPrinting } from "./voucher";
 import type { OnModuleInit } from "@nestjs/common";
 
@@ -22,9 +26,15 @@ import type { OnModuleInit } from "@nestjs/common";
   // S6a (#1116): the paying desk (`paying.controller.ts`, `/stores/pay/*`); it also loads the service-entry reader and the
   // payment-hold hooks materials asks (`service-entries.ts`, `holds.ts`, registered at import).
   // S7 (#1117): the stock planner (`planner.controller.ts`, `/stores/planner/*`).
+  // #1164: add items in bulk from photos or any sheet (`bulk.controller.ts`, `/stores/bulk/*`).
+  // #1154 (R2): Today and Stock (`today.controller.ts`, `/stores/today`, `/stores/stock`, `/stores/stock/:itemId`).
+  // #1154 (R3): Requests, Receive goods and Counts (`goods-in.controller.ts`: request-board, tickets/:id/slip, goods-in, counts).
+  // #1154 (R7): the store floor's reads (`floor.controller.ts`: tickets/:id/pick, custody/done-today).
   controllers: [
     StoresController, StoresAssetsController, StoresBuyingController, StoresBuyingDeskController, StoresBuyerAgentController, StoresPayingController,
-    StoresPlannerController,
+    StoresPlannerController, StoresBulkController, StoresTodayController,
+    StoresGoodsInController,
+    StoresFloorController,
   ],
 })
 export class StoresModule implements OnModuleInit {

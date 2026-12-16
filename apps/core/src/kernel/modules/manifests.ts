@@ -199,7 +199,7 @@ export const ALL_MANIFESTS: readonly ModuleManifest[] = [
   // at hospital scope; `stores.shelf.read` and `.work` asked at a shelf's department), one menu entry (`/stores`),
   // no subscription, no job — app-only, the `aerb` shape.
   storesManifest,
-  // MEDICAL CAMPS (#1156, decision 0103) — appended. A leaf over patients and opd: six permissions, one menu
+  // MEDICAL CAMPS (#1156, decision 0107) — appended. A leaf over patients and opd: six permissions, one menu
   // entry (`/camps`), no subscription, no job — app-only, the `stores` shape.
   campsManifest,
 ];

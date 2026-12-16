@@ -2,12 +2,13 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentDock, logged } from "../agent-dock";
 import { useCopilot } from "../../lib/use-copilot";
+import { requestLabel } from "../../lib/stores-request";
 import type { AgentLine } from "../agent-dock";
 import type { CopilotProposal } from "../../lib/copilot-api";
 import type { CopilotStoresPlaces, CopilotStoresReorderPick, CopilotStoresTickets } from "@hmis/contracts";
 
 /**
- * #1113 (S3) — THE STORES CONCIERGE, docked on the tower and on a department's shelf.
+ * #1113 (S3) — THE STORES CONCIERGE. Since #1154 it is the dock at the foot of every Stores screen (`stores-screen.tsx`).
  *
  * The same copilot every desk asks (`useCopilot`). Seven questions, all routed by the phrasebook; the server
  * answers with keys and numbers from its own reads. Under the answer it shows what the tool handed back:
@@ -19,7 +20,7 @@ import type { CopilotStoresPlaces, CopilotStoresReorderPick, CopilotStoresTicket
 const isKind = (p: unknown, kind: string): boolean => typeof p === "object" && p !== null && (p as { kind?: unknown }).kind === kind;
 
 export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar" }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [log, setLog] = useState<AgentLine[]>([]);
   const onNote = useCallback((text: string) => { setLog((l) => logged(l, text)); }, []);
   const terms = useCallback((): string[] => [], []);
@@ -52,7 +53,7 @@ export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar"
       )}
       {tickets !== null && tickets.tickets.length > 0 && (
         <p data-testid="stores-copilot-tickets" className="m-0 text-xs" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {tickets.tickets.join(" · ")}
+          {tickets.tickets.map((no) => requestLabel(no, i18n.language)).join(" · ")}
         </p>
       )}
       {pick !== null && !copilot.busy && (
@@ -90,7 +91,7 @@ export function StoresCopilot({ variant = "panel" }: { variant?: "panel" | "bar"
         log={log}
         onAsk={(q) => { setChosen(null); copilot.ask(q); }}
         placeholder={t("stores.tower.askStores")}
-        idle={t("stores.tower.askStores")}
+        idle={t("stores.tower.dockIdle")}
         panel={places === null && tickets === null && pick === null ? undefined : produced}
       />
     </div>

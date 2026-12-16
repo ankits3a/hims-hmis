@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { usePalette } from "../components/command-palette";
+import { useDockMounted } from "./dock-presence";
 
 function isTypingTarget(el: EventTarget | null): boolean {
   return el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
@@ -195,22 +196,27 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }): R
  * listener in the shell binds it (the strip's Release is a button), so it was a keycap that lies on
  * every shell screen. Omitted `can` keeps the old unfiltered legend for mounts with no auth context.
  */
-export function ShortcutLegend({ can }: { can?: (permission: string) => boolean } = {}): React.ReactElement {
+export function ShortcutLegend({ can }: { can?: (permission: string) => boolean } = {}): React.ReactElement | null {
   const { t } = useTranslation();
   const reach = (permission: string): boolean => can === undefined || can(permission);
   const screenKeys = useSyncExternalStore(subscribeScreenKeys, readScreenKeys, readScreenKeys);
+  // #1154 (owner 2026-12-08: "agent desk becomes the only footer") — while an `AgentDock` is mounted it IS the footer:
+  // no row of keycaps under it. The dock carries the keys that work there itself (F2, `/`). See `dock-presence.ts`.
+  const docked = useDockMounted();
+  if (docked) return null;
   // PARITY P3 — a screen that registers its own keys (`useScreenKeys`) gets them here instead of
   // the front desk's: F4 / F7 / Ctrl+⏎ / "release the patient" mean nothing on the pharmacy office.
   if (screenKeys !== null) {
     return (
-      <footer className="no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500" data-testid="shortcut-legend-screen">
+      <footer className="shortcut-legend no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500" data-testid="shortcut-legend-screen">
         <span>{t("shortcuts.search")}</span>
         {screenKeys.map((k) => <span key={k}>{k}</span>)}
       </footer>
     );
   }
+  // #1154 — `shortcut-legend`: the shell's 700 px (phone) block hides it; a phone has none of these keys.
   return (
-    <footer className="no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500">
+    <footer className="shortcut-legend no-print flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-1 text-xs text-neutral-500">
       <span>{t("shortcuts.search")}</span>
       {reach("patients.register") ? <span>{t("shortcuts.new")}</span> : null}
       {reach("opd.appointments.read") ? <span>{t("shortcuts.book")}</span> : null}
@@ -245,4 +251,38 @@ export function useScreenKeys(labels: readonly string[]): void {
     setScreenKeys(key === "" ? [] : key.split("\u0000"));
     return () => setScreenKeys(null);
   }, [key]);
+}
+
+/*
+ * #1168 — THE HEADER'S SEARCH BUTTON NAMES A KEY THAT WORKS ON THE SCREEN UNDER IT. `/` opens the search on every
+ * shell screen (`shouldOpenPalette`, above). F8 opens it only where a screen binds it — every Stores screen
+ * (`StoresDock`) and the pharmacy office's Today — because the shell leaves F8 to each seat (§4d reserves it for take
+ * payment on a billing seat; see the F8/F9 note in `KeyboardProvider`). The keycap used to read F8 everywhere, so on
+ * most screens it taught a key that did nothing. A screen whose F8 opens the search calls `useF8OpensSearch()` while
+ * that binding is live; the header reads `useSearchKeycap()`. A count, not a flag: two such mounts may overlap.
+ */
+let f8SearchBinders = 0;
+const keycapListeners = new Set<() => void>();
+function subscribeKeycap(fn: () => void): () => void {
+  keycapListeners.add(fn);
+  return () => { keycapListeners.delete(fn); };
+}
+function readKeycap(): "F8" | "/" {
+  return f8SearchBinders > 0 ? "F8" : "/";
+}
+
+export function useF8OpensSearch(active = true): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    f8SearchBinders += 1;
+    for (const fn of keycapListeners) fn();
+    return () => {
+      f8SearchBinders -= 1;
+      for (const fn of keycapListeners) fn();
+    };
+  }, [active]);
+}
+
+export function useSearchKeycap(): "F8" | "/" {
+  return useSyncExternalStore(subscribeKeycap, readKeycap, readKeycap);
 }

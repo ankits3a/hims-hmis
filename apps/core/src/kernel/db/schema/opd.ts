@@ -625,7 +625,7 @@ export const opdEncounters = pgTable(
     abandonedAt: timestamp("abandoned_at", { withTimezone: true }),
     abandonReason: text("abandon_reason"),
     /**
-     * MEDICAL CAMPS #1156 (decision 0103) — the camp pass this visit used, if any. The pass made the
+     * MEDICAL CAMPS #1156 (decision 0107) — the camp pass this visit used, if any. The pass made the
      * visit a free `revisit` (`opd/visit-pass.ts`); billing reads this column so a pass visit is never
      * charged, even if a revisit fee is priced later. ONE live visit per pass is the partial unique
      * index below; a visit that ends `abandoned` drops out of it, which is how the pass is given back.
@@ -664,7 +664,7 @@ export const opdEncounters = pgTable(
 );
 
 /**
- * MEDICAL CAMPS #1156 (decision 0103) — A FREE-VISIT PASS. One consult in any OPD department, free,
+ * MEDICAL CAMPS #1156 (decision 0107) — A FREE-VISIT PASS. One consult in any OPD department, free,
  * inside `[valid_from, valid_to]`. OPD owns it because OPD owns the free visit it grants, as it owns
  * the internal-referral window; `modules/camps` issues it through opd's index (`source = 'camp'`,
  * `source_ref` = the camp). Only `appointment_id` is ever set later; "used" is DERIVED from the live visit

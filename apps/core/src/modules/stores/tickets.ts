@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
-import { newId } from "@hmis/contracts";
+import { newId, storesRequestLabel } from "@hmis/contracts";
 import { istDayWindow } from "../../kernel/approvals/cumulative";
 import { raiseNotice } from "../../kernel/alerts/notices";
 import { withTx } from "../../kernel/db/client";
@@ -71,9 +71,13 @@ export const deliveredSentBack = (n: number): readonly [string, string] => [`Del
 /** The issue voucher with the label QR (spec "To pick": Issue prints the voucher and label). Rendered by `voucher.ts`. */
 export const ISSUE_VOUCHER_DOCUMENT = "stores_issue_voucher";
 
+/**
+ * #1154 (D6) — the notice names the request the one way ("अनुरोध 0019" in the Hindi line; the English title is the
+ * act's word alone), never by its full number: that lives on the timeline the notice opens (`refId`).
+ */
 export async function notify(tx: Tx, userId: string, words: readonly [string, string], indent: { id: string; indentNo: string }, key: string, now: Date): Promise<void> {
   await raiseNotice(tx as unknown as Db, {
-    userId, kind: NOTICE_KIND, title: words[0], body: `${words[1]} · ${indent.indentNo}`,
+    userId, kind: NOTICE_KIND, title: words[0], body: `${words[1]} · ${storesRequestLabel(indent.indentNo, "hi")}`,
     refType: "store_indent", refId: indent.id, sourceKey: `stores-ticket:${indent.id}:${key}`, at: now,
   });
 }

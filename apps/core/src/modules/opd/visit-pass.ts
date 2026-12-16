@@ -12,7 +12,7 @@ import { istDate } from "./time";
 import type { Db, Tx } from "../../kernel/db/client";
 
 /**
- * ═══ MEDICAL CAMPS #1156 (decision 0103) — THE FREE-VISIT PASS ═══
+ * ═══ MEDICAL CAMPS #1156 (decision 0107) — THE FREE-VISIT PASS ═══
  *
  * A camp patient leaves with a pass: ONE consult in any OPD department, free, until the 15th IST day
  * after the camp. OPD owns it because OPD owns the free visit it grants, exactly as it owns the

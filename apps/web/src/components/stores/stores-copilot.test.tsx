@@ -29,7 +29,7 @@ afterEach(() => { setToken(null); vi.unstubAllGlobals(); });
 it("says a lane, a clock and the next step in the tower's words, and an empty holder as nobody", () => {
   const t = (k: string): string => `T(${k})`;
   expect(sayParams("copilot.answer.storesTicketWhere", { ticket: "MIN2611190007", lane: "in_transit", holder: "", minutes: 12, next: "receive" }, t, "en"))
-    .toEqual({ ticket: "MIN2611190007", lane: "T(stores.tower.lane.in_transit)", holder: "T(stores.tower.nobody)", minutes: 12, next: "T(stores.tower.next.receive)" });
+    .toEqual({ ticket: "Request 0007", lane: "T(stores.tower.lane.in_transit)", holder: "T(stores.tower.nobody)", minutes: 12, next: "T(stores.tower.next.receive)" });
   expect(sayParams("copilot.answer.storesTicketStuck", { ticket: "MIN1", clock: "approval", minutes: 61, holder: "Ramesh" }, t, "en").clock).toBe("T(stores.tower.clock.approval)");
 });
 
@@ -55,5 +55,6 @@ it("a reorder is a tap on the shelf and a tap on Send, and only Send reaches /co
   expect(send).toHaveTextContent("Send");
   await user.click(send);
   await waitFor(() => expect(calls.find((c) => c.key === "POST /api/copilot/confirm")?.body).toEqual({ proposal }));
-  expect(await screen.findByText("Sent: MIN2611190009.")).toBeInTheDocument();
+  // #1154 (D6): the server names the full number; the reader is told "Request 0009".
+  expect(await screen.findByText("Sent: Request 0009.")).toBeInTheDocument();
 });

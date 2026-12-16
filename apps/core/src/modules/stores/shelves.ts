@@ -136,6 +136,13 @@ async function open(
   return { ledgerEntryIds: posted.ledgerEntryIds };
 }
 
+/**
+ * #1164 — the store's opening count, posted by the SECOND person of a bulk-add batch (`bulk.ts` `signBulkOpening`),
+ * in their transaction: the same rules as `openStore` (once per store, under the store's row lock; positive whole
+ * quantities; each item once), the same `open` act. The caller has checked who may sign.
+ */
+export { open as postStoreOpening };
+
 /** Decision 10: a shelf's opening count, once, with no charge (no cost centre). The department's own act. */
 export async function openShelf(db: Db, actor: Actor, shelfId: string, lines: readonly { itemId: string; qty: number }[], now: Date): Promise<{ ledgerEntryIds: string[] }> {
   const shelf = await requireShelf(db, shelfId);

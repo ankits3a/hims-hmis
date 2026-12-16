@@ -1,7 +1,7 @@
 import type { ModuleManifest } from "../../kernel/modules/manifest";
 
 /**
- * MEDICAL CAMPS v1 (#1156, decision 0103) — a leaf module. It reaches `patients` (registration), `opd`
+ * MEDICAL CAMPS v1 (#1156, decision 0107) — a leaf module. It reaches `patients` (registration), `opd`
  * (the doctor, the hospital slot and the free-visit pass) and nothing reaches into it.
  *
  * Six permissions, one per job at a camp:

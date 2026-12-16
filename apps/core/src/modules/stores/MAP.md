@@ -18,7 +18,8 @@ Specs: `docs/specs/stores-programme.md`, `docs/specs/1111-stores-masters-shelves
 `docs/specs/1112-stores-tickets-custody.md` (S2, built: S2a and S2b), `docs/specs/1119-stores-gate-passes.md` (S2c, built),
 `docs/specs/1113-stores-control-tower.md` (S3, built), `docs/specs/1114-stores-asset-passport.md` (S4, built: S4a and S4b),
 `docs/specs/1115-stores-buying-desk.md` (S5, built: S5a, S5b, S5c),
-`docs/specs/1116-stores-paying-desk.md` (S6, built: S6a, S6b, S6c), `docs/specs/1117-stores-stock-planner.md` (S7, built).
+`docs/specs/1116-stores-paying-desk.md` (S6, built: S6a, S6b, S6c), `docs/specs/1117-stores-stock-planner.md` (S7, built),
+`docs/specs/1164-stores-bulk-items.md` (bulk add from photos or sheets, built).
 
 ## 1. Purpose
 One master register for every non-drug item the hospital keeps ("even a dustbin"), the central store, and the
@@ -334,6 +335,31 @@ department shelves every department (housekeeping included) receives from. Pharm
   phone shows "Not your department: ask <names>". A fault may carry a photo (document store key on the event).
 - Receive: a ticket line's `units` (still in transit) let the receiver scan what arrived; `unitIds` go with the line.
 
+## 10c+. Assets in the board's look (#1154 phase 2, slice R9; Assets.dc.html, Shelf.dc.html; surfaces + three additive reads)
+- Web files: `apps/web/src/screens/stores-assets-list.tsx` (`/stores/assets`: search, chips All · Service due · Not seen in a round ·
+  Under repair · Scrap to sign (· Scrap to finish when > 0) · Exports (only `stores.assets.export`), rows TAG · ITEM · WHERE · WHO HAS
+  IT · STATE, the passport drawer, Start a verification round drawer, Exports view), `apps/web/src/screens/stores-asset-passport.tsx` (the passport: the
+  drawer and the phone page share it; acts only as `can` allows: Move to another place, Log a repair, Ask to scrap, Report fault,
+  Accept; quiet: Add details, Print label, Withdraw / Back in use, Regulator paper; the open scrap's panel with Dispose / Write off),
+  `apps/web/src/screens/stores-assets-phone.tsx` (`/stores/asset`, `/stores/assets/round`, `/stores/assets/tag`, `/stores/condemn` = Scrap),
+  `apps/web/src/screens/stores-assets-kit.tsx` (words, tones, `ScanBox`, every act's sheet), `apps/web/src/screens/stores-assets.css` (`.pp.sw.sa` list on R3's `.sw`; `.pp.sap`
+  phone pages, 760 px column on a desk). `apps/web/src/screens/stores-assets.tsx` re-exports them for the router (`StoresAssetList` is the route).
+- LOCKED: #1114 D20 renders `StoresAssets` and reads the tabs Register · Due · Verification · Condemnation · Exports: that old desk
+  is `apps/web/src/screens/stores-assets-desk.tsx` (`AssetDeskTabs`), framed as `StoresAssets`, and reachable from the list's foot ("Desk by tab"), as R4
+  kept the buying desk by step. "Condemnation" survives only as that tab's English word (`stores.assets.tab.condemnation`); the
+  screen is "Scrap". #1114 D19 reads the phone page: root `stores-asset` with inline `overflowX: hidden`, the card `asset-passport`
+  (the last four in bold is the only "0001"; Where and Who has it are the only "ICU shelf" / "ICU"), `asset-name` inline nowrap,
+  and `asset-next` now sits on the fact the next due date belongs to (warranty, service contract or calibration).
+- Reads added (additive, optional on the wire): passport `life` (every event, newest first, at most 100; `events` stays the last
+  five) and `boughtOn` (the delivery's invoice date, else challan date; null for an opening unit); register `serial` (search);
+  `WireTagLine.place` (the GRN's store); round `seenUnits` (scanned units, first scan first, open or closed). Test: `assets.test.ts`
+  "#1154 R9". No intent, grant or audit write changed. Not surfaced: `openUnit` (opening units already in the wards) — still no UI.
+- Rules on the surface: a row's state = open scrap ("Scrap: n of m signed", objected red, approved gold) › Missing? › what falls due
+  (short words) › the status word. "Last seen" = the newest `verified_seen` in `life`. The round without `?roundId=` lists open
+  rounds (Carry on), lets whoever `verificationRounds` returns departments for start one, and the last five finished; Finish asks
+  once and then explains Not seen (nothing changes on the books; 30 days unseen → the loss proposal, §10c).
+- `data-tour` ids: `assets-list`, `asset-scan`, `round-title`, `tag-title`, `scrap-title` (no role's tour points at them yet).
+
 ## 10d. The buying desk's front (S5a #1115; ruling 0099 Q4, decision 0101)
 - Purchase request (`purchase-requests.ts`, migration 0244): `stores_purchase_requests` + `_lines` written once; the
   decision is ONE `stores_purchase_request_stamps` row (unique per request: approved / declined / cancelled), so the stamp
@@ -580,6 +606,241 @@ department shelves every department (housekeeping included) receives from. Pharm
 - Night: `runPlannerNightIfDue` on the chaser's minute (02:00–07:00 IST, marker act `planner_night`, advisory lock).
 - Not built: chat intents (S3 D7 locks seven); "Buy now" urgency from a store-short shelf (edge 5: the draft shows "Store is
   short" only); per bed-day workload (IPD off production); item-substitution history transfer beyond S1 merge.
+
+## 10k. Add items in bulk (#1164, decision 0106; `bulk.ts`, `bulk.controller.ts`, `doc-reader.ts`, `kernel/inference/vision.ts`)
+- THE READER IS CALLER-NEUTRAL (`doc-reader.ts`; the GRN's "fill from the supplier's bill or sheet" is the next caller):
+  `readDocuments(db, deps, actor, { pages, sheets, context: { kind, preferItemIds }, intent, screen })` → matched lines
+  (`WireDocLine`: item match, qty, unit, rate, GST %, batch, expiry, box, `legible`, `confidence` high/check/low).
+  Pieces: `assertDocumentReadRoom` (vision_off / agent_paused / vision_cap, before any call), `readDocumentPages` (one
+  metered call per page under the caller's intent), `parseDocumentPage`, `sheetGridToDocLines` / `sheetLinesToDocLines`,
+  `matchDocumentLines` / `matchDocumentNames`, `docReadState`. It writes nothing; storing images and lines is the
+  caller's. `preferItemIds` (a supplier's or PO's items) only breaks a near-spelling tie; nothing about the supplier
+  goes to the model. The sheet rules are shared with the web: `packages/contracts/src/stores-sheet.ts` (`storesSheetMap`).
+- One table, `stores_bulk_batches` (migration 0252 in the lane; renumbered at merge): `sources` (name, kind, state; a
+  photo's bytes in the document store under `stores-bulk/YYYY/MM/<batch>/<source>.jpg`), `lines` (what was read: name,
+  unit, qty, rate, batch, expiry, `box` as page fractions), `saved` (created items, opening lines). Matching is NOT stored:
+  `viewOf` matches on every read (`matchDocumentLines`: code → name → alias → `similarNames` near → new with a suggested
+  category, track mode, class and code), so a line saved yesterday reads as matched today. `sameAs` marks a later line naming the same item.
+- Vision: kernel `visionReaderFromConfig(cfg.labSlip)` — the lab slip's provider, key and terms (0082), not lab's code
+  (lab-private). The model's reply is judged by `pageReply` (zod), which keeps the line fields and drops everything else.
+  Cap (0064): each page read is one `copilot_asks` row (intent `stores.bulk_read`, cost from the provider's tokens), so
+  `readCopilotGate` sums it; `readBulkPages` refuses `vision_cap` when pages × `pageCeiling` (4,000 in, 8,192 out)
+  exceed what is left, BEFORE any call. Copilot `draft`/`global` halt → `agent_paused`. No reader → `vision_off`.
+- Save: new lines → `importStoresItems` dry run (any refusal → `lines_refused`, detail names each `lineId`, nothing made)
+  then the real run (its own `import` act); ids found by code. Quantities with a store → `saved.opening`, status
+  `to_sign`, a notice (`stores.bulk_to_sign`, refType `stores_bulk_batch`) to the store's custodian-role holders.
+  Opening is ONCE per store (`hasOpeningBalance`, the `openStore` rule, D19 of #1111): a store already opened refuses
+  `already_opened` at Save, and again under the row lock at sign. TRAP: a batch can grow over days (more pages) as one
+  draft, precisely so the once-per-store opening is not hit by the second day's pages.
+- Sign: `requireSigner` — not `madeBy`/`confirmedBy` (`own_batch`), and the store's keeper (`tickets.ts` `keepsStore`)
+  or `stores.masters.manage`; posts through `shelves.ts` `postStoreOpening` (the S1 `open`, exported). Every batch ends
+  with ONE `bulk_batch` act (`after`: sources, madeBy, confirmedBy, signedBy, counts) — at Save when nothing waits, at
+  sign, decline or discard. Routes: building is `stores.masters.manage`; read, image, list, sign, decline are unguarded
+  at the route and asked inside (`mayRead`, `requireSigner`), the shelf-route posture.
+- Web `/stores/bulk` (`apps/web/src/screens/stores-bulk.tsx`, `apps/web/src/screens/stores-bulk-model.ts`): sheets are read in
+  the browser (CSV, .xlsx via `apps/web/src/lib/sheet-read.ts`); `mapColumns` places columns by heading (whole headings before prefixes) then by values, and asks
+  only about the rest (the pine bar). Photos are shrunk to ≤ 690 KB (the API's JSON body is 1 MB) and sent one page per
+  request, then read in one call. Reached from Setup (`/stores/setup`); the signer arrives by the notice (`?batch=`).
+
+## 10l. The redesign, slice R1 (#1154, spec `docs/specs/1154-stores-redesign.md`; surfaces only)
+- Menu: `apps/web/src/router.tsx` NAV group `stores` (after Pharmacy). Rows keep their grants (`apps/core/test/nav-parity.test.ts`); the shell's
+  dedup keeps the FIRST row a person may see per path, so `/stores` reads Home (materials head, storekeeper) or My shelf
+  (shelf grants at a department), and To approve sits above My shelf so an HOD meets it first. Paying desk is under
+  Billing; no Stores row under Admin or Desk. One Buying row (`/stores/buy`; R4 made it the one Buying screen).
+- `/stores` is the home (each person's links, `apps/web/src/lib/stores-links.ts`); the six masters tabs are Setup,
+  `/stores/setup` (`?tab=`, `?q=` filters Items), with Add items in bulk in its header.
+- F8 (`search-providers.ts`, on `storesManifest.search`): `stores.item` (`stores.masters.manage`, `searchStoresItems`),
+  `stores.request` (`materials.stock.read`, which `timeline.ts` `mayRead` admits everywhere), `stores.gate_pass`
+  (`stores.gatepass.raise`), `stores.asset` (`stores.assets.read`, tags from unit events incl. retags). Numbers match
+  at their END from 4 digits; a chip-scoped query returns nothing. Entities `stores_item|stores_request|gate_pass|asset`.
+- One request number: `packages/contracts/src/stores-request-no.ts` (`storesRequestLabel` → "Request 0019" / "अनुरोध 0019")
+  on notices (`tickets.ts` `notify`, the Hindi line; the English title stays the act's word, locked by S2a's acceptance
+  test), Now card rows (`desk.ts`), the issue slip (`voucher.ts`; the QR still carries the full number) and every web
+  screen (`apps/web/src/lib/stores-request.ts`). TRAP: copilot answer params keep the FULL number (it routes by it; S3's
+  acceptance pins it); the web formats `ticket` in `apps/web/src/lib/use-copilot.tsx` `storesParams`. The full number shows on the timeline only.
+- The dock: `AgentDockTitle` context (`apps/web/src/components/agent-dock.tsx`), provided once by `StoresDock` → "STORES AGENT".
+- R4, Buying as one screen (spec item 7): `/stores/buy` (`apps/web/src/screens/stores-buy.tsx`) is the only Buying screen;
+  `/stores/buying` is a forwarding route (`?award=`, `?po=`, `?exception=` carried; a desk `?tab=` becomes a chip). One
+  line per purchase through 7 steps; the purchase is DERIVED on the web (`apps/web/src/screens/stores-buy-model.ts`): an ask until Start buying
+  (`groupRequests`), then its group (RFQ → award → POs → bills). Drawer (`apps/web/src/screens/stores-buy-drawer.tsx`) = the step's S5 act,
+  offered from the server's own answers (to-approve list, `can.buy`, award `mine.canSign`, PO row `mayApprove`). The desk
+  read (`buying-desk.ts`) adds, read-only: group `asks` (no, priority, source, department) and line `estimateSource`; PO
+  `expectedDate`, `billedOn` (newest bill not draft/cancelled) and `mayApprove` (`awards.ts` `holdsTier`, now exported).
+  "Late from supplier" = a sent PO past its expected date (IST). Budgets, Suppliers, QC, Hand over and the old six tabs
+  ("Buying desk by step", `BuyingDeskTabs`; spec #1115 D19/D20 render `StoresBuying` directly) sit under More.
+
+## 10m. The redesign, slice R2 (#1154: Today, Stock, the central-store stock read; D2, D3)
+- `stock.ts` `centralStoreStock` is D3's read: per Stores item, the central store, the department shelves (in all and per
+  shelf), the other Stores places (sub, night) and in transit, each a sum of `stock_balances` (materials writes it in the
+  ledger row's tx), so the parts add up to the item's ledger. In transit = the item's balance at `IN-TRANSIT`: a Stores
+  item only travels between Stores places, so all of it there is a request on its way, a return, or an open short.
+  `stockList` / `stockItem` are the screen's reads on top (state against the usual stock AT the store looked at; expiring in
+  60 days; not moved in 90; the drawer's open transfers per request and the last 8 ledger rows with who). Gate:
+  `materials.stock.read` (or the masters) at hospital scope; the route asks `materials.stock.read`.
+- `today.ts` `storesToday` composes, never stores: the tower's `boardCards` (stuck, requested → to approve, approved/picking →
+  to pick, in transit → on the way; delivered is not a job), the central store's `item_stock_levels` at or under "order when
+  below", open POs to a Stores store due within 2 days / late / undated (DECIDED), counts counting or submitted at a Stores
+  place, and `holdsToClear` (its `not_permitted` means no "Bills on hold" chip). Tiles reuse `tower.ts` `numbersOf` (now
+  exported); "Delivered same shift" has no source (no shift end), so it is not on the wire. The setup card is the masters
+  holder's, null once all five steps are done (shelves = active org departments with a shelf).
+- Web: `/stores` is `StoresHome` (Today when `mayToday`, else `StoresDesk`); `/stores/stock` (`?item=` opens the drawer).
+  `apps/web/src/components/stores/stores-landing.tsx` sends a Stores-only person (`apps/web/src/lib/stores-links.ts` `storesOnly`) from `/` to Today once
+  per session (the doctor's Tower precedent). NAV: Today replaces Home for the masters/keeper; the Control tower row carries
+  `notWith` (hidden from whoever has Today); the night store and the auditor keep a Home row. `/stores/buy?item=` fills Ask to buy.
+- Joined with R3: Today draws "+ Receive goods" (`/stores/receive-goods`) and "Count the store" (`/stores/counts`) for the
+  grants of those menu rows; a request row opens its drawer (`/stores/requests?r=<indentId>`) for `stores.tower.read`
+  holders, else the pick list / the timeline as before. Menu: Today, To pick, Requests, Stock, Receive goods, Counts.
+
+## 10n. The redesign, slice R3: Requests, Receive goods, Counts (#1154 items 5–6, D4; `request-board.ts`, `goods-in.ts`)
+- Requests (`GET request-board`, `stores.tower.read`) is NOT a new ticket read: it maps `tower.ts` `boardCards` (ticket +
+  lane, `under`, minutes, holder), so the list, the tower, Stuck and the chaser agree. The drawer reads `GET tickets/:id`
+  (ticket + timeline); the web builds the courier steps (`apps/web/src/screens/stores-requests-model.ts` `courierSteps`).
+  "Packed" vs "On the way" = `custody.legs` (0 = still with the issuer). `GET tickets/:id/slip` = `renderIssueVoucher`
+  behind the timeline's read rule (null before issue).
+- Places (DECIDED): receive into kinds `central`/`sub`; count at `central`/`sub`/`night`; never a shelf (receipt into a
+  shelf is only `receiveAtShelf`, decision 7) and never a pharmacy store: `not_stores_place`. A drug or non-Stores item
+  on a delivery: `not_stores_line`.
+- `receiveGoods` = materials `captureGrn` (source `challan`, base unit, cost per base) in OUR tx + one `grn_capture` act;
+  nothing moves until the second person's `signStoresQc` / `postStoresGrn` (`grn-qc.ts`), so the 2 % price check
+  (`price_reason_required`, detail `lines[].index`), the PO approver/receiver pair and the two-person setting are unchanged.
+  "Save and finish later" is a browser draft per user (localStorage), never a GRN.
+- Counts: `startStoresCount` = materials `scheduleCount` at a Stores place (it picks the counter: never the scheduler or the
+  store's keepers — GEN-MAIN's `storekeeper` role holders never count it). Sheet, submit, review, adjustment request and
+  post stay on `/materials/counts/*`. `storesCounts` filters materials' lists to Stores places; pharmacy's lists are
+  untouched (a pharmacist assigned a GEN-MAIN sheet still sees it in the office, as the engine always allowed).
+- Controller `goods-in.controller.ts` is its own class so R2–R4 can add theirs beside it. Web: `/stores/requests` (`?r=`),
+  `/stores/receive-goods`, `/stores/counts` (`stores-work.css`, `.pp.sw` on ONE element: write `.pp.sw x`, not `.pp .sw x`;
+  inputs carry `.in` or desk-one's `.pp input:not(.in)…` rule out-ranks the screen's).
+
+## 10o. The redesign, slice R5 (#1154: onboarding and plain words; D8, D9)
+- Shared, module-agnostic: `apps/web/src/components/walkthrough/` — `GuideFrame` (wraps a screen's work: the "?" help
+  beside it on a desktop, a sheet at ≤ 900 px; hosts the walkthrough), `HelpButton` / `HelpTitleRow`, `EmptyState`,
+  `Walkthrough` (spotlight on a `data-tour` element, coach card, dots, Skip/Back/Next, side list), `types.ts` (a tour
+  and a help entry are i18n keys), `apps/web/src/components/walkthrough/notice-memory.ts`. Chrome strings: top-level `guide.*`.
+- Memory ON THE SERVER, no new table: a walkthrough is a one-time notice in the copilot's `copilot_notice_acks`
+  (`GET`/`POST /copilot/notice?key=`; no key = the staff notice). Keys and numbers: `packages/contracts/src/one-time-notices.ts`
+  `ONE_TIME_NOTICES` (1001+; never reuse a number); any other key is a 400. Skip and Finish are the same fact. A failed or
+  odd read starts nothing (only `seen: false` does).
+- Start rule: once per page load, when the server says unseen AND the tour's FIRST step's element is on the screen
+  (each role's first Stores screen), after the page has settled (450 ms without DOM change: the data is in). It plays the
+  steps whose elements are present. "Show me the walkthrough again" replays here, or navigates to the tour's `home`.
+- Stores registry: `apps/web/src/components/stores/stores-guide-data.ts` (tours per role: manager, storekeeper (the board's
+  five), ward, hod, porter, guard; help per screen id) + `apps/web/src/components/stores/stores-guide.tsx` (`storesTourRole` from grants, first match:
+  masters, stock.issue, indents.approve, shelf.*, carry, gatepass.scan; `StoresGuideFrame`, `StoresHelp`, `StoresTitleRow`).
+  Strings `stores.guide.tour.<role>.<step>` and `stores.guide.help.<screen>` (w1–w4 drawn English · Hindi).
+  `StoresScreen` wraps every docked screen; Today, Stock and the tower's wall wrap themselves. The bulk screen keeps its
+  own "?" (#1165). The buying desks (R4) and R3's screens get their "?" in pass 2.
+- `data-tour` ids: `today-list`, `today-chip-<kind>`, `today-row-<kind>` (first of each kind), `today-setup`,
+  `stores-dock`, `help-button`, `stores-links`, `stores-link-<last path part>`, `stores-my-shelves`, `approve-list`,
+  `approve-card`, `porter-list`, `porter-scan`, `porter-type`, `gate-title`, `gate-scan`, `gate-type`, `stock-list`.
+  R3 adds `stores-receive-goods` (the storekeeper's step 5 already prefers it).
+- Plain words (D9): the board's glossary in every `stores.*` / `nav.stores*` string, both languages; the scan is the
+  acceptance test. Four English strings stay, pinned by approved tests: `stores.gate.typeLast4` (#1119, #1114),
+  `stores.assets.tab.condemnation` (#1114 D20), `stores.buying.tab.rfqs` / `tab.awards` (#1115 D19); their Hindi follows
+  the glossary. Home links (`apps/web/src/lib/stores-links.ts`) read as the menu rows. Server notice titles (S2a's locked "Indent to
+  approve") are outside the locale scan.
+- Pass 2 (after R3/R4 joined): help, empty states and ids on Requests (`requests-list`), Receive goods (`goods-lines`),
+  Counts (`counts-list`) and Buying (`buy-list`, `buy-new`); Today's "+ Receive goods" is `stores-receive-goods`. The
+  Requests drawer's "Start picking" (state toPick + `materials.stock.issue`) claims and opens `/stores/pick?ticket=`.
+  Today: goods-arriving rows open `/stores/receive-goods?po=` (the order filled once, never over another saved draft);
+  count-due rows open `/stores/counts`. Menu (D1, coordinator's ruling): the To pick row before Requests carries
+  `notWith: stores.masters.manage`, a second To pick row after Requests is the manager's (the shell keeps the first per path).
+- D7: `StoresScreen` stamps `.pp stores-frame` + `data-lang` (paper-and-pine for every docked screen; the wall wears `.pp`
+  too). `apps/web/src/components/stores/stores-find.tsx` `StoresFind` = the search box on screens with no list search of
+  their own (in `StoresTitleRow` by default; typing or `/` opens F8's Stores finder). `stores-frame.css`: 44 px phone
+  targets with !important (older screens set min-height inline). TRAP: R4's `.pp:has(> .bu)` rules now go through
+  `> .gd-frame > .gd-work >`; any new `.pp:has(> x)` rule on a framed screen must too.
+
+## 10p. The redesign, phase 2 slice R6: the ward and department screens (#1154; surfaces only, no server change)
+- My shelf (`/stores/shelf/$shelfId`, and a department person's `/stores`: one shelf opens it, several list first,
+  `apps/web/src/screens/stores-shelf.tsx` `MyShelfHome`), Arriving (`/stores/receive`, `apps/web/src/screens/stores-arriving.tsx`), Ask for stock (`/stores/topup` and My
+  shelf's pinned button, `apps/web/src/screens/stores-topup.tsx` `AskForStock`), Service to confirm (`apps/web/src/screens/stores-services.tsx`), To approve
+  (`apps/web/src/screens/stores-approve.tsx`) — the board's Shelf.dc.html in `stores-ward.css` (`.pp.swd` on the root) with the shared pieces in
+  `apps/web/src/screens/stores-ward-kit.tsx`. `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresApprove` / `StoresReceive` (their old import path).
+- Reads beside the old ones, all existing: My shelf names the arriving request and porter from `tickets/to-receive` (matched by
+  transfer) and "Out · asked" from `shelves/:id/tickets`; Arriving's minutes come from each of my shelves' `arriving[].issuedAt`.
+- DECIDED: "Count due" = not counted at that shelf in 30 days (a shelf check's `lastCheckAt`), never-counted included.
+  Ask for stock: the planner's draft for the shelf, else the shelf's reorder draft; sent as the planner's Send only when the
+  draft goes exactly as drawn (every line ticked, nothing added, Routine; quantities may change), otherwise as the shelf's
+  own `raiseTicket` (the planner's draft stays until the night withdraws it). "Add to it" for a request waiting for the HOD
+  is offered on the reorder path only (as before). To approve shows no money (no read carries it); "Over budget" is a word.
+  Service to confirm: "Less was done" is the engine's short (quantity + one-line why); there is no query act.
+- Locked words kept (approved tests read them): Arriving's primary "Confirm", "Accept" / "Short" / "Wrong", the row on one
+  line inline (#1112 D24, #1154 D10 job 5); Ask's "Send" / "Sent" (#1117 D14); the shelf row's inline nowrap and "Used"
+  (#1111 D20). The rows keep the inline style; `stores-ward.css` lets the name wrap inside it.
+- Tours: ward `shelf-list` / `shelf-ask` / `shelf-arriving` (old ids as fallbacks), HOD `approve-list` / `approve-title`.
+
+## 10q. The redesign, phase 2 slice R7: the store floor (#1154; `floor.ts`, `floor.controller.ts`; surfaces + two reads)
+- Two READS, no write, no migration (`floor.ts`, controller `floor.controller.ts`, its own class like `goods-in.controller.ts`):
+  `GET tickets/:indentId/pick` = `pickList` (per line what the supplying store can issue now — materials' `sellableBatchesByItem`,
+  the same "available" and FEFO order `issueIndent` takes — at most 3 batches + `batchCount`; gate = `keepsStore`, as the claim);
+  `GET custody/done-today` = `porterDoneToday` (the reader's own carrier legs whose next hand-off or receipt is since IST midnight:
+  delivered / handed_on / taken_over / brought_back, with who and minutes carried; legs looked up one day back). Wire types
+  `packages/contracts/src/stores-floor.ts`; web client `apps/web/src/lib/stores-floor-api.ts`. Every act is the S2a/S2b/S2c intent it was.
+- Web (each screen its own file; `apps/web/src/screens/stores-tickets.tsx` re-exports `StoresPick`, `StoresTicketTimeline`, `StoresPorter` because the
+  routes and the locked D6 test import them from there): `apps/web/src/screens/stores-pick.tsx` (To pick = Pick.dc.html: chips To pick ·
+  Urgent · I am picking · Packed, waiting for porter (request board, `stores.tower.read`) · Night store; rows emergency → urgent →
+  routine, oldest first; the pick drawer: lines by item code (no bin master exists: DECIDED, the code orders the walk), the oldest
+  batch named when there are two or more, a send box capped at min(approved, available), one sentence per short line, "Issue" (the
+  locked D10 name; " and print slip" is aria-hidden) prints the slip as before, then "Hand to porter (scan)" shows the request's QR
+  (the slip's own payload, the indent number) + its last 4 on screen, "Stop picking" only closes: there is NO release intent, the
+  claim lapses at `lapsesAt` (said in a sentence); To take back and Late scans below the list, one tap each),
+  `apps/web/src/screens/stores-porter.tsx` (In my hands, phone-first like Shelf.dc.html: Scan to take — the lookup says take or hand_over; "Hand over"
+  shows the bag's QR for the next porter; Done today), `apps/web/src/screens/stores-gate.tsx` (Gate: opens on the camera (#1119 D6), the typed number in
+  its own card with a hint, a failed camera is a red LINE there and the Scan button retries; the pass card names to whom / from /
+  raised by / due back. Gate passes: search, chips All · Out now · Due back today · Overdue · Returned · Non-returnable, column heads,
+  drawer per pass (items, the gate's scans, Print pass, Close pass before it leaves), New pass as a drawer with labels above),
+  `apps/web/src/screens/stores-request-page.tsx` (`/stores/tickets/$indentId`: the Requests drawer's courier timeline and lines from
+  `apps/web/src/screens/stores-courier.tsx` (shared with `apps/web/src/screens/stores-requests.tsx`), then every step in full; times IST 24 h as the drawer's; no h1 while
+  loading — the locked D6 test reads the first h1). Pure half: `apps/web/src/screens/stores-floor-model.ts`; styles `apps/web/src/screens/stores-floor.css` (`.pk-*`, `.flr`,
+  `.gp-*`, `.rq-*`; `.flrw` sticks a drawer's foot 46 px above the Stores agent on a desk).
+- `data-tour` ids added: `pick-list`, `pick-row`, `pick-drawer`, `pick-porter`, `pick-chip-packed`, `passes-list` (storekeeper steps 3–4
+  also stand on To pick). Locale: `stores.floor.*` (one line after `stores.gate`, en/hi); `stores.guide.help.porter.s1b` names "Scan to take".
+
+## 10r. The redesign, phase 2 slice R8: Setup (#1154; board `Setup.dc.html`; surfaces only)
+- Web `/stores/setup` is `apps/web/src/screens/stores-setup.tsx` (+ `apps/web/src/screens/stores-setup-drawers.tsx`, `apps/web/src/screens/stores-setup-model.ts`, `apps/web/src/screens/stores-setup.css`);
+  `apps/web/src/screens/stores-desk.tsx` re-exports `StoresSetup` so `apps/web/src/router.tsx` did not move. Lists are Stock's `.stw` (search, chips, rows); drawers
+  are the Users screen's `.au-drawer wide` (`apps/web/src/screens/admin-users.css`, `CloseIcon`). Tabs keep R1's `?tab=` keys (`items`, `categories`,
+  `stores`, `shelves`, `par`, `requests`); `?q=` opens Items filtered. Default tab is Items (the board's).
+- Items chips: "No usual stock" = kept as counted stock with no usual stock at the CENTRAL store (`GET stores/stock`, as Stock
+  reads it; refused ⇒ the chip and column are left out). "Possible duplicates" = the merge agent's own pairs (`GET
+  pharmacy/office/items`, `materials.items.merge`; without it, no chip). Tab "Usual stock N" counts the central store's lines.
+- Item drawer: group / how it is kept / other names → `POST stores/items/:id` (`updateStoresItem`, an act each); name and
+  "Stop using" / "Use again" → materials `PATCH /materials/items/:id` (`materials.items.manage`); usual stock per store →
+  `POST stores/par`; "Merge into another item" → the existing item merge (preview, raise for the MS's approval, Merge now).
+- "+ New item": the name goes to `POST stores/bulk/match` (`matchDocumentNames`: matched / near `similarNames` ⇒ the gold
+  "looks like" card; new ⇒ group, unit, kept-as, type, code filled into boxes nobody typed in). Save = `POST stores/items`;
+  from an ask it also answers it `created`. "Type" (class) is shown though the board omits it: `class` is required.
+- Usual stock: ONE table per store or shelf (`GET stores/stock?store=` or `GET stores/shelves/:id`), edited in place, saved
+  together as one `POST stores/par` per changed line (a refused line keeps its typing and shows the server's reason).
+  "Suggestions" embeds `apps/web/src/screens/stores-par.tsx` `ParSuggestionsList`; `/stores/par` still renders it in its own page.
+- New item asks read `requestedByName` and `departmentName` (added to `listNewItemRequests`, a read). "Decline" is NOT
+  built: `stores_item_requests` CHECKs status in (open, created, use_existing) with a resolved item, so it owes a migration.
+- Help: `setup` (Items) + `setupGroups|Stores|Shelves|Usual|Asks`; the "?" follows the open tab. Tour ids `setup-tabs`,
+  `setup-new`, `setup-bulk`, `setup-list`, `setup-usual`; the manager tour's `setup` step also points at `setup-tabs` and a new
+  `items` step at `setup-new` (both skipped on Today).
+
+## 10s. The redesign, slice R10: the paying desk and the control tower (#1154 phase 2; surfaces only)
+- `/stores/pay` is the board's Paying artboard: `apps/web/src/screens/stores-pay.tsx` (+ `-drawer`, `-model`, `-parts`, `.css`;
+  `apps/web/src/router.tsx` points the route at `StoresPayDesk`). One list (no chip = the open book: bills, then deliveries to book), chips To
+  book · On hold · Due in 5 days (daysLeft ≤ 5, overdue too) · Ready to pay · Payment runs · Paid this month (IST month), "Show"
+  Stores / pharmacy, a drawer per record. Runs and payments are records in the list; Exports, MSME, tax tables and settings,
+  flags and the desk BY STEP are views (header button and More). `?bill=` opens that bill, `?run=` the owner's sheet, `?tab=`
+  the chip or view it was, `?flags=1` the flags.
+- The old desk stays as the "by step" view: `apps/web/src/screens/stores-paying.tsx` `PayingBySteps` (spec #1116's locked D9 reads its six tabs;
+  `StoresPaying` frames it alone, as D9/D10 render it). Both draw `apps/web/src/screens/stores-pay-parts.tsx` (AuthoriseSheet, RecordPayment,
+  BookBill), so neither can drift.
+- Reads (read-only, R10): the desk's `toBook[]` and `due[]` carry `source` (Stores / pharmacy / both: a Stores line is a
+  service or a tracked non-drug item, `holds.ts`'s rule) plus `invoiceNo` / `poNo` (optional on the wire for S6a's fixtures).
+  `GET /stores/pay/bills/:billId` = `paying-reads.ts` `payingBill`: materials' bill view (each line mismatch as numbers, received
+  not billed), GST total and rates, TDS (booked, or "no signed table"), the bank state (`vendors.bank` + `first_payment_allowed_at`,
+  the facts the KYC and cooling-off rules read), the S6a hold view, the open run carrying it.
+- "Add to a run" = materials' own run acts: the open draft's lines plus this bill at what it owes (`PATCH /materials/payment-runs/:id`),
+  else a new draft (`POST /materials/payment-runs`); materials refuses a held bill. TRAP fixed: `apps/web/src/lib/paying-api.ts` `runVendors` read
+  `.vendors` off `{ run }` (Record payment found no suppliers).
+- Tower (`apps/web/src/screens/stores-tower.tsx`, `stores.css` `.stores-tower`): the house look (paper, white panels, pills: gold attention, red out,
+  pine done); every request card and a request's red card open `/stores/requests?r=`; a lane draws only the cards that fit
+  (measured after drawing, the "+N more" room kept). Clock and number words are plain (`stores.tower.clock.*`, `n.*`).
 
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native

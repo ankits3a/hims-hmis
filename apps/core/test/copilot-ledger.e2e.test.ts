@@ -157,4 +157,20 @@ describe("E0.1 — every copilot ask leaves one ledger row", () => {
     await ask(clerk.token, { question: "what colour is the canteen wall" }).expect(200);
     expect(await rows()).toHaveLength(2);
   });
+
+  it("#1154 D8: a walkthrough is a one-time notice of its own (`?key=`), per user, apart from the staff notice; an unknown key is refused", async () => {
+    const as = (token: string) => ({
+      get: (q: string) => http().get(`/copilot/notice${q}`).set("Authorization", `Bearer ${token}`),
+      post: (q: string) => http().post(`/copilot/notice${q}`).set("Authorization", `Bearer ${token}`),
+    });
+    const tour = "?key=tour.stores.storekeeper";
+    expect((await as(clerk.token).get(tour).expect(200)).body).toEqual({ seen: false });
+    await as(clerk.token).post(tour).expect(204);
+    expect((await as(clerk.token).get(tour).expect(200)).body).toEqual({ seen: true });
+    expect((await as(stranger.token).get(tour).expect(200)).body).toEqual({ seen: false });
+    expect((await as(clerk.token).get("").expect(200)).body).toEqual({ seen: false });
+    expect((await as(clerk.token).get("?key=tour.stores.manager").expect(200)).body).toEqual({ seen: false });
+    await as(clerk.token).get("?key=anything.else").expect(400);
+    await as(clerk.token).post("?key=anything.else").expect(400);
+  });
 });

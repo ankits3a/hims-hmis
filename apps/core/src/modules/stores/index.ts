@@ -149,3 +149,27 @@ export { planCentral } from "./planner-central";
 export { plannerNightOf, runPlannerNight, runPlannerNightIfDue } from "./planner-night";
 export type { PlannerNightRun } from "./planner-night";
 export { storesTopUpDesk } from "./desk";
+// #1164 (decision 0106): add items, and a store's opening count, in bulk from photos or any sheet. The agent reads and
+// matches; a person confirms (Save, through `importStoresItems`); a second person signs the quantities.
+export {
+  BULK_MAX_LINES, BULK_MAX_PAGES, BULK_READ_INTENT, addBulkPage, addBulkSheet, bulkPageImage, bulkSetup, declineBulkOpening, discardBulkBatch,
+  getBulkBatch, listBulkBatches, matchBulkNames, readBulkPages, saveBulkBatch, signBulkOpening, startBulkBatch,
+} from "./bulk";
+export type { BulkDeps, BulkSaveLine } from "./bulk";
+// #1164: the caller-neutral document reader and line matcher (files + context in, matched lines out; writes nothing).
+// The bulk-add batch uses it; the GRN's "fill from the supplier's bill or sheet" is the next caller.
+export {
+  DOC_PAGE_PROMPT, DOC_PAGE_SCHEMA, DOC_READ_DEFAULT_CAP_INR, assertDocumentReadRoom, docPageCeilingMicroInr, docReadState, matchDocumentLines,
+  matchDocumentNames, normalUnit, parseDocumentPage, readDocumentPages, readDocuments, sheetGridToDocLines, sheetLinesToDocLines,
+} from "./doc-reader";
+export type {
+  DocLine, DocMatchContext, DocPage, DocPageFailure, DocPageResult, DocReadContext, DocReadDeps, DocSheetLineInput,
+} from "./doc-reader";
+// #1154 (spec items 3 and 4, slice R2): Today (one work list composed from the tower, the planner's levels, the POs,
+// the counts and the holds) and Stock (every Stores item: central store, departments, on the way — D3, from the ledger).
+export { ARRIVING_WITHIN_DAYS, storesToday } from "./today";
+export { EXPIRING_DAYS, NOT_MOVED_DAYS, STOCK_READ, USE_WINDOW_DAYS, centralStoreStock, stockItem, stockList } from "./stock";
+// #1154 (R3): Requests (the board's own read, the slip from the browser), Receive goods and Counts for Stores places only.
+export { goodsInView, goodsItems, receiveGoods, startStoresCount, storesCounts, storesPlacesFor } from "./goods-in";
+export type { GoodsInInput, StoresPlaceUse } from "./goods-in";
+export { issueSlip, requestBoard } from "./request-board";

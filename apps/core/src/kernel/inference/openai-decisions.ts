@@ -1,4 +1,6 @@
 import { InferenceUnavailable } from "./types";
+import { geminiDecisionsClient } from "./gemini-decisions";
+import type { GeminiDecisionsConfig } from "./gemini-decisions";
 import { openAiKeyFromFile } from "./openai-speech";
 import { typesafeClient } from "./typesafe";
 import type { ChoiceConfig } from "./typesafe";
@@ -181,7 +183,7 @@ export function chooserChain(clients: (ChoiceClient | null)[], minConfidence: nu
   };
 }
 
-export const CHOOSER_PROVIDERS = ["typesafe", "openai"] as const;
+export const CHOOSER_PROVIDERS = ["typesafe", "openai", "gemini"] as const;
 export type ChooserProvider = (typeof CHOOSER_PROVIDERS)[number];
 
 /**
@@ -192,6 +194,8 @@ export function chooserFor(input: {
   order: ChooserProvider[];
   typesafe: ChoiceConfig;
   decisions: DecisionsConfig;
+  /** Decision 0108 — Google's Gemini Decisions API; its key is in its own config (null ⇒ skipped). */
+  gemini: GeminiDecisionsConfig;
   openaiKeyFile: string | null;
   minConfidence: number;
   /**
@@ -203,11 +207,15 @@ export function chooserFor(input: {
   const build: Record<ChooserProvider, () => ChoiceClient | null> = {
     typesafe: () => typesafeClient(input.typesafe),
     openai: () => openAiDecisionsClient(input.decisions, () => openAiKeyFromFile(input.openaiKeyFile)),
+    gemini: () => geminiDecisionsClient(input.gemini),
   };
-  const modelOf: Record<ChooserProvider, string> = { typesafe: input.typesafe.model, openai: input.decisions.model };
+  // Read per name IN THE ORDER, so a job that never lists a provider never touches its config.
+  const modelOf: Record<ChooserProvider, () => string> = {
+    typesafe: () => input.typesafe.model, openai: () => input.decisions.model, gemini: () => input.gemini.model,
+  };
   const wrap = input.wrap;
   return chooserChain(input.order.map((name) => {
     const client = build[name]();
-    return client === null || wrap === undefined ? client : wrap(name, modelOf[name], client);
+    return client === null || wrap === undefined ? client : wrap(name, modelOf[name](), client);
   }), input.minConfidence);
 }

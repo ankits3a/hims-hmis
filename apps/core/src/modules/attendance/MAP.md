@@ -36,9 +36,25 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - `links.ts` + `links.controller.ts` (#634) — linking BY HAND and the count to watch: `linkCounts`, `unlinkedPeople`
   (`GET /attendance/links`, `attendance.all.read`), `searchMachine`, `suggestions` (exact mobile matches only, `shared`
   when a number is not one-to-one), `candidatesFor` and `linkByHand` (`/admin/users/attendance-links…`,
-  `auth.users.manage`). `matchOf` is the owner's two keys; a hand link with neither is `no_match`. `unlinkByHand`
-  (`POST …/:pin/unlink`, a short reason, no long number) frees both sides and writes `attendance.person_unlinked`. Web screen
+  `auth.users.manage`). `matchOf` is the owner's two keys; a hand link with neither needs a `reason` (#1161,
+  decision 0105) and is stored as source `hand`, else `no_match`. `unlinkByHand` (`POST …/:pin/unlink`, a short reason,
+  no long number) frees both sides and writes `attendance.person_unlinked`. Web screen
   `apps/web/src/screens/attendance-links.tsx` (`/attendance/links`).
+- The Users drawer's Map panel (#1161) — `peopleForLogin` (`GET /admin/users/attendance-links/for/:userId`): the
+  machine people who match ONE login first (pure `matchOf` over the whole list, because stored machine mobiles are not
+  normalised), then a search; each with joining date and the device of the newest stored punch (the "machine"; the
+  staff list has none). Web: `apps/web/src/screens/admin-user-attendance-map.tsx` inside `apps/web/src/screens/admin-user-drawer.tsx`.
+- `reads.ts` `todayByUser` — the Users list's ATTENDANCE column (`GET /admin/users/identity`, `today` per mapped
+  login): only for a caller holding `attendance.all.read`, audited as `attendance.read` view `today`; times as `HH:MM`.
+- `register.ts` (#1175, decision 0109) — the attendance REGISTER for HR & payroll: `registerOf` (everyone's days with
+  check-in, check-out, hours, minutes late and early; at most `MAX_REGISTER_DAYS` = 31), `yearOf` (twelve register
+  months folded to totals, so the year cannot drift from the register), `registerCsvRows` / `yearCsvRows` (the house
+  CSV writer). Routes `GET /attendance/register`, `/attendance/year` and their `/csv` downloads in
+  `attendance.controller.ts`, all `attendance.all.read`, all audited. Web `apps/web/src/screens/attendance-register.tsx`
+  (`/attendance`); phone Year view in `apps/mobile/src/screens/attendance-person.tsx`. Role `hr_payroll` in
+  `scripts/seed-roles.ts` holds only `attendance.all.read`.
+- `reads.ts` `shiftGrace`, `rosterSlots`, `lateEarlyOf` — minutes late and early on every MANAGER day (`DayView`),
+  by `lateEarly` in `packages/contracts/src/attendance-view.ts`.
 - `aadhaar.ts` — `aadhaarHash`: bioattend's keyed hash, key HEX-DECODED. `webhook.ts` —
   `verifyBioattendWebhook`: secret used AS TEXT. Both are pinned by the guide's test vectors.
 - `reads.ts` — every read view, `dayWord` / `selfWord` (the words a person sees of their own day), `readRange`.
@@ -59,10 +75,22 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - No read route returns a mobile number or an Aadhaar hash: `reads.ts` selects neither column.
 - A link (`att_staff.user_id`) is 1:1 and is never re-pointed by code; a staff refresh cannot unlink.
 - UNLINK is the only undo and it is by hand: app marks keep the login and pin they were made under. Re-point = unlink,
-  then link under the match rule. A still-matching pair may be re-linked by the next sync (`relinksOnSync`).
-- A HAND link still needs a match: `linkByHand` refuses a pair whose mobile or Aadhaar hash differ (`no_match`) — a
-  name is never enough. Its event is `attendance.person_linked` with the ADMINISTRATOR as actor; the job's is
-  `attendance-linking`. A suggestion carries the matching mobile's last four digits only.
+  then link again (by a key, or by hand with a reason). A still-matching pair may be re-linked by the next sync
+  (`relinksOnSync`).
+- A HAND link needs a match OR a reason (owner 2026-12-08, decision 0105, replacing "a hand link still needs a match"):
+  `linkByHand` refuses a pair whose mobile and Aadhaar hash both differ unless the administrator wrote a reason (10–200
+  characters, no long number); then the source is `hand` and the event carries the reason. A name alone never links.
+  Its event is `attendance.person_linked` with the ADMINISTRATOR as actor; the job's is `attendance-linking`. The
+  automatic rule (`linkPeople`) is unchanged and never touches a linked row, so a `hand` link survives every sync.
+  A suggestion or a Map-panel row carries the matching mobile's last four digits only.
+- The Users list's today word goes only to `attendance.all.read` holders: for anyone else the `today` key is absent from
+  `GET /admin/users/identity`, not hidden by the screen.
+- MINUTES LATE AND EARLY are for managers only (decision 0109): late counts from the rostered start and shows only
+  past the shift's grace (`att_shifts.grace_minutes`, by the roster's shift name, the person's department first);
+  early is before the rostered end. None for an overnight shift, off, leave, holiday or no roster. The self shape
+  carries neither. A manager never reads "Partial": `dayNotes` gives the minutes, "One punch" or "Short day".
+- READ LENGTHS: 92 days for one's own pages and a team; 366 for a manager reading one person (`MAX_PERSON_DAYS`,
+  decided AFTER the who-may check); 31 for the register. The year route reads twelve 31-day registers.
 - The pull's cursor (`att_sync_state`, stage `punches`) is moved only by the pull. The webhook never moves it.
 - A person's own attendance is words, not times, unless `ATTENDANCE_SELF_SHOWS_TIMES` is true — the times are
   absent from the payload, not hidden by the app. `/attendance/person/<own pin>` answers the same self shape
@@ -89,3 +117,5 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - The double-tap window (`REPEAT_WINDOW_MS`) is why the kind is the SERVER's: a client that chose
   In/Out could send two Ins. Tests move `marked_at` back to make the next tap a new mark.
 - A regenerated lane migration needs the lane's test databases dropped (drizzle skips on timestamp alone).
+- The roster is synced for yesterday … today+14 only, so minutes late exist from the day the sync first saw a date;
+  older days read no late mark, not zero.

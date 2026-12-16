@@ -53,7 +53,9 @@
   2026-10-09: "the footer doesn't stick to footer").
 */
 .au .au-rows { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.au .au-grid { display: grid; grid-template-columns: 30px minmax(0, 2.2fr) minmax(0, 2.6fr) 128px 76px; gap: 12px; align-items: center; padding: 0 16px; }
+.au .au-grid { display: grid; grid-template-columns: 30px minmax(0, 2.2fr) minmax(0, 2.6fr) 128px 64px 112px; gap: 12px; align-items: center; padding: 0 16px; }
+/* #1161: the attendance word, one line. */
+.au .au-att { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .au .au-colhead { height: 38px; border-bottom: 1px solid var(--line); background: var(--wash); }
 .au .au-colhead span { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 .au .au-row { min-height: 58px; border-bottom: 1px solid var(--wash); cursor: pointer; background: var(--card); }
@@ -142,7 +144,7 @@
   .au .au-list { overflow: visible; }
   .au .au-rows { overflow: visible; }
   .au .au-colhead { display: none; }
-  .au .au-grid { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "c w s" "c r r" "c n n"; row-gap: 2px; padding: 8px 12px; }
+  .au .au-grid { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "c w s" "c r r" "c a a" "c n n"; row-gap: 2px; padding: 8px 12px; }
   /* The status pill stays beside the name; "New password due" drops under the roles, so neither cuts the other. */
   .au .au-row .au-status { display: contents; }
   .au .au-row .au-status > .au-pill { grid-area: s; align-self: start; margin-top: 6px; }
@@ -151,6 +153,8 @@
   .au .au-row > :nth-child(2) { grid-area: w; }
   .au .au-row > :nth-child(3) { grid-area: r; padding-left: 45px; flex-wrap: nowrap; overflow: hidden; }
   .au .au-row > :nth-child(5) { display: none; }
+  .au .au-row > .au-att { grid-area: a; padding-left: 45px; font-size: 12px; }
+  .au .au-row > .au-att:empty { display: none; }
   .au .au-who { padding: 0; }
   .au-drawer .dh, .au-drawer .db, .au-drawer .df { padding-left: 16px; padding-right: 16px; }
   .au-drawer .pair { grid-template-columns: minmax(0, 1fr); }

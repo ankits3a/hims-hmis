@@ -12,7 +12,7 @@ stale_after: 2027-03-07
 
 Hand-written notes: the WHY and the traps. Signatures, routes and tables are generated in
 `docs/architecture/modules/camps.md`. Paths are relative to `apps/core/src/modules/camps/` unless they start with a
-module name, `kernel/` or `apps/`. Owner rulings: `docs/decisions/0103` (camps v1). Spec: `docs/specs/1156-medical-camps.md`.
+module name, `kernel/` or `apps/`. Owner rulings: `docs/decisions/0107` (camps v1). Spec: `docs/specs/1156-medical-camps.md`.
 
 ## 1. Purpose
 Free village camps, two a month (owner 2026-12-07). Staff register, screen and treat at the camp on phones and a laptop;

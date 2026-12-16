@@ -112,6 +112,8 @@ export type WireReorderLine = { itemId: string; code: string; name: string; onHa
 export type WireItemRequest = {
   id: string; name: string; note: string | null; status: "open" | "created" | "use_existing"; requestedBy: string;
   shelfId: string | null; departmentId: string | null; resolvedItemId: string | null; createdAt: string;
+  /** #1154 (R8): who asked, and the department, by name (Setup's "New item asks"). Optional: an older server sends neither. */
+  requestedByName?: string | null; departmentName?: string | null;
   similar: { itemId: string; code: string; name: string }[];
 };
 export type WireImportResult = { dryRun: boolean; created: number; wouldCreate: number; refusals: { row: number; code: string; message: string }[] };
@@ -370,6 +372,10 @@ export type WireAssetPassportFull = {
   regulatorPaper?: boolean;
   /** S4a UX (#1114): who to ask when an act is refused (the department's in-charges, else the materials head). */
   askWho?: string[];
+  /** #1154 R9: every event of the unit, newest first (at most 100): the passport's "Its life". */
+  life?: WireAssetEvent[];
+  /** #1154 R9: the day it was bought (its delivery's invoice date, else the challan date); null for an opening unit. */
+  boughtOn?: string | null;
 };
 /** Another department's unit (decision 18 of the flow): name, tag, whose it is, and Found here. Nothing else. */
 export type WireAssetPassportForeign = {
@@ -384,6 +390,8 @@ export type WireAssetLookup = WireAssetPassport | WireAssetChoice;
 export type WireAssetRegisterRow = {
   unitId: string; tagNo: string; last4: string; name: string; category: string; status: StoresAssetStatus; place: string; department: string | null;
   next: WireAssetNext | null;
+  /** #1154 R9: the maker's serial number (Assets searches by it). */
+  serial?: string | null;
 };
 export type WireAssetDueRow = {
   unitId: string; tagNo: string; name: string; place: string; what: "warranty" | "amc" | "calibration" | "replace"; word: StoresDueWord; date: string | null;
@@ -391,10 +399,14 @@ export type WireAssetDueRow = {
 export type WireTagLine = {
   grnLineId: string; grnNo: string; itemId: string; itemName: string; qty: number; tagged: number; decision: "tagged" | "counted";
   units: { id: string; tagNo: string; serial: string | null }[];
+  /** #1154 R9: the store the delivery came into: where the tagged units stand. */
+  place?: string;
 };
 export type WireVerificationRound = {
   roundId: string; department: { id: string; name: string }; startedAt: string; closedAt: string | null; seen: number; expected: number;
   notSeen: { unitId: string; tagNo: string; name: string; place: string }[]; wrongPlace: { unitId: string; tagNo: string; name: string; place: string; seenAt: string }[];
+  /** #1154 R9: the units the round has scanned so far (the phone's "Seen" list), first scan first. */
+  seenUnits?: { unitId: string; tagNo: string; name: string; place: string }[];
 };
 export type WireAssetAddition = {
   unitId: string; tagNo: string; name: string; category: string; department: string; putToUse: string; costPaise: number | null; gstPaise: number | null;
@@ -562,7 +574,11 @@ export const storesSupplierCategoryBody = z.object({ categoryId: id });
 
 /** Spec "Buying desk": the status words of a request on the desk, derived (never stored). */
 export type StoresBuyStage = "requested" | "approved" | "grouped" | "quoting" | "compared" | "awarded" | "ordered" | "received" | "declined" | "cancelled";
-export type WireBuyLine = { prId: string; lineIdx: number; itemId: string; itemName: string; qtyBase: number; baseUom: string; estimatePaise: number; groupId: string | null };
+export type WireBuyLine = {
+  prId: string; lineIdx: number; itemId: string; itemName: string; qtyBase: number; baseUom: string; estimatePaise: number; groupId: string | null;
+  /** #1154 (R4): where the frozen estimate came from (a rate contract, the last paid price, the asker's figure); the desk read's groups only. */
+  estimateSource?: "contract" | "last" | "requester";
+};
 export type WireBuyRow = {
   prId: string; prNo: string; priority: (typeof STORES_PR_PRIORITIES)[number]; department: { id: string; code: string; name: string } | null;
   band: StoresBand; estimatePaise: number; status: StoresBuyStage; lines: WireBuyLine[];
@@ -571,6 +587,8 @@ export type WireBuyGroup = {
   id: string; label: string | null; band: StoresBand; estimatePaise: number; equipment: boolean;
   /** Decision 3: one of its requests was summed over 30 days across a band edge — "Split? / टुकड़े?". */
   split: boolean; status: StoresBuyStage; lines: WireBuyLine[]; rfqId: string | null; awardId: string | null; quotes: number; createdAt: string;
+  /** #1154 (R4): the asks this group buys for — number, priority, who raised it (a department, the central store, the agent); the desk read only. */
+  asks?: { prId: string; prNo: string; priority: (typeof STORES_PR_PRIORITIES)[number]; source: WirePurchaseRequest["source"]; department: { id: string; code: string; name: string } | null }[];
 };
 export type StoresRfqStatus = "drafted" | "sent" | "compared" | "awarded" | "closed";
 export type StoresRfqChannel = "email" | "print" | "hand";
@@ -624,6 +642,12 @@ export type WireAward = {
 };
 export type WireStoresPoRow = {
   id: string; poNo: string; status: string; vendorName: string; totalPaise: number; tier: "head" | "owner" | null; awardId: string | null; createdAt: string;
+  /**
+   * #1154 (R4, spec item 7: one line per purchase, asked → billed): the delivery date the order carries (from its quote
+   * request), the newest bill booked against it (not cancelled), and whether the reader holds its tier now (the sheet's
+   * own `holdsTier`). Read beside the row; nothing is written.
+   */
+  expectedDate?: string | null; billedOn?: string | null; mayApprove?: boolean;
 };
 export type WireStoresPoSheet = {
   poId: string; poNo: string; status: string; tier: "head" | "owner" | null; totalPaise: number; vendorName: string; band: StoresBand | null; rank: number | null;
@@ -796,11 +820,44 @@ export type WirePayHold = {
 
 export type WirePayBillStatus = "booked" | "matched" | "difference" | "accepted" | "on_hold" | "in_run" | "paid" | "cancelled";
 
-export type WirePayToBook = { kind: "grn" | "ses"; id: string; no: string; vendorId: string; vendorName: string; at: string; poNo: string | null };
+/** #1154 (R10): where a document or bill belongs on the one book (decision 0099 Q4): Stores lines, pharmacy lines, or both. */
+export type WirePaySource = "stores" | "pharmacy" | "both";
+
+export type WirePayToBook = {
+  kind: "grn" | "ses"; id: string; no: string; vendorId: string; vendorName: string; at: string; poNo: string | null;
+  /** #1154 (R10), read-only, always sent by the server; optional so S6a's locked fixtures still type: Stores or pharmacy, and the supplier's invoice no. on a delivery. */
+  source?: WirePaySource; invoiceNo?: string | null;
+};
 
 export type WirePayDue = {
   billId: string; billNo: string; vendorBillNo: string; vendorName: string; msme: boolean; dueDate: string; daysLeft: number;
   outstandingPaise: number; status: WirePayBillStatus; dueWord: "due_soon" | "overdue" | null;
+  /** #1154 (R10), read-only, always sent by the server; optional so S6a's locked fixtures still type: Stores or pharmacy, and the bill's PO. */
+  source?: WirePaySource; poNo?: string | null;
+};
+
+/**
+ * #1154 (R10) — ONE BILL AS THE PAYING DESK'S DRAWER SHOWS IT (`GET /stores/pay/bills/:billId`, read-only): the amount, whether it
+ * matches its PO and what was received (each difference as numbers the screen puts in words), GST, TDS, the MSME date, the
+ * supplier's bank details, its holds (the S6a hold view, with who may release), and the open run that carries it.
+ */
+export type WirePayBillDifference = {
+  item: string; uom: string;
+  /** `not_billed`: received but not on the bill. Packs for the quantity kinds, paise for rate and value, basis points for GST. */
+  kind: "not_received" | "qty_over" | "qty_under" | "rate" | "gst_rate" | "value" | "not_billed";
+  billed: number; expected: number;
+};
+export type WirePayBill = {
+  billId: string; billNo: string; vendorBillNo: string; billDate: string; vendorName: string; poNo: string | null; source: WirePaySource;
+  status: WirePayBillStatus; totalPaise: number; outstandingPaise: number; msme: boolean; dueDate: string | null; daysLeft: number | null;
+  match: { ok: boolean; differences: WirePayBillDifference[]; acceptedReason: string | null };
+  gst: { paise: number; ratesBps: number[]; reverseChargeLines: number };
+  /** `paise` null when no TDS was deducted at booking; `checked` false while no CA-signed TDS table exists. */
+  tds: { paise: number | null; checked: boolean };
+  /** `checked`: on file and past the bank-change wait; `cooling_off`: changed recently (first payment from `until`); `missing`: none on file. */
+  bank: { state: "checked" | "cooling_off" | "missing"; until: string | null };
+  holds: WirePayHold[];
+  run: { id: string; runNo: string; status: WirePayRun["status"] } | null;
 };
 
 export type WirePayRun = {
@@ -1029,4 +1086,107 @@ export type WirePlannerSettings = {
 export type WirePlannerTrailRow = {
   kind: "forecast" | "warning" | "recovered" | "draft" | "line_withdrawn" | "not_now" | "withdrawn" | "ticket";
   at: string; id: string; refId: string | null; detail: Record<string, unknown>;
+};
+
+// ═══════════════════════════ #1164 — add items in bulk from photos or any sheet (decision 0106) ═══════════════════════════
+
+/** One register page or bill, photographed: at most 700 KB of JPEG or PNG (the API's JSON body is 1 MB). */
+export const STORES_BULK_PAGE_MAX_BYTES = 700_000;
+const bulkText = (n: number) => z.string().trim().max(n);
+const bulkLine = z.object({
+  name: bulkText(160), unit: bulkText(20).nullish(), qty: z.number().int().min(0).max(10_000_000).nullish(),
+  ratePaise: z.number().int().min(0).max(10_000_000_000).nullish(), gstRateBps: z.number().int().min(0).max(2_800).nullish(),
+  code: bulkText(40).nullish(), category: bulkText(20).nullish(),
+  batchNo: bulkText(40).nullish(), expiry: bulkText(20).nullish(),
+});
+export const storesBulkPageBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  mimeType: z.enum(["image/jpeg", "image/png"]),
+  imageBase64: z.string().min(1).max(Math.ceil((STORES_BULK_PAGE_MAX_BYTES * 4) / 3) + 8),
+});
+export const storesBulkSheetBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  rows: z.number().int().min(0).max(100_000),
+  /** Which heading became which field: shown back, never interpreted. */
+  columns: z.record(z.string().max(20), z.string().max(80)),
+  lines: z.array(bulkLine).min(1).max(2000),
+});
+export const storesBulkMatchBody = z.object({
+  lines: z.array(z.object({ name: bulkText(160), unit: bulkText(20).nullish(), code: bulkText(40).nullish() })).min(1).max(200),
+});
+export const storesBulkSaveBody = z.object({
+  storeId: id.nullable(),
+  lines: z.array(z.object({
+    lineId: id,
+    name: z.string().trim().min(1).max(160),
+    unit: z.string().trim().min(1).max(20),
+    qty: z.number().int().min(0).max(10_000_000).nullable(),
+    ratePaise: z.number().int().min(0).max(10_000_000_000).nullable(),
+    use: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("existing"), itemId: id }),
+      z.object({
+        kind: z.literal("new"), code: z.string().trim().min(1).max(40), class: z.string().trim().min(1).max(40),
+        category: z.string().trim().min(1).max(20), trackMode: z.string().trim().min(1).max(20), aliases: z.string().max(400).nullish(),
+      }),
+    ]),
+  })).min(1).max(2000),
+});
+export const storesBulkDeclineBody = z.object({ reason: z.string().trim().min(1).max(300) });
+
+export type StoresBulkStatus = "draft" | "to_sign" | "done" | "declined" | "discarded";
+export type StoresBulkLegible = "clear" | "unsure" | "unreadable";
+/** Where a line sits on its page: fractions of the page's width and height, 0–1, from the top left. */
+export type WireBulkBox = { x: number; y: number; w: number; h: number };
+export type WireBulkSource = {
+  id: string; kind: "photo" | "sheet"; name: string; lines: number;
+  /** A sheet is `read` as it arrives; a photo waits for its read. */
+  status: "waiting" | "reading" | "read" | "failed";
+  failure: "provider_failed" | "timeout" | "no_key" | "not_a_page" | "unreadable_reply" | null;
+  mimeType: string | null;
+};
+export type WireBulkItemRef = { itemId: string; code: string; name: string; baseUom: string; trackMode: StoresTrackMode };
+export type WireBulkMatch =
+  | ({ kind: "matched"; how: "code" | "name" | "alias" } & WireBulkItemRef)
+  | ({ kind: "likely"; how: "near" } & WireBulkItemRef)
+  | { kind: "new"; suggest: { code: string; name: string; class: string; category: string; trackMode: StoresTrackMode; unit: string } }
+  | { kind: "unreadable" };
+export type WireBulkLine = {
+  id: string; sourceId: string; row: number;
+  name: string | null; unit: string | null; qty: number | null; ratePaise: number | null;
+  batchNo: string | null; expiry: string | null; code: string | null; category: string | null;
+  box: WireBulkBox | null; legible: StoresBulkLegible;
+  match: WireBulkMatch;
+  /** An earlier line of this batch naming the same item: this one is a repeat, not a second item. */
+  sameAs: string | null;
+  /** The GST rate as printed on a bill (or a sheet's GST column), basis points. */
+  gstRateBps?: number | null;
+  /** Read and match together: `high` read clearly and matched; `check` new, unsure, near or a repeat; `low` unreadable. */
+  confidence?: StoresDocConfidence;
+};
+export type StoresDocConfidence = "high" | "check" | "low";
+/**
+ * #1164 — the document reader's caller-neutral line (`stores/doc-reader.ts`): what the bulk-add screen shows and what the
+ * GRN's "fill from the bill" will fill from. A bulk line is this, plus nothing.
+ */
+export type WireDocLine = Omit<WireBulkLine, "gstRateBps" | "confidence"> & { gstRateBps: number | null; confidence: StoresDocConfidence };
+export type WireBulkBatch = {
+  id: string; status: StoresBulkStatus; storeId: string | null; storeName: string | null;
+  madeBy: string; madeAt: string; confirmedBy: string | null; confirmedAt: string | null; signedBy: string | null; signedAt: string | null;
+  declineReason: string | null;
+  sources: WireBulkSource[]; lines: WireBulkLine[];
+  saved: {
+    created: { lineId: string; itemId: string; code: string; name: string }[];
+    opening: { lineId: string; itemId: string; code: string; name: string; qty: number; unitCostPaise: number | null }[];
+  } | null;
+  may: { edit: boolean; sign: boolean };
+};
+export type WireBulkSummary = {
+  id: string; status: StoresBulkStatus; storeName: string | null; madeBy: string; madeAt: string; sources: string[]; lines: number; opening: number;
+};
+export type WireBulkSetup = {
+  /** `off`: no provider set up; `paused`: the agent is halted; `capped`: today's AI spend leaves no room for a page. */
+  vision: "on" | "off" | "paused" | "capped";
+  stores: WireStoresStore[];
+  categories: WireStoresCategory[];
 };

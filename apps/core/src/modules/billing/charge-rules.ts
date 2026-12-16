@@ -38,7 +38,7 @@ export const NO_CONSULT_FEE_VISIT_KINDS: ReadonlySet<string> = new Set(["lab", "
  */
 export function feeServiceFor(encounter: EncounterRow, rules: ChargeRules): string | null {
   if (encounter.type !== undefined && NO_CONSULT_FEE_VISIT_KINDS.has(encounter.type)) return null;
-  // MEDICAL CAMPS #1156 (decision 0103) — a visit a camp pass freed is never charged, even when a
+  // MEDICAL CAMPS #1156 (decision 0107) — a visit a camp pass freed is never charged, even when a
   // revisit fee is priced: the pass is a free CONSULT, and `revisit` is only how OPD classifies it.
   if (encounter.visitPassId != null) return null;
   const service = chargedServiceFor(encounter, rules);

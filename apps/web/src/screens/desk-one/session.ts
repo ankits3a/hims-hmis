@@ -216,6 +216,12 @@ export type Session = {
   stage: Stage;
   /** The find box. Kept on the session so Esc is the only thing that clears it. */
   query: string;
+  /**
+   * #1208 — the search row the find stage has SELECTED, previewed in the left column before anybody is
+   * held. Published by the find stage (top row on arrival, a click or an arrow moves it); null when
+   * the search is empty. Never a person in hand: `person` stays null while this is set.
+   */
+  preview: WirePatientHit | null;
   person: Person | null;
   /** The enrolment form is open — a new walk-in, before the UHID exists. */
   enrolling: boolean;
@@ -285,7 +291,7 @@ export type Session = {
 
 export function emptySession(): Session {
   return {
-    stage: "find", query: "", person: null, enrolling: false, form: EMPTY_FORM, duplicates: null,
+    stage: "find", query: "", preview: null, person: null, enrolling: false, form: EMPTY_FORM, duplicates: null,
     photo: null,
     complaint: "", triage: null, triageBusy: false, tab: "now", visit: null, future: null,
     coupons: [], attributionCode: "", issued: null, tender: null, armedTender: null, tenderRef: "", takenPaise: 0,
@@ -310,6 +316,11 @@ export type DeskApi = {
    * default everywhere — is the identity that keeps Desk One what it was.
    */
   seat: Seat;
+  /**
+   * #1212 — the desk is drawn one column wide (≤ 900px, the same `useMedia` that adds `.d1-body.phone`).
+   * The find stage reads it: on a phone the preview opens under a tapped row, never by itself.
+   */
+  phone: boolean;
   lane: Lane;
   /** Server reads the whole screen shares. Undefined while loading, never invented. */
   departments: WireDepartment[];
