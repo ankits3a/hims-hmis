@@ -11,7 +11,7 @@ import { dayMonthIst } from "../../lib/format";
 import { ageOf, initialsOf, rs, SEAT_STEPS, seatStepIndex, sexLetter, tokenLabel, tokenStateOf } from "./model";
 import { useDesk } from "./session";
 import type { Person } from "./session";
-import { guardianRelationKey } from "../../lib/patients-api";
+import { guardianRelationLabel } from "../../lib/patients-api";
 import { PhotoPanel } from "./photo";
 import { SearchPreview } from "./search-preview";
 import { CreditChip } from "../../components/patient-credit";
@@ -205,7 +205,7 @@ function PersonGuardian({ person }: { person: Person }): React.ReactElement | nu
   if (person.guardian === null) {
     return <span style={{ color: "var(--faint)" }}>{" \u00b7 "}{t("registrationCounter.find.noGuardian")}</span>;
   }
-  const relation = t(guardianRelationKey(person.guardian.relation, person.gender), { defaultValue: person.guardian.relation ?? "" });
+  const relation = guardianRelationLabel(t, person.guardian.relation, person.gender);
   return (
     <span title={`${relation}: ${person.guardian.name}`} data-testid="d1-person-guardian">
       {" \u00b7 "}<span>{relation}:</span>{" "}

@@ -7970,7 +7970,7 @@
       "noDistrict": "no area on file",
       "onFileSince": "on file since {{since}}",
       "noGuardian": "no guardian on file",
-      "guardian": { "fatherHusband": "Father/Husband", "father": "Father", "mother": "Mother", "husband": "Husband", "wife": "Wife", "spouse": "Spouse", "sibling": "Sibling", "legal_guardian": "Legal guardian", "other": "Guardian" }
+      "guardian": { "fatherHusband": "Father/Husband", "father": "Father", "mother": "Mother", "husband": "Husband", "wife": "Wife", "spouse": "Spouse", "sibling": "Sibling", "legal_guardian": "Legal guardian", "other": "Guardian", "son": "Son", "daughter": "Daughter", "brother": "Brother", "sister": "Sister", "other_relative": "Other relative", "attendant": "Attendant" }
     },
     "register": {
       "title": "New patient",
@@ -8294,6 +8294,12 @@
       },
       "noMobile": "no mobile",
       "noAddress": "no address on file",
+      "address": "address",
+      "short": {
+        "visits": "visits",
+        "upcoming": "booked",
+        "money": "money"
+      },
       "visits": "last visits",
       "noVisits": "no visits yet",
       "upcoming": "next appointment",
