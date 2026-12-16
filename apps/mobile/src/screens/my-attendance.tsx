@@ -7,7 +7,7 @@ import { ConfirmSheet } from "../attendance/confirm-sheet";
 import { MarkAttendance, MarkLine } from "../attendance/mark-button";
 import { WORD_TONE, clampToToday, countWords, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
 import {
-  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, WeekList, canStepForward, periodTitle, step, wordText, type DayCell, type ViewKind,
+  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, ownCell, ownNotes, periodTitle, step, wordText, type DayCell, type ViewKind,
 } from "../attendance/views";
 import { istDay } from "../doctor/rules";
 import { useI18n } from "../i18n";
@@ -20,7 +20,9 @@ import { Band, Button, MONO, Note } from "../ui";
  * ═══ MY ATTENDANCE (board frames 2 and 3) ═══
  *
  * Day | Week | Month. A person's OWN days, as the owner ruled on 2026-10-09: one word a day —
- * Present, Absent, Leave, Off, Partial — and "Confirm" for a past day with a single punch. NO TIMES:
+ * Present, Absent, Leave, Off, Short day — and "Confirm" for a past day with a single punch. #1229 (owner
+ * 2026-12-16): never "Partial" — a short day reads its minutes late or early, "One punch" or "Short day",
+ * a late Present day carries "12 Min late", and the count tile reads "Short days". NO TIMES:
  * the server leaves them out of the answer, and this screen draws an in / out / punches block only
  * when those keys are actually there (the hospital switches them on later, with no new app).
  *
@@ -79,7 +81,7 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
 
   if (state.status !== "signedIn") return null;
   const byDate = new Map((linked?.days ?? []).map((d) => [d.date, d] as const));
-  const cells: DayCell[] = range.dates.map((date) => ({ date, word: date > today ? null : byDate.get(date)?.status ?? null }));
+  const cells: DayCell[] = range.dates.map((date) => (date > today ? { date, word: null } : ownCell(t, date, byDate.get(date))));
   const counts = countWords(cells.flatMap((c) => (c.word === null ? [] : [c.word])));
   const pick = (c: DayCell): void => {
     const d = byDate.get(c.date);
@@ -88,6 +90,8 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
   };
   const day: SelfDay | null = view === "day" ? byDate.get(anchor) ?? null : null;
   const word: SelfWord | null = day?.status ?? null;
+  // The word already says "Short day"; the notes say only what it does not.
+  const dayNoteLabels = day === null ? [] : ownNotes(day).filter((n) => n.kind !== "short").map((n) => noteLabel(t, n));
   // Present ONLY when the server sent the keys: `in` is the test, so a null time still counts as "times are on".
   const hasTimes = day !== null && "firstIn" in day;
 
@@ -108,7 +112,7 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
           <>
             <Counts items={[
               { key: "present", label: t("attendance.word.present"), value: t("attendance.of", { n: counts.present, of: counts.days }), tone: "green", wide: true },
-              { key: "partial", label: t("attendance.word.partial"), value: String(counts.partial), tone: "amber" },
+              { key: "partial", label: t("attendance.manage.short"), value: String(counts.partial), tone: "amber" },
               ...(counts.confirm > 0 ? [{ key: "confirm", label: t("attendance.word.confirm"), value: String(counts.confirm), tone: "warn" as const }] : []),
             ]} />
             <WeekList t={t} cells={cells} today={today} onPick={pick} />
@@ -117,7 +121,7 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
         {linked !== null && view === "month" && (
           <>
             <MonthGrid t={t} month={monthOf(anchor)} cells={cells} today={today} onPick={pick} />
-            <Counts items={(["present", "partial", "absent", "leave", "off"] as const).map((w) => ({ key: w, label: t(`attendance.word.${w}`), value: String(counts[w]), tone: WORD_TONE[w] }))} />
+            <Counts items={(["present", "partial", "absent", "leave", "off"] as const).map((w) => ({ key: w, label: t(w === "partial" ? "attendance.manage.short" : `attendance.word.${w}`), value: String(counts[w]), tone: WORD_TONE[w] }))} />
           </>
         )}
         {linked !== null && view === "day" && (
@@ -125,6 +129,11 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
             <Text testID="att-day-word" numberOfLines={1} style={{ fontSize: 24, fontWeight: "700", color: word === null ? color.faint : TONE[WORD_TONE[word]].fg }}>
               {word === null ? t("attendance.noRecord") : wordText(t, word)}
             </Text>
+            {dayNoteLabels.length > 0 && (
+              <View testID="att-day-notes" style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                {dayNoteLabels.map((n, k) => <ToneTag key={String(k)} label={n} tone="amber" />)}
+              </View>
+            )}
             {marks.filter((m) => m.date === anchor).map((m, i) => <MarkLine key={`${m.kind}-${String(i)}`} t={t} mark={m} testID={`att-day-mark-${String(i)}`} />)}
             {word === "confirm" && <Button testID="att-day-confirm" label={t("attendance.word.confirm")} onPress={() => setSheet({ date: anchor, reason: day?.reason ?? null })} />}
             {hasTimes && (

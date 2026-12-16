@@ -40,11 +40,11 @@ describe("My attendance (board frames 2 and 3)", () => {
     await mount(s.fetcher, <MyAttendance nowMs={nowMs} />);
     expect(await screen.findByTestId("att-word-2026-10-12")).toHaveTextContent("Present");
     expect(screen.getByTestId("att-day-2026-10-12")).toHaveTextContent(/^Mon 12Present$/);
-    expect(screen.getByTestId("att-word-2026-10-14")).toHaveTextContent("Partial");
+    expect(screen.getByTestId("att-day-2026-10-14")).toHaveTextContent(/^Wed 14Short day$/); // #1229: never "Partial"
     for (const ahead of ["2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18"]) expect(screen.getByTestId(`att-word-${ahead}`)).toHaveTextContent("—");
     expect(screen.getByTestId("att-period")).toHaveTextContent("12 – 18 October");
     expect(screen.getByTestId("att-count-present")).toHaveTextContent(/^2 \/ 3Present$/);
-    expect(screen.getByTestId("att-count-partial")).toHaveTextContent(/^1Partial$/);
+    expect(screen.getByTestId("att-count-partial")).toHaveTextContent(/^1Short days$/);
     expect(screen.getByTestId("my-attendance")).not.toHaveTextContent(TIME);
     // It asked for Monday to TODAY — never for a day ahead.
     expect(s.sent("GET /attendance/me").map((c) => c.url)).toEqual(["/attendance/me?from=2026-10-12&to=2026-10-14"]);
@@ -59,7 +59,7 @@ describe("My attendance (board frames 2 and 3)", () => {
     expect(screen.getByTestId("att-next").props.accessibilityState).toMatchObject({ disabled: false });
   });
 
-  it("a LATE day is simply Present to its own person — the app has no 'Late' to show them", async () => {
+  it("a day from an older server carries no late keys: it is simply its word, with no 'Late' drawn (#1229 adds the minutes when the server sends them)", async () => {
     const s = server([], { "GET /attendance/me": meRoute() });
     await mount(s.fetcher, <MyAttendance nowMs={nowMs} />);
     await screen.findByTestId("att-word-2026-10-12");
@@ -73,7 +73,7 @@ describe("My attendance (board frames 2 and 3)", () => {
     expect(await screen.findByTestId("att-month")).toBeTruthy();
     expect(screen.getByTestId("att-period")).toHaveTextContent("October 2026");
     await waitFor(() => expect(screen.getByTestId("att-count-present")).toHaveTextContent(/^4Present$/));
-    expect(screen.getByTestId("att-count-partial")).toHaveTextContent(/^2Partial$/);
+    expect(screen.getByTestId("att-count-partial")).toHaveTextContent(/^2Short days$/);
     expect(screen.getByTestId("att-count-absent")).toHaveTextContent(/^1Absent$/);
     expect(screen.getByTestId("att-count-leave")).toHaveTextContent(/^1Leave$/);
     expect(screen.getByTestId("att-count-off")).toHaveTextContent(/^1Off$/);

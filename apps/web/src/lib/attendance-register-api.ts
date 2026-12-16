@@ -9,6 +9,8 @@ import type { DayWord } from "@hmis/contracts";
 export type WireRegisterDay = {
   date: string; word: DayWord; status: string; firstIn: string | null; lastOut: string | null; hours: number | null;
   lateMinutes: number | null; earlyMinutes: number | null; onePunch: boolean;
+  /** #1229 D8 — HMIS could judge late: a null `lateMinutes` is "within the grace". Absent from an older server. */
+  lateKnown?: boolean;
 };
 export type WireTotals = {
   present: number; absent: number; leave: number; off: number; short: number; unknown: number;
@@ -22,7 +24,7 @@ export type WireYear = { year: number; depts: string[]; people: WireYearPerson[]
 /** One person's page, the manager's shape (`detail: "full"`). */
 export type WirePersonDay = {
   date: string; firstIn: string | null; lastOut: string | null; hoursWorked: number | null; status: string; known: boolean;
-  shiftName: string | null; locked: boolean; lateMinutes: number | null; earlyMinutes: number | null;
+  shiftName: string | null; locked: boolean; lateMinutes: number | null; earlyMinutes: number | null; lateKnown?: boolean;
 };
 export type WirePersonRange = { detail: "full"; person: WirePerson; from: string; to: string; days: WirePersonDay[] };
 
