@@ -11,15 +11,17 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/camps/`
 · Notes: [MAP.md](../../../apps/core/src/modules/camps/MAP.md)
 
-- **Depends on modules:** `opd`, `patients`
+- **Depends on modules:** `materials`, `opd`, `patients`
 - **Used by modules:** —
-- **Kernel used:** `auth`, `config`, `db`, `events`, `modules`, `printing`, `tokens`
+- **Kernel used:** `auth`, `config`, `db`, `events`, `modules`, `notify`, `printing`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
 - `call-list.ts`
   - `campCallList(db: Db, actor: Actor, filter: { campId?: string }, now: Date = new Date()): Promise<CallListRow[]>`
-  - types: `CallListRow`
+  - `logCampCall(db: Db, actor: Actor, registrationId: string, input: LogCallInput, now: Date = new Date()): Promise<{ id: string }>`
+  - `rebookCampVisit(db: Db, actor: Actor, registrationId: string, input: { slotStart: Date; doctorId?: string }, now: Date = new Date()): Promi…`
+  - types: `CallListRow`, `CallReason`, `LogCallInput`
 - `camps.module.ts`
   - `class CampsModule`
 - `camps.ts`
@@ -40,6 +42,11 @@ Source: `apps/core/src/modules/camps/`
   - `CAMPS_EVENTS`
 - `manifest.ts`
   - `campsManifest: ModuleManifest`
+- `messages.ts`
+  - `CAMP_REF_TYPE`
+  - `queueCampMessages(tx: Tx, input: { reg: CampRegistrationRow; camp: CampRow; pass: VisitPassRow; slot: { start: Date; doctorName: string } |…`
+  - `stopCampMessages(tx: Tx, registrationId: string, now: Date): Promise<number>`
+  - `stopCampMessagesForPatients(tx: Tx, patientIds: string[], via: "whatsapp_reply" | "call", now: Date): Promise<number>`
 - `pass.ts`
   - `issueCampPass(db: Db, actor: Actor, registrationId: string, input: IssueCampPassInput, now: Date = new Date()): Promise<{ pass: VisitPassRo…`
   - types: `IssueCampPassInput`
@@ -50,6 +57,10 @@ Source: `apps/core/src/modules/camps/`
   - `householdOf(db: Db, actor: Actor, phone: string): Promise<HouseholdMember[]>`
   - `registerAtCamp(db: Db, actor: Actor, input: RegisterAtCampInput, now: Date = new Date()): Promise<RegisterAtCampResult>`
   - types: `CampRegistrationRow`, `HouseholdMember`, `RegisterAtCampInput`, `RegisterAtCampResult`
+- `report.ts`
+  - `addCampCost(db: Db, actor: Actor, campId: string, input: { label: string; amountPaise: number }, now: Date = new Date()): Promise<{ id: str…`
+  - `campReport(db: Db, actor: Actor, campId: string, now: Date = new Date()): Promise<CampReport>`
+  - types: `CampReport`
 - `screening.ts`
   - `FLAG_WORDS: Record<string, string>`
   - `HIGH_RISK_FLAGS`
@@ -57,10 +68,21 @@ Source: `apps/core/src/modules/camps/`
   - `recordScreening(db: Db, actor: Actor, registrationId: string, input: ScreeningInput, now: Date = new Date()): Promise<{ screening: CampScre…`
   - `riskFlags(s: ScreeningInput): { flags: string[]; highRisk: boolean }`
   - types: `CampScreeningRow`, `ScreeningInput`
+- `stock.ts`
+  - `campDispensesOf(exec: Db | Tx, registrationIds: string[]): Promise<CampDispenseRow[]>`
+  - `campStockInTransit(exec: Db | Tx, campId: string): Promise<{ in: number; back: number }>`
+  - `campStockOnHand(db: Db | Tx, campId: string): Promise<{ itemId: string; itemName: string; onHand: number }[]>`
+  - `campStockReconciliation(db: Db, actor: Actor, campId: string): Promise<{ campStoreId: string | null; lines: ReconciliationLine[] }>`
+  - `dispenseCampMedicines(db: Db, actor: Actor, registrationId: string, input: { lines: { itemId: string; qty: number; batchId?: string }[] }, …`
+  - `issueCampStock(db: Db, actor: Actor, campId: string, input: { fromStoreId: string; lines: { itemId: string; qty: number }[] }, now: Date = …`
+  - `receiveCampStock(db: Db, actor: Actor, campId: string, input: { direction: "in" | "back" }, now: Date = new Date()): Promise<{ received: nu…`
+  - `returnCampStock(db: Db, actor: Actor, campId: string, input: { toStoreId: string }, now: Date = new Date()): Promise<{ transferId: string |…`
+  - `stockItemsAt(db: Db, actor: Actor, storeId: string, q: string): Promise<{ itemId: string; itemName: string; available: number }[]>`
+  - types: `CampDispenseRow`, `ReconciliationLine`, `StockLine`
 
 ## Tables (`kernel/db/schema/camps.ts`)
 
-`camp_consults`, `camp_doctors`, `camp_registrations`, `camp_screenings`, `camp_team`, `camps`
+`camp_calls`, `camp_consults`, `camp_costs`, `camp_dispenses`, `camp_doctors`, `camp_registrations`, `camp_screenings`, `camp_team`, `camps`
 
 Foreign keys into: `opd`, `patients`
 

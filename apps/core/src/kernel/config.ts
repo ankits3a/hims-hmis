@@ -203,6 +203,13 @@ const configSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: z.string().default(""),
   WHATSAPP_API_VERSION: z.string().default("v21.0"),
   WHATSAPP_API_BASE_URL: z.string().default("https://graph.facebook.com"),
+  /**
+   * MEDICAL CAMPS #1156 (spec D3) — the INBOUND webhook a patient's "STOP" arrives on. The verify token
+   * answers Meta's subscription handshake; the app secret checks `X-Hub-Signature-256` on every post. Both
+   * empty ⇒ the webhook answers 503 and nothing inbound is read (the default, and every test).
+   */
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().default(""),
+  WHATSAPP_APP_SECRET: z.string().default(""),
   WEB_PUSH_VAPID_PUBLIC_KEY: z.string().default(""),
   WEB_PUSH_VAPID_PRIVATE_KEY: z.string().default(""),
   /** `mailto:` or an https URL — the push services require a way to contact the sender. */
@@ -713,6 +720,8 @@ export type AppConfig = {
   modulesOn?: ReadonlySet<DarkModuleKey>;
   /** #761 — the IPD daily totals' approved template ids and desk phone (nulls = not configured). Optional for test fixtures. */
   ipdDailyTotals?: { whatsappTemplateName: string | null; dltTemplateId: string | null; deskPhone: string | null };
+  /** MEDICAL CAMPS #1156 — the inbound WhatsApp webhook, or NULL when off. The app secret is non-enumerable. */
+  whatsappWebhook: { verifyToken: string; appSecret: string } | null;
   /** 11i T3 — "UAT", "TRAINING", …; `null` on production, where the key is never set. */
   environmentLabel: string | null;
   /** WASA M-05 — `TRUSTED_PROXY_CIDRS` split; `null` ⇒ `DEFAULT_TRUSTED_PROXY_CIDRS`. */
@@ -935,6 +944,16 @@ function whatsappCloudFrom(parsed: ChannelKeys): AppConfig["notifyWhatsapp"] {
   return wa;
 }
 
+/** MEDICAL CAMPS #1156 — both keys or neither: a half-configured webhook would accept a handshake it cannot verify. */
+function whatsappWebhookFrom(parsed: { WHATSAPP_WEBHOOK_VERIFY_TOKEN: string; WHATSAPP_APP_SECRET: string }): AppConfig["whatsappWebhook"] {
+  const token = parsed.WHATSAPP_WEBHOOK_VERIFY_TOKEN.trim();
+  const secret = parsed.WHATSAPP_APP_SECRET.trim();
+  if (token === "" || secret === "") return null;
+  const hook = { verifyToken: token } as NonNullable<AppConfig["whatsappWebhook"]>;
+  Object.defineProperty(hook, "appSecret", { value: secret, enumerable: false, writable: false });
+  return hook;
+}
+
 /**
  * PHARMACY P6 (patient messages) — the census's question, asked of the ENVIRONMENT the census runs in
  * (`standup:check` in the deployed container): is at least one patient channel on a real gateway?
@@ -1071,6 +1090,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       dltTemplateId: parsed.IPD_DAILY_TOTALS_DLT_TEMPLATE_ID === "" ? null : parsed.IPD_DAILY_TOTALS_DLT_TEMPLATE_ID,
       deskPhone: parsed.IPD_BILL_DESK_PHONE === "" ? null : parsed.IPD_BILL_DESK_PHONE,
     },
+    whatsappWebhook: whatsappWebhookFrom(parsed),
     triage: {
       baseUrl: parsed.TRIAGE_BASE_URL ?? null,
       apiKey: parsed.TRIAGE_API_KEY ?? null,

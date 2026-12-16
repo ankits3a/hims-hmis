@@ -75,6 +75,7 @@ flowchart LR
   billing --> patients
   billing --> tariff
   bmw --> tasks
+  camps --> materials
   camps --> opd
   camps --> patients
   canteen --> diet
@@ -191,7 +192,7 @@ flowchart LR
 | [attendance](modules/attendance.md) | — | — |
 | [billing](modules/billing.md) | membership, opd, patients, tariff | emergency, ipd, lab, opd, ordering, ot, partners, passes, pharmacy, radiology |
 | [bmw](modules/bmw.md) | tasks | — |
-| [camps](modules/camps.md) | opd, patients | — |
+| [camps](modules/camps.md) | materials, opd, patients | — |
 | [canteen](modules/canteen.md) | diet, ipd, patients, roster, tariff | — |
 | [cds](modules/cds.md) | formulary | opd |
 | [diet](modules/diet.md) | ipd, ot, tasks | canteen |
@@ -205,7 +206,7 @@ flowchart LR
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, emergency, ipd, ordering, radiology |
 | [linen](modules/linen.md) | aerb, ipd, maintenance, materials, ot, tasks | housekeeping |
 | [maintenance](modules/maintenance.md) | ipd, tasks | linen |
-| [materials](modules/materials.md) | formulary | emergency, housekeeping, ipd, linen, opd, ot, pharmacy, stores |
+| [materials](modules/materials.md) | formulary | camps, emergency, housekeeping, ipd, linen, opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
 | [opd](modules/opd.md) | billing, cds, formulary, materials, patients, roster | abdm, billing, camps, doctor-desk, ipd, lab, ordering, pharmacy, radiology |
 | [ordering](modules/ordering.md) | billing, lab, opd, radiology | emergency, ipd |
@@ -242,7 +243,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `events` | abdm, aerb, attendance, billing, camps, diet, doctor-desk, emergency, formulary, housekeeping, hr, icu, ipd, lab, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff | db, worker | — |
 | `inference` | formulary, ipd, lab, opd, stores | auth, config, db, ratelimit, search, tokens | yes |
 | `modules` | abdm, aerb, attendance, billing, bmw, camps, canteen, diet, doctor-desk, emergency, formulary, housekeeping, hr, icu, ipd, lab, linen, maintenance, materials, membership, opd, ordering, ot, partners, passes, patients, pcpndt, pharmacy, radiology, roster, stores, tariff, tasks, transport | alerts, approvals, auth, config, copilot, desk, ops, orders, resources, search, workflow | — |
-| `notify` | abdm, ipd, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
+| `notify` | abdm, camps, ipd, lab, pharmacy, radiology | auth, config, db, events, modules, tokens, workflow | yes |
 | `obligations` | — | alerts, db, events, modules, workflow | — |
 | `ops` | icu, lab, pharmacy | auth, config, crypto, db, events, modules, tokens | yes |
 | `orders` | emergency, ipd, lab, ordering, pharmacy, radiology | auth, db, episodes, events, modules, phi | — |

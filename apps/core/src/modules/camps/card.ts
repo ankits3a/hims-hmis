@@ -1,11 +1,11 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Actor } from "@hmis/contracts";
 import type { AppConfig } from "../../kernel/config";
 import { HOSPITAL, esc } from "../../kernel/printing/document-kit";
 import type { RenderedDocument } from "../../kernel/printing/document-kit";
 import { qrSvg } from "../../kernel/printing/qr";
 import {
-  campConsults, campScreenings, opdAppointments, opdDoctors, opdVisitPasses, patients,
+  campConsults, campScreenings, opdAppointments, opdDoctors, opdVisitPasses, patients, users,
 } from "../../kernel/db/schema";
 import { dayWords, istDate, istHourMinute, istWeekday } from "../opd";
 import { buildQrPayload } from "../patients";
@@ -14,6 +14,7 @@ import { campOrThrow } from "./camps";
 import { CampError } from "./errors";
 import { registrationOrThrow } from "./registration";
 import { FLAG_WORDS } from "./screening";
+import { campDispensesOf } from "./stock";
 import type { CampMedicine } from "./consult";
 import type { Db } from "../../kernel/db/client";
 
@@ -98,6 +99,9 @@ export async function renderCampCard(
   }
   const flags = screening === undefined ? [] : (screening.flags as string[]).map((f) => FLAG_WORDS[f] ?? f);
   const medicines = (note?.consult.medicines ?? []) as CampMedicine[];
+  const given = await campDispensesOf(db, [reg.id]);
+  const giverIds = [...new Set(given.map((g) => g.dispensedBy))];
+  const givers = giverIds.length === 0 ? [] : await db.select({ id: users.id, name: users.fullName }).from(users).where(inArray(users.id, giverIds));
 
   const header = `<div class="hd"><div class="nm">${HOSPITAL.name}</div><div>${HOSPITAL.address}</div><div>${HOSPITAL.contact}</div>
     <div class="ttl">Medical camp card · मेडिकल कैंप कार्ड</div>
@@ -113,8 +117,11 @@ export async function renderCampCard(
   const doctor = note === undefined ? "" : `<div class="sec"><h3>Doctor · डॉक्टर: ${esc(note.doctorName)}</h3>
     ${note.consult.findings === null ? "" : `<div>${esc(note.consult.findings)}</div>`}
     ${note.consult.advice === null ? "" : `<div><b>Advice:</b> ${esc(note.consult.advice)}</div>`}
-    ${medicines.length === 0 ? "" : `<div><b>Medicines given (free):</b></div>${medicines.map((m) =>
+    ${medicines.length === 0 ? "" : `<div><b>Medicines advised:</b></div>${medicines.map((m) =>
       `<div>• ${esc(m.name)} — ${esc(m.dose)}, ${esc(m.frequency)}, ${m.days} days (${m.qty})</div>`).join("")}`}</div>`;
+  const handed = given.length === 0 ? "" : `<div class="sec"><h3>Medicines given free · मुफ़्त दवाइयाँ</h3>
+    ${given.map((g) => `<div>• ${esc(g.itemName)} × ${g.qty} <span class="hi">(batch ${esc(g.batchNo)})</span></div>`).join("")}
+    <div class="hi">Given by ${esc(givers.map((u) => u.name).join(", "))}</div></div>`;
 
   let visit = "";
   if (pass !== null) {
@@ -140,11 +147,11 @@ export async function renderCampCard(
   if (paper === "thermal") {
     return {
       title, page: { widthMm: 72, heightMm: null },
-      html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${BASE_CSS}${THERMAL_CSS}</style></head><body>${header}${who}${found}${doctor}${visit}${qr}${foot}</body></html>`,
+      html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${BASE_CSS}${THERMAL_CSS}</style></head><body>${header}${who}${found}${doctor}${handed}${visit}${qr}${foot}</body></html>`,
     };
   }
   return {
     title, page: { widthMm: 210, heightMm: 297 },
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${BASE_CSS}${A4_CSS}</style></head><body>${header}${who}<div class="cols"><div>${found}${doctor}</div><div>${visit}${qr}</div></div>${foot}</body></html>`,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${BASE_CSS}${A4_CSS}</style></head><body>${header}${who}<div class="cols"><div>${found}${doctor}${handed}</div><div>${visit}${qr}</div></div>${foot}</body></html>`,
   };
 }

@@ -110,6 +110,8 @@ generated: { by: tools/arch/gen.mjs }
 | POST | `/me/reach/push` | `notify/reach.controller.ts` |
 | GET | `/me/reach` | `notify/reach.controller.ts` |
 | POST | `/me/reach` | `notify/reach.controller.ts` |
+| GET | `/webhooks/whatsapp` | `notify/whatsapp-webhook.controller.ts` |
+| POST | `/webhooks/whatsapp` | `notify/whatsapp-webhook.controller.ts` |
 
 ## `ops`
 

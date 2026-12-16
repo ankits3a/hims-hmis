@@ -285,6 +285,70 @@ const ipdTemplates: Record<string, NotificationTemplate> = {
   },
 };
 
+/**
+ * MEDICAL CAMPS #1156 (decision 0107) — the camp-day message and the reminder the day before the slot.
+ *
+ * Producer: `modules/camps/messages.ts`, when the pass is issued (and again when a slot is rebooked). The
+ * camp checks its own per-registration consent before it enqueues: no consent, no row. The `_wa` twins
+ * carry ONLY WhatsApp, for a patient who agreed to WhatsApp and not to SMS — a fallback onto a channel the
+ * patient never agreed to would be a message without consent (spec D3).
+ *
+ * What a body may say: the camp, the doctor, the slot, the pass code and the hospital's number. NOT a
+ * reading, a finding or a diagnosis — these bodies leave the hospital (a chat backup, a telecom operator).
+ * Routine: quiet hours hold them (21:00–08:00 IST). Every row carries `ref_type = 'camp_registration'`,
+ * so a hospital visit expires whatever is still queued (`expireByRef`).
+ */
+function campVisitClause(params: Record<string, unknown>, lang: "en" | "hi"): string {
+  const day = params.slotDay;
+  if (typeof day !== "string" || day === "") {
+    return lang === "en" ? "Come to the hospital any day before the pass ends." : "पास ख़त्म होने से पहले किसी भी दिन अस्पताल आएँ।";
+  }
+  return lang === "en"
+    ? `${paramStr(params, "doctor")} will see you at the hospital on ${formatIsoDay(params, "slotDay")} at ${paramStr(params, "slotTime")}.`
+    : `${paramStr(params, "doctor")} आपको ${formatIsoDay(params, "slotDay")} को ${paramStr(params, "slotTime")} बजे अस्पताल में देखेंगे।`;
+}
+function campBooked(key: string, channels: NotifyChannel[]): NotificationTemplate {
+  return {
+    key, version: 1, class: "transactional", audience: "patient", urgency: "routine", channels,
+    waApprovalStatus: "not_submitted", deskFlagOnFailure: false,
+    expiresAt: (_params, occurredAt) => new Date(occurredAt.getTime() + 48 * HOUR_MS),
+    variables: (params) => [
+      paramStr(params, "hospital"), paramStr(params, "place"), campVisitClause(params, "en"), paramStr(params, "code"),
+      formatIsoDay(params, "validTill"), paramStr(params, "contactPhone"),
+    ],
+    render: {
+      en: (params) =>
+        `${paramStr(params, "hospital")}: thank you for coming to our health camp at ${paramStr(params, "place")}. ${campVisitClause(params, "en")} Show pass ${paramStr(params, "code")} for a free consult, valid till ${formatIsoDay(params, "validTill")}. Bring your camp card. Questions: ${paramStr(params, "contactPhone")}. Reply STOP to stop these messages.`,
+      hi: (params) =>
+        `${paramStr(params, "hospital")}: ${paramStr(params, "place")} में हमारे स्वास्थ्य कैंप में आने के लिए धन्यवाद। ${campVisitClause(params, "hi")} मुफ़्त परामर्श के लिए पास ${paramStr(params, "code")} दिखाएँ, ${formatIsoDay(params, "validTill")} तक मान्य। कैंप कार्ड साथ लाएँ। जानकारी: ${paramStr(params, "contactPhone")}। संदेश बंद करने के लिए STOP लिखकर भेजें।`,
+    },
+  };
+}
+function campReminder(key: string, channels: NotifyChannel[]): NotificationTemplate {
+  return {
+    key, version: 1, class: "transactional", audience: "patient", urgency: "routine", channels,
+    waApprovalStatus: "not_submitted", deskFlagOnFailure: false,
+    // Dies at the slot: a reminder after the visit time is not a reminder.
+    expiresAt: (params, occurredAt) => {
+      const at = params.slotStart;
+      return typeof at === "string" && !Number.isNaN(Date.parse(at)) ? new Date(at) : new Date(occurredAt.getTime() + 24 * HOUR_MS);
+    },
+    variables: (params) => [paramStr(params, "hospital"), campVisitClause(params, "en"), paramStr(params, "code"), paramStr(params, "contactPhone")],
+    render: {
+      en: (params) =>
+        `${paramStr(params, "hospital")} reminder: ${campVisitClause(params, "en")} Bring your camp card and medicines. Your consult is free with pass ${paramStr(params, "code")}. To change the time call ${paramStr(params, "contactPhone")}. Reply STOP to stop these messages.`,
+      hi: (params) =>
+        `${paramStr(params, "hospital")} याद-संदेश: ${campVisitClause(params, "hi")} कैंप कार्ड और दवाइयाँ साथ लाएँ। पास ${paramStr(params, "code")} से परामर्श मुफ़्त है। समय बदलने के लिए ${paramStr(params, "contactPhone")} पर कॉल करें। संदेश बंद करने के लिए STOP लिखकर भेजें।`,
+    },
+  };
+}
+const campTemplates: Record<string, NotificationTemplate> = {
+  patient_camp_booked: campBooked("patient_camp_booked", ["whatsapp", "sms"]),
+  patient_camp_booked_wa: campBooked("patient_camp_booked_wa", ["whatsapp"]),
+  patient_camp_reminder: campReminder("patient_camp_reminder", ["whatsapp", "sms"]),
+  patient_camp_reminder_wa: campReminder("patient_camp_reminder_wa", ["whatsapp"]),
+};
+
 export const notificationTemplates: Record<string, NotificationTemplate> = {
   // Producer: patient.registered (modules/patients/events.ts). D8: patient/routine, dies 24h
   // after registration — a welcome nobody read in a day is stale, not late.
@@ -645,6 +709,7 @@ export const notificationTemplates: Record<string, NotificationTemplate> = {
 
   // IPD E2.3 (#727) — the daily totals to the registered attendant (defined below, with what it may not say).
   ...ipdTemplates,
+  ...campTemplates,
 };
 
 export function templateByKey(key: string): NotificationTemplate {

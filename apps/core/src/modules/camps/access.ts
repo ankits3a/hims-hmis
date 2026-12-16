@@ -4,7 +4,7 @@ import { CampError } from "./errors";
 import type { Db, Tx } from "../../kernel/db/client";
 
 export type CampPermission =
-  | "camps.manage" | "camps.read" | "camps.register" | "camps.consult" | "camps.pass.issue" | "camps.calls.work";
+  | "camps.manage" | "camps.read" | "camps.register" | "camps.consult" | "camps.pass.issue" | "camps.calls.work" | "camps.dispense";
 
 /** Every entry point opens with it: a signed-in person holding the job's permission. */
 export async function requireCampPermission(exec: Db | Tx, actor: Actor, permission: CampPermission): Promise<void> {

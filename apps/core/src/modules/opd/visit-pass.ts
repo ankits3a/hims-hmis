@@ -258,3 +258,10 @@ export async function attachAppointmentToPass(tx: Tx, passId: string, appointmen
   if (row === undefined) throw new OpdError("invalid_visit_pass", "this pass already names a slot");
   return row;
 }
+
+/** A camp pass's slot moved (a rebook from the call list): the pass names the new appointment. */
+export async function repointPassAppointment(tx: Tx, passId: string, appointmentId: string): Promise<VisitPassRow> {
+  const [row] = await tx.update(opdVisitPasses).set({ appointmentId }).where(eq(opdVisitPasses.id, passId)).returning();
+  if (row === undefined) throw new OpdError("invalid_visit_pass", "unknown pass");
+  return row;
+}

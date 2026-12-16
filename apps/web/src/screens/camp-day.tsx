@@ -7,11 +7,12 @@ import { SubmitButton } from "../components/submit-button";
 import { useAuth } from "../lib/auth";
 import { printDocumentHere } from "../lib/browser-print";
 import {
-  campCalls, campCard, campRoster, dayWords, doctorSlots, getCamp, household, issuePass, istDayPlus, istParts,
+  campCard, campRoster, dayWords, doctorSlots, getCamp, household, issuePass, istDayPlus, istParts,
   registerAtCamp, saveConsult, saveScreening,
 } from "../lib/camps-api";
 import type { WireCampDetail, WireMedicine, WireRosterRow } from "../lib/camps-api";
 import { errorText } from "./camps";
+import { CallList, DispenseForm, ReportPanel, StockPanel } from "./camp-day-part2";
 import "./camps.css";
 
 /**
@@ -19,7 +20,7 @@ import "./camps.css";
  * Register (D2, D3's consent), Patients (screening D4, the doctor's note, the pass and slot D6, the card),
  * Calls (the high-risk list). A patient is stepped through Screen → Doctor → Pass → Print in one panel.
  */
-type Tab = "register" | "patients" | "calls";
+type Tab = "register" | "patients" | "calls" | "stock" | "report";
 
 export function CampDay(): React.ReactElement {
   const { campId } = useParams({ strict: false }) as { campId: string };
@@ -59,6 +60,8 @@ export function CampDay(): React.ReactElement {
           {can("camps.register") ? <button type="button" role="radio" aria-checked={tab === "register"} onClick={() => setTab("register")}>{t("camps.tab.register")}</button> : null}
           <button type="button" role="radio" aria-checked={tab === "patients"} onClick={() => setTab("patients")}>{t("camps.tab.patients")}</button>
           {can("camps.calls.work") ? <button type="button" role="radio" aria-checked={tab === "calls"} onClick={() => setTab("calls")}>{t("camps.tab.calls")}</button> : null}
+          <button type="button" role="radio" aria-checked={tab === "stock"} onClick={() => setTab("stock")}>{t("camps.tab.stock")}</button>
+          <button type="button" role="radio" aria-checked={tab === "report"} onClick={() => setTab("report")}>{t("camps.tab.report")}</button>
         </div>
 
         {tab === "register" ? (
@@ -69,7 +72,9 @@ export function CampDay(): React.ReactElement {
             ? <PatientPanel detail={detail.data} row={open} onClose={() => setOpenId(null)} />
             : <PatientList rows={rows} onOpen={setOpenId} />
         ) : null}
-        {tab === "calls" ? <CallList campId={campId} /> : null}
+        {tab === "calls" ? <CallList campId={campId} detail={detail.data} /> : null}
+        {tab === "stock" ? <StockPanel campId={campId} /> : null}
+        {tab === "report" ? <ReportPanel campId={campId} /> : null}
       </div>
     </PaperScreen>
   );
@@ -195,6 +200,7 @@ function PatientPanel({ detail, row, onClose }: { detail: WireCampDetail; row: W
       </div>
       {can("camps.register") ? <ScreeningForm campId={detail.camp.id} row={row} /> : null}
       {can("camps.consult") ? <ConsultForm detail={detail} row={row} /> : null}
+      {can("camps.dispense") ? <DispenseForm campId={detail.camp.id} row={row} /> : null}
       {can("camps.pass.issue") ? <PassForm detail={detail} row={row} /> : null}
       <PrintCard row={row} />
     </div>
@@ -393,30 +399,5 @@ function PrintCard({ row }: { row: WireRosterRow }): React.ReactElement {
       </div>
       {error !== null ? <p className="camps-refusal" role="alert">{error}</p> : null}
     </section>
-  );
-}
-
-function CallList({ campId }: { campId: string }): React.ReactElement {
-  const { t } = useTranslation();
-  const calls = useQuery({ queryKey: ["camps", campId, "calls"], queryFn: () => campCalls(campId), refetchInterval: 60_000 });
-  const now = Date.now();
-  return (
-    <div data-testid="camp-calls">
-      <p className="muted">{t("camps.calls.hint")}</p>
-      {(calls.data ?? []).length === 0 ? <p className="muted">{t("camps.calls.none")}</p> : null}
-      <div className="box camps-rows">
-        {(calls.data ?? []).map((c) => {
-          const due = istParts(c.dueBy);
-          const overdue = Date.parse(c.dueBy) < now;
-          return (
-            <div key={c.registrationId} className="drow">
-              <span className="camps-who"><b>{c.name}</b><span className="muted">{c.flags.map((f) => t(`camps.flag.${f}`)).join(" · ")}</span></span>
-              <span className={overdue ? "pill gd" : "pill"}>{t("camps.calls.due", { time: due.time })}</span>
-              {c.phone !== null ? <a className="pri" href={`tel:${c.phone}`}>{t("camps.calls.call")}</a> : null}
-            </div>
-          );
-        })}
-      </div>
-    </div>
   );
 }

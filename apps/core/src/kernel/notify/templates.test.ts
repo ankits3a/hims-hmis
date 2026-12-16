@@ -31,6 +31,11 @@ describe("the notification template registry (D8)", () => {
       "ipd.daily_totals",
       "owner_escalation_sms",
       /** PLAN 17 §9.2 F3 / 17b T7 — the fourth kernel edit of the lab's build (spike S7). */
+      // MEDICAL CAMPS (#1156, decision 0107): +4 — the camp-day message and the reminder, each with a WhatsApp-only twin.
+      "patient_camp_booked",
+      "patient_camp_booked_wa",
+      "patient_camp_reminder",
+      "patient_camp_reminder_wa",
       "patient_lab_report_ready",
       "patient_welcome",
       // PHARMACY P6 (patient messages, 2026-09-26): 10 -> 12, read off the red run — the pharmacy's bill

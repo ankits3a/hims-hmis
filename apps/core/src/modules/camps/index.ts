@@ -22,3 +22,11 @@ export { campCallList } from "./call-list";
 export type { CallListRow } from "./call-list";
 export { campRoster } from "./reads";
 export type { CampRosterRow } from "./reads";
+// Part 2 (#1156): camp stock (D5), messages (D7, D3), the call log and rebook (D9), the report (D10).
+export { campDispensesOf, campStockInTransit, campStockOnHand, stockItemsAt, campStockReconciliation, dispenseCampMedicines, issueCampStock, receiveCampStock, returnCampStock } from "./stock";
+export type { CampDispenseRow, ReconciliationLine, StockLine } from "./stock";
+export { CAMP_REF_TYPE, queueCampMessages, stopCampMessages, stopCampMessagesForPatients } from "./messages";
+export { logCampCall, rebookCampVisit } from "./call-list";
+export type { CallReason, LogCallInput } from "./call-list";
+export { addCampCost, campReport } from "./report";
+export type { CampReport } from "./report";

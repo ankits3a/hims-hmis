@@ -41,3 +41,10 @@
   .pp .camps { padding: 10px; }
   .pp .camps-med { grid-template-columns: 1fr 1fr; }
 }
+/* Part 2 (#1156): call rows with their outcome form, the report tiles. */
+.pp .camps-call { border-top: 1px solid var(--line2, var(--line)); }
+.pp .camps-call:first-child { border-top: 0; }
+.pp .camps-outcomes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp .camps-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pp .camps-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
+.pp .camps-tile b { font-size: 20px; }

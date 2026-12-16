@@ -11,7 +11,7 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/materials/`
 
 - **Depends on modules:** `formulary`
-- **Used by modules:** `emergency`, `housekeeping`, `ipd`, `linen`, `opd`, `ot`, `pharmacy`, `stores`
+- **Used by modules:** `camps`, `emergency`, `housekeeping`, `ipd`, `linen`, `opd`, `ot`, `pharmacy`, `stores`
 - **Kernel used:** `approvals`, `auth`, `db`, `episodes`, `events`, `modules`, `resources`, `tokens`, `workflow`
 - **Subscribes to events:** `consignmentDeployed`
 

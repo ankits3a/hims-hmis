@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Actor } from "@hmis/contracts";
 import { withTx } from "../../kernel/db/client";
 import { appendEvent } from "../../kernel/events/append";
-import { campConsults, opdAppointments, opdVisitPasses } from "../../kernel/db/schema";
+import { campConsults, opdAppointments, opdDoctors, opdVisitPasses } from "../../kernel/db/schema";
 import { attachAppointmentToPass, bookAppointmentInTx, issueVisitPass, istDayEnd, istDayStart } from "../opd";
 import type { VisitPassRow } from "../opd";
 import { requireCampPermission } from "./access";
@@ -10,6 +10,7 @@ import { campDoctorsOf, campOrThrow } from "./camps";
 import { assertDoctorAtCamp } from "./consult";
 import { CampError } from "./errors";
 import { campPassIssued } from "./events";
+import { queueCampMessages, stopCampMessages } from "./messages";
 import { registrationOrThrow } from "./registration";
 import type { Db, Tx } from "../../kernel/db/client";
 
@@ -69,14 +70,24 @@ export async function issueCampPass(
       }, now);
       appointment = { id: booked.id, slotStart: booked.slotStart, doctorId: booked.doctorId };
     }
+    const slotFor = async (a: AppointmentRef | null) => {
+      if (a === null) return null;
+      const [d] = await tx.select({ name: opdDoctors.displayName }).from(opdDoctors).where(eq(opdDoctors.id, a.doctorId));
+      return { start: a.slotStart, doctorName: d?.name ?? "" };
+    };
     if (existing !== undefined && appointment !== null) {
-      // The pass was issued without a slot; this call booked one, and the pass now names it.
-      return { pass: await attachAppointmentToPass(tx, existing.id, appointment.id), appointment };
+      // The pass was issued without a slot; this call booked one, and the pass now names it. The "any day"
+      // message still queued gives way to one that names the slot, with its reminder.
+      const pass = await attachAppointmentToPass(tx, existing.id, appointment.id);
+      await stopCampMessages(tx, reg.id, now);
+      await queueCampMessages(tx, { reg, camp, pass, slot: await slotFor(appointment) }, now);
+      return { pass, appointment };
     }
     const pass = await issueVisitPass(tx, actor, {
       patientId: reg.patientId, source: "camp", sourceRef: camp.id, doctorId, appointmentId: appointment?.id ?? null,
       validFrom: istDayStart(camp.campDate), validTo: istDayEnd(addDays(camp.campDate, camp.passValidityDays)),
     }, now);
+    await queueCampMessages(tx, { reg, camp, pass, slot: await slotFor(appointment) }, now);
     await appendEvent(tx, campPassIssued.make({
       actor, occurredAt: now, patientId: reg.patientId,
       payload: { registrationId: reg.id, passId: pass.id, appointmentId: appointment?.id ?? null },

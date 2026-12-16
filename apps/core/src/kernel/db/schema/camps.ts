@@ -34,6 +34,8 @@ export const camps = pgTable(
     passValidityDays: integer("pass_validity_days").notNull().default(15),
     /** Owner 2026-12-07: not decided; printed on the card, applied at the lab bill by a later issue. */
     testDiscountPercent: integer("test_discount_percent").notNull().default(0),
+    /** D5 — the camp's own stock place (a materials store), made when the pharmacist first issues stock to it. */
+    stockStoreId: text("stock_store_id"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -83,6 +85,12 @@ export const campRegistrations = pgTable(
     consentSms: boolean("consent_sms").notNull().default(false),
     consentAt: timestamp("consent_at", { withTimezone: true }),
     consentBy: text("consent_by"),
+    /**
+     * D3 — the patient said STOP (a WhatsApp reply, or to a caller): no camp message is queued again for this
+     * registration. `messages_stopped_via` is 'whatsapp_reply' or 'call'.
+     */
+    messagesStoppedAt: timestamp("messages_stopped_at", { withTimezone: true }),
+    messagesStoppedVia: text("messages_stopped_via"),
     registeredBy: text("registered_by").notNull(),
     registeredAt: timestamp("registered_at", { withTimezone: true }).notNull(),
   },
@@ -141,4 +149,70 @@ export const campConsults = pgTable(
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
   },
   (t) => [uniqueIndex("camp_consults_registration_ux").on(t.registrationId)],
+);
+
+/**
+ * D5 — one medicine given at the camp: which batch, how many, and the pharmacist who gave it. The stock itself
+ * moves in the materials ledger (a `consume` out of the camp's store, `ref_type = 'camp_dispense'`); this row is
+ * the camp's own record for the card, the report and the reconciliation.
+ */
+export const campDispenses = pgTable(
+  "camp_dispenses",
+  {
+    id: text("id").primaryKey(),
+    campId: text("camp_id").notNull().references(() => camps.id),
+    registrationId: text("registration_id").notNull().references(() => campRegistrations.id),
+    itemId: text("item_id").notNull(),
+    itemName: text("item_name").notNull(),
+    batchId: text("batch_id").notNull(),
+    batchNo: text("batch_no").notNull(),
+    qty: integer("qty").notNull(),
+    /** Per base unit, copied from the batch at the moment it was given (the report's medicine cost). */
+    unitCostPaise: integer("unit_cost_paise").notNull(),
+    dispensedBy: text("dispensed_by").notNull(),
+    dispensedAt: timestamp("dispensed_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("camp_dispenses_camp_idx").on(t.campId),
+    index("camp_dispenses_registration_idx").on(t.registrationId),
+    check("camp_dispenses_qty_ck", sql`${t.qty} > 0 and ${t.unitCostPaise} >= 0`),
+  ],
+);
+
+/**
+ * D9 — one follow-up call and what came of it. Append-only: the call list reads the latest row per
+ * registration. `next_call_at` is when the patient should be tried again (no answer: four hours; "call later":
+ * the time they asked for); a reached outcome closes the patient's current reasons.
+ */
+export const CAMP_CALL_OUTCOMES = ["coming", "rebooked", "not_coming", "no_answer", "call_later", "wrong_number", "stop_messages"] as const;
+export type CampCallOutcome = (typeof CAMP_CALL_OUTCOMES)[number];
+
+export const campCalls = pgTable(
+  "camp_calls",
+  {
+    id: text("id").primaryKey(),
+    campId: text("camp_id").notNull().references(() => camps.id),
+    registrationId: text("registration_id").notNull().references(() => campRegistrations.id),
+    reason: text("reason").notNull(), // the list's reason at the time of the call
+    outcome: text("outcome").notNull(),
+    note: text("note"),
+    nextCallAt: timestamp("next_call_at", { withTimezone: true }),
+    calledBy: text("called_by").notNull(),
+    calledAt: timestamp("called_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("camp_calls_registration_idx").on(t.registrationId, t.calledAt)],
+);
+
+/** D10 — what a camp cost beyond its medicines (tent, transport, food, printing), entered by hand. */
+export const campCosts = pgTable(
+  "camp_costs",
+  {
+    id: text("id").primaryKey(),
+    campId: text("camp_id").notNull().references(() => camps.id),
+    label: text("label").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+    addedBy: text("added_by").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("camp_costs_camp_idx").on(t.campId), check("camp_costs_amount_ck", sql`${t.amountPaise} > 0`)],
 );

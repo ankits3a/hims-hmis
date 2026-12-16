@@ -29,6 +29,8 @@ Source: `apps/core/src/modules/opd/`
 - `appointments.ts`
   - `bookAppointment(db: Db, actor: Actor, input: { patientId: string; doctorId: string; slotStart: Date; source?: "desk" | "phone"; note?: stri…`
   - `bookAppointmentInTx(tx: Tx, actor: Actor, input: Parameters<typeof bookAppointment>[2], now: Date = new Date()): Promise<{ appointment: App…`
+  - `rescheduleAppointmentInTx(tx: Tx, actor: Actor, appointmentId: string, input: Parameters<typeof rescheduleAppointment>[3], now: Date = new …`
+  - types: `AppointmentRow`
 - `config.ts`
   - `DEFAULT_DEPARTMENTS: { code: string; name: string }[]`
   - `loadOpdConfig(db: Db | Tx): Promise<OpdConfig>`
@@ -211,9 +213,13 @@ Source: `apps/core/src/modules/opd/`
   - `SKIP_REASONS`
   - types: `SkipReason`
 - `time.ts`
+  - `addDays(date: string, n: number): string`
   - `istDate(at: Date): string`
   - `istHourMinute(at: Date): string`
   - `istWeekday(date: string): number`
+- `visit-hooks.ts`
+  - `registerVisitOpenedHook(key: string, hook: VisitOpenedHook): () => void`
+  - types: `VisitOpenedFact`, `VisitOpenedHook`
 - `visit-pass.ts`
   - `attachAppointmentToPass(tx: Tx, passId: string, appointmentId: string): Promise<VisitPassRow>`
   - `dayWords(isoDay: string): string`
@@ -222,6 +228,7 @@ Source: `apps/core/src/modules/opd/`
   - `istDayStart(isoDay: string): Date`
   - `normalisePassCode(raw: string): string`
   - `phoneKey(raw: string): string`
+  - `repointPassAppointment(tx: Tx, passId: string, appointmentId: string): Promise<VisitPassRow>`
   - `visitPassStanding(db: Db | Tx, patientId: string, at: Date): Promise<VisitPassStanding>`
   - `visitPassesByPhone(db: Db, actor: Actor, phone: string, at: Date): Promise<(VisitPassStanding & { patientId: string; uhid: string; name: st…`
   - types: `IssueVisitPassInput`, `VisitPassRow`, `VisitPassStanding`, `VisitPassState`

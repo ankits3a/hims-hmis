@@ -7,6 +7,7 @@ import { requireCampPermission } from "./access";
 import { campOrThrow } from "./camps";
 import type { CampMedicine } from "./consult";
 import type { CampScreeningRow } from "./screening";
+import { campDispensesOf } from "./stock";
 import type { Db } from "../../kernel/db/client";
 
 /**
@@ -28,6 +29,9 @@ export type CampRosterRow = {
   screening: Omit<CampScreeningRow, "id" | "registrationId"> | null;
   consult: { doctorId: string; doctorName: string; findings: string | null; advice: string | null; medicines: CampMedicine[] } | null;
   pass: { id: string; code: string; validTo: Date; doctorId: string | null; slotStart: Date | null } | null;
+  /** D5 — what the pharmacist gave at the camp, with batches. */
+  dispensed: { itemName: string; batchNo: string; qty: number; dispensedAt: Date }[];
+  messagesStopped: boolean;
 };
 
 export async function campRoster(db: Db, actor: Actor, campId: string): Promise<CampRosterRow[]> {
@@ -47,6 +51,7 @@ export async function campRoster(db: Db, actor: Actor, campId: string): Promise<
   const passes = await db.select({ pass: opdVisitPasses, slotStart: opdAppointments.slotStart })
     .from(opdVisitPasses).leftJoin(opdAppointments, eq(opdAppointments.id, opdVisitPasses.appointmentId))
     .where(and(eq(opdVisitPasses.source, "camp"), eq(opdVisitPasses.sourceRef, campId)));
+  const given = await campDispensesOf(db, regIds);
   const sOf = new Map(screenings.map((s) => [s.registrationId, s]));
   const cOf = new Map(consults.map((c) => [c.c.registrationId, c]));
   const pOf = new Map(passes.map((p) => [p.pass.patientId, p]));
@@ -67,6 +72,9 @@ export async function campRoster(db: Db, actor: Actor, campId: string): Promise<
         doctorId: c.c.doctorId, doctorName: c.doctorName, findings: c.c.findings, advice: c.c.advice,
         medicines: c.c.medicines as CampMedicine[],
       },
+      dispensed: given.filter((g) => g.registrationId === reg.id)
+        .map((g) => ({ itemName: g.itemName, batchNo: g.batchNo, qty: g.qty, dispensedAt: g.dispensedAt })),
+      messagesStopped: reg.messagesStoppedAt !== null,
       pass: ps === undefined ? null : {
         id: ps.pass.id, code: ps.pass.code, validTo: ps.pass.validTo, doctorId: ps.pass.doctorId, slotStart: ps.slotStart ?? null,
       },

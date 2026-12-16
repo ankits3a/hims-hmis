@@ -65,7 +65,9 @@
     "tab": {
       "register": "Register",
       "patients": "Patients",
-      "calls": "Calls"
+      "calls": "Calls",
+      "stock": "Medicines",
+      "report": "Report"
     },
     "reg": {
       "phone": "Mobile number",
@@ -149,13 +151,88 @@
       "hint": "High-risk patients: call within 2 hours of screening.",
       "none": "No one to call.",
       "due": "Call by {{time}}",
-      "call": "Call"
+      "call": "Call",
+      "hint2": "High risk: within 2 hours. Missed slot: the next morning. Unused pass: 3 days before it ends.",
+      "last": "Last: {{outcome}} ({{n}} calls)",
+      "due2": "By {{day}}, {{time}}",
+      "after": "After the call",
+      "when": "Call again at",
+      "note": "Note (optional)",
+      "save": "Save",
+      "rebook": "Book a new slot",
+      "rebookSave": "Book this slot"
     },
     "desk": {
       "usable": "Camp pass {{code}}: free consult till {{day}}",
       "used": "Camp pass {{code}} was used on {{day}}",
       "expired": "Camp pass {{code}} expired on {{day}}",
       "notYet": "Camp pass {{code}} is not valid yet"
+    },
+    "give": {
+      "title": "Medicines given",
+      "batch": "batch {{no}}",
+      "noStock": "No medicines at the camp yet: receive the camp's stock first.",
+      "pick": "Pick a medicine",
+      "qty": "Qty",
+      "addLine": "Add another",
+      "save": "Give"
+    },
+    "reason": {
+      "high_risk": "High risk",
+      "no_show": "Missed the slot",
+      "booked_not_visited": "Pass unused, ends soon"
+    },
+    "outcome": {
+      "coming": "Will come",
+      "rebooked": "Rebooked",
+      "not_coming": "Not coming",
+      "no_answer": "No answer",
+      "call_later": "Call later",
+      "wrong_number": "Wrong number",
+      "stop_messages": "Stop messages"
+    },
+    "stock": {
+      "issueTitle": "Send medicines to the camp",
+      "twoPeople": "The pharmacist sends; someone else at the camp receives. Nothing moves on one person's word.",
+      "from": "From the store",
+      "to": "Back to the store",
+      "pickStore": "Pick a store",
+      "search": "Search a medicine (2 letters or more)",
+      "available": "{{n}} in stock",
+      "issue": "Send to the camp",
+      "toReceive": "{{n}} units are on their way to the camp.",
+      "receive": "Received at the camp",
+      "returnTitle": "Bring the rest back",
+      "return": "Send back to the store",
+      "toReceiveBack": "{{n}} units are on their way back.",
+      "receiveBack": "Received back at the hospital",
+      "reconTitle": "What went out and what came back",
+      "none": "No medicines have gone to this camp yet.",
+      "col": {
+        "item": "Medicine",
+        "batch": "Batch",
+        "out": "Sent",
+        "given": "Given",
+        "back": "Back",
+        "left": "At camp",
+        "missing": "Missing"
+      }
+    },
+    "report": {
+      "registered": "Registered",
+      "highRisk": "High risk",
+      "booked": "Booked a slot",
+      "visited": "Came to the hospital",
+      "revenue30": "Revenue, 30 days",
+      "revenue30SoFar": "Revenue so far (30 days)",
+      "revenue90": "Revenue, 90 days",
+      "revenue90SoFar": "Revenue so far (90 days)",
+      "cost": "Camp cost",
+      "how": "Revenue is every bill of a camp patient from the camp day, whatever brought them; bills marked entered-in-error do not count.",
+      "costsTitle": "Costs",
+      "medicines": "Medicines given (at cost)",
+      "costLabel": "What for (tent, transport, food)",
+      "costAmount": "₹"
     }
   },
   "priceCheck": {

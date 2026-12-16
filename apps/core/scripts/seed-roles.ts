@@ -596,6 +596,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "pharmacy",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — the camp's medicines: issue to the camp, give with batches, bring back.
+      "camps.dispense",
       "opd.prescriptions.verify",
       // GROUP B, 2026-08-26. `verifyPrescriptionQr` hands back the lines and a patient SUMMARY and
       // no allergies at all, so a pharmacist scanning an e-Rx could read what was prescribed and
@@ -2183,6 +2185,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
     permissions: [
       // IPD eMAR E4.3 (#735) — the in-charge covers the inpatient verify and issue like any pharmacist; README "IPD eMAR" prose.
       "ipd.emar.view", "ipd.emar.verify", "ipd.emar.issue",
+      // MEDICAL CAMPS (#1156, decision 0107) — the camp's medicines: issue to the camp, give with batches, bring back.
+      "camps.dispense",
       // OWNER 2026-10-02 — an item's standing discount to the patient (0 to 25%) is set by the in-charge,
       // whose own discount limit under the 2026-09-30 ruling is 25%. The counter does not hold it.
       "pharmacy.sale_items.discount",

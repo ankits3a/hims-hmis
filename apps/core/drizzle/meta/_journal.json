@@ -2227,6 +2227,13 @@
       "when": 1797428170657,
       "tag": "0318_stores_bill_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1797437624006,
+      "tag": "0319_camps_part2",
+      "breakpoints": true
     }
   ]
 }
