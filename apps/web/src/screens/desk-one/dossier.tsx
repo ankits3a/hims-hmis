@@ -220,17 +220,23 @@ export function Dossier(): React.ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
+  /*
+    #1208, REVISED by the owner 2026-12-16 — a preview OWNS the column: "It should only show selected
+    patient's data." No day figures, no To collect, no keys and no "nobody in hand" line while it
+    shows; its own header says nobody is opened. They all come back when the preview goes.
+  */
+  if (s.person === null && !s.enrolling && s.stage === "find" && s.preview !== null) {
+    return <SearchPreview hit={s.preview} />;
+  }
+
   /* ── nobody in hand: the day's figures and the keys ── */
   if (s.person === null && !s.enrolling) {
     return (
       <div style={{ padding: "20px 18px" }}>
         <div className="tag">nobody in hand</div>
-        {/* #1208 — the selected search row, previewed; "nobody in hand" stays true above it. */}
-        {s.stage === "find" && s.preview !== null ? <SearchPreview hit={s.preview} /> : (
-          <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--dim)", lineHeight: "18px" }}>
-            Search or register — the person you pick lives in this column until <span className="kb">Esc</span>.
-          </div>
-        )}
+        <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--dim)", lineHeight: "18px" }}>
+          Search or register — the person you pick lives in this column until <span className="kb">Esc</span>.
+        </div>
 
         <div className="tag" style={{ marginTop: 26 }}>your day</div>
         {d.dayStats.map((stat) => (
