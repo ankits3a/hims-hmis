@@ -9,6 +9,7 @@ import { ACTED_OUTCOMES, fetchImagingResults, markReportActed, readBackCritical 
 import type { ActedOutcome, WireInboxRow } from "../../lib/radiology-release-api";
 import { bookFollowup, fetchMyFollowups } from "../../lib/radiology-reading-room-api";
 import type { WireFollowup } from "../../lib/radiology-reading-room-api";
+import { MY_AIDS_KEY, fetchMyAids, setMyAid } from "../../lib/radiology-aids-api";
 
 /**
  * PLAN 18-S RS9 T3 — **THE DOCTOR'S IMAGING RESULTS** (board: "Doctor's door → Results / Report").
@@ -276,11 +277,30 @@ function FollowupsToBook(): React.ReactElement | null {
     onSuccess: (r, f) => { setMsg({ id: f.followupId, text: t("radiology.results.fuBooked", { orderNo: r.orderNo }), bad: false }); void qc.invalidateQueries({ queryKey: ["radiology", "results", "followups"] }); },
     onError: (e, f) => setMsg({ id: f.followupId, text: radiologyErrorText(e), bad: true }),
   });
+  /**
+   * #1108 — the same follow-ups are counted in this doctor's waiting items (the reminder). The doctor can hide
+   * that reminder for themselves here, where they meet it; the list itself stays. Switched off by the
+   * department: no control at all.
+   */
+  const aidsQ = useQuery({ queryKey: MY_AIDS_KEY, queryFn: fetchMyAids, retry: false });
+  const prompt = aidsQ.data?.aids.find((a) => a.aid === "followup_prompt") ?? null;
+  const hidePrompt = useMutation({
+    mutationFn: (hidden: boolean) => setMyAid("followup_prompt", hidden),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: MY_AIDS_KEY }); void qc.invalidateQueries({ queryKey: ["me", "waiting"] }); },
+  });
   const rows = q.data?.rows ?? [];
   if (rows.length === 0 && msg === null) return null;
   return (
     <div data-testid="followups-to-book" style={{ borderTop: "1px solid var(--line)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
       <h3 className="tag" style={{ margin: 0 }}>{t("radiology.results.fuTitle", { count: rows.length })}</h3>
+      {prompt !== null && prompt.department && (
+        <p data-testid="fu-prompt" style={{ margin: 0, fontSize: 11.5, color: "var(--dim)" }}>
+          {prompt.hiddenForMe ? t("radiology.results.fuPromptHidden") : t("radiology.results.fuPromptOn")}{" · "}
+          <button type="button" className="link" style={{ fontSize: 11.5 }} disabled={hidePrompt.isPending} onClick={() => hidePrompt.mutate(!prompt.hiddenForMe)}>
+            {prompt.hiddenForMe ? t("radiology.results.fuPromptShow") : t("radiology.results.fuPromptHide")}
+          </button>
+        </p>
+      )}
       {msg !== null && !rows.some((r) => r.followupId === msg.id) && <p role="status" style={{ margin: 0, fontSize: 12, color: "var(--green)" }}>{msg.text}</p>}
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         {rows.map((f) => (

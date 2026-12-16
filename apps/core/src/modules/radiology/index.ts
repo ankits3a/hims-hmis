@@ -249,6 +249,9 @@ export {
   sendPatientReminders, sweepNoShows, switchAutomation,
 } from "./automation";
 export type { AutomationSetting, NoShowSweep, NoShowToRebook, ReminderSweep } from "./automation";
+// #1108 — the aids one person can hide for themselves (department OFF wins).
+export { aidState, isPersonalAid, personalAids, setPersonalAid } from "./aids";
+export type { AidState, PersonalAid } from "./aids";
 export { REGISTER_GAPS_ALERT_KIND, registerCompleteness, sweepRegisterCompleteness } from "./completeness";
 export type { CompletenessSweep, RegisterCompleteness, RegisterGap, RegisterGapKind } from "./completeness";
 export { DIGEST_ALERT_KIND, buildHodDigest, digestBell, radiologyHeads, sendHodDigest, storedDigest } from "./digest";

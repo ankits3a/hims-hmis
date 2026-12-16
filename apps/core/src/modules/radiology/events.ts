@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineEvent } from "@hmis/contracts";
 import {
   IMAGING_ACTED_OUTCOMES, IMAGING_AUTOMATION_KINDS, IMAGING_COLLECTOR_KINDS, IMAGING_FOLLOWUP_SOURCES, IMAGING_MEDIA_KINDS,
+  IMAGING_PERSONAL_AIDS,
 } from "../../kernel/db/schema/radiology";
 import { BEDSIDE_LOCATION_MAX_LENGTH } from "./kinds";
 
@@ -367,6 +368,14 @@ export const imagingAutomationSwitched = defineEvent("imaging.automation_switche
 }));
 
 /**
+ * #1108 — one person hid an aid for themselves, or showed it again (the event's actor is that person). No
+ * reason is asked: it changes nothing for anyone else.
+ */
+export const imagingPersonalAidSwitched = defineEvent("imaging.personal_aid_switched", MODULE, z.object({
+  aid: z.enum(IMAGING_PERSONAL_AIDS), hidden: z.boolean(),
+}));
+
+/**
  * #1085, ruling 0098 §3 — a paid no-show's invoice line moved to the rebooking of the same study within
  * 30 days, so the rebooking is authorised by the original invoice and no second one is raised. One line
  * still pays for one study: the no-show gives the line up in the same transaction. Ids only.
@@ -432,4 +441,5 @@ export const RADIOLOGY_EVENTS = [
   imagingAutomationSwitched,
   imagingReadinessForecast,
   imagingInvoiceCarried,
+  imagingPersonalAidSwitched,
 ] as const;

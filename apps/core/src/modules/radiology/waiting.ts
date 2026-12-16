@@ -10,6 +10,7 @@ import { istDayString } from "../../kernel/approvals/cumulative";
 import { TAT_MINUTES, tatClassOf } from "./reading";
 import { studySource } from "./study-source";
 import { treatingDoctorIs } from "./closed-loop";
+import { aidState } from "./aids";
 import type { SQL } from "drizzle-orm";
 import type { WaitingItem } from "@hmis/contracts";
 import { noDeskCards } from "../../kernel/desk/types";
@@ -68,7 +69,9 @@ async function mine(ctx: DeskProviderCtx): Promise<WaitingItem[]> {
    * the consult's results inbox, where "Book it" (`bookFollowup`) sits beside each one. A count, so no age.
    */
   const dueBy = addDays(istDayString(ctx.now), FOLLOWUP_PROMPT_DAYS);
-  const [due] = await ctx.db
+  /** #1108 — off for the department, or hidden by this doctor: no line (the follow-ups themselves are kept). */
+  const prompting = (await aidState(ctx.db, ctx.actor, "followup_prompt")) === "on";
+  const [due] = !prompting ? [undefined] : await ctx.db
     .select({ n: countDistinct(imagingFollowups.id) })
     .from(imagingFollowups)
     .innerJoin(imagingStudies, eq(imagingStudies.id, imagingFollowups.studyId))
