@@ -27,6 +27,14 @@ sentence of decision 0109 ruling 4)
    bioattend sends a value (0 included), that value wins; once bioattend sends grace, the house rule is dropped.
    Late still counts from the rostered shift start: 09:11 against 09:00 reads "11 Min late" (not 1); 09:09 reads
    only "Present". Early is unchanged: no grace.
+6. (Owner, 2026-12-16, enforcing decision 0060 ruling 3: "the day's rules do not apply to the owner, admin, the
+   medical superintendent, unit heads or the attendance committee".) A person is EXEMPT when their linked login holds
+   role `owner`, `admin`, `medical_superintendent` or `attendance_committee` (an assignment or an unexpired temporary
+   grant), or is a CURRENT unit head (`roster_team_memberships`, `role_in_team = 'head'`, started and not ended). An
+   exempt person's days carry no minutes late or early and are never counted late, everywhere (own screen, person
+   view, register and its download, year, team reads); their check-in and check-out times stay visible to managers.
+   DECIDED: in-charges who lead only through a supervising role are not exempt (ruling 3 names unit heads only); a
+   machine person with no linked login cannot be identified, so is not exempt.
 
 ## Decided while specifying (DECIDED; the owner may change any)
 
@@ -59,3 +67,7 @@ sentence of decision 0109 ruling 4)
   minutes). The bare "Late" tag shows only when HMIS cannot compute the minutes; a reply without `lateKnown` keeps
   the old behaviour. Register and year "late days" count a day when it has minutes late, or when minutes cannot be
   computed and the machine says `late`.
+- **D9** A login holding `medical_superintendent`, linked to a machine person who checked in 25 minutes late: their
+  own `/attendance/me`, `/attendance/register`, its CSV and `/attendance/year` show no late minutes and no late day
+  for them; the phone's own screen shows no "Min late". A current unit head is the same. The same day for an
+  ordinary member of staff still reads "25 Min late".

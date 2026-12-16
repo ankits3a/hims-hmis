@@ -3,7 +3,8 @@ import request from "supertest";
 import { AppModule } from "../../../app.module";
 import { configureApp } from "../../../app.bootstrap";
 import { setupTestDb, truncateAll } from "../../../../test/helpers/db";
-import { attDays, attRoster, attShifts, attStaff, roles } from "../../../kernel/db/schema";
+import { attDays, attRoster, attShifts, attStaff, roles, rosterTeamMemberships, rosterTeams } from "../../../kernel/db/schema";
+import { orgDepartmentByCode, ROSTER_POSITIONS, seedOrgDepartments, seedRosterPositions } from "../../roster/masters";
 import { requireEnv } from "../../../kernel/config";
 import { createUser } from "../../../kernel/auth/identity";
 import { assignRole, grantPermissionToRole, syncPermissions } from "../../../kernel/auth/permissions";
@@ -165,5 +166,49 @@ describe("a person's own days carry minutes late and early (spec #1229)", () => 
     const own = (await http().get(`/attendance/me?from=${addDays(D, -8)}&to=${addDays(D, -5)}`).set(await token("own.nurse")).expect(200)).body.days as Graced[];
     expect(own.find((d) => d.date === addDays(D, -6))).toMatchObject({ lateKnown: true });
     expect(own.find((d) => d.date === addDays(D, -8))).toMatchObject({ lateKnown: false });
+  });
+
+  it("spec #1229 D9: the medical superintendent and a current unit head are exempt: no late minutes, no early minutes and no late day on their own days, the register, its CSV or the year; an ordinary person the same day reads 25 minutes late", async () => {
+    const ms = (await createUser(db, { username: "ms.one", fullName: "ms.one", password: PW })).id;
+    await db.insert(roles).values({ key: "medical_superintendent", title: "medical_superintendent" }).onConflictDoNothing();
+    await assignRole(db, { userId: ms, roleKey: "medical_superintendent", scopeType: "hospital" });
+    const head = (await createUser(db, { username: "unit.head", fullName: "unit.head", password: PW })).id;
+    for (const key of ["doctor", "duty_manager", "radiologist", "pathologist", "anaesthetist", "pharmacy"]) await db.insert(roles).values({ key, title: key }).onConflictDoNothing();
+    await seedOrgDepartments(db); await seedRosterPositions(db);
+    const dep = (await orgDepartmentByCode(db, "MED"))!.id;
+    await db.insert(rosterTeams).values({ id: "t-1229", kind: "clinical_unit", departmentId: dep, code: "MED-1229", name: "Unit 1229", createdBy: head, updatedBy: head } as never);
+    await db.insert(rosterTeamMemberships).values({ id: "m-1229", teamId: "t-1229", userId: head, positionKey: ROSTER_POSITIONS[0]!.key, grade: "assistant_professor", roleInTeam: "head", startsAt: new Date(Date.now() - 86_400_000), createdBy: head, updatedBy: head } as never);
+    const people = [{ pin: "611", userId: ms }, { pin: "612", userId: head }, { pin: "613", userId: null }];
+    for (const p of people) {
+      await db.insert(attStaff).values({ pin: p.pin, name: `Exempt ${p.pin}`, dept: "Medicine", post: "Staff", mobile: `98765016${p.pin.slice(1)}`, aadhaarHash: p.pin.repeat(22).slice(0, 64), status: "active", ...(p.userId === null ? {} : { userId: p.userId, linkSource: "hand", linkedAt: new Date() }) });
+      await db.insert(attDays).values({ pin: p.pin, date: D, firstIn: "09:25", lastOut: "16:30", hoursWorked: 7, otMinutes: 0, shiftName: "OPD day", status: "late", dayType: null, locked: false });
+      await db.insert(attRoster).values({ pin: p.pin, date: D, shiftName: "OPD day", startTime: "09:00", endTime: "17:00", off: false, holiday: null, leave: false });
+    }
+    const hr = await token("hr.payroll");
+    const reg = (await http().get(`/attendance/register?from=${D}&to=${D}`).set(hr).expect(200)).body.people as { pin: string; days: Graced[]; totals: Record<string, number> }[];
+    const of = (pin: string) => reg.find((p) => p.pin === pin)!;
+    for (const pin of ["611", "612"]) {
+      expect(of(pin).days[0]).toMatchObject({ firstIn: "09:25", lastOut: "16:30", lateMinutes: null, earlyMinutes: null, lateKnown: true });
+      expect(of(pin).totals).toMatchObject({ lateDays: 0, lateMinutes: 0, earlyMinutes: 0 });
+    }
+    expect(of("613").days[0]).toMatchObject({ lateMinutes: 25, earlyMinutes: 30 });
+    expect(of("613").totals).toMatchObject({ lateDays: 1, lateMinutes: 25 });
+
+    const csv = await http().get(`/attendance/register/csv?from=${D}&to=${D}`).set(hr).buffer(true).parse((res, cb) => { let t = ""; res.setEncoding("utf8"); res.on("data", (c: string) => { t += c; }); res.on("end", () => cb(null, t)); }).expect(200);
+    const lines = (csv.body as string).replace(/^\uFEFF/, "").trim().split("\r\n");
+    for (const pin of ["611", "612"]) expect(lines.find((l) => l.startsWith(`${pin},`))).not.toMatch(/,25,|Min late|Late/);
+    expect(lines.find((l) => l.startsWith("613,"))).toMatch(/,25,/);
+
+    const year = (await http().get(`/attendance/year?year=${D.slice(0, 4)}`).set(hr).expect(200)).body.people as { pin: string; totals: Record<string, number> }[];
+    for (const pin of ["611", "612"]) expect(year.find((p) => p.pin === pin)!.totals).toMatchObject({ lateDays: 0, lateMinutes: 0 });
+    expect(year.find((p) => p.pin === "613")!.totals).toMatchObject({ lateDays: 1, lateMinutes: 25 });
+
+    for (const login of ["ms.one", "unit.head"]) {
+      const own = (await http().get(`/attendance/me?from=${D}&to=${D}`).set(await token(login)).expect(200)).body.days as Graced[] & { late?: boolean }[];
+      expect(own).toHaveLength(1);
+      expect(own[0]).toMatchObject({ status: "present", late: false, lateKnown: true });
+      expect(own[0]).not.toHaveProperty("lateMinutes");
+      expect(own[0]).not.toHaveProperty("earlyMinutes");
+    }
   });
 });
