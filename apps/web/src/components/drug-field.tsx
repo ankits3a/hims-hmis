@@ -164,6 +164,9 @@ export function DrugField({
       if (hit.alias !== undefined) tellNickname(nicknames, hit.alias.id, "accepted");
       else if (offered?.alias !== undefined) tellNickname(nicknames, offered.alias.id, "manual", hit.id);
     }
+    /* #1213 D6, decision 0110 — a picked spelling correction is a word the catalogue did not answer: told to the
+       nickname pipeline as one (the word alone, no visit, no patient), so the hospital learns it. */
+    if (nicknames !== undefined && hit.respelled !== undefined) tellMedicineMiss(value);
     picked.current = hit.name; onPick(hit); setOpen(false); setAt(-1); setAsk(null);
   };
 
