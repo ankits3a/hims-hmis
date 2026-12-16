@@ -1,0 +1,119 @@
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import { AppModule } from "../../../app.module";
+import { configureApp } from "../../../app.bootstrap";
+import { setupTestDb, truncateAll } from "../../../../test/helpers/db";
+import { attDays, attRoster, attShifts, attStaff, roles } from "../../../kernel/db/schema";
+import { requireEnv } from "../../../kernel/config";
+import { createUser } from "../../../kernel/auth/identity";
+import { assignRole, grantPermissionToRole, syncPermissions } from "../../../kernel/auth/permissions";
+import { authManifest } from "../../../kernel/auth/manifest";
+import { ModuleRegistry } from "../../../kernel/modules/loader";
+import { attendanceManifest } from "..";
+import { addDays, istDate } from "../ist";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { Db } from "../../../kernel/db/client";
+
+/**
+ * SPEC #1229 D1 — a person's own days carry minutes late and early, "late" and "one punch": the same
+ * numbers the register gives a manager for that person and day. The times stay out of the reply.
+ *
+ * Every row is written by the test itself. No date is pinned: `D` is four days before the real IST date.
+ */
+const PW = "s3cret-pass";
+
+describe("a person's own days carry minutes late and early (spec #1229)", () => {
+  let db: Db;
+  let teardown: () => Promise<void>;
+  let app: NestExpressApplication;
+  let savedUrl: string | undefined;
+  const registry = new ModuleRegistry();
+  registry.install(authManifest);
+  registry.install(attendanceManifest);
+  const today = istDate(new Date());
+  const D = addDays(today, -4);
+
+  beforeAll(async () => {
+    ({ db, teardown } = await setupTestDb());
+    savedUrl = process.env.DATABASE_URL;
+    const workerUrl = new URL(requireEnv("TEST_DATABASE_URL"));
+    workerUrl.pathname = `${workerUrl.pathname}_${process.env.JEST_WORKER_ID ?? "1"}`;
+    process.env.DATABASE_URL = workerUrl.toString();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
+    configureApp(app);
+    await app.init();
+  });
+  afterAll(async () => {
+    await app.close();
+    if (savedUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = savedUrl;
+    await teardown();
+  });
+
+  const http = (): ReturnType<typeof request> => request(app.getHttpServer());
+  const token = async (username: string): Promise<{ Authorization: string }> =>
+    ({ Authorization: `Bearer ${(await http().post("/auth/login").send({ username, password: PW }).expect(201)).body.token as string}` });
+
+  type Row = { date: string; firstIn: string | null; lastOut: string | null; hours: number; status: string };
+  const ROWS: Row[] = [
+    { date: D, firstIn: "09:12", lastOut: "16:20", hours: 7.1, status: "late" },
+    { date: addDays(D, -1), firstIn: "10:05", lastOut: "13:00", hours: 2.9, status: "below_min_half" },
+    { date: addDays(D, -2), firstIn: "08:58", lastOut: null, hours: 0, status: "single_punch" },
+    { date: addDays(D, -3), firstIn: "09:05", lastOut: "17:02", hours: 8, status: "on_time" },
+  ];
+
+  let ownId: string;
+  beforeEach(async () => {
+    await truncateAll(db);
+    await syncPermissions(db, registry);
+    const hr = await createUser(db, { username: "hr.payroll", fullName: "hr.payroll", password: PW });
+    await db.insert(roles).values({ key: "hr_payroll", title: "hr_payroll" }).onConflictDoNothing();
+    await grantPermissionToRole(db, registry, "hr_payroll", "attendance.all.read");
+    await assignRole(db, { userId: hr.id, roleKey: "hr_payroll", scopeType: "hospital" });
+    ownId = (await createUser(db, { username: "own.nurse", fullName: "own.nurse", password: PW })).id;
+    await db.insert(attShifts).values({ id: 1, name: "OPD day", dept: null, checkinTime: "09:00", checkoutTime: "17:00", crossesMidnight: false, graceMinutes: 10, kind: "fixed_day", weeklyOffDays: "6" });
+    await db.insert(attStaff).values({ pin: "601", name: "Own Nurse", dept: "Nursing", post: "Staff", mobile: "9876501299", aadhaarHash: "b".repeat(64), status: "active", userId: ownId, linkSource: "mobile", linkedAt: new Date() });
+    for (const r of ROWS) {
+      await db.insert(attDays).values({ pin: "601", date: r.date, firstIn: r.firstIn, lastOut: r.lastOut, hoursWorked: r.hours, otMinutes: 0, shiftName: "OPD day", status: r.status, dayType: null, locked: false });
+      await db.insert(attRoster).values({ pin: "601", date: r.date, shiftName: "OPD day", startTime: "09:00", endTime: "17:00", off: false, holiday: null, leave: false });
+    }
+  });
+
+  type Own = { date: string; status: string; lateMinutes?: number | null; earlyMinutes?: number | null; late?: boolean; onePunch?: boolean };
+  type Reg = { date: string; status: string; lateMinutes: number | null; earlyMinutes: number | null; onePunch: boolean };
+  /** What the manager's register says of pin 601's days, in the four keys an own day now carries. */
+  async function registerDays(): Promise<Map<string, { lateMinutes: number | null; earlyMinutes: number | null; late: boolean; onePunch: boolean }>> {
+    const res = await http().get(`/attendance/register?from=${addDays(D, -3)}&to=${D}`).set(await token("hr.payroll")).expect(200);
+    const days = (res.body.people as { pin: string; days: Reg[] }[]).find((p) => p.pin === "601")!.days;
+    return new Map(days.map((d) => [d.date, { lateMinutes: d.lateMinutes, earlyMinutes: d.earlyMinutes, late: d.status === "late", onePunch: d.onePunch }] as const));
+  }
+  const fourKeys = (d: Own) => ({ lateMinutes: d.lateMinutes ?? null, earlyMinutes: d.earlyMinutes ?? null, late: d.late, onePunch: d.onePunch });
+  function noTimes(body: unknown): void {
+    const text = JSON.stringify(body);
+    for (const k of ["firstIn", "lastOut", "hoursWorked", "punches"]) expect(text).not.toContain(`"${k}"`);
+    for (const r of ROWS) if (r.firstIn !== null) expect(text).not.toContain(r.firstIn);
+  }
+
+  it("spec #1229 D1: /attendance/me and the own person reply give each day lateMinutes, earlyMinutes, late and onePunch equal to the register's; with times off there is no time in either reply", async () => {
+    const reg = await registerDays();
+    expect(reg.get(D)).toEqual({ lateMinutes: 12, earlyMinutes: 40, late: true, onePunch: false });
+    expect(reg.get(addDays(D, -1))).toEqual({ lateMinutes: 65, earlyMinutes: 240, late: false, onePunch: false });
+    const own = await token("own.nurse");
+    const me = await http().get(`/attendance/me?from=${addDays(D, -3)}&to=${D}`).set(own).expect(200);
+    expect(me.body).toMatchObject({ linked: true, showsTimes: false });
+    const self = await http().get(`/attendance/person/601?from=${addDays(D, -3)}&to=${D}`).set(own).expect(200);
+    expect(self.body.detail).toBe("self");
+    for (const body of [me.body, self.body]) {
+      const days = body.days as Own[];
+      expect(days.map((d) => d.date)).toEqual(ROWS.map((r) => r.date).reverse());
+      for (const d of days) {
+        expect(typeof d.late).toBe("boolean");
+        expect(typeof d.onePunch).toBe("boolean");
+        expect(fourKeys(d)).toEqual(reg.get(d.date));
+      }
+      expect(days.find((d) => d.date === D)).toMatchObject({ status: "present", lateMinutes: 12, earlyMinutes: 40, late: true });
+      expect(days.find((d) => d.date === addDays(D, -2))).toMatchObject({ status: "confirm", reason: "one_punch_only", onePunch: true });
+      noTimes(body);
+    }
+  });
+});

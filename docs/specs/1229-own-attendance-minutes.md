@@ -1,0 +1,48 @@
+---
+issue: 1229
+status: approved
+approved: 2026-12-16
+---
+# SPEC — A person's own attendance screen shows minutes late or early, never "Partial" (#1229)
+
+Status: APPROVED 2026-12-16 by the owner ("Yes go ahead with your recommendation", answering four questions).
+
+## What the owner asked (2026-12-16)
+
+"No staff should see 'Partial' on their attendance screen. Instead they should see minutes late and other things."
+#1175 (decision 0109, ruling 4) removed "Partial" from the manager views only. The phone's own "My attendance" screen
+still shows it, as a day's word and as a count tile.
+
+## Rulings (owner, 2026-12-16; a new decision at merge, superseding decision 0060 ruling 1 in part and the last
+sentence of decision 0109 ruling 4)
+
+1. A person's own short day reads what a manager reads: "12 Min late", "1 hr 5 Min late", "40 Min early", both,
+   "One punch", or "Short day" when none of those is known.
+2. Check-in and check-out TIMES stay hidden on a person's own screens (decision 0060 ruling 1 still holds for times;
+   `ATTENDANCE_SELF_SHOWS_TIMES` is unchanged). Only the minutes are new.
+3. The "Partial" count tile on a person's own screen reads "Short days".
+4. A Present day that was late reads "Present" with "12 Min late" on the person's own screen too.
+
+## Decided while specifying (DECIDED; the owner may change any)
+
+- Minutes are the same numbers the manager's register gives for that person and day (`lateEarlyOf`: rostered shift
+  start, the shift's grace minutes, day shifts only). Nothing is computed differently for the own screen.
+- A past day with one punch still reads "Confirm" with its button and reason (decision 0060). That is a request to the
+  person, not a "Partial".
+- The web portal has no own-attendance screen; nothing changes there. The iPhone gets this with its next build (#628).
+
+## Done means
+
+- **D1** `GET /attendance/me` gives each of the person's own days `lateMinutes`, `earlyMinutes`, `late` and `onePunch`,
+  equal to what `/attendance/register` gives for the same person and day. With `ATTENDANCE_SELF_SHOWS_TIMES` off, the
+  reply still has no `firstIn`, `lastOut`, `hoursWorked` or punches. The person screen's own (`detail: "self"`) reply
+  carries the same four keys.
+- **D2** On the phone's My attendance, Week and Day views: a short day reads its minutes ("1 hr 5 Min late",
+  "4 hr early"), "One punch", or "Short day". The word "Partial" (or Hindi "आंशिक") appears nowhere on the screen.
+- **D3** On My attendance, a Present day 12 minutes late reads "Present" and "12 Min late"; an on-time Present day
+  reads only "Present".
+- **D4** On My attendance, the Week and Month count tile reads "Short days", not "Partial". A past one-punch day still
+  reads "Confirm" with its button.
+- **D5** On My attendance, no clock time (`HH:MM`) appears while the server says times are off.
+- **D6** A person opening their own page through the person screen (`detail: "self"`) sees no "Partial" either: the day
+  rows read the minutes as in D2 and the count tile reads "Short days".
