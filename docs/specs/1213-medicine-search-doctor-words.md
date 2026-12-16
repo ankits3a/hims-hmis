@@ -1,0 +1,54 @@
+---
+issue: 1213
+status: approved
+approved: 2026-12-16
+---
+# SPEC — The medicine search finds a drug by the words doctors type (#1213)
+
+Status: APPROVED 2026-12-16 by the owner ("Yes to build #1213"). One rule was made stricter before the build, after a
+measurement on the full catalogue: trigram similarity put cefatrizine (0.57) close behind cetirizine (0.62) for
+"cetrizine", so "clearly closest" is now a count of letter changes and the two nearest names may both be shown.
+
+## What
+
+Every search of the drug catalogue (the doctor's consult, the desk scribe, the phone consult, and the pharmacy's own
+searches) learns four rules. No model, always on.
+
+1. **Synonyms.** A salt's stored other names count like its main name: "vitamin b12" finds cyanocobalamin products,
+   "chlorpheniramine" finds chlorphenamine products. 3,258 salts carry such names today.
+2. **One-letter words stick to their neighbour.** "pan d" is read as "pan-d" and finds Pan-D. "b complex" no longer finds
+   amphotericin B lipid complex, and "vitamin c" no longer finds vitamin D3.
+3. **Form words.** tab, t → tablet; cap → capsule; syp, syr, syrup, susp → oral liquids; inj → injection; drops, gtt →
+   drops; oint → ointment; cream; gel. "syp calpol" lists Calpol's oral liquids. When nothing of that form matches, the
+   search runs without the form word.
+4. **Misspellings.** When a word of 5 or more letters is not part of any salt's name or stored names, and the search finds
+   fewer than five products, the search also looks up the nearest salt names: at most 1 letter change away for a word of
+   5 to 7 letters, at most 2 for a longer word. Up to two names are used, nearest first. Their products follow the exact
+   matches, each group under the line "Spelled differently: cetirizine". It never corrects towards a salt on the
+   look-alike list, and the doctor still picks the row. Brand names such as calpol, crocin and monte have no salt that
+   close, so they are never corrected.
+
+## Decisions (DECIDED, standard practice; no money or law)
+
+- The order stays as today: names that start with the typed word first, then fewer components, then the rest. The OPD
+  stock marks (#1142) and nickname rows keep working.
+- A letter change is an insert, a delete or a swap of one letter for another (Levenshtein distance), read against the salt's
+  whole name and against each word of it.
+- The synonym rule reads the typed words without the form words and the strength ("vitamin b12 1000" reads "vitamin
+  b12"), and searches the salt's own name with the strength put back.
+- Not in this build: doctors' own short forms ("PCM", "MVI", "vitamin C" → ascorbic acid) come from the
+  pharmacist-signed abbreviation list (#947 and its signing screen #946); this search reads that list once both land.
+  Missing products (81 shelf lines, supplements, IV fluids) are data work: #1214.
+- Each search keeps answering under 1 second on the full catalogue; measured on staging before merge (CI does not hold
+  the full catalogue).
+
+## Done means
+
+- **D1** "vitamin b12" and "chlorpheniramine" each find the products whose salt carries that stored name.
+- **D2** "pan d" and "pan-d" each list Pan-D first; "b complex" lists no amphotericin product.
+- **D3** "syp calpol" lists only Calpol's oral liquids; "tab dolo" lists only Dolo tablets; a form word with no match of
+  that form falls back to the search without it.
+- **D4** "cetrizine" lists cetirizine products under the line "Spelled differently: cetirizine", after any product
+  named Cetrizine; a word closest to a look-alike-listed salt is not corrected.
+- **D5** Searches that work today keep their first row: paracetamol, dolo, augmentin, amox clav, montelukast
+  levocetirizine, oflox oz, ondem.
