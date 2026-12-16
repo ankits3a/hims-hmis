@@ -3,6 +3,7 @@ import { withTx } from "../../kernel/db/client";
 import { grnLines, grns, items, purchaseOrders, storesAwards, vendors } from "../../kernel/db/schema";
 import { assertNotPoApprover, postGrn, purchaseOrderOfGrn, runGateQc } from "../materials";
 import { STORES_GRN_QC, holds, recordAct } from "./access";
+import { draftBillFromRead } from "./bill-read";
 import { groupLines } from "./buying-common";
 import { StoresError } from "./errors";
 import { raiseDeliveriesForGrn } from "./purchase-delivery";
@@ -62,13 +63,17 @@ export async function postStoresGrn(db: Db, actor: Actor, grnId: string, now: Da
   await requireStoresGrn(db, actor, grnId);
   const poId = await purchaseOrderOfGrn(db, grnId);
   if (poId !== null) await assertNotPoApprover(db, actor, poId);
-  return withTx(db, async (tx) => {
-    const r = await postGrn(tx, actor, grnId, now);
-    await recordAct(tx, actor, now, { act: "grn_post", refId: grnId, after: r.status });
+  const r = await withTx(db, async (tx) => {
+    const p = await postGrn(tx, actor, grnId, now);
+    await recordAct(tx, actor, now, { act: "grn_post", refId: grnId, after: p.status });
     // S5b (#1115, decision 10): a department request bought through an award gets its delivery ticket now.
     await raiseDeliveriesForGrn(tx, actor, grnId, now);
-    return r;
+    return p;
   });
+  // #1166 (decision 0110): a receipt filled from the bill's photo drafts that bill for accounts — after the post has
+  // committed, in its own transaction, so a refused draft never undoes the post (`draftBillFromRead` never throws).
+  if (r.status === "posted") await draftBillFromRead(db, actor, grnId, now);
+  return r;
 }
 
 /** Deliveries of Stores items waiting for QC or for the post, oldest first. */

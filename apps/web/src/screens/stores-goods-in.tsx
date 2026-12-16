@@ -10,9 +10,14 @@ import { useAuth } from "../lib/auth";
 import { postQcGrn, signQc } from "../lib/buying-api";
 import { materialsErrorCode } from "../lib/materials-api";
 import { storesErrorCode, storesErrorDetail } from "../lib/stores-api";
-import { goodsIn, goodsItems, receiveGoods } from "../lib/stores-goods-api";
+import { addBillPage, addBillSheet, billReadSetup, getBillRead, goodsIn, goodsItems, readBillPages, receiveGoods, startBillRead } from "../lib/stores-goods-api";
+import { PAGE_BUDGET, base64Of, bytesOf, isPdfFile, isSheetFile, readSheetFile, shrinkPhoto } from "../lib/stores-files";
 import { expiryFromLabel } from "../../../../packages/contracts/src/drug-expiry";
-import type { WireGoodsGrn, WireGoodsIn, WireGoodsItem, WireGoodsOrder } from "@hmis/contracts";
+import { storesSheetColumnNames, storesSheetLines, storesSheetMap } from "../../../../packages/contracts/src/stores-sheet";
+import { AllMatchDialog, BillCrop, BillStrip, TONE_COLOR, stripLine, useBillPages } from "./stores-goods-bill";
+import { expiryLabel, fillFromBill, sameAsBill } from "./stores-goods-bill-model";
+import type { BillRef, ItemBillLine, LooseLine } from "./stores-goods-bill-model";
+import type { WireBillRead, WireGoodsGrn, WireGoodsIn, WireGoodsItem, WireGoodsOrder } from "@hmis/contracts";
 import "../styles/paper-pine.css";
 import "./desk-one/desk-one.css";
 import "./stores-work.css";
@@ -27,8 +32,11 @@ import "./stores-work.css";
  * stock until a second person checks it and adds it (`stores.grn.qc`, the list under the form). "Save and finish
  * later" keeps the unfinished form on this computer for this person (DECIDED: nothing half-counted goes on the books).
  *
- * #1166 ("Fill from the bill": a photo of the bill or the supplier's sheet) sits between the heading and the form; it
- * fills the same draft lines this screen counts. Not built here.
+ * #1166 (decision 0110) "Fill from the bill" sits between the heading and the form: photos of the bill (several pages),
+ * or a photo, PDF or the supplier's sheet. Each billed line fills its item's line (item, billed quantity, rate, batch,
+ * expiry, the crop it came from); a line with no item yet waits until a person picks it. COUNTED IS NEVER FILLED: "Same
+ * as bill" sets one line, "All match the bill" lists every line and quantity first. Save names the reading; the draft
+ * supplier bill is made when the receipt posts (server, `bill-read.ts`).
  */
 
 type Line = {
@@ -39,8 +47,13 @@ type Line = {
   batch: string; expiry: string; checked: boolean;
   /** #1061's 2 % rule: a reason when the rate is more than 2 % above the last purchase or the contract. */
   reason: string; reasonAsked: boolean;
+  /** #1166: what the bill says came (never the count), and the bill's line it came from; null when not on the bill. */
+  billed: number | null; bill: BillRef | null;
 };
-type Draft = { savedAt: string; storeId: string; vendorId: string; poId: string; challanNo: string; invoiceNo: string; arrivedOn: string; lines: Line[] };
+type Draft = {
+  savedAt: string; storeId: string; vendorId: string; poId: string; challanNo: string; invoiceNo: string; arrivedOn: string; lines: Line[];
+  billReadId?: string | null; loose?: LooseLine[];
+};
 
 const REASONS = ["mrp_revised", "scheme_changed", "urgent_buy", "other"] as const;
 const draftKey = (userId: string): string => `hmis.stores.goodsIn.draft.${userId}`;
@@ -63,7 +76,12 @@ const lineKey = (): string => `l${String(++keySeq)}`;
 
 function readDraft(userId: string | null): Draft | null {
   if (userId === null) return null;
-  try { const raw = window.localStorage.getItem(draftKey(userId)); return raw === null ? null : JSON.parse(raw) as Draft; } catch { return null; }
+  try {
+    const raw = window.localStorage.getItem(draftKey(userId));
+    if (raw === null) return null;
+    const d = JSON.parse(raw) as Draft;
+    return { ...d, lines: d.lines.map((l) => ({ ...l, billed: l.billed ?? null, bill: l.bill ?? null })) };
+  } catch { return null; }
 }
 function writeDraft(userId: string, d: Draft | null): void {
   try { if (d === null) window.localStorage.removeItem(draftKey(userId)); else window.localStorage.setItem(draftKey(userId), JSON.stringify(d)); } catch { /* storage off: the form stays as it is */ }
@@ -101,6 +119,20 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
   const [arrivedOn, setArrivedOn] = useState(saved?.arrivedOn ?? todayIst());
   const [lines, setLines] = useState<Line[]>(saved?.lines ?? []);
   const [resumed, setResumed] = useState(saved?.savedAt ?? null);
+  // #1166: the reading of the bill, the lines it could not tie to an item, and the strip's state.
+  const setup = useQuery({ queryKey: ["stores", "bill-reads", "setup"], queryFn: billReadSetup, retry: false, enabled: view.may.capture });
+  const [read, setRead] = useState<WireBillRead | null>(null);
+  const [loose, setLoose] = useState<LooseLine[]>(saved?.loose ?? []);
+  const [billBusy, setBillBusy] = useState(false);
+  const [billNote, setBillNote] = useState<string | null>(null);
+  const [fromPhoto, setFromPhoto] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const pages = useBillPages(read);
+  useEffect(() => {
+    if (saved?.billReadId == null) return;
+    getBillRead(saved.billReadId).then(setRead, () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [rail, setRail] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => { if (rail === null) return; const h = window.setTimeout(() => setRail(null), 6000); return () => window.clearTimeout(h); }, [rail]);
 
@@ -115,6 +147,7 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
     setLines(o.lines.map((l) => ({
       key: lineKey(), itemId: l.itemId, name: l.itemName, code: l.itemCode, baseUom: l.baseUom, dated: l.dated, ordered: l.orderedBase,
       counted: "", rate: rupees(l.unitCostPaise), lastCostPaise: l.lastCostPaise, batch: "", expiry: "", checked: false, reason: "", reasonAsked: false,
+      billed: null, bill: null,
     })));
   };
   // #1154 R5: arriving from Today's "Goods arriving" row (`?po=`), the order is filled in — once, and never over a
@@ -131,8 +164,90 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
   const addItem = (it: WireGoodsItem): void => setLines((ls) => ls.some((l) => l.itemId === it.id) ? ls : [...ls, {
     key: lineKey(), itemId: it.id, name: it.name, code: it.code, baseUom: it.baseUom, dated: it.dated, ordered: null,
     counted: "", rate: it.lastCostPaise === null ? "" : rupees(it.lastCostPaise), lastCostPaise: it.lastCostPaise,
-    batch: "", expiry: "", checked: false, reason: "", reasonAsked: false,
+    batch: "", expiry: "", checked: false, reason: "", reasonAsked: false, billed: null, bill: null,
   }]);
+
+  // ── #1166: fill from the bill ──
+  const applyRead = (r: WireBillRead): void => {
+    setRead(r);
+    const make = (b: ItemBillLine): Line => ({
+      key: lineKey(), itemId: b.match.itemId, name: b.match.name, code: b.match.code, baseUom: b.match.baseUom, dated: r.items[b.match.itemId]?.dated ?? false, ordered: null, counted: "", rate: "",
+      lastCostPaise: r.items[b.match.itemId]?.lastCostPaise ?? null, batch: "", expiry: "", checked: false, reason: "", reasonAsked: false, billed: null, bill: null,
+    });
+    setLines((ls) => fillFromBill(ls, r, make).lines);
+    setLoose(fillFromBill([], r, make).loose);
+    if (r.header.vendorBillNo !== null && (invoiceNo.trim() === "" || fromPhoto)) { setInvoiceNo(r.header.vendorBillNo); setFromPhoto(true); }
+  };
+  const billCode = (e: unknown): string | null => storesErrorCode(e) ?? materialsErrorCode(e);
+  const takeFiles = async (list: FileList | null): Promise<void> => {
+    const files = list === null ? [] : [...list];
+    if (files.length === 0 || storeId === "") return;
+    setBillBusy(true);
+    setBillNote(null);
+    const notes: string[] = [];
+    try {
+      let current: WireBillRead | null = read !== null && read.grnId === null ? read : null;
+      const reading = async (): Promise<WireBillRead> => (current ??= await startBillRead({ storeId, purchaseOrderId: poId === "" ? null : poId }));
+      let pagesAdded = 0;
+      for (const f of files) {
+        if (isSheetFile(f)) {
+          const { grid, sha } = await readSheetFile(f);
+          const map = storesSheetMap(grid);
+          const sheetLines = storesSheetLines(grid, map);
+          if (sheetLines.length === 0) { notes.push(t("stores.goodsIn.bill.sheetEmpty", { name: f.name })); continue; }
+          current = await addBillSheet((await reading()).id, { name: f.name, sha256: sha, rows: Math.max(0, grid.length - map.headerRow - 1), columns: storesSheetColumnNames(grid, map), lines: sheetLines });
+          continue;
+        }
+        // Photo reading off, paused or over today's cap: a photo or PDF is not sent anywhere (the strip says why).
+        const vision = setup.data?.vision ?? "off";
+        if (vision !== "on") { notes.push(t(`stores.goodsIn.bill.${vision}`)); continue; }
+        let page: { mimeType: string; imageBase64: string } | null = null;
+        if (isPdfFile(f)) {
+          const bytes = await bytesOf(f);
+          if (bytes.length > PAGE_BUDGET) { notes.push(t("stores.goodsIn.bill.tooBig", { name: f.name })); continue; }
+          page = { mimeType: "application/pdf", imageBase64: base64Of(bytes) };
+        } else {
+          const b64 = await shrinkPhoto(f);
+          if (b64 === null) { notes.push(t("stores.goodsIn.bill.notRead", { name: f.name })); continue; }
+          page = { mimeType: "image/jpeg", imageBase64: b64 };
+        }
+        current = await addBillPage((await reading()).id, { name: f.name, ...page });
+        pagesAdded += 1;
+      }
+      if (pagesAdded > 0 && current !== null) {
+        try { current = await readBillPages(current.id); } catch (e) {
+          const code = billCode(e);
+          notes.push(t(code !== null && i18n.exists(`stores.goodsIn.err.${code}`) ? `stores.goodsIn.err.${code}` : "stores.goodsIn.err.other"));
+        }
+      }
+      if (current !== null) applyRead(current);
+    } catch (e) {
+      const code = billCode(e);
+      notes.push(t(code !== null && i18n.exists(`stores.goodsIn.err.${code}`) ? `stores.goodsIn.err.${code}` : "stores.goodsIn.err.other"));
+    } finally {
+      setBillBusy(false);
+      setBillNote(notes.length === 0 ? null : notes.join(" "));
+    }
+  };
+  /** A person picked the item for a line the reader could not tie to one. */
+  const pickLoose = (lo: LooseLine, it: WireGoodsItem): void => {
+    setLoose((ls) => ls.filter((x) => x.ref.lineId !== lo.ref.lineId));
+    setLines((ls) => {
+      const at = ls.findIndex((l) => l.itemId === it.id);
+      const filled = {
+        billed: lo.qty, bill: { ...lo.ref, tone: "ok" as const },
+        ...(lo.ratePaise === null ? {} : { rate: rupees(lo.ratePaise) }), ...(lo.batchNo === null ? {} : { batch: lo.batchNo }),
+        ...(lo.expiry === null ? {} : { expiry: expiryLabel(lo.expiry) }),
+      };
+      if (at >= 0) return ls.map((l, i) => (i !== at ? l : l.bill === null ? { ...l, ...filled } : { ...l, billed: (l.billed ?? 0) + (lo.qty ?? 0) }));
+      return [...ls, {
+        key: lineKey(), itemId: it.id, name: it.name, code: it.code, baseUom: it.baseUom, dated: it.dated, ordered: null, counted: "",
+        rate: it.lastCostPaise === null ? "" : rupees(it.lastCostPaise), lastCostPaise: it.lastCostPaise, batch: "", expiry: "", checked: false,
+        reason: "", reasonAsked: false, ...filled,
+      }];
+    });
+  };
+  const billedLines = lines.filter((l) => l.billed !== null);
 
   // What stops "Receive": each a sentence, so the button never fails silently.
   const coming = lines.filter((l) => (countOf(l.counted) ?? 0) > 0);
@@ -146,6 +261,7 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
   if (coming.some((l) => toPaise(l.rate) === null)) blockers.push(t("stores.goodsIn.need.rate"));
   if (coming.some((l) => l.dated && (l.batch.trim() === "" || expiryFromLabel(l.expiry) === null))) blockers.push(t("stores.goodsIn.need.dated"));
   if (coming.some((l) => needsReason(l) && l.reason === "")) blockers.push(t("stores.goodsIn.need.reason"));
+  if (loose.length > 0) blockers.push(t("stores.goodsIn.bill.needPick"));
 
   // Shorts and price rises, said in a sentence each.
   const notes: string[] = [];
@@ -160,25 +276,26 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
   const saveLater = (): void => {
     if (me === null) return;
     const at = new Date().toISOString();
-    writeDraft(me, { savedAt: at, storeId, vendorId, poId, challanNo, invoiceNo, arrivedOn, lines });
+    writeDraft(me, { savedAt: at, storeId, vendorId, poId, challanNo, invoiceNo, arrivedOn, lines, billReadId: read?.id ?? null, loose });
     setResumed(at);
     setRail({ ok: true, text: t("stores.goodsIn.savedLater") });
   };
   const startAgain = (): void => {
     if (me !== null) writeDraft(me, null);
     setVendorId(""); setPoId(""); setChallanNo(""); setInvoiceNo(""); setArrivedOn(todayIst()); setLines([]); setResumed(null);
+    setRead(null); setLoose([]); setBillNote(null); setFromPhoto(false);
   };
 
   const receive = async (): Promise<void> => {
     try {
       const r = await receiveGoods({
         storeId, vendorId, purchaseOrderId: poId === "" ? null : poId, challanNo: challanNo.trim(), challanDate: arrivedOn,
-        invoiceNo: invoiceNo.trim() === "" ? null : invoiceNo.trim(),
+        invoiceNo: invoiceNo.trim() === "" ? null : invoiceNo.trim(), billReadId: read?.id ?? null,
         lines: coming.map((l) => ({
           itemId: l.itemId, uom: l.baseUom, qtyInUom: countOf(l.counted)!, unitCostPaise: toPaise(l.rate)!,
           batchNo: l.dated ? l.batch.trim() : (l.batch.trim() === "" ? null : l.batch.trim()),
           expiryDate: l.dated ? expiryFromLabel(l.expiry) : null,
-          priceReason: l.reason === "" ? null : { code: l.reason, text: null },
+          priceReason: l.reason === "" ? null : { code: l.reason, text: null }, billLineId: l.bill?.lineId ?? null,
         })),
       });
       startAgain();
@@ -210,7 +327,10 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
           <button type="button" className="sw-btn" onClick={startAgain}>{t("stores.goodsIn.startAgain")}</button>
         </div>
       )}
-      {/* #1166 — "Fill from the bill" (photo of the bill or the supplier's sheet) goes here. */}
+      {view.may.capture && (
+        <BillStrip vision={setup.data?.vision} busy={billBusy} onFiles={(f) => { void takeFiles(f); }}
+          line={stripLine(t, setup.data?.vision, read, billBusy, billNote)} />
+      )}
 
       {view.may.capture && (
         <>
@@ -235,8 +355,8 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
             <label>{t("stores.goodsIn.noteNo")}
               <input className="in mo" value={challanNo} onChange={(e) => setChallanNo(e.target.value)} data-testid="goods-note" maxLength={64} />
             </label>
-            <label><span>{t("stores.goodsIn.billNo")} <span className="opt">{t("stores.goodsIn.optional")}</span></span>
-              <input className="in mo" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} data-testid="goods-bill" maxLength={64} />
+            <label><span>{t("stores.goodsIn.billNo")} <span className="opt">{t("stores.goodsIn.optional")}</span>{fromPhoto && <span className="filled" data-testid="goods-bill-photo"> {t("stores.goodsIn.bill.fromPhoto")}</span>}</span>
+              <input className="in mo" value={invoiceNo} onChange={(e) => { setInvoiceNo(e.target.value); setFromPhoto(false); }} data-testid="goods-bill" maxLength={64} />
             </label>
             <label>{t("stores.goodsIn.arrivedOn")}
               <DmyDateInput className="in mo" value={arrivedOn} onChange={setArrivedOn} data-testid="goods-date" />
@@ -251,11 +371,23 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
           </section>
 
           <section className="sw-card" aria-label={t("stores.goodsIn.linesLabel")} data-testid="goods-lines" data-tour="goods-lines">
+            {billedLines.length > 0 && (
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 16px", borderBottom: "1px solid var(--line)" }}>
+                <button type="button" className="sw-btn" style={{ minHeight: 44 }} onClick={() => setConfirmAll(true)} data-testid="bill-all">{t("stores.goodsIn.bill.allMatch")}</button>
+              </div>
+            )}
             <div className="sw-grid h">
-              <span>{t("stores.goodsIn.col.item")}</span><span>{t("stores.goodsIn.col.ordered")}</span><span>{t("stores.goodsIn.col.counted")}</span>
+              <span>{t("stores.goodsIn.col.item")}</span><span>{read !== null ? t("stores.goodsIn.bill.orderBill") : t("stores.goodsIn.col.ordered")}</span><span>{t("stores.goodsIn.col.counted")}</span>
               <span>{t("stores.goodsIn.col.rate")}</span><span>{t("stores.goodsIn.col.expiry")}</span><span>{t("stores.goodsIn.col.checked")}</span>
             </div>
-            {lines.map((l) => <LineRow key={l.key} l={l} onPatch={(p) => patch(l.key, p)} onDrop={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />)}
+            {lines.map((l) => (
+              <LineRow key={l.key} l={l} billMode={read !== null} url={l.bill === null ? undefined : pages.get(l.bill.sourceId)}
+                onPatch={(p) => patch(l.key, p)} onDrop={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />
+            ))}
+            {loose.map((lo) => (
+              <LooseRow key={lo.ref.lineId} lo={lo} url={pages.get(lo.ref.sourceId)} onPick={(it) => pickLoose(lo, it)}
+                onDrop={() => setLoose((ls) => ls.filter((x) => x.ref.lineId !== lo.ref.lineId))} />
+            ))}
             <AddItem onAdd={addItem} />
             {notes.length > 0 && <div className="sw-shorts" data-testid="goods-notes">{notes.map((n, i) => <span key={i}>{n}</span>)}</div>}
           </section>
@@ -270,27 +402,46 @@ function GoodsIn({ view }: { view: WireGoodsIn }): React.ReactElement {
         </>
       )}
 
+      {confirmAll && (
+        <AllMatchDialog lines={billedLines.map((l) => ({ key: l.key, name: l.name, billed: l.billed!, baseUom: l.baseUom }))}
+          onNo={() => setConfirmAll(false)} onYes={() => { setLines((ls) => ls.map(sameAsBill)); setConfirmAll(false); }} />
+      )}
       <Deliveries view={view} me={me} onDone={(text, ok) => setRail({ ok, text })} />
       {rail !== null && <div className={`sw-rail ${rail.ok ? "ok" : "no"}`} role={rail.ok ? "status" : "alert"} data-testid="goods-rail">{rail.text}</div>}
     </>
   );
 }
 
-function LineRow({ l, onPatch, onDrop }: { l: Line; onPatch: (p: Partial<Line>) => void; onDrop: () => void }): React.ReactElement {
+function LineRow({ l, billMode, url, onPatch, onDrop }: {
+  l: Line; billMode: boolean; url: string | undefined; onPatch: (p: Partial<Line>) => void; onDrop: () => void;
+}): React.ReactElement {
   const { t } = useTranslation();
   const c = countOf(l.counted);
-  const off = c !== null && l.ordered !== null && c !== l.ordered;
+  const off = c !== null && ((l.ordered !== null && c !== l.ordered) || (l.billed !== null && c !== l.billed));
   const rise = riseOf(l);
   return (
-    <div className="sw-grid" data-testid={`goods-line-${l.itemId}`}>
+    <div className="sw-grid" data-testid={`goods-line-${l.itemId}`} data-tone={l.bill?.tone}
+      style={l.bill === null ? undefined : { boxShadow: `inset 4px 0 0 ${TONE_COLOR[l.bill.tone]}` }}>
       <span className="it">
         <span className="nm">{l.name}</span>
         <span className="u">{t("stores.goodsIn.unit", { unit: l.baseUom })}{l.ordered === null ? <> · <button type="button" className="dim" style={{ textDecoration: "underline", fontSize: 12 }} onClick={onDrop}>{t("stores.goodsIn.remove")}</button></> : null}</span>
+        {l.bill !== null && (
+          <span style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, minWidth: 0 }}>
+            <BillCrop url={url} box={l.bill.box} text={l.bill.text || t("stores.goodsIn.bill.lineNo", { row: l.bill.row })} tone={l.bill.tone} />
+            {l.bill.tone !== "ok" && <span style={{ fontSize: 12, color: "#7a4c08" }}>{t(`stores.goodsIn.bill.tone.${l.bill.tone}`)}</span>}
+          </span>
+        )}
       </span>
-      <span className="cell-l"><span className="lbl">{t("stores.goodsIn.col.ordered")}</span><span className="mo">{l.ordered ?? "—"}</span></span>
+      <span className="cell-l"><span className="lbl">{billMode ? t("stores.goodsIn.bill.orderBill") : t("stores.goodsIn.col.ordered")}</span>
+        <span className="mo" data-testid="goods-ordered">{billMode ? `${l.ordered === null ? "—" : String(l.ordered)} · ${l.billed === null ? "—" : String(l.billed)}` : l.ordered ?? "—"}</span>
+      </span>
       <span className="cell-l"><span className="lbl">{t("stores.goodsIn.col.counted")}</span>
         <input inputMode="numeric" value={l.counted} placeholder={t("stores.goodsIn.typeCount")} aria-label={t("stores.goodsIn.countedFor", { item: l.name })}
           className={`in${off ? " off" : l.counted === "" ? " todo" : ""}`} onChange={(e) => onPatch({ counted: e.target.value.replace(/[^\d]/g, "") })} data-testid="goods-counted" />
+        {l.billed !== null && (
+          <button type="button" className="sw-btn" style={{ minHeight: 44, fontSize: 12, padding: "0 8px", marginTop: 4 }} aria-label={t("stores.goodsIn.bill.sameFor", { item: l.name })}
+            onClick={() => onPatch({ counted: String(l.billed) })} data-testid="goods-same">{t("stores.goodsIn.bill.same")}</button>
+        )}
       </span>
       <span className="cell-l"><span className="lbl">{t("stores.goodsIn.col.rate")}</span>
         <span className="rate">
@@ -321,8 +472,27 @@ function LineRow({ l, onPatch, onDrop }: { l: Line; onPatch: (p: Partial<Line>) 
   );
 }
 
+/** #1166: a line of the bill the reader could not tie to an item: its crop, what it says, a person picks the item or removes it. */
+function LooseRow({ lo, url, onPick, onDrop }: { lo: LooseLine; url: string | undefined; onPick: (it: WireGoodsItem) => void; onDrop: () => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const text = lo.ref.text || t("stores.goodsIn.bill.lineNo", { row: lo.ref.row });
+  return (
+    <div className="sw-grid" data-testid={`bill-loose-${lo.ref.lineId}`} data-tone={lo.ref.tone} style={{ boxShadow: `inset 4px 0 0 ${TONE_COLOR[lo.ref.tone]}` }}>
+      <span className="it" style={{ gap: 4 }}>
+        <BillCrop url={url} box={lo.ref.box} text={text} tone={lo.ref.tone} />
+        <span style={{ fontSize: 12, color: lo.ref.tone === "bad" ? "var(--red)" : "#7a4c08", fontWeight: 600 }}>{t(`stores.goodsIn.bill.tone.${lo.ref.tone}`)}</span>
+      </span>
+      <span className="cell-l"><span className="lbl">{t("stores.goodsIn.bill.orderBill")}</span><span className="mo">{`— · ${lo.qty === null ? "—" : String(lo.qty)}`}</span></span>
+      <span className="cell-l" style={{ gridColumn: "span 3", minWidth: 0 }}><AddItem onAdd={onPick} label={t("stores.goodsIn.bill.pickFor", { text })} /></span>
+      <span className="cell-l">
+        <button type="button" className="sw-btn" style={{ minHeight: 44 }} onClick={onDrop} data-testid="bill-loose-drop">{t("stores.goodsIn.bill.removeLine")}</button>
+      </span>
+    </div>
+  );
+}
+
 /** "+ Add an item": a Stores item that came without an order (or more than the order named). */
-function AddItem({ onAdd }: { onAdd: (it: WireGoodsItem) => void }): React.ReactElement {
+function AddItem({ onAdd, label }: { onAdd: (it: WireGoodsItem) => void; label?: string }): React.ReactElement {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
   const term = q.trim();
@@ -330,7 +500,7 @@ function AddItem({ onAdd }: { onAdd: (it: WireGoodsItem) => void }): React.React
   const items = term.length >= 2 ? (found.data?.items ?? []) : [];
   return (
     <div className="sw-add">
-      <input className="in sw-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("stores.goodsIn.addItem")} aria-label={t("stores.goodsIn.addItem")} data-testid="goods-add" />
+      <input className="in sw-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder={label ?? t("stores.goodsIn.addItem")} aria-label={label ?? t("stores.goodsIn.addItem")} data-testid="goods-add" />
       {items.length > 0 && (
         <div className="sw-menu" role="listbox">
           {items.map((it) => (

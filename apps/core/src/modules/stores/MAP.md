@@ -842,6 +842,44 @@ department shelves every department (housekeeping included) receives from. Pharm
   pine done); every request card and a request's red card open `/stores/requests?r=`; a lane draws only the cards that fit
   (measured after drawing, the "+N more" room kept). Clock and number words are plain (`stores.tower.clock.*`, `n.*`).
 
+## 10t. Receive goods, filled from the bill (#1166, decision 0110; `bill-read.ts`, `bill-read.controller.ts`)
+- One table, `stores_bill_reads` (migration 0253 in the lane; renumbered at merge): `sources` (name, kind photo/pdf/sheet,
+  sha, state, failure, `pageKind`, the page's own header; a photo's or PDF's bytes in the document store under
+  `stores-bill/YYYY/MM/<read>/<source>.<jpg|png|pdf>`), `header` (bill no., bill date, supplier as printed, taxable, GST,
+  total; each nullable; each field from the first page that printed it, `doc-reader.ts` `mergeDocHeaders`), `lines` (as
+  read; `pickedItemId` set at Save), `grn_id` (unique: one reading, one receipt), `draft_bill_id`, `draft_outcome`
+  (`made` / `no_bill_number` / `duplicate_bill` / `bill_invalid` / `not_a_bill`), `draft_code`. Matching is NOT stored:
+  `viewOf` matches on every read, `preferItemIds` = the PO's items. The view adds `items` (dated, last cost) for the form.
+- The reader (`doc-reader.ts`) now asks each page for its `header` too (JSON schema + `pageReply` zod; a reply without one
+  reads as none, so bulk add is unchanged); `billDateOf` reads Indian day-first dates. A register page's header is dropped.
+- Routes `/stores/bill-reads`: `setup`, start (with an optional sheet), `:id/pages`, `:id/read`, `:id/sheet` carry
+  `materials.grn.capture` (Receive goods' own grant); `GET :id` and the page image are unguarded at the route and asked
+  inside (`mayRead`: the maker, or `stores.grn.qc`). Only the maker adds to a reading (`not_your_read`), and only until it
+  feeds a receipt (`bill_read_used`). Refusals before any call: `vision_off` / `agent_paused` / `vision_cap` (ledger intent
+  `stores.bill_read`, one `copilot_asks` row per page). A PDF (≤ 700 KB) is read whole as one page; its lines carry no box.
+- Save: `receiveGoods` input gains `billReadId` and per line `billLineId`; `linkBillRead` runs in receiveGoods' own tx after
+  the capture act (a refusal anywhere rolls the link back). Nothing else in receiveGoods changed.
+- Post: `postStoresGrn` calls `draftBillFromRead` AFTER its tx commits. It never throws (logs and returns null). No bill no.
+  → `not_a_bill` when the pages were delivery notes, else `no_bill_number`; no date → `bill_invalid`/`no_bill_date`; else
+  materials `billDraftFromGrn` (the accepted lines) with the read's rate where the bill's unit is the line's unit
+  (`normalUnit`), the read's GST, then `createSupplierBill` (draft, `source: "agent"`, note "Drafted from the bill photo at
+  receipt <no>") AS THE POSTER. TRAP: both materials calls ask `materials.bills.manage` of the poster; a poster without it
+  (biomedical, a department nominee) gets `bill_invalid`/`permission_denied` and accounts is told (the materials head, the
+  usual poster, holds it). The draft is never the booked bill (see the desk below), so the poster never becomes a
+  bill's booker for S6a's "never the booker" release rule. Not `made` → one notice per `materials.bills.manage` holder, kind `stores.bill_not_drafted`,
+  refType `stores_bill_read` (bell → `/stores/pay`).
+- Paying desk: a draft bill hides its GRN from materials `unbilledGrns`, so `paying-reads.ts` adds `draftedBillsToBook`
+  rows to `toBook` (kind `grn`, `invoiceNo` = the photo's number, `drafted: { billId, billNo }`), and `paying-book.ts`
+  `deskDraft` prefills from that draft. Booking CANCELS the photo draft ("replaced by the bill booked from it at <GRN no>")
+  and creates the officer's own bill in ONE tx (materials' acts take the tx as their db and nest as savepoints), then
+  match/accept as before: the booked bill's `created_by` is the officer, so `holds.ts` `own_bill` bars the officer, not
+  the poster. `draftedBillOf` / `draftedBillsToBook` read only a bill still `draft`; `draft_bill_id` keeps naming the
+  cancelled photo draft as history.
+- Web: `apps/web/src/screens/stores-goods-in.tsx` (the strip, fill, Same as bill, All match, loose lines), `apps/web/src/screens/stores-goods-bill.tsx`
+  (strip, crop, confirm list, page URLs), `apps/web/src/screens/stores-goods-bill-model.ts` (`fillFromBill`: counted is never touched),
+  `apps/web/src/lib/stores-files.ts` (sheet/photo/PDF reading in the browser, copied from bulk add). Photo reading off/paused/
+  capped: the photo button is disabled and a photo or PDF chosen anyway is not sent; sheets still work.
+
 ## 11. Not built here
 The end-of-shift red card (needs a shift end from attendance); an offline scan queue (native
 staff app); choosing which porter to send; purchasing (S5). S4 leaves: a regulated unit's transfer to another

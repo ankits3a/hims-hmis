@@ -79,6 +79,8 @@ const DEEP_LINKS: Record<string, (refId: string) => { to: string; search: Record
   stores_audit_flags: () => ({ to: "/stores/pay", search: { flags: "1" } }),
   // #1164: an opening count from a bulk-add batch, waiting for the storekeeper's signature.
   stores_bulk_batch: (refId) => ({ to: "/stores/bulk", search: { batch: refId } }),
+  // #1166: no draft bill could be made from a delivery's bill photo — accounts books it by hand from To book.
+  stores_bill_read: () => ({ to: "/stores/pay", search: {} }),
 };
 
 function deepLinkFor(a: WireAlert, can: (permission: string) => boolean): { to: string; search: Record<string, string> } | null {

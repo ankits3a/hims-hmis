@@ -827,6 +827,8 @@ export type WirePayToBook = {
   kind: "grn" | "ses"; id: string; no: string; vendorId: string; vendorName: string; at: string; poNo: string | null;
   /** #1154 (R10), read-only, always sent by the server; optional so S6a's locked fixtures still type: Stores or pharmacy, and the supplier's invoice no. on a delivery. */
   source?: WirePaySource; invoiceNo?: string | null;
+  /** #1166 (decision 0110): the draft bill made from the bill's photo when the delivery posted; booking it books that draft. */
+  drafted?: { billId: string; billNo: string } | null;
 };
 
 export type WirePayDue = {
@@ -1181,6 +1183,43 @@ export type WireBulkBatch = {
   } | null;
   may: { edit: boolean; sign: boolean };
 };
+// ═══════════════════════════ #1166 — Receive goods, filled from the bill (decision 0110) ═══════════════════════════
+
+/** A page of the supplier's bill or delivery note: a JPEG or PNG photo, or a small PDF (one read), at most 700 KB. */
+export const storesBillPageBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  mimeType: z.enum(["image/jpeg", "image/png", "application/pdf"]),
+  imageBase64: z.string().min(1).max(Math.ceil((STORES_BULK_PAGE_MAX_BYTES * 4) / 3) + 8),
+});
+/** Start a reading for a delivery into `storeId` (against `purchaseOrderId`); a sheet read in the browser may come with it. */
+export const storesBillReadBody = z.object({
+  storeId: id,
+  purchaseOrderId: id.nullish(),
+  sheet: storesBulkSheetBody.nullish(),
+});
+/** What the bill's head says, as read; every field may be missing (a delivery note has no bill number). */
+export type WireBillHeader = {
+  vendorBillNo: string | null; billDate: string | null; supplierName: string | null;
+  taxablePaise: number | null; gstPaise: number | null; totalPaise: number | null;
+};
+export type StoresBillDraftOutcome = "made" | "no_bill_number" | "duplicate_bill" | "bill_invalid" | "not_a_bill";
+export type WireBillSource = Omit<WireBulkSource, "kind"> & {
+  kind: "photo" | "pdf" | "sheet";
+  /** What the reader took the page to be. */
+  pageKind: "register" | "bill" | "delivery_note" | null;
+};
+export type WireBillRead = {
+  id: string; storeId: string; purchaseOrderId: string | null; madeBy: string; madeAt: string;
+  sources: WireBillSource[]; header: WireBillHeader;
+  /** Matched on every read (the order's items first); `qty` is what the bill says was sent, never the count. */
+  lines: WireDocLine[];
+  /** For each matched item: whether it carries a batch and expiry, and the last cost of one base unit (the form's rate note). */
+  items: Record<string, { dated: boolean; lastCostPaise: number | null }>;
+  grnId: string | null;
+  draft: { billId: string | null; outcome: StoresBillDraftOutcome; code: string | null } | null;
+};
+export type WireBillReadSetup = { vision: WireBulkSetup["vision"] };
+
 export type WireBulkSummary = {
   id: string; status: StoresBulkStatus; storeName: string | null; madeBy: string; madeAt: string; sources: string[]; lines: number; opening: number;
 };

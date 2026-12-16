@@ -43,7 +43,14 @@ export type DocReadDeps = { reader: VisionReader | null; dailyCapInr?: number };
 export type DocPageFailure = "provider_failed" | "timeout" | "no_key" | "not_a_page" | "unreadable_reply";
 /** One page to read. `image` may be a loader (bytes kept elsewhere), called only when the page is read. */
 export type DocPage = { sourceId: string; mimeType: string; image: Buffer | (() => Promise<Buffer>) };
-export type DocPageResult = { sourceId: string; lines: DocLine[]; failure: DocPageFailure | null };
+/** #1166: what a bill's head says, as printed (every field may be missing: a delivery note has no bill number). */
+export type DocHeader = {
+  vendorBillNo: string | null; billDate: string | null; supplierName: string | null;
+  taxablePaise: number | null; gstPaise: number | null; totalPaise: number | null;
+};
+export type DocPageKind = "register" | "bill" | "delivery_note";
+export type DocPageResult = { sourceId: string; lines: DocLine[]; failure: DocPageFailure | null; pageKind?: DocPageKind | null; header?: DocHeader | null };
+export const EMPTY_DOC_HEADER: DocHeader = { vendorBillNo: null, billDate: null, supplierName: null, taxablePaise: null, gstPaise: null, totalPaise: null };
 export type DocSheetLineInput = {
   name: string; unit?: string | null; qty?: number | null; ratePaise?: number | null; gstRateBps?: number | null;
   code?: string | null; category?: string | null; batchNo?: string | null; expiry?: string | null;
@@ -73,15 +80,28 @@ For each item line:
   line is there but its item cannot be read (then name is null).
 Never add a line that is not on the page. Never move a number to another line.
 If the page is not a stock register, bill or delivery note, set pageKind to "other" and return no lines.
+header: what the head and foot of a bill say, as printed, else null for each field:
+- billNo: the supplier's bill or invoice number (never a delivery challan, order or GSTIN number); null on a delivery note or a register page.
+- billDate: the bill's date as printed. supplier: the supplier's name as printed at the top.
+- taxable: the total before tax; gst: the total GST (CGST + SGST, or IGST); total: the bill's grand total.
 Return only JSON that matches the schema.`;
 
 const nullable = (type: string) => ({ type: [type, "null"] });
 export const DOC_PAGE_SCHEMA: Record<string, unknown> = {
   type: "object",
   additionalProperties: false,
-  required: ["pageKind", "lines"],
+  required: ["pageKind", "header", "lines"],
   properties: {
     pageKind: { enum: ["register", "bill", "delivery_note", "other"] },
+    header: {
+      type: "object",
+      additionalProperties: false,
+      required: ["billNo", "billDate", "supplier", "taxable", "gst", "total"],
+      properties: {
+        billNo: nullable("string"), billDate: nullable("string"), supplier: nullable("string"),
+        taxable: nullable("string"), gst: nullable("string"), total: nullable("string"),
+      },
+    },
     lines: {
       type: "array",
       maxItems: 150,
@@ -104,6 +124,10 @@ const text = (n: number) => z.union([z.string(), z.number()]).transform((v) => S
 /** The mirror of the schema: it keeps these fields of each line and drops anything else the model wrote. */
 const pageReply = z.object({
   pageKind: z.enum(["register", "bill", "delivery_note", "other"]).catch("other"),
+  // #1166: the bill's head. A reply without one (or with a broken one) reads as a page with no header.
+  header: z.object({
+    billNo: text(40), billDate: text(24), supplier: text(120), taxable: text(20), gst: text(20), total: text(20),
+  }).nullable().optional().catch(null),
   lines: z.array(z.object({
     name: text(160), unit: text(20), quantity: text(20), rate: text(20), gst: text(20), batch: text(40), expiry: text(20),
     box: z.array(z.number()).length(4).nullable().catch(null),
@@ -127,8 +151,49 @@ function boxOf(b: number[] | null): WireBulkBox | null {
   return { x: x0 / 1000, y: y0 / 1000, w: (x1 - x0) / 1000, h: (y1 - y0) / 1000 };
 }
 
+const MONTHS: Readonly<Record<string, number>> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+/**
+ * A printed Indian bill date → `YYYY-MM-DD`, or null when it is not a real day: day first (`07-12-2026`, `7/12/26`,
+ * `07.12.2026`, `07-Dec-2026`, `7 December 2026`), or ISO. A two-digit year is 20xx. Pure.
+ */
+export function billDateOf(raw: string | null): string | null {
+  if (raw === null) return null;
+  const s = raw.trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
+  let d: number; let m: number; let y: number;
+  let r: RegExpMatchArray | null;
+  if ((r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)) !== null) { y = Number(r[1]); m = Number(r[2]); d = Number(r[3]); }
+  else if ((r = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2}|\d{4})$/)) !== null) { d = Number(r[1]); m = Number(r[2]); y = Number(r[3]); }
+  else if ((r = s.match(/^(\d{1,2})[-/. ]?([a-z]{3})[a-z]*[-/. ]?(\d{2}|\d{4})$/)) !== null && MONTHS[r[2]!] !== undefined) { d = Number(r[1]); m = MONTHS[r[2]!]!; y = Number(r[3]); }
+  else return null;
+  if (y < 100) y += 2000;
+  const iso = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const at = new Date(`${iso}T00:00:00.000Z`);
+  return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== iso || y < 2000 || y > 2100 ? null : iso;
+}
+
+/** The page's header as read → the bill's header (numbers in paise, the date as a day); null when it says nothing. */
+function headerOf(h: { billNo: string | null; billDate: string | null; supplier: string | null; taxable: string | null; gst: string | null; total: string | null } | null | undefined): DocHeader | null {
+  if (h === null || h === undefined) return null;
+  const blank = (v: string | null): string | null => (v === null || v.trim() === "" ? null : v.trim());
+  const out: DocHeader = {
+    vendorBillNo: blank(h.billNo), billDate: billDateOf(blank(h.billDate)), supplierName: blank(h.supplier),
+    taxablePaise: storesPaiseOf(blank(h.taxable)), gstPaise: storesPaiseOf(blank(h.gst)), totalPaise: storesPaiseOf(blank(h.total)),
+  };
+  return Object.values(out).every((v) => v === null) ? null : out;
+}
+
+/** The headers of several pages → one: each field from the first page that printed it. Pure. */
+export function mergeDocHeaders(headers: readonly (DocHeader | null | undefined)[]): DocHeader {
+  const out: DocHeader = { ...EMPTY_DOC_HEADER };
+  for (const h of headers) {
+    if (h === null || h === undefined) continue;
+    for (const k of Object.keys(out) as (keyof DocHeader)[]) if (out[k] === null && h[k] !== null) (out as Record<string, unknown>)[k] = h[k];
+  }
+  return out;
+}
+
 /** The model's text → the page's lines, or a reason the page gave none. Pure. */
-export function parseDocumentPage(raw: string, sourceId: string): { lines: DocLine[] } | { failure: "not_a_page" | "unreadable_reply" } {
+export function parseDocumentPage(raw: string, sourceId: string): { lines: DocLine[]; pageKind: DocPageKind; header: DocHeader | null } | { failure: "not_a_page" | "unreadable_reply" } {
   let json: unknown;
   try { json = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); } catch { return { failure: "unreadable_reply" }; }
   const r = pageReply.safeParse(json);
@@ -136,6 +201,8 @@ export function parseDocumentPage(raw: string, sourceId: string): { lines: DocLi
   if (r.data.pageKind === "other") return { failure: "not_a_page" };
   const blank = (v: string | null): string | null => (v === "" ? null : v);
   return {
+    pageKind: r.data.pageKind,
+    header: r.data.pageKind === "register" ? null : headerOf(r.data.header),
     lines: r.data.lines.map((l, i): DocLine => {
       const qty = wholeOf(l.quantity);
       const rate = storesPaiseOf(blank(l.rate));
@@ -222,7 +289,8 @@ async function readOnePage(
     tokensOut = reply.tokensOut ?? Math.ceil(reply.text.length / 4);
     if (reply.tokensIn === null || reply.tokensOut === null) counted = "estimated";
     const parsed = parseDocumentPage(reply.text, page.sourceId);
-    result = "failure" in parsed ? { sourceId: page.sourceId, lines: [], failure: parsed.failure } : { sourceId: page.sourceId, lines: parsed.lines, failure: null };
+    result = "failure" in parsed ? { sourceId: page.sourceId, lines: [], failure: parsed.failure }
+      : { sourceId: page.sourceId, lines: parsed.lines, failure: null, pageKind: parsed.pageKind, header: parsed.header };
   } catch (e) {
     // A call that failed is still charged its input: a provider that timed out may well have billed it (copilot/spend.ts).
     ok = false;

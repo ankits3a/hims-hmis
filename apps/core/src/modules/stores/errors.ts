@@ -217,6 +217,11 @@ export const STORES_ERROR_CODES = [
   // #1154 (R3): Receive goods and Counts take a Stores place only: the central store, a sub-store (or, for a count, the
   // night store); never a pharmacy store and never a department shelf.
   "not_stores_place",
+  // #1166 (decision 0110): Receive goods, filled from the bill.
+  "unknown_bill_read",
+  "not_your_read",
+  "bill_read_used",
+  "bill_read_elsewhere",
 ] as const;
 
 export type StoresErrorCode = (typeof STORES_ERROR_CODES)[number];
@@ -428,6 +433,10 @@ const STATUS: Record<StoresErrorCode, number> = {
   lines_refused: 422,
   unknown_line: 422,
   not_stores_place: 422,
+  unknown_bill_read: 404,
+  not_your_read: 403,
+  bill_read_used: 409,
+  bill_read_elsewhere: 422,
 };
 
 export function storesHttpStatus(code: StoresErrorCode): number {
