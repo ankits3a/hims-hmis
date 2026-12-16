@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "../text";
 import { color, radius, space, TOUCH, type } from "../theme";
 import { MONO } from "../ui";
-import { WORD_TONE, addDays, addMonths, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type DayNote, type SelfWord } from "./rules";
+import { WORD_TONE, addDays, addMonths, dayNotes, isLateDay, monthGrid, monthOf, weekOf, weekdayOf, wordKey, type AttendanceTone, type DayNote, type SelfWord } from "./rules";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type ViewKind = "day" | "week" | "month";
@@ -20,8 +20,8 @@ export const TONE: Record<AttendanceTone, { fg: string; bg: string; line: string
 };
 
 /** One day as a screen draws it. `word: null` is a day with nothing to say: ahead of today, or no record. */
-/** `notes` (#1175, managers only): "12 Min late", "One punch"… drawn INSTEAD of the Late / One punch tags, and a
- * short day's word is not drawn at all — a manager never reads "Partial" (owner 2026-12-10, ruling 4). */
+/** `notes` (#1175; a person's own days too since #1229): "12 Min late", "One punch"… drawn INSTEAD of the Late / One
+ * punch tags, and a short day's word is not drawn at all — nobody reads "Partial" (ruling 4; owner 2026-12-16). */
 export type DayCell = { date: string; word: SelfWord | null; late?: boolean; onePunch?: boolean; time?: string | null; notes?: readonly string[] };
 
 /** One note as words: "12 Min late", "1 hr 5 Min late", "4 hr early", "Late", "One punch", "Short day". */
@@ -33,6 +33,21 @@ export function noteLabel(t: T, n: DayNote): string {
   return t(`attendance.note.${n.kind}${k}`, { h: n.hours, m: n.minutes });
 }
 
+/**
+ * #1229 — the notes of a person's OWN day, from the four keys the server sends with it: the same as a manager's
+ * (`dayNotes`). A Confirm day has none: it is a request to the person, with its own reason. Keys an older server
+ * did not send read as none, so a short day with nothing known reads "Short day".
+ */
+export function ownNotes(d: { status: SelfWord; late?: boolean; onePunch?: boolean; lateKnown?: boolean; lateMinutes?: number | null; earlyMinutes?: number | null }): DayNote[] {
+  if (d.status === "confirm") return [];
+  return dayNotes({ word: d.status, status: d.onePunch === true ? "single_punch" : d.late === true ? "late" : "", lateMinutes: d.lateMinutes ?? null, earlyMinutes: d.earlyMinutes ?? null, lateKnown: d.lateKnown });
+}
+/** One own day as a Week / Month cell: its word, its notes as words, and the late dot. */
+export function ownCell(t: T, date: string, d: Parameters<typeof ownNotes>[0] | undefined): DayCell {
+  if (d === undefined) return { date, word: null };
+  return { date, word: d.status, late: isLateDay({ status: d.late === true ? "late" : "", lateMinutes: d.lateMinutes, lateKnown: d.lateKnown }), notes: ownNotes(d).map((n) => noteLabel(t, n)) };
+}
+
 /** "Thu 9" */
 export function dayLabel(t: T, date: string): string {
   return t("attendance.dayLabel", { dow: t(`attendance.dow.${String(weekdayOf(date))}`), d: Number(date.slice(8, 10)) });
@@ -41,7 +56,9 @@ export function dayLabel(t: T, date: string): string {
 export function dateLabel(t: T, date: string): string {
   return t("attendance.dateLabel", { dow: t(`attendance.dow.${String(weekdayOf(date))}`), d: Number(date.slice(8, 10)), month: t(`attendance.month.${date.slice(5, 7)}`) });
 }
+/** A short day reads "Short day" wherever a word is drawn: nobody reads "Partial" (#1175 ruling 4; #1229). */
 export function wordText(t: T, word: SelfWord | null): string {
+  if (word === "partial") return t("attendance.note.short");
   return word === null || word === "unknown" ? "—" : `${word === "confirm" ? "⚠ " : ""}${t(wordKey(word))}`;
 }
 /** The first date of the period before / after the one `anchor` is in. */

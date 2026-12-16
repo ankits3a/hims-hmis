@@ -203,13 +203,23 @@ export function minutesOfClock(text: string | null | undefined): number | null {
 export type RosterSlot = { start: string | null; end: string | null; off: boolean; leave: boolean; holiday: string | null };
 
 /**
- * Minutes late = check-in after the rostered start, shown only PAST the shift's grace (so it agrees
- * with the machine's own "late"); minutes early = the last punch before the rostered end, no grace.
- * Only for a DAY shift (start before end) on a planned working day: an overnight shift's morning punch
- * is its check-OUT, and off, leave and holiday plan no start. No roster, no number.
+ * THE HOUSE GRACE (owner 2026-12-16, #1229): when bioattend sends no `grace_minutes` for the shift (null, no
+ * matching shift, no shift name), HMIS lets 10 minutes pass before a check-in counts as late. Any value
+ * bioattend sends, 0 included, wins. Drop this once bioattend sends grace for every shift.
  */
-export function lateEarly(day: { firstIn: string | null; lastOut: string | null }, slot: RosterSlot | undefined, graceMinutes: number | null): { lateMinutes: number | null; earlyMinutes: number | null } {
-  const none = { lateMinutes: null, earlyMinutes: null };
+export const HOUSE_GRACE_MINUTES = 10;
+
+/**
+ * Minutes late = check-in after the rostered start, shown only PAST the shift's grace (bioattend's, else
+ * `HOUSE_GRACE_MINUTES`), counted from the start: 09:11 against 09:00 is 11; minutes early = the last punch
+ * before the rostered end, no grace. Only for a DAY shift (start before end) on a planned working day: an
+ * overnight shift's morning punch is its check-OUT, and off, leave and holiday plan no start. No roster, no number.
+ *
+ * `lateKnown` (#1229 D8): HMIS could judge late for this day (a day shift's start and a first-in), so a null
+ * `lateMinutes` means "on time, within the grace", not "cannot say".
+ */
+export function lateEarly(day: { firstIn: string | null; lastOut: string | null }, slot: RosterSlot | undefined, graceMinutes: number | null): { lateMinutes: number | null; earlyMinutes: number | null; lateKnown: boolean } {
+  const none = { lateMinutes: null, earlyMinutes: null, lateKnown: false };
   if (slot === undefined || slot.off || slot.leave || slot.holiday !== null) return none;
   const start = minutesOfClock(slot.start), end = minutesOfClock(slot.end);
   if (start === null || end === null || start >= end) return none;
@@ -217,8 +227,9 @@ export function lateEarly(day: { firstIn: string | null; lastOut: string | null 
   const lateBy = firstIn === null ? null : firstIn - start;
   const earlyBy = lastOut === null ? null : end - lastOut;
   return {
-    lateMinutes: lateBy !== null && lateBy > Math.max(0, graceMinutes ?? 0) ? lateBy : null,
+    lateMinutes: lateBy !== null && lateBy > Math.max(0, graceMinutes ?? HOUSE_GRACE_MINUTES) ? lateBy : null,
     earlyMinutes: earlyBy !== null && earlyBy > 0 ? earlyBy : null,
+    lateKnown: lateBy !== null,
   };
 }
 
@@ -237,14 +248,22 @@ export function splitMinutes(total: number): { hours: number; minutes: number } 
  * The notes for one day, in order: late, early, then why a short day was short. A machine "late" with
  * no roster to count from is the bare flag. A short day with nothing else known reads "Short day".
  */
-export function dayNotes(d: { word: DayWord; status: string; lateMinutes: number | null; earlyMinutes: number | null }): DayNote[] {
+export function dayNotes(d: { word: DayWord; status: string; lateMinutes: number | null; earlyMinutes: number | null; lateKnown?: boolean }): DayNote[] {
   const out: DayNote[] = [];
   if (d.lateMinutes !== null && d.lateMinutes > 0) out.push({ kind: "late", ...splitMinutes(d.lateMinutes) });
-  else if (d.status === "late") out.push({ kind: "late_flag" });
+  else if (d.status === "late" && d.lateKnown !== true) out.push({ kind: "late_flag" });
   if (d.earlyMinutes !== null && d.earlyMinutes > 0) out.push({ kind: "early", ...splitMinutes(d.earlyMinutes) });
   if (d.status === "single_punch") out.push({ kind: "one_punch" });
   else if (d.word === "partial" && out.length === 0) out.push({ kind: "short" });
   return out;
+}
+
+/**
+ * #1229 D8 — whether a day counts as LATE in a total or a tag: minutes late past the grace, or, when HMIS
+ * cannot judge (`lateKnown` false or absent: no roster, night shift, no first-in), the machine's own "late".
+ */
+export function isLateDay(d: { status: string; lateMinutes: number | null | undefined; lateKnown?: boolean }): boolean {
+  return (d.lateMinutes ?? 0) > 0 || (d.status === "late" && d.lateKnown !== true);
 }
 
 /** English, for the downloaded file: "12 Min late", "1 hr 5 Min late", "4 hr early", "One punch", "Short day". */
