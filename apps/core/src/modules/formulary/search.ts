@@ -1,8 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 import { formularyMedicines } from "../../kernel/db/schema";
 import { escapeLike } from "../../kernel/search/text";
+import { isStrength, nearestSalts, parseDoctorWords, phrasePattern, synonymSalts } from "./doctor-words";
 import { isReviewedComponent } from "./moiety";
 import type { Db } from "../../kernel/db/client";
+import type { DoctorWords } from "./doctor-words";
 
 /**
  * ═══ THE DRUG TYPEAHEAD — WHAT THE DOCTOR SEES AFTER THREE LETTERS ═══
@@ -66,12 +68,84 @@ export type MedicineHit = {
    * nothing has been checked against it either. The word claims only what is true.
    */
   reviewed: boolean;
+  /**
+   * #1213 — present only on a row found through a spelling correction: the salt name the typed word was read as
+   * ("Cetirizine" for "cetrizine"). The doctor's field shows each such group under its own "Spelled differently" line.
+   */
+  respelled?: string;
 };
 
+/**
+ * ═══ #1213 — THE SEARCH, READ THROUGH THE WORDS DOCTORS TYPE ═══
+ *
+ * `searchCore` below is the measured catalogue query, unchanged in its ranking. This reads the typed words first
+ * (`doctor-words.ts`) and adds, in this order and only when each one fires:
+ *   1. the form word's narrowing, dropped again when nothing of that form matches;
+ *   2. the products of salts whose stored other names hold the typed words, after the direct matches;
+ *   3. when the search found fewer than five products, the products of the nearest salt names to a misspelt word,
+ *      marked `respelled`, after everything else.
+ * A row appears once, at its first place. The page stays at `limit` rows.
+ */
 export async function searchMedicines(db: Db, query: string, limit = 10): Promise<MedicineHit[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
   const capped = Math.min(Math.max(limit, 1), 25);
+  let words = parseDoctorWords(q);
+  /* The words searched again as another text, keeping the form the search asked for at that moment. */
+  const again = (text: string, form: string | null): Promise<MedicineHit[]> => searchCore(db, text, { ...parseDoctorWords(text), form }, capped);
+  const rewrite = (misspelt: string, to: string): string => words.text.map((w) => (w === misspelt ? to : w)).join(" ");
+
+  /*
+    THE SPELLING LOOKUP STARTS WITH THE SEARCH, NOT AFTER IT. It reads only the salts table (about 40 ms) and answers
+    nothing for any word a salt's name or stored name already holds, so for an ordinary search it costs one cheap
+    query and runs no second catalogue search. For a real misspelling, its catalogue search then runs beside the
+    first one instead of after it. Measured on the full catalogue: a correction took 0.85–1.09 s one step after
+    another. Its rows are used only when the first search found fewer than five products, exactly as before.
+  */
+  const misspelt = words.tokens.find((t) => /^[a-z]{5,}$/.test(t));
+  const startForm = words.form;
+  const nearestP = misspelt === undefined ? Promise.resolve([]) : nearestSalts(db, misspelt);
+  const correctedP = nearestP.then((list) => Promise.all(list.map((n) => again(rewrite(misspelt!, n.search), startForm))));
+  /* Handled here so a failure of the first search never leaves these rejected and unobserved (Node ends the process
+     on an unhandled rejection); each is still awaited, and still throws, below. */
+  void nearestP.catch(() => undefined);
+  void correctedP.catch(() => undefined);
+
+  let direct = await searchCore(db, q, words, capped);
+  if (direct.length === 0 && words.form !== null) {
+    words = { ...words, form: null };
+    direct = await searchCore(db, q, words, capped);
+  }
+
+  const out: MedicineHit[] = [...direct];
+  const seen = new Set(out.map((h) => h.id));
+  const add = (rows: readonly MedicineHit[], respelled?: string): void => {
+    for (const r of rows) {
+      if (out.length >= capped) return;
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push(respelled === undefined ? r : { ...r, respelled });
+    }
+  };
+
+  const strengths = words.text.filter(isStrength);
+  const synonyms = out.length < capped ? await synonymSalts(db, words.text) : [];
+  const [synonymRows, nearest, correctedFirst] = await Promise.all([
+    Promise.all(synonyms.map((salt) => again([salt.toLowerCase(), ...strengths].join(" "), words.form))),
+    nearestP,
+    correctedP,
+  ]);
+  for (const rows of synonymRows) add(rows);
+  if (direct.length < 5 && nearest.length > 0) {
+    /* The form was dropped after the speculative search ran: search the corrected words again without it (rare). */
+    const corrected = words.form === startForm ? correctedFirst : await Promise.all(nearest.map((n) => again(rewrite(misspelt!, n.search), words.form)));
+    nearest.forEach((n, i) => { add(corrected[i] ?? [], n.label); });
+  }
+  return out;
+}
+
+/** The catalogue query itself: `words.tokens` AND-matched, `words.phrases` as word-bounded phrases, `words.form` over the form. */
+async function searchCore(db: Db, q: string, words: DoctorWords, capped: number): Promise<MedicineHit[]> {
 
   /*
     ═══ A DOCTOR TYPES WHAT THEY MEAN, IN ANY ORDER: "para 500", "amox clav 625" ═══
@@ -103,7 +177,7 @@ export async function searchMedicines(db: Db, query: string, limit = 10): Promis
     match. A doctor searching BY code types the whole code, which is then the longest token and is
     matched by the anchor branch, where codes belong.
   */
-  const tokens = q.split(/\s+/).filter((t) => t !== "");
+  const tokens = words.tokens;
   const anchor = tokens.reduce((a, b) => (b.length > a.length ? b : a), tokens[0] ?? q);
   const rest: string[] = [];
   let anchorTaken = false;
@@ -154,14 +228,23 @@ export async function searchMedicines(db: Db, query: string, limit = 10): Promis
   */
   const word = `\\m${anchor.replace(/[.^$|()[\]{}*+?\\-]/g, "\\$&")}\\M`;
   /** Every remaining token must appear in the name, the strength or the form. */
-  const restFilter = rest.length === 0
-    ? sql`true`
-    : sql.join(
-      rest.map((t) => sql`lower(
+  /*
+    #1213 — beside every remaining token: each one-letter phrase over the name with its hyphens and spaces folded
+    ("Pan-D" reads "pan d"), and the form a form word asked for.
+  */
+  const filters = [
+    ...rest.map((t) => sql`lower(
         h.brand_name || ' ' || coalesce(h.strength_label, '') || ' ' || h.form
       ) like ${`%${escapeLike(t)}%`} escape '\\'`),
-      sql` and `,
-    );
+    ...words.phrases.map((p) => {
+      const { likes, regex } = phrasePattern(p);
+      /* CASE fixes the order: the two LIKEs rule out nearly every row before the regex runs. */
+      return sql`(case when lower(h.brand_name) like ${likes[0]} escape '\\' or lower(h.brand_name) like ${likes[1]} escape '\\'
+                       then lower(h.brand_name) ~ ${regex} else false end)`;
+    }),
+    ...(words.form === null ? [] : [sql`lower(h.form) ~ ${words.form}`]),
+  ];
+  const restFilter = filters.length === 0 ? sql`true` : sql.join(filters, sql` and `);
 
   /*
     ═══ THE MOIETY IS THE STRONGER SIGNAL, AND THE FIRST DRAFT PROVED IT ═══
