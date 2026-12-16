@@ -116,4 +116,54 @@ describe("a person's own days carry minutes late and early (spec #1229)", () => 
       noTimes(body);
     }
   });
+
+  /** Ruling 5 — more days for pin 601 on shifts with no grace from bioattend and with 5, plus one with no roster. */
+  async function houseGraceDays(): Promise<void> {
+    await db.insert(attShifts).values([
+      { id: 2, name: "No grace sent", dept: null, checkinTime: "09:00", checkoutTime: "17:00", crossesMidnight: false, graceMinutes: null, kind: "fixed_day", weeklyOffDays: null },
+      { id: 3, name: "Five grace", dept: null, checkinTime: "09:00", checkoutTime: "17:00", crossesMidnight: false, graceMinutes: 5, kind: "fixed_day", weeklyOffDays: null },
+    ]);
+    const rows: { date: string; firstIn: string; status: string; shift: string; roster: boolean }[] = [
+      { date: addDays(D, -5), firstIn: "09:11", status: "late", shift: "No grace sent", roster: true },
+      { date: addDays(D, -6), firstIn: "09:09", status: "late", shift: "No grace sent", roster: true },
+      { date: addDays(D, -7), firstIn: "09:06", status: "late", shift: "Five grace", roster: true },
+      { date: addDays(D, -8), firstIn: "09:20", status: "late", shift: "No grace sent", roster: false },
+    ];
+    for (const r of rows) {
+      await db.insert(attDays).values({ pin: "601", date: r.date, firstIn: r.firstIn, lastOut: "17:00", hoursWorked: 7.5, otMinutes: 0, shiftName: r.shift, status: r.status, dayType: null, locked: false });
+      if (r.roster) await db.insert(attRoster).values({ pin: "601", date: r.date, shiftName: r.shift, startTime: "09:00", endTime: "17:00", off: false, holiday: null, leave: false });
+    }
+  }
+  type Graced = { date: string; word?: string; status: string; lateMinutes?: number | null; lateKnown?: boolean };
+  async function registerOf601(from: string, to: string): Promise<{ days: Graced[]; totals: Record<string, number> }> {
+    const res = await http().get(`/attendance/register?from=${from}&to=${to}`).set(await token("hr.payroll")).expect(200);
+    return (res.body.people as { pin: string; days: Graced[]; totals: Record<string, number> }[]).find((p) => p.pin === "601")!;
+  }
+
+  it("spec #1229 D7: with no grace from bioattend HMIS uses 10 minutes, counted from the rostered start: 09:11 is 11 Min late, 09:09 is on time; a shift's own grace of 5 wins: 09:06 is 6 Min late — in the register and on the person's own days", async () => {
+    await houseGraceDays();
+    const reg = await registerOf601(addDays(D, -7), addDays(D, -5));
+    const own = (await http().get(`/attendance/me?from=${addDays(D, -7)}&to=${addDays(D, -5)}`).set(await token("own.nurse")).expect(200)).body.days as Graced[];
+    for (const days of [reg.days, own]) {
+      const at = (n: number) => days.find((d) => d.date === addDays(D, n));
+      expect(at(-5)?.lateMinutes).toBe(11);
+      expect(at(-6)?.lateMinutes ?? null).toBeNull();
+      expect(at(-7)?.lateMinutes).toBe(6);
+    }
+    expect(own.map((d) => d.status)).toEqual(["present", "present", "present"]);
+  });
+
+  it("spec #1229 D8: within the grace the minutes are KNOWN to be none (lateKnown), so the day is not counted late even when the machine says late; with no roster the machine's late still counts", async () => {
+    await houseGraceDays();
+    const reg = await registerOf601(addDays(D, -8), addDays(D, -5));
+    const at = (n: number) => reg.days.find((d) => d.date === addDays(D, n))!;
+    expect(at(-6)).toMatchObject({ status: "late", lateMinutes: null, lateKnown: true });
+    expect(at(-8)).toMatchObject({ status: "late", lateMinutes: null, lateKnown: false });
+    expect(at(-5)).toMatchObject({ lateMinutes: 11, lateKnown: true });
+    // Late days: the 11 and the 6 (minutes), and the no-roster day (machine's late, minutes unknown) — not 09:09.
+    expect(reg.totals.lateDays).toBe(3);
+    const own = (await http().get(`/attendance/me?from=${addDays(D, -8)}&to=${addDays(D, -5)}`).set(await token("own.nurse")).expect(200)).body.days as Graced[];
+    expect(own.find((d) => d.date === addDays(D, -6))).toMatchObject({ lateKnown: true });
+    expect(own.find((d) => d.date === addDays(D, -8))).toMatchObject({ lateKnown: false });
+  });
 });

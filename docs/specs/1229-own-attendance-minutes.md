@@ -22,6 +22,11 @@ sentence of decision 0109 ruling 4)
    `ATTENDANCE_SELF_SHOWS_TIMES` is unchanged). Only the minutes are new.
 3. The "Partial" count tile on a person's own screen reads "Short days".
 4. A Present day that was late reads "Present" with "12 Min late" on the person's own screen too.
+5. (Owner, 2026-12-16, added to this issue.) When bioattend sends no `grace_minutes` for the shift (null, no
+   matching shift row, or no shift name), HMIS uses a house grace of 10 minutes (`HOUSE_GRACE_MINUTES`). When
+   bioattend sends a value (0 included), that value wins; once bioattend sends grace, the house rule is dropped.
+   Late still counts from the rostered shift start: 09:11 against 09:00 reads "11 Min late" (not 1); 09:09 reads
+   only "Present". Early is unchanged: no grace.
 
 ## Decided while specifying (DECIDED; the owner may change any)
 
@@ -46,3 +51,11 @@ sentence of decision 0109 ruling 4)
 - **D5** On My attendance, no clock time (`HH:MM`) appears while the server says times are off.
 - **D6** A person opening their own page through the person screen (`detail: "self"`) sees no "Partial" either: the day
   rows read the minutes as in D2 and the count tile reads "Short days".
+- **D7** Rostered 09:00 with no grace from bioattend: check-in 09:11 reads "Present" and "11 Min late"; 09:09 reads
+  only "Present". A shift where bioattend sends `grace_minutes` 5: 09:06 reads "6 Min late". This holds on the own
+  screen (phone), the manager register (web) and the manager phone views, because they all use `lateEarly`.
+- **D8** Within the grace, when HMIS can compute the minutes (roster start and first-in known, day shift), the day
+  reads only "Present", with no "Late" tag, even if the machine's own status is `late` (`lateKnown` true, no
+  minutes). The bare "Late" tag shows only when HMIS cannot compute the minutes; a reply without `lateKnown` keeps
+  the old behaviour. Register and year "late days" count a day when it has minutes late, or when minutes cannot be
+  computed and the machine says `late`.
