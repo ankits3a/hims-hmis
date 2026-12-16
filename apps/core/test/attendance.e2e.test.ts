@@ -494,9 +494,9 @@ describe("staff attendance e2e (HTTP)", () => {
         expect(Object.keys(res.body.today).sort()).toEqual(["date", "state", "status"]);
         const out = punchesToday > 0 && punchesToday % 2 === 0; // the stub is shared: earlier tests' punches for today are in the fixture too
         expect(res.body.today).toEqual({ date: today, state: punchesToday === 0 ? "not_checked_in" : out ? "checked_out" : "checked_in", status: out ? expect.any(String) : null });
-        // The planned side: the leave three days out, the roster ahead, the holiday.
+        // The planned side: the leave three days out, the roster (#1230: read a month back, so the whole range), the holiday.
         expect(res.body.leaves).toEqual([{ date: addDays(today, 3), reason: "Conference" }]);
-        expect((res.body.roster as { date: string }[]).map((r) => r.date)).toEqual(Array.from({ length: 9 }, (_, i) => addDays(today, i - 1)));
+        expect((res.body.roster as { date: string }[]).map((r) => r.date)).toEqual(Array.from({ length: 28 }, (_, i) => addDays(today, i - 20)));
         expect(res.body.holidays).toEqual([{ date: addDays(today, 5), name: "Diwali", cancelled: false }]);
         // NOT MERELY HIDDEN: none of the time fields is a key anywhere in the answer.
         const text = JSON.stringify({ today: res.body.today, days: res.body.days });
@@ -563,7 +563,8 @@ describe("staff attendance e2e (HTTP)", () => {
         expect(people.filter((p) => p.hasLogin).map((p) => p.pin).sort()).toEqual(["301", "303", "304", "305", "317"]);
         const college = people.find((p) => p.pin === "325")!; // a college professor: on the machine, no login here
         const theirs = stub.fixture.days.find((d) => d.pin === "325" && d.date === today)!;
-        expect(college).toEqual({ pin: "325", name: "Prof S Banerjee", dept: "Anatomy", post: "Professor", status: theirs.status, known: true, firstIn: theirs.first_in, lastOut: theirs.last_out, onDuty: theirs.first_in !== null && theirs.last_out === null, hasLogin: false, appMark: null });
+        // #1230 D7: `late` and `lateMinutes` are the register's judgement of today (pinned in acceptance/real-roster-1230).
+        expect(college).toEqual({ pin: "325", name: "Prof S Banerjee", dept: "Anatomy", post: "Professor", status: theirs.status, known: true, firstIn: theirs.first_in, lastOut: theirs.last_out, onDuty: theirs.first_in !== null && theirs.last_out === null, hasLogin: false, late: expect.any(Boolean), lateMinutes: college.lateMinutes ?? null, appMark: null });
         // The summary is counts, and adds up.
         expect(res.body.summary.total).toBe(29);
         expect(Object.values(res.body.summary.byStatus as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(29);
@@ -605,9 +606,11 @@ describe("staff attendance e2e (HTTP)", () => {
         expect((await get("hod", "/attendance/me")).body.leadsTeam).toBe(true);
         expect((await get("sr", "/attendance/me")).body.leadsTeam).toBe(false);
         const srToday = stub.fixture.days.find((d) => d.pin === "303" && d.date === today)!;
+        // #1230 D7: `late` / `lateMinutes` are the register's judgement (pinned in acceptance/real-roster-1230).
+        const srSent = ((todayRes.body.members as { pin: string | null; today: { lateMinutes?: number | null } | null }[]).find((m) => m.pin === "303")?.today ?? {}) as { lateMinutes?: number | null };
         expect(todayRes.body.members).toEqual([
           { userId: ids.jr, name: "Dr Junior Unlinked", linked: false, pin: null, today: null, appMark: null },
-          { userId: ids.sr, name: "Dr Senior Resident", linked: true, pin: "303", today: { status: srToday.status, known: true, firstIn: srToday.first_in, lastOut: srToday.last_out, onDuty: srToday.first_in !== null && srToday.last_out === null }, appMark: null },
+          { userId: ids.sr, name: "Dr Senior Resident", linked: true, pin: "303", today: { status: srToday.status, known: true, firstIn: srToday.first_in, lastOut: srToday.last_out, onDuty: srToday.first_in !== null && srToday.last_out === null, late: expect.any(Boolean), lateMinutes: srSent.lateMinutes ?? null }, appMark: null },
         ]);
         expect(todayRes.body.summary).toMatchObject({ total: 2, linked: 1 });
 
