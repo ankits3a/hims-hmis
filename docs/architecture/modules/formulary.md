@@ -37,6 +37,9 @@ Source: `apps/core/src/modules/formulary/`
   - `classifyAwareMedicines(tx: Tx, actor: Actor): Promise<AwareClassificationReport>`
   - `restrictedAntimicrobialExists(db: Db | Tx): Promise<boolean>`
   - types: `AwareCategory`, `AwareClassificationReport`
+- `doctor-words.ts`
+  - `registerLookAlikeCheck(fn: LookAlikeCheck): () => void`
+  - types: `LookAlikeCheck`
 - `drug-disease-adoption.ts`
   - `adoptDrugDisease(tx: Tx, actor: Actor, resolution: string, rules: readonly DrugDiseaseRule[]): Promise<DrugDiseaseAdoptionReport>`
   - types: `DrugDiseaseAdoptionReport`, `DrugDiseaseRule`

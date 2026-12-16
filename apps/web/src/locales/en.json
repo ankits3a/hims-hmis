@@ -16709,7 +16709,8 @@
       "out": "Out of stock",
       "not_stocked": "Not stocked"
     },
-    "shelfTitle": "What the OPD pharmacy can hand over today"
+    "shelfTitle": "What the OPD pharmacy can hand over today",
+    "respelled": "Spelled differently: {{name}}"
   },
   "sigDrawer": {
     "frequency": "How often",

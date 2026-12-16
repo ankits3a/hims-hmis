@@ -336,6 +336,11 @@ export type WireMedicineHit = {
    * while the pharmacy is open; the rows it can sell come first. Never a count, never a price.
    */
   shelf?: "in_stock" | "low" | "out" | "not_stocked";
+  /**
+   * #1213 — present only on a row the server found through a spelling correction: the salt name the typed word was
+   * read as ("Cetirizine" for "cetrizine"). The field shows each such group under its own "Spelled differently" line.
+   */
+  respelled?: string;
 };
 
 /** `rx` — a PRESCRIBING field is asking (the consult, the desk scribe): a learned nickname may add one row. */

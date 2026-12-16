@@ -16709,7 +16709,8 @@
       "out": "स्टॉक ख़त्म",
       "not_stocked": "स्टॉक में नहीं रखते"
     },
-    "shelfTitle": "OPD फ़ार्मेसी आज क्या दे सकती है"
+    "shelfTitle": "OPD फ़ार्मेसी आज क्या दे सकती है",
+    "respelled": "दूसरी वर्तनी: {{name}}"
   },
   "sigDrawer": {
     "frequency": "कितनी बार",
