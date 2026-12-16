@@ -48,16 +48,21 @@ function useSettled<T>(value: T, ms: number): T {
   return settled;
 }
 
+/** A heading that is ALWAYS drawn, so nothing below it moves when its read lands. */
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <>
-      <div className="tag" style={{ marginTop: 16 }}>{title}</div>
-      <div style={{ marginTop: 6 }}>{children}</div>
-    </>
+    <section style={{ marginTop: 18 }}>
+      <div className="tag" style={{ color: "var(--dim)" }}>{title}</div>
+      <div style={{ marginTop: 7 }}>{children}</div>
+    </section>
   );
 }
 
-const plain = { fontSize: 12, color: "var(--dim)", lineHeight: "17px" } as const;
+/** Body text in this column: the size the clerk reads at a glance, never the faint grey. */
+const body = { fontSize: 13, color: "var(--ink)", lineHeight: "19px" } as const;
+const plain = { fontSize: 13, color: "var(--dim)", lineHeight: "19px" } as const;
+/** A fetched section's placeholder: quiet, and the height of one row so the column does not jump. */
+const quiet = { fontSize: 12, color: "var(--faint)", lineHeight: "19px" } as const;
 
 export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElement {
   const d = useDesk();
@@ -126,35 +131,46 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
   const next = upcomingOf(theirs.data?.items, todayIst())[0];
   const duesPaise = (dues.data?.items ?? []).reduce((sum, row) => sum + row.outstandingPaise, 0);
 
+  const doctorOf = (doctorId: string): string | undefined => d.summaries.find((x) => x.doctor.id === doctorId)?.doctor.displayName;
+  const deptOf = (deptId: string): string | undefined => d.departments.find((x) => x.id === deptId)?.name;
+
+  /*
+    #1208, REVISED 2026-12-16 — the preview OWNS the left column, edge to edge: no card inside the
+    rail, no day figures under it. The column is a flex stack so the key hint sits at its foot.
+  */
   return (
-    <div data-testid="search-preview" className="box" style={{ marginTop: 12, padding: "12px 13px" }}>
-      <div className="tag">{t("registrationCounter.preview.title")}</div>
-      <div data-testid="preview-name" style={{ fontSize: 15, fontWeight: 600, lineHeight: "19px", marginTop: 6 }}>{hit.name}</div>
-      <div className="mo" style={{ fontSize: 11, color: "var(--dim)", marginTop: 1 }}>{hit.uhid}</div>
-      <div data-testid="preview-who" style={{ fontSize: 12, color: "var(--ink)", marginTop: 6, lineHeight: "17px" }}>{who}</div>
-      <div data-testid="preview-guardian" style={{ ...plain, marginTop: 3 }}>
-        {relation === null || hit.guardian == null ? t("registrationCounter.find.noGuardian") : (
-          <><span>{relation}:</span> <span style={{ color: "var(--ink)", fontWeight: 500 }}>{hit.guardian.name}</span></>
+    <div data-testid="search-preview" style={{ display: "flex", flexDirection: "column", minHeight: "100%", padding: "18px 18px 14px", boxSizing: "border-box" }}>
+      <div className="tag" style={{ color: "var(--green)" }}>{t("registrationCounter.preview.title")}</div>
+      <div data-testid="preview-name" style={{ fontSize: 17, fontWeight: 700, lineHeight: "22px", marginTop: 8, letterSpacing: "-.005em" }}>{hit.name}</div>
+      <div className="mo" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)", marginTop: 2 }}>{hit.uhid}</div>
+      <div data-testid="preview-who" style={{ ...body, marginTop: 10 }}>{who}</div>
+      <div data-testid="preview-guardian" style={{ ...body, marginTop: 2 }}>
+        {relation === null || hit.guardian == null ? <span style={{ color: "var(--dim)" }}>{t("registrationCounter.find.noGuardian")}</span> : (
+          <><span style={{ color: "var(--dim)" }}>{relation}:</span> <span style={{ fontWeight: 600 }}>{hit.guardian.name}</span></>
         )}
       </div>
-      <div data-testid="preview-address" style={{ ...plain, marginTop: 3 }}>{addressText}</div>
+      <div data-testid="preview-address" style={{ ...(address === "" ? plain : body), marginTop: 2 }}>{addressText}</div>
 
       {refused ? (
-        <div data-testid="preview-refused" style={{ ...plain, marginTop: 14 }}>{t("registrationCounter.preview.refused")}</div>
+        <div data-testid="preview-refused" style={{ ...plain, marginTop: 18 }}>{t("registrationCounter.preview.refused")}</div>
       ) : (
         <>
           <Section title={t("registrationCounter.preview.visits")}>
-            {!ready || timeline.isPending ? <div style={plain}>{reading}</div>
+            {!ready || timeline.isPending ? <div style={quiet}>{reading}</div>
               : timeline.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
               : visits.length === 0 ? <div data-testid="preview-visits-none" style={plain}>{t("registrationCounter.preview.noVisits")}</div>
               : (
                 <div data-testid="preview-visit-list">
-                  {visits.map((v) => (
-                    <div key={v.encounterId} data-testid="preview-visit" style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "4px 0", borderBottom: "1px solid var(--line2)" }}>
-                      <span className="mo" style={{ fontSize: 11, color: "var(--dim)", width: 50, flexShrink: 0 }}>{dayMonthIst(v.serviceDate)}</span>
-                      <span style={{ fontSize: 12, minWidth: 0, lineHeight: "16px" }}>
+                  {visits.map((v, i) => (
+                    <div
+                      key={v.encounterId}
+                      data-testid="preview-visit"
+                      style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "5px 0", borderTop: i === 0 ? "none" : "1px solid var(--line2)" }}
+                    >
+                      <span className="mo" style={{ fontSize: 12, color: "var(--dim)", width: 46, flexShrink: 0 }}>{dayMonthIst(v.serviceDate)}</span>
+                      <span style={{ ...body, minWidth: 0, overflowWrap: "anywhere" }}>
                         {v.departmentName ?? t("registrationCounter.history.unknownDept")}
-                        {v.doctorName === null ? null : <span style={{ color: "var(--dim)" }}> · {v.doctorName.replace(/^Dr\.\s*/, "")}</span>}
+                        {v.doctorName === null ? null : <span style={{ color: "var(--dim)" }}> · {v.doctorName.replace(/^Dr\.\s+/, "Dr.\u00a0")}</span>}
                       </span>
                     </div>
                   ))}
@@ -164,16 +180,15 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
 
           {mayBook ? (
             <Section title={t("registrationCounter.preview.upcoming")}>
-              {!ready || theirs.isPending ? <div style={plain}>{reading}</div>
+              {!ready || theirs.isPending ? <div style={quiet}>{reading}</div>
                 : theirs.isError ? <div style={plain}>{t("registrationCounter.preview.unavailable")}</div>
                 : next === undefined ? <div data-testid="preview-upcoming-none" style={plain}>{t("registrationCounter.preview.noneBooked")}</div>
                 : (
-                  <div data-testid="preview-upcoming" style={{ fontSize: 12, lineHeight: "17px" }}>
+                  <div data-testid="preview-upcoming" style={body}>
                     <span className="mo" style={{ fontWeight: 700, color: "var(--green)" }}>{dayMonthIst(next.serviceDate)} · {slotClock(next.slotStart)}</span>
-                    <div style={{ color: "var(--dim)" }}>
-                      {[d.summaries.find((x) => x.doctor.id === next.doctorId)?.doctor.displayName, d.departments.find((x) => x.id === next.departmentId)?.name]
-                        .filter((x) => x !== undefined && x !== "").join(" · ")}
-                    </div>
+                    {[doctorOf(next.doctorId), deptOf(next.departmentId)].some((x) => x !== undefined) ? (
+                      <div style={{ color: "var(--dim)" }}>{[doctorOf(next.doctorId), deptOf(next.departmentId)].filter((x) => x !== undefined && x !== "").join(" · ")}</div>
+                    ) : null}
                   </div>
                 )}
             </Section>
@@ -181,13 +196,16 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
 
           {takesMoney ? (
             <Section title={t("registrationCounter.preview.money")}>
-              {!ready || dues.isPending ? <div style={plain}>{reading}</div> : dues.isError ? null : (
-                <div data-testid="preview-dues" style={{ fontSize: 12, lineHeight: "17px", color: duesPaise > 0 ? "var(--gold)" : "var(--dim)", fontWeight: duesPaise > 0 ? 600 : 400 }}>
-                  {duesPaise > 0 ? t("registrationCounter.preview.due", { amount: rs(duesPaise) }) : t("registrationCounter.preview.noDues")}
+              {!ready || dues.isPending ? <div style={quiet}>{reading}</div> : dues.isError ? null : duesPaise > 0 ? (
+                <div data-testid="preview-dues" style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span className="mo" style={{ fontSize: 19, fontWeight: 700, color: "var(--gold)" }}>{rs(duesPaise)}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--gold)" }}>{t("registrationCounter.preview.dueWord")}</span>
                 </div>
+              ) : (
+                <div data-testid="preview-dues" style={plain}>{t("registrationCounter.preview.noDues")}</div>
               )}
               {ready && credit !== undefined ? (
-                <div data-testid="preview-credit" style={{ fontSize: 12, lineHeight: "17px", marginTop: 2, color: credit.totalAvailablePaise > 0 ? "var(--green)" : "var(--dim)" }}>
+                <div data-testid="preview-credit" style={{ ...body, marginTop: 3, color: credit.totalAvailablePaise > 0 ? "var(--green)" : "var(--dim)", fontWeight: credit.totalAvailablePaise > 0 ? 600 : 400 }}>
                   {t("profile.credit.chip", { amount: fmtPaise(credit.totalAvailablePaise) })}
                 </div>
               ) : null}
@@ -196,8 +214,10 @@ export function SearchPreview({ hit }: { hit: WirePatientHit }): React.ReactElem
         </>
       )}
 
-      <div style={{ fontSize: 11, color: "var(--dim)", marginTop: 12, lineHeight: "16px" }}>
-        <span className="kb">↑</span> <span className="kb">↓</span> {t("registrationCounter.preview.move")} · <span className="kb">⏎</span> {t("registrationCounter.preview.hold")}
+      <div style={{ marginTop: "auto", paddingTop: 16 }}>
+        <div style={{ fontSize: 11, color: "var(--dim)", lineHeight: "16px", borderTop: "1px solid var(--line2)", paddingTop: 9 }}>
+          <span className="kb">↑</span> <span className="kb">↓</span> {t("registrationCounter.preview.move")} · <span className="kb">⏎</span> {t("registrationCounter.preview.hold")}
+        </div>
       </div>
     </div>
   );

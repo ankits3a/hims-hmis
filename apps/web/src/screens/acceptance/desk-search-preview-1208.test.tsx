@@ -113,6 +113,7 @@ function mount(opts: { refuseHistoryFor?: string } = {}): void {
     "GET /api/opd/continuity": { anchor: null },
     "GET /api/billing/session/current": { session: null },
     "GET /api/me/desk": { stats: [] },
+    "GET /api/billing/to-collect": { items: [] },
     "GET /api/opd/appointments": (url: string): unknown => {
       const id = new URL(url, "http://x").searchParams.get("patientId") ?? "";
       return { items: booking(id) };
@@ -199,14 +200,17 @@ describe("#1208 — Desk One: preview a patient before \"this is them\"", () => 
     await waitFor(() => expect(p.getByTestId("preview-credit").textContent).toContain("120"));
   });
 
-  it("spec #1208 D2: a click on the third row previews the third patient, and nobody is in hand", async () => {
+  it("spec #1208 D2: a click on the third row switches the preview to the third patient, and nobody is held (the left column shows only that preview)", async () => {
     mount();
     const user = await search();
     await waitFor(() => expect(within(preview()).getByTestId("preview-name").textContent).toBe("Ramesh Kumar"));
     await user.click(within(hitRows()[2]!).getByText("U00110399"));
     await waitFor(() => expect(within(preview()).getByTestId("preview-name").textContent).toBe("Ramesh Kumar Singh"));
-    expect(screen.getByText(/nobody in hand/i)).toBeInTheDocument();
     expect(screen.queryByTestId("complaint")).toBeNull();
+    expect(screen.queryByTestId("d1-person-contact")).toBeNull();
+    const rail = preview().closest("aside")!;
+    expect(rail.textContent).not.toMatch(/nobody in hand/i);
+    expect(rail.textContent).toContain("Ramesh Kumar Singh");
   });
 
   it("spec #1208 D3: the Down arrow moves the preview to the next row, and Enter opens that row's patient", async () => {
@@ -282,5 +286,22 @@ describe("#1208 — Desk One: preview a patient before \"this is them\"", () => 
     await user.clear(screen.getByPlaceholderText("mobile · name · UHID"));
     await waitFor(() => expect(screen.queryByTestId("search-preview")).toBeNull());
     expect(screen.getByText(/nobody in hand/i)).toBeInTheDocument();
+  });
+
+  it("spec #1208 D9: while a preview shows the left column has no Your day, To collect or keys; they return when the box is cleared", async () => {
+    mount();
+    const user = await search();
+    await waitFor(() => expect(screen.getByTestId("search-preview")).toBeInTheDocument());
+    const rail = (): HTMLElement => screen.getByTestId("desk-one").querySelector("aside")!;
+    // the to-collect read has landed, so its absence below is the preview's doing
+    await waitFor(() => expect(calls).toContain("GET /api/billing/to-collect"));
+    expect(within(rail()).queryByTestId("to-collect")).toBeNull();
+    expect(rail().textContent).not.toMatch(/your day/i);
+    expect(within(rail()).queryByText(/^keys$/i)).toBeNull();
+    await user.clear(screen.getByPlaceholderText("mobile · name · UHID"));
+    await waitFor(() => expect(screen.queryByTestId("search-preview")).toBeNull());
+    await waitFor(() => expect(within(rail()).getByTestId("to-collect")).toBeInTheDocument());
+    expect(rail().textContent).toMatch(/your day/i);
+    expect(within(rail()).getByText(/^keys$/i)).toBeInTheDocument();
   });
 });
