@@ -57,7 +57,8 @@ at merge). Acceptance tests `spec #1166 D1`..`D7` red first.
 - Server: `apps/core/src/modules/stores/bill-read.ts` (+ `bill-read.controller.ts`); the reader asks each page for the
   bill's header (`doc-reader.ts`); `receiveGoods` takes `billReadId` (and each line's `billLineId`) and links the reading in
   its own transaction; `postStoresGrn` drafts the bill after the post commits (`draftBillFromRead`, never throws); the
-  paying desk lists that draft in To book and books it in place (`paying-reads.ts`, `paying-book.ts`).
+  paying desk lists that draft in To book; booking it cancels the photo draft and enters the officer's own bill from
+  the confirmed lines in one transaction, so the bill's booker is who booked it (`paying-reads.ts`, `paying-book.ts`).
 - Routes: `GET /stores/bill-reads/setup`, `POST /stores/bill-reads`, `GET /stores/bill-reads/:id`,
   `POST /stores/bill-reads/:id/pages`, `POST /stores/bill-reads/:id/read`, `POST /stores/bill-reads/:id/sheet`,
   `GET /stores/bill-reads/:id/pages/:sourceId/image`. Ledger intent `stores.bill_read`.

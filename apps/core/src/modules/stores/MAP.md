@@ -865,12 +865,16 @@ department shelves every department (housekeeping included) receives from. Pharm
   (`normalUnit`), the read's GST, then `createSupplierBill` (draft, `source: "agent"`, note "Drafted from the bill photo at
   receipt <no>") AS THE POSTER. TRAP: both materials calls ask `materials.bills.manage` of the poster; a poster without it
   (biomedical, a department nominee) gets `bill_invalid`/`permission_denied` and accounts is told (the materials head, the
-  usual poster, holds it). TRAP: the draft's `created_by` is the poster, so S6a's "never the booker" release rule excludes
-  them for that bill's holds. Not `made` → one notice per `materials.bills.manage` holder, kind `stores.bill_not_drafted`,
+  usual poster, holds it). The draft is never the booked bill (see the desk below), so the poster never becomes a
+  bill's booker for S6a's "never the booker" release rule. Not `made` → one notice per `materials.bills.manage` holder, kind `stores.bill_not_drafted`,
   refType `stores_bill_read` (bell → `/stores/pay`).
 - Paying desk: a draft bill hides its GRN from materials `unbilledGrns`, so `paying-reads.ts` adds `draftedBillsToBook`
   rows to `toBook` (kind `grn`, `invoiceNo` = the photo's number, `drafted: { billId, billNo }`), and `paying-book.ts`
-  `deskDraft` prefills from that draft and books it with `updateSupplierBill` (never a second bill), then match/accept as before.
+  `deskDraft` prefills from that draft. Booking CANCELS the photo draft ("replaced by the bill booked from it at <GRN no>")
+  and creates the officer's own bill in ONE tx (materials' acts take the tx as their db and nest as savepoints), then
+  match/accept as before: the booked bill's `created_by` is the officer, so `holds.ts` `own_bill` bars the officer, not
+  the poster. `draftedBillOf` / `draftedBillsToBook` read only a bill still `draft`; `draft_bill_id` keeps naming the
+  cancelled photo draft as history.
 - Web: `apps/web/src/screens/stores-goods-in.tsx` (the strip, fill, Same as bill, All match, loose lines), `apps/web/src/screens/stores-goods-bill.tsx`
   (strip, crop, confirm list, page URLs), `apps/web/src/screens/stores-goods-bill-model.ts` (`fillFromBill`: counted is never touched),
   `apps/web/src/lib/stores-files.ts` (sheet/photo/PDF reading in the browser, copied from bulk add). Photo reading off/paused/

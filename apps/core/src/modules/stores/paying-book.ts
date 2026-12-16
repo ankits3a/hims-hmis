@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { itemCategories, items, vendors } from "../../kernel/db/schema";
-import { acceptSupplierBill, billDraftFromGrn, createSupplierBill, getSupplierBill, matchSupplierBill, updateSupplierBill } from "../materials";
+import { withTx } from "../../kernel/db/client";
+import { acceptSupplierBill, billDraftFromGrn, cancelSupplierBill, createSupplierBill, getSupplierBill, matchSupplierBill } from "../materials";
 import { draftedBillOf } from "./bill-read";
 import { openHoldKinds } from "./holds";
 import { billDraftFromSes } from "./service-entries";
@@ -38,7 +39,7 @@ async function proposals(db: Db, vendorId: string, itemIds: readonly string[], s
 type DeskDraft = {
   vendorId: string; vendorName: string; poNo: string | null; vendorBillNo: string; billDate: string; interState: boolean; expectedTotalPaise: number;
   lines: { itemId: string; itemName: string; uom: string; qtyPacks: number; ratePaise: number; gstRateBps: number }[];
-  /** #1166: the draft bill made from the delivery's photo, which booking edits and books instead of entering a second. */
+  /** #1166: the draft bill made from the delivery's photo; booking replaces it with the officer's own bill. */
   billId?: string;
 } & ({ grnNo: string } | { sesNo: string });
 
@@ -97,10 +98,17 @@ export async function bookFromDesk(
     vendorBillNo: input.vendorBillNo, billDate: input.billDate, interState: draft.interState, lines,
     ...(input.irn === undefined || input.irn === null ? {} : { irn: input.irn }),
   };
-  // #1166: the photo's draft is edited to what the officer confirmed and booked; it is never entered twice.
-  const b = draft.billId !== undefined
-    ? await updateSupplierBill(db, actor, draft.billId, header, now)
-    : await createSupplierBill(db, actor, { vendorId: draft.vendorId, ...header }, { now });
+  // #1166 (decision 0110): the photo's draft was made in the poster's name. The bill the officer books is THEIR bill
+  // (its booker is who booked it: the hold-release rule "never the booker", ruling 0101 Q6): the draft is cancelled and
+  // the confirmed bill entered by the officer, in one transaction (materials' acts nest as savepoints), so a refused
+  // entry leaves the draft as it was.
+  const photoDraft = draft.billId;
+  const b = photoDraft === undefined
+    ? await createSupplierBill(db, actor, { vendorId: draft.vendorId, ...header }, { now })
+    : await withTx(db, async (tx) => {
+      await cancelSupplierBill(tx as unknown as Db, actor, photoDraft, `replaced by the bill booked from it at ${"grnNo" in draft ? draft.grnNo : ""}`, now);
+      return createSupplierBill(tx as unknown as Db, actor, { vendorId: draft.vendorId, ...header }, { now });
+    });
   const m = await matchSupplierBill(db, actor, b.id, now);
   const done = m.status === "matched" ? await acceptSupplierBill(db, actor, b.id, now) : m;
   const kinds = await openHoldKinds(db, done.id, now);

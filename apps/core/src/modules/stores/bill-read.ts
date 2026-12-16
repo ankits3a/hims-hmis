@@ -412,7 +412,7 @@ export async function draftedBillsToBook(db: Db): Promise<DraftedToBook[]> {
   }));
 }
 
-/** The draft bill made from this receipt's photo, while it is still a draft (booking it books that draft). */
+/** The draft bill made from this receipt's photo, while it is still a draft (a cancelled one is not: booking replaced it). */
 export async function draftedBillOf(db: Db | Tx, grnId: string): Promise<string | null> {
   const [r] = await db.select({ billId: supplierBills.id }).from(storesBillReads)
     .innerJoin(supplierBills, eq(supplierBills.id, storesBillReads.draftBillId))
