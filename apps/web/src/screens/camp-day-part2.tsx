@@ -199,6 +199,7 @@ export function StockPanel({ campId }: { campId: string }): React.ReactElement {
   const qc = useQueryClient();
   const stock = useQuery({ queryKey: ["camps", campId, "stock"], queryFn: () => campStock(campId) });
   const [fromStore, setFromStore] = useState("");
+  const [toStore, setToStore] = useState("");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<(WireStockItem & { qty: string })[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -255,12 +256,12 @@ export function StockPanel({ campId }: { campId: string }): React.ReactElement {
         <section className="box camps-form">
           <h3>{t("camps.stock.returnTitle")}</h3>
           <label>{t("camps.stock.to")}
-            <select className="in" value={fromStore} onChange={(e) => setFromStore(e.target.value)}>
+            <select className="in" value={toStore} onChange={(e) => setToStore(e.target.value)}>
               <option value="">{t("camps.stock.pickStore")}</option>
               {s.stores.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
             </select>
           </label>
-          <SubmitButton plain type="button" className="sec" disabled={fromStore === ""} data-testid="camp-stock-return" onClick={act((key) => returnStock(campId, fromStore, key))}>{t("camps.stock.return")}</SubmitButton>
+          <SubmitButton plain type="button" className="sec" disabled={toStore === ""} data-testid="camp-stock-return" onClick={act((key) => returnStock(campId, toStore, key))}>{t("camps.stock.return")}</SubmitButton>
         </section>
       ) : null}
       {mayMove && s !== undefined && s.inTransit.back > 0 ? (
@@ -328,8 +329,8 @@ export function ReportPanel({ campId }: { campId: string }): React.ReactElement 
       <p className="muted">{t("camps.report.how")}</p>
       <section className="box camps-form">
         <h3>{t("camps.report.costsTitle")}</h3>
-        <div className="drow"><span>{t("camps.report.medicines")}</span><span className="mo">{rupees(r.medicinesCostPaise)}</span></div>
-        {r.costs.map((c) => <div key={c.id} className="drow"><span>{c.label}</span><span className="mo">{rupees(c.amountPaise)}</span></div>)}
+        <div className="drow camps-money"><span>{t("camps.report.medicines")}</span><span className="mo">{rupees(r.medicinesCostPaise)}</span></div>
+        {r.costs.map((c) => <div key={c.id} className="drow camps-money"><span>{c.label}</span><span className="mo">{rupees(c.amountPaise)}</span></div>)}
         {can("camps.manage") ? (
           <div className="camps-row">
             <input className="in" placeholder={t("camps.report.costLabel")} value={label} onChange={(e) => setLabel(e.target.value)} />
