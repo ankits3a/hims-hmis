@@ -7,7 +7,7 @@ import { getToken } from "./lib/api";
 import { heldAnywhere, useAuth } from "./lib/auth";
 import { shownInMode, useLabMode } from "./lib/lab-mode";
 import type { LabMode } from "./lib/lab-mode";
-import { KeyboardProvider, ShortcutLegend } from "./lib/keyboard";
+import { KeyboardProvider, ShortcutLegend, useSearchKeycap } from "./lib/keyboard";
 import { PaletteProvider, usePalette } from "./components/command-palette";
 import { switchLanguage } from "./lib/i18n";
 import { applyTheme, setTheme, storedTheme } from "./lib/theme";
@@ -547,6 +547,7 @@ function ShellChrome(): React.ReactElement {
   const { username, can, logout, permissions } = useAuth();
   const navigate = useNavigate();
   const palette = usePalette();
+  const searchKey = useSearchKeycap();
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   /*
    * PLAN 07c T7 — the dark theme, applied on mount as well as on click, because the class lives on
@@ -627,8 +628,9 @@ function ShellChrome(): React.ReactElement {
         <div className="right">
           <span className="mo clock">{istDateLabel(new Date(), i18n.language.startsWith("hi") ? "hi-IN" : "en-IN")} · {istClock()} IST</span>
           {/*
-            The search button the owner ruled stays in the header. It advertises F8 and not
-            Ctrl+K: Chrome answers Ctrl+K with its own address bar first, which FD-9 measured.
+            The search button the owner ruled stays in the header. It never advertises Ctrl+K: Chrome
+            answers Ctrl+K with its own address bar first, which FD-9 measured. Its keycap is F8 where the
+            screen binds F8 to the search and `/` everywhere else (#1168, `useSearchKeycap`).
           */}
           {/*
             On a phone the sentence and the keycap are not drawn — the icon is the button, and it
@@ -640,7 +642,7 @@ function ShellChrome(): React.ReactElement {
               <path d="M11.6 11.6 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             </svg>
             <span>{t("app.search")}</span>
-            <span className="kb">F8</span>
+            <span className="kb" data-testid="header-search-key">{searchKey}</span>
           </button>
           <AlertsBell />
           <button type="button" className="util" onClick={() => switchLanguage(i18next.language === "hi" ? "en" : "hi")}>
