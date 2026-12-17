@@ -5,7 +5,7 @@ import { NetworkError } from "../api";
 import {
   ALL_READ, attendanceApi, type LinkCounts, type MarkView, type QueueRequest, type RequestTab, type SyncState, type TeamToday, type TodayList,
 } from "../attendance/api";
-import { managerDay, reasonKey, sortToday, todayCounts, todayPlace, type TodayPerson } from "../attendance/rules";
+import { reasonKey, sortToday, todayCounts, todayLate, todayPlace, type TodayPerson } from "../attendance/rules";
 import { BackBand, Chips, Counts, ToneTag, dayLabel, type T } from "../attendance/views";
 import { useI18n } from "../i18n";
 import { useSession } from "../session";
@@ -21,7 +21,8 @@ const MARK_TONE = { inside: "green", outside: "red", not_shared: "grey", doubtfu
 /** What the right-hand side of a "today" row says: the first-in time, or where they are instead — and, beside it, today's newest app mark (decision 0061). */
 function PlaceText({ t, p, testID, appMark = null }: { t: T; p: TodayPerson; testID: string; appMark?: MarkView | null }) {
   const place = todayPlace(p);
-  const late = managerDay(p.status ?? "", p.firstIn !== null).late;
+  // #1230 D7: the server's judgement (the register's rule); an older server's row falls back to the machine's status.
+  const late = todayLate(p);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       {place === "in"

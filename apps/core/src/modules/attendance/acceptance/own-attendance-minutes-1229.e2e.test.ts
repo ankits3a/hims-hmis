@@ -154,18 +154,18 @@ describe("a person's own days carry minutes late and early (spec #1229)", () => 
     expect(own.map((d) => d.status)).toEqual(["present", "present", "present"]);
   });
 
-  it("spec #1229 D8: within the grace the minutes are KNOWN to be none (lateKnown), so the day is not counted late even when the machine says late; with no roster the machine's late still counts", async () => {
+  it("spec #1229 D8: within the grace the minutes are KNOWN to be none (lateKnown), so the day is not counted late even when the machine says late; with no roster row the named day shift's own times count (owner 2026-12-17, #1230 ruling 1)", async () => {
     await houseGraceDays();
     const reg = await registerOf601(addDays(D, -8), addDays(D, -5));
     const at = (n: number) => reg.days.find((d) => d.date === addDays(D, n))!;
     expect(at(-6)).toMatchObject({ status: "late", lateMinutes: null, lateKnown: true });
-    expect(at(-8)).toMatchObject({ status: "late", lateMinutes: null, lateKnown: false });
+    expect(at(-8)).toMatchObject({ status: "late", lateMinutes: 20, lateKnown: true });
     expect(at(-5)).toMatchObject({ lateMinutes: 11, lateKnown: true });
-    // Late days: the 11 and the 6 (minutes), and the no-roster day (machine's late, minutes unknown) — not 09:09.
+    // Late days: the 11, the 6 and the no-roster day's 20 (its shift's own 09:00) — not 09:09.
     expect(reg.totals.lateDays).toBe(3);
     const own = (await http().get(`/attendance/me?from=${addDays(D, -8)}&to=${addDays(D, -5)}`).set(await token("own.nurse")).expect(200)).body.days as Graced[];
     expect(own.find((d) => d.date === addDays(D, -6))).toMatchObject({ lateKnown: true });
-    expect(own.find((d) => d.date === addDays(D, -8))).toMatchObject({ lateKnown: false });
+    expect(own.find((d) => d.date === addDays(D, -8))).toMatchObject({ lateKnown: true, lateMinutes: 20 });
   });
 
   it("spec #1229 D9: the medical superintendent and a current unit head are exempt: no late minutes, no early minutes and no late day on their own days, the register, its CSV or the year; an ordinary person the same day reads 25 minutes late", async () => {
