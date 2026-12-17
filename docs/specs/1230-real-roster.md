@@ -1,11 +1,13 @@
 ---
 issue: 1230
-status: approved
+status: built
 approved: 2026-12-16
 ---
 # SPEC — The real roster from bioattend: fallback times, late edits, careful sync, "My shifts" (#1230)
 
-Status: APPROVED 2026-12-16 by the owner ("Go ahead with your recommendations"). Night shifts are split out to #1231
+Status: APPROVED 2026-12-16 by the owner ("Go ahead with your recommendations"). BUILT 2026-12-17; rulings recorded as
+decision 0113. Ruling 1 changed the approved check `spec #1229 D8` (its no-roster day now reads the shift's minutes);
+the owner approved that change on 2026-12-17 ("Change that one check and then proceed further"). Night shifts are split out to #1231
 (waiting on bioattend). The exempt roles (decision 0060 ruling 3) are built in #1229.
 
 ## What the owner asked (2026-12-16)

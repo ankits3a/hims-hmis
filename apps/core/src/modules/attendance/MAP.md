@@ -56,6 +56,13 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - `reads.ts` `shiftGrace`, `rosterSlots`, `lateEarlyOf` — minutes late and early on every manager day (`DayView`)
   and, since #1229, on every OWN day (`selfDays`), by `lateEarly` in `packages/contracts/src/attendance-view.ts`.
   `lateEarlyOf` takes the exempt set.
+- `reads.ts` `planOf` (#1230, decision 0113) — the day's plan for minutes: the roster row, else (or when it has no
+  start or end) the named DAY shift's own `checkin_time` / `checkout_time` (department first, like `shiftGrace`, whose
+  lookup also has `.plan`). A present but unreadable roster time is never replaced. Night shifts: none yet (#1231).
+- `reads.ts` `selfShifts`, `MY_SHIFTS_DAYS_AHEAD` — `GET /attendance/me/shifts` (own pin only, today … today+7); phone
+  "My shifts" on My attendance. Schedule times, not punch times.
+- Today lists: `TodayRow` carries `late` and `lateMinutes` (the register's judgement: grace, exemption, `isLateDay`);
+  contracts `todayLate` reads them, falling back to the machine's status for an older server.
 - `exempt.ts` (#1229, decision 0112) — `EXEMPT_ROLES`, `exemptPins` (one query per read), `EXEMPT_LATE_EARLY`: decision
   0060 ruling 3's people (owner, admin, medical superintendent, attendance committee, current unit heads) are never late.
 - `aadhaar.ts` — `aadhaarHash`: bioattend's keyed hash, key HEX-DECODED. `webhook.ts` —
@@ -125,5 +132,8 @@ stored as a place word and metres — evidence beside the machine's record, neve
 - The double-tap window (`REPEAT_WINDOW_MS`) is why the kind is the SERVER's: a client that chose
   In/Out could send two Ins. Tests move `marked_at` back to make the next tap a new mark.
 - A regenerated lane migration needs the lane's test databases dropped (drizzle skips on timestamp alone).
-- The roster is synced for yesterday … today+14 only, so minutes late exist from the day the sync first saw a date;
-  older days read no late mark, not zero.
+- The roster is synced for today−31 … today+14 (#1230, `REFERENCE_DAYS_BACK` 31), so a late swap reaches HMIS for a
+  month; older days keep what the sync last saw. `sync.ts` `replaceRoster`: a (pin, date) whose `att_days.locked` is
+  true is FROZEN (not deleted, nothing inserted); a `/roster` answer of ZERO rows while HMIS holds rows in the window
+  deletes nothing and records `roster_empty`; `rosterBadTimes` (working rows whose start or end `minutesOfClock`
+  cannot read) is kept in the `att_sync_state` row `ROSTER_STATE` ("roster"), left out of `stages`.
