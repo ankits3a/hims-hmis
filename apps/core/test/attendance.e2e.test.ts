@@ -557,7 +557,7 @@ describe("staff attendance e2e (HTTP)", () => {
       it("the COMMITTEE sees everyone on the machine's list, including people with no HMIS login", async () => {
         const res = await get("jyoti.test", "/attendance/today");
         expect(res.status).toBe(200);
-        const people = res.body.people as { pin: string; name: string; dept: string; post: string; status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean }[];
+        const people = res.body.people as { pin: string; name: string; dept: string; post: string; status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean; late: boolean; lateMinutes?: number | null }[];
         // Twenty-nine: everyone but the one who left last month.
         expect(people.map((p) => p.pin).sort()).toEqual(stub.fixture.staff.filter((s) => s.status === "active").map((s) => s.pin).sort());
         expect(people.filter((p) => p.hasLogin).map((p) => p.pin).sort()).toEqual(["301", "303", "304", "305", "317"]);

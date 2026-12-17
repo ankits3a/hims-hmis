@@ -137,7 +137,8 @@ export function planOf(pin: string, date: string, dayShift: string | null, slots
  */
 export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null, exempt: ReadonlySet<string>): LateEarly {
   if (exempt.has(day.pin)) return EXEMPT_LATE_EARLY;
-  const slot = slots.get(`${day.pin}|${day.date}`);
+  // #1230 ruling 1: no roster row (or one with no start or end) takes the named day shift's own times.
+  const slot = planOf(day.pin, day.date, day.shiftName, slots, grace, dept);
   return lateEarly(day, slot, grace(slot?.shiftName ?? day.shiftName, dept));
 }
 

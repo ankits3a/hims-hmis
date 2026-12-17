@@ -150,6 +150,10 @@ describe("the real roster from bioattend (spec #1230)", () => {
     expect(mine(-1)).toMatchObject({ status: "present", lateKnown: true });
     expect(mine(-1)).not.toHaveProperty("lateMinutes");
     expect(mine(-2)).toMatchObject({ lateMinutes: 20 });
+    // A shift HMIS does not know (no roster row, no such shift): HMIS cannot judge, so the machine's own late counts.
+    await day("701", addDays(D, -3), "09:20", "late", "No such shift");
+    const blind = (await registerDays("701", addDays(D, -3), addDays(D, -3)))[0]!;
+    expect(blind).toMatchObject({ status: "late", lateMinutes: null, lateKnown: false });
   });
 
   it("spec #1230 D2: one sync reads /roster, /leaves and /holidays from today−31 to today+14; a roster change 10 days back replaces HMIS's row; a locked day keeps its old roster row", async () => {
