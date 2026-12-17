@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { NetworkError } from "../api";
-import { attendanceApi, type Me, type Punch, type SelfDay, type SelfMark } from "../attendance/api";
+import { attendanceApi, type Me, type Punch, type SelfDay, type SelfMark, type ShiftDay } from "../attendance/api";
 import { ConfirmSheet } from "../attendance/confirm-sheet";
 import { MarkAttendance, MarkLine } from "../attendance/mark-button";
 import { WORD_TONE, clampToToday, countWords, monthDays, monthOf, weekOf, type SelfWord } from "../attendance/rules";
 import {
-  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, noteLabel, ownCell, ownNotes, periodTitle, step, wordText, type DayCell, type ViewKind,
+  BackBand, Chips, Counts, MonthGrid, PeriodNav, TONE, ToneTag, WeekList, canStepForward, dayLabel, noteLabel, ownCell, ownNotes, periodTitle, step, wordText, type DayCell, type T, type ViewKind,
 } from "../attendance/views";
 import { istDay } from "../doctor/rules";
 import { useI18n } from "../i18n";
@@ -30,7 +30,30 @@ import { Band, Button, MONO, Note } from "../ui";
  *
  * "MARK ATTENDANCE" (decision 0061) sits on top while the period shown includes today: the staff app's
  * backup to the machine. A day's own marks are words under its word ("Marked in · inside premises").
+ *
+ * "MY SHIFTS" (#1230 ruling 3) sits at the foot: today and the next 7 days from `/attendance/me/shifts`, each
+ * "Thu 18 · General · 09:00–17:00", or Off / Leave / Holiday. Those are SCHEDULE times, which the owner allows;
+ * punch times stay out. An older server (no such route) draws no block.
  */
+/** One "My shifts" line: the day, then the plan. */
+function shiftLine(t: T, d: ShiftDay): string {
+  const plan = d.holiday !== null ? [t("attendance.shifts.holiday"), d.holiday]
+    : d.leave ? [t("attendance.shifts.leave")]
+      : d.off ? [t("attendance.shifts.off")]
+        : d.shiftName === null && (d.start === null || d.end === null) ? ["—"]
+          : [d.shiftName, d.start !== null && d.end !== null ? `${d.start.slice(0, 5)}–${d.end.slice(0, 5)}` : null];
+  return [dayLabel(t, d.date), ...plan].filter((x): x is string => x !== null && x !== "").join(" · ");
+}
+function MyShifts({ t, days }: { t: T; days: readonly ShiftDay[] }) {
+  return (
+    <View testID="att-shifts" style={{ backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: radius.lg, padding: space.md, gap: 4 }}>
+      <Text numberOfLines={1} style={[type.tag, { color: color.faint }]}>{t("attendance.shifts.title")}</Text>
+      {days.map((d) => (
+        <Text key={d.date} testID={`att-shift-${d.date}`} numberOfLines={1} style={{ fontSize: 14, color: d.off || d.leave || d.holiday !== null ? color.dim : color.ink }}>{shiftLine(t, d)}</Text>
+      ))}
+    </View>
+  );
+}
 const NO_MARKS: readonly SelfMark[] = [];
 export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openDay?: string; openRequest?: string; nowMs?: () => number }) {
   const { t } = useI18n();
@@ -42,6 +65,7 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState<"offline" | "refused" | null>(null);
   const [punches, setPunches] = useState<Punch[] | null>(null);
+  const [shifts, setShifts] = useState<ShiftDay[] | null>(null);
   const [sheet, setSheet] = useState<{ date: string; reason: string | null } | null>(openDay !== undefined ? { date: openDay, reason: null } : null);
 
   const range = useMemo(() => {
@@ -67,6 +91,13 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
     void attendanceApi(call).myPunches(anchor).then((r) => { if (!gone) setPunches(r.punches ?? null); }, () => undefined);
     return () => { gone = true; };
   }, [view, anchor, showsTimes, call]);
+
+  // "My shifts": one read. An older server's 404, or no link, draws nothing.
+  useEffect(() => {
+    let gone = false;
+    void attendanceApi(call).myShifts().then((r) => { if (!gone) setShifts(r.linked ? r.days : null); }, () => undefined);
+    return () => { gone = true; };
+  }, [call]);
 
   // A "Request closed" notice names the request, not the day: find the day and open its sheet.
   useEffect(() => {
@@ -157,6 +188,7 @@ export function MyAttendance({ openDay, openRequest, nowMs = Date.now }: { openD
             )}
           </View>
         )}
+        {linked !== null && shifts !== null && shifts.length > 0 && <MyShifts t={t} days={shifts} />}
       </ScrollView>
       {sheet !== null && <ConfirmSheet t={t} call={call} date={sheet.date} reason={sheet.reason ?? byDate.get(sheet.date)?.reason ?? "one_punch_only"} onClose={() => setSheet(null)} onChanged={() => { void load(); }} />}
     </View>

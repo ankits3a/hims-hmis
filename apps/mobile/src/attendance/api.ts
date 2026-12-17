@@ -22,6 +22,9 @@ export type MarkView = SelfMark & { time: string; distanceM: number | null };
 export type Me =
   | { linked: false; reason: string; configured: boolean; leadsTeam?: boolean }
   | { linked: true; configured: boolean; leadsTeam?: boolean; showsTimes: boolean; person: Person; from: string; to: string; today: SelfToday; days: SelfDay[]; needsConfirm: string[]; marks?: SelfMark[] };
+/** #1230 — "My shifts": the caller's own PLAN (schedule times, never a punch), one entry per date, today to today+7. */
+export type ShiftDay = { date: string; shiftName: string | null; start: string | null; end: string | null; off: boolean; leave: boolean; holiday: string | null };
+export type MyShifts = { linked: false } | { linked: true; from: string; to: string; days: ShiftDay[] };
 export type Punch = { time: string; direction: string | null; device: string | null; verify: string | null };
 export type MyPunches = { linked: boolean; date: string; showsTimes: boolean; status: SelfWord | null; reason?: ConfirmReason; punches?: Punch[] };
 export type MyRequest = { id: string; date: string; reasonCode: string; note: string | null; status: "open" | "seen" | "closed" | "resolved_by_correction"; createdAt: string; closedAt: string | null; closeNote: string | null };
@@ -32,12 +35,13 @@ export type FullDay = {
   /** #1175 — minutes past the shift's grace / before its end; absent from an older server. */
   lateMinutes?: number | null; earlyMinutes?: number | null; lateKnown?: boolean;
 };
-export type TodayRow = Person & { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean; appMark?: MarkView | null };
+/** #1230: `late` / `lateMinutes` are the server's judgement by the register's rule; absent from an older server. */
+export type TodayRow = Person & { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean; late?: boolean; lateMinutes?: number | null; appMark?: MarkView | null };
 export type TodayList = { date: string; configured: boolean; people: TodayRow[]; summary: { total: number; byStatus: Record<string, number>; byDept: { dept: string | null; total: number }[] } };
 export type PersonRange =
   | { detail: "full"; person: Person; from: string; to: string; days: FullDay[]; marks?: MarkView[] }
   | { detail: "self"; showsTimes: boolean; person: Person; from: string; to: string; days: SelfDay[]; marks?: SelfMark[] };
-export type TeamMember = { userId: string; name: string; linked: boolean; pin: string | null; today: { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean } | null; appMark?: MarkView | null };
+export type TeamMember = { userId: string; name: string; linked: boolean; pin: string | null; today: { status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; late?: boolean; lateMinutes?: number | null } | null; appMark?: MarkView | null };
 export type TeamToday = { date: string; members: TeamMember[]; summary: { total: number; linked: number } };
 export type SyncState = { configured: boolean; enabled: boolean; onDutyAsOf: string | null; lastErrorClass: string | null; stages: Record<string, { lastOkAt: string | null; lastOutcome: string | null }> };
 /**
@@ -60,6 +64,8 @@ const enc = encodeURIComponent;
 export function attendanceApi(call: Call) {
   return {
     me: (from: string, to: string) => call<Me>("GET", `/attendance/me?from=${from}&to=${to}`),
+    /** An older server answers 404: the screen then draws no "My shifts". */
+    myShifts: () => call<MyShifts>("GET", "/attendance/me/shifts"),
     myPunches: (date: string) => call<MyPunches>("GET", `/attendance/me/punches?date=${date}`),
     myRequests: () => call<{ requests: MyRequest[] }>("GET", "/attendance/me/requests"),
     /** The phone's one reading, or null — the server keeps only a word and the metres. */

@@ -2062,6 +2062,7 @@
     "title": "Attendance",
     "mine": "My attendance",
     "notLinked": "Attendance not linked",
+    "shifts": { "title": "My shifts", "off": "Off", "leave": "Leave", "holiday": "Holiday" },
     "state": {
       "not_checked_in": "Not checked in",
       "checked_in": "✓ Checked in",
