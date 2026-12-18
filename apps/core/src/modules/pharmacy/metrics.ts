@@ -2,9 +2,11 @@ import { sql } from "drizzle-orm";
 import { EMPTY_TIMING, STATS, istRange, num, rowsOf, timing } from "../../kernel/report/metrics";
 import { hasPermission } from "../../kernel/auth/permissions";
 import { grnReceivedTotals } from "../materials";
+import { counterStepTotals } from "./counter-times";
 import { REPORTS_MARGIN } from "./report-range";
 import { pharmacySalesFigures } from "./sales-register";
 import type { MetricsTiming } from "../../kernel/report/metrics";
+import type { StepTimes } from "./counter-times";
 import type { SalesFigures } from "./sales-register";
 import type { Actor } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -23,6 +25,8 @@ import type { Db } from "../../kernel/db/client";
  *     over, every prescribed line given with no short-pick note), IN PART (handed over with a line
  *     declined or picked short), NOT AT ALL (never handed over — still waiting, cancelled, refunded).
  *   · received → dispensed: minutes from the ticket to its hand-over, for those received in the range.
+ *   · counter times (#1071): median / 90th / n of each step of the counter over the same tickets, balance tickets and
+ *     cancelled ones out, any step over 8 hours out (`counter-times.ts`, whose office report shows the rest).
  *   · purchases received — GRNs posted in the range, at their accepted cost (`grnReceivedTotals`).
  */
 
@@ -35,6 +39,7 @@ export type PharmacyMetrics = {
   netPaise: number;
   prescriptions: { received: number; full: number; part: number; none: number };
   receivedToDispensed: MetricsTiming;
+  counterTimes: StepTimes;
   topItems: SalesFigures["topItems"];
   purchases: { grns: number; valuePaise: number };
   /** Present only for a holder of `pharmacy.reports.margin`. */
@@ -70,6 +75,7 @@ export async function pharmacyMetrics(db: Db, actor: Actor, range: { from: strin
 
   const sales = await pharmacySalesFigures(db, range.from, range.to, withMargin);
   const purchases = await grnReceivedTotals(db, start, end);
+  const counterTimes = await counterStepTotals(db, start, end);
 
   return {
     from: range.from,
@@ -80,6 +86,7 @@ export async function pharmacyMetrics(db: Db, actor: Actor, range: { from: strin
     netPaise: sales.netPaise,
     prescriptions: { received: num(rx?.["received"]), full: num(rx?.["full"]), part: num(rx?.["part"]), none: num(rx?.["none"]) },
     receivedToDispensed: rxTime === undefined ? EMPTY_TIMING : timing(rxTime),
+    counterTimes,
     topItems: sales.topItems,
     purchases,
     ...(sales.margin === null ? {} : { margin: sales.margin }),

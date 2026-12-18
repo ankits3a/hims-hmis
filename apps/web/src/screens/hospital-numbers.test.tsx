@@ -152,6 +152,27 @@ describe("Hospital numbers — each tab's figures", () => {
     expect(screen.queryByText("Profit")).not.toBeInTheDocument();
   });
 
+  it("Pharmacy (#1071): the counter's time at each step; a step with no data is a dash; an older server's reply has no table", async () => {
+    mount(ALL, { initialTab: "pharmacy" });
+    await screen.findByTestId("pharmacy-metrics-sales");
+    expect(screen.queryByTestId("pharmacy-metrics-counter")).not.toBeInTheDocument();
+    setToken(null); vi.unstubAllGlobals(); document.body.innerHTML = "";
+    const counterTimes = { wait: T(4, 12.5, 18.5), verify: T(4, 5, 8.8), pick: T(4, 6.5, 11.3), bill: NONE, handOver: T(3, 1, 2), counter: T(3, 16, 27) };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (raw.startsWith("/api/auth/me")) return json({ actor: { type: "user", id: "o" }, permissions: { hospital: ["pharmacy.metrics.read"], scoped: { department: {}, floor: {} } } });
+      if (raw.startsWith("/api/pharmacy/metrics")) return json({ ...PHARMACY, counterTimes });
+      return new Response("{}", { status: 404 });
+    }));
+    setToken("t-1");
+    renderWithProviders(<HospitalNumbers />);
+    await screen.findByTestId("pharmacy-metrics-counter");
+    expect(rows("pharmacy-metrics-counter").slice(1)).toEqual([
+      "Waiting for the counter12.5 / 18.5 n 4", "Check5 / 8.8 n 4", "Pick6.5 / 11.3 n 4", "Bill and pay—", "Hand over1 / 2 n 3", "Counter time16 / 27 n 3",
+    ]);
+  });
+
   it("Pharmacy: margin rows appear when the server sent margin", async () => {
     mount(ALL, { initialTab: "pharmacy", margin: true });
     await screen.findByTestId("pharmacy-metrics-sales");
