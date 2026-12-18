@@ -9,7 +9,7 @@ import { RadiologyError } from "./errors";
 import { pregnancyPolicy } from "./gates";
 import { authorisationOf, encounterPayer, imagingFreeAt } from "./money";
 import { prepFor } from "./prep";
-import { creatinineOnFile, readinessForecast } from "./readiness-forecast";
+import { creatinineOnFile, forecastSwitchedOn, readinessForecast } from "./readiness-forecast";
 import { clearanceOf } from "./read";
 import { requireStudyType } from "./study-types";
 import type { DerivedGateSet } from "./checkin";
@@ -82,7 +82,7 @@ export type CounterView = {
    * #1084 — what the prep bay will find on the slot date, from facts on file (`readinessForecast`), for the
    * lane's forecast line. An unbooked study is forecast for today, and again once it has a slot.
    */
-  forecast: ReadinessForecast;
+  forecast: ReadinessForecast | null;
 };
 
 export async function counterView(db: Db, actor: Actor, studyId: string, now: Date = new Date()): Promise<CounterView> {
@@ -116,7 +116,8 @@ export async function counterView(db: Db, actor: Actor, studyId: string, now: Da
     ...(cd !== undefined ? [{ kind: "cd" as const, serviceId: cd.id, code: cd.code, name: cd.name }] : []),
   ];
 
-  const forecast = await readinessForecast(db, study.id, study.scheduledAt ?? now);
+  /** #1108 — switched off by the department: no forecast line, and the prep asks for a creatinine report. */
+  const forecast = (await forecastSwitchedOn(db)) ? await readinessForecast(db, study.id, study.scheduledAt ?? now) : null;
 
   await recordPhiAccess(db, { actor, patientId: study.patientId, surface: "imaging.worklist", reason: `imaging counter ${study.accessionNo}` });
 

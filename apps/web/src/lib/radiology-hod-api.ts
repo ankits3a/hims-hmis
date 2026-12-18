@@ -136,7 +136,11 @@ export const fetchHodAccessLog = (from?: string, to?: string) => {
 
 /* ── #1085 (IM6c) — the morning sweep: the stored digest, yesterday's register gaps, the automations ── */
 
-export const IMAGING_AUTOMATIONS = ["no_show_sweep", "patient_reminders", "hod_digest", "register_completeness"] as const;
+/** #1108 — the three #1084 aids after the four morning automations: the server's fixed order. */
+export const IMAGING_AUTOMATIONS = [
+  "no_show_sweep", "patient_reminders", "hod_digest", "register_completeness",
+  "readiness_forecast", "protocol_suggestion", "followup_prompt",
+] as const;
 export type ImagingAutomation = (typeof IMAGING_AUTOMATIONS)[number];
 
 export type WireDigest = {

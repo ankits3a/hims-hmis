@@ -9,6 +9,7 @@ import { resources } from "../../kernel/db/schema/resources";
 import { recordPhiAccess } from "../../kernel/phi/audit";
 import { istDayString } from "../../kernel/approvals/cumulative";
 import { displayName, listAllergies } from "../patients";
+import { aidState } from "./aids";
 import { activeDefinitionRow, parseDefinitionBody, protocolsFor, suggestProtocol } from "./definitions";
 import { imagingDevices } from "./devices";
 import { RadiologyError } from "./errors";
@@ -18,6 +19,7 @@ import { activeDoseReferenceLevels, requireStudyType } from "./study-types";
 import { mintStudyInstanceUid } from "./uid";
 import { pendingDoseFor } from "./pacs";
 import { contrastAdministrationsFor, summariseContrast } from "./contrast";
+import type { AidState } from "./aids";
 import type { ImagingDeviceRow } from "./devices";
 import type { DoseReferenceLevel, ImagingProtocol } from "./definitions";
 import type { RepeatReasonCode } from "./events";
@@ -83,6 +85,12 @@ export type RoomView = {
     cue: string | null;
     /** #1084 — every protocol the console may offer for this examination (`protocolsFor`). */
     choices: ImagingProtocol[];
+    /**
+     * #1108 — whether the suggestion is shown to THIS viewer (`aids.ts` `aidState`): `off_department` (the
+     * HOD's switch) or `hidden_for_me` (their own hide) carry no suggested protocol, no match and no cue.
+     * The choices stay: the radiographer still picks what was worked from, and Send still records it.
+     */
+    suggestion: AidState;
   };
   drl: DoseReferenceLevel[];
   renal: { creatinineUmolL: number | null; egfr: number | null; sampledAt: string | null } | null;
@@ -151,7 +159,9 @@ export async function roomView(db: Db, actor: Actor, studyId: string, now: Date 
   const book = bookRow === undefined ? null : parseDefinitionBody("imaging_protocols", bookRow.body);
   /** #1084 — the doctor's indication (the order's justification) chooses among the examination's protocols. */
   const [order] = book === null ? [] : await db.select({ indication: orders.indication }).from(orders).where(eq(orders.id, study.orderId));
-  const match = book === null ? null : suggestProtocol(book, study.studyTypeCode, studyType.modality, order?.indication ?? null);
+  const suggestion = await aidState(db, actor, "protocol_suggestion");
+  const match = book === null || suggestion !== "on" ? null
+    : suggestProtocol(book, study.studyTypeCode, studyType.modality, order?.indication ?? null);
 
   let drl: DoseReferenceLevel[] = [];
   if (studyType.ionising) {
@@ -228,6 +238,7 @@ export async function roomView(db: Db, actor: Actor, studyId: string, now: Date 
       protocol: match?.protocol ?? null,
       cue: match?.cue ?? null,
       choices: book === null ? [] : protocolsFor(book, study.studyTypeCode, studyType.modality),
+      suggestion,
     },
     drl,
     renal,

@@ -32,6 +32,12 @@ Source: `apps/core/src/modules/radiology/`
   - `ADVISORY_DUPLICATE_DAYS`
   - `imagingDoorFor(db: Db, actor: Actor, encounterNo: string, now: Date = new Date()): Promise<ImagingDoorView>`
   - types: `AdvisedImagingLine`, `ImagingBookEntry`, `ImagingDoorView`, `ImagingOrderable`, `ImagingRecentItem`, `ImagingStudyForecast`, `ImagingVisitOrder`
+- `aids.ts`
+  - `aidState(exec: Db | Tx, actor: Actor, aid: ImagingPersonalAid): Promise<AidState>`
+  - `isPersonalAid(aid: string): aid is ImagingPersonalAid`
+  - `personalAids(db: Db, actor: Actor): Promise<{ aids: PersonalAid[] }>`
+  - `setPersonalAid(tx: Tx, actor: Actor, input: { aid: string; hidden: boolean; now?: Date }): Promise<{ aid: ImagingPersonalAid; hidden: boole…`
+  - types: `AidState`, `PersonalAid`
 - `applicability.ts`
   - `PCPNDT_AGE_MAX_YEARS`
   - `PCPNDT_AGE_MIN_YEARS`
@@ -53,10 +59,8 @@ Source: `apps/core/src/modules/radiology/`
   - `isAutomationActor(actor: Actor): boolean`
   - types: `ClinicalAct`
 - `automation.ts`
-  - `AUTOMATION_DEFAULTS: Readonly<Record<ImagingAutomationKind, boolean>>`
   - `NO_SHOW_REASON`
   - `REMINDER_MIN_DAYS_AHEAD`
-  - `automationEnabled(exec: Db | Tx, kind: ImagingAutomationKind): Promise<boolean>`
   - `automationSettings(db: Db): Promise<AutomationSetting[]>`
   - `noShowsToRebook(db: Db, actor: Actor, now: Date = new Date()): Promise<NoShowToRebook[]>`
   - `sendPatientReminders(db: Db, now: Date): Promise<ReminderSweep>`
@@ -217,6 +221,7 @@ Source: `apps/core/src/modules/radiology/`
   - `imagingMediaRequested`
   - `imagingOutsideStudyRegistered`
   - `imagingOverreadRecorded`
+  - `imagingPersonalAidSwitched`
   - `imagingReadinessForecast`
   - `imagingReadingClaimed`
   - `imagingReportActedUpon`
@@ -477,6 +482,9 @@ Source: `apps/core/src/modules/radiology/`
   - `supervisorQuality(db: Db, input: { from: string; to: string; now?: Date }): Promise<{ from: string; to: string; indicators: QualityIndicato…`
   - `supervisorRoster(db: Db, now: Date = new Date()): Promise<{ resolverEnabled: boolean; department: { code: string; name: string } | null; so…`
   - types: `SupervisorFloor`
+- `switches.ts`
+  - `AUTOMATION_DEFAULTS: Readonly<Record<ImagingAutomationKind, boolean>>`
+  - `automationEnabled(exec: Db | Tx, kind: ImagingAutomationKind): Promise<boolean>`
 - `tele.ts`
   - `assertNotTeleReader(exec: Db | Tx, actor: Actor, act: "sign" | "co-sign" | "amend" | "over-read"): Promise<void>`
   - `teleBoard(db: Db, actor: Actor, now: Date = new Date()): Promise<TeleBoard>`
@@ -507,7 +515,7 @@ Source: `apps/core/src/modules/radiology/`
 
 ## Tables (`kernel/db/schema/radiology.ts`)
 
-`imaging_automation_runs`, `imaging_automation_settings`, `imaging_bill_decisions`, `imaging_contrast_administrations`, `imaging_contrast_reactions`, `imaging_critical_call_attempts`, `imaging_critical_findings`, `imaging_definitions`, `imaging_dose_sr_receipts`, `imaging_followups`, `imaging_image_views`, `imaging_ir_cases`, `imaging_ir_checklists`, `imaging_ir_sedation_vitals`, `imaging_media_requests`, `imaging_outside_studies`, `imaging_peer_reviews`, `imaging_report_delivery`, `imaging_report_handovers`, `imaging_reports`, `imaging_safety_screenings`, `imaging_studies`, `imaging_tele_reads`, `imaging_unmatched_studies`
+`imaging_automation_runs`, `imaging_automation_settings`, `imaging_bill_decisions`, `imaging_contrast_administrations`, `imaging_contrast_reactions`, `imaging_critical_call_attempts`, `imaging_critical_findings`, `imaging_definitions`, `imaging_dose_sr_receipts`, `imaging_followups`, `imaging_image_views`, `imaging_ir_cases`, `imaging_ir_checklists`, `imaging_ir_sedation_vitals`, `imaging_media_requests`, `imaging_outside_studies`, `imaging_peer_reviews`, `imaging_personal_aids`, `imaging_report_delivery`, `imaging_report_handovers`, `imaging_reports`, `imaging_safety_screenings`, `imaging_studies`, `imaging_tele_reads`, `imaging_unmatched_studies`
 
 Foreign keys into: `billing`, `orders`, `patients`, `resources`, `tariff`
 
@@ -520,6 +528,7 @@ Foreign keys into: `billing`, `orders`, `patients`, `resources`, `tariff`
 - `radiology-floor.controller.ts` — `/radiology/devices`, `/radiology/display`, `/radiology/portable`
 - `radiology-images.controller.ts` — `/radiology/studies`
 - `radiology-ir.controller.ts` — `/radiology/ir`, `/radiology/studies`
+- `radiology-me.controller.ts` — `/radiology/me`
 - `radiology-metrics.controller.ts` — `/radiology/metrics`
 - `radiology-mwl.controller.ts` — `/radiology/mwl`
 - `radiology-orders.controller.ts` — `/radiology/advised`, `/radiology/orders`

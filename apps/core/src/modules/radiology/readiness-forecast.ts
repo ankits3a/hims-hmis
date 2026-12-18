@@ -15,6 +15,7 @@ import { RadiologyError } from "./errors";
 import { READINESS_FORECAST_KINDS, imagingReadinessForecast } from "./events";
 import { RENAL_CREATININE_CEILING_UMOL_L, isContrastAllergen, pregnancyPolicy, renalValidityDays } from "./gates";
 import { contrastReactionHistory } from "./reactions";
+import { automationEnabled } from "./switches";
 import { requireStudyType } from "./study-types";
 import type { ReadinessForecastKind, ReadinessReviewReason } from "./events";
 import type { Db, Tx } from "../../kernel/db/client";
@@ -130,9 +131,17 @@ export async function readinessForecast(exec: Db | Tx, studyId: string, slotAt: 
   };
 }
 
-/** True when the appointment message and the desk's "tell the patient" list need not ask for a creatinine report. */
-export function creatinineOnFile(f: Pick<ReadinessForecast, "creatinine">): boolean {
-  return f.creatinine?.validAtSlot === true;
+/**
+ * True when the appointment message and the desk's "tell the patient" list need not ask for a creatinine
+ * report. No forecast (#1108: switched off) means ask: the safe side.
+ */
+export function creatinineOnFile(f: Pick<ReadinessForecast, "creatinine"> | null): boolean {
+  return f?.creatinine?.validAtSlot === true;
+}
+
+/** #1108 — the department's `readiness_forecast` switch. Off: no forecast at booking, on the desk lane or the order card. */
+export function forecastSwitchedOn(exec: Db | Tx): Promise<boolean> {
+  return automationEnabled(exec, "readiness_forecast");
 }
 
 /* ═══════════════════════════════ at booking ═══════════════════════════════ */
@@ -152,12 +161,17 @@ const READINESS_REF_TYPE = "imaging_study";
  *     imaging orders, where the card says what is short.
  *
  * Nothing is ordered and no gate is touched: `readinessForecast` decides nothing.
+ *
+ * #1108 — the department can switch the forecast off (`readiness_forecast`, a department switch only): then
+ * nothing is forecast, appended or rung, and the answer is null. The caller's message then asks for a
+ * creatinine report for every contrast study — the safe side. Check-in's gates are untouched either way.
  */
 export async function forecastAtBooking(
   tx: Tx, actor: Actor,
   study: { id: string; patientId: string; encounterNo: string; orderId: string },
   scheduledAt: Date, now: Date = new Date(),
-): Promise<ReadinessForecast> {
+): Promise<ReadinessForecast | null> {
+  if (!(await forecastSwitchedOn(tx))) return null;
   const f = await readinessForecast(tx, study.id, scheduledAt);
   if (!f.blocking) return f;
   const kinds = f.kinds.filter((k) => BLOCKING_FORECAST_KINDS.includes(k));

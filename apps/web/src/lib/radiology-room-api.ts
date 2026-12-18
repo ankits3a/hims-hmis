@@ -2,6 +2,7 @@ import { api } from "./api";
 import type { ImagingAcquiredBody } from "@hmis/contracts";
 import { setSetupDeviceStatus } from "./radiology-setup-api";
 import type { WireImagingDevice, WireWorklistRow } from "./radiology-api";
+import type { AidState } from "./radiology-aids-api";
 
 /**
  * PLAN 18-S RS6 — the modality rooms' wire contract, transcribed from `radiology-room.controller.ts`
@@ -48,6 +49,8 @@ export type WireRoomView = {
     /** #1084 — absent from an older server. */
     cue?: string | null;
     choices?: WireProtocol[];
+    /** #1108 — `off_department` / `hidden_for_me` carry no suggested protocol. Absent from an older server (= on). */
+    suggestion?: AidState;
   };
   drl: WireDrl[];
   renal: { creatinineUmolL: number | null; egfr: number | null; sampledAt: string | null } | null;
