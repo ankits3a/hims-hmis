@@ -123,8 +123,12 @@
 				request>headers>Idempotency-Key replace REDACTED
 				request>headers>X-Bioattend-Signature replace REDACTED
 				request>headers>X-Bioattend-Timestamp replace REDACTED
+				# MEDICAL CAMPS #1156 — Meta's signature on the WhatsApp webhook (a patient's STOP).
+				request>headers>X-Hub-Signature-256 replace REDACTED
 				request>uri query {
 					replace q REDACTED
+					# MEDICAL CAMPS #1156 — the WhatsApp webhook handshake carries the verify token in its query.
+					replace hub.verify_token REDACTED
 					replace text REDACTED
 					replace complaint REDACTED
 					replace term REDACTED

@@ -85,6 +85,11 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "front_office",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.appointments.manage",
@@ -124,6 +129,12 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "front_office_supervisor",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
+      "camps.register",
+      "camps.pass.issue",
+      "camps.calls.work",
       "opd.masters.read",
       // RC-1 T2 / D5 — the counter-flow lock pill. DECIDED (2026-08-31): no `counter_supervisor`
       // role is minted; this role already carries the desk's SLA escalation and queue-transfer
@@ -217,6 +228,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "doctor",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — see the README's "Medical camps" paragraph.
+      "camps.read",
+      "camps.consult",
       "opd.masters.read",
       "opd.appointments.read",
       "opd.visits.read",
@@ -489,6 +503,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "pharmacy",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — the camp's medicines: issue to the camp, give with batches, bring back.
+      "camps.dispense",
       "opd.prescriptions.verify",
       // GROUP B, 2026-08-26. `verifyPrescriptionQr` hands back the lines and a patient SUMMARY and
       // no allergies at all, so a pharmacist scanning an e-Rx could read what was prescribed and
@@ -814,6 +830,9 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "owner",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — see the README's "Medical camps" paragraph.
+      "camps.manage",
+      "camps.read",
       // STORES S2a (#1112, decision 16) — the owner reads the Stores audit pack (every movement and signature).
       "stores.audit.read",
       // STORES S3 (#1113, decisions 5, 15, 16) — the control tower (its phone line "3 stuck · 4B, OT") and its spend tile.
@@ -1922,6 +1941,8 @@ export const ROLE_MODEL: readonly RoleGrants[] = [
   {
     roleKey: "pharmacy_incharge",
     permissions: [
+      // MEDICAL CAMPS (#1156, decision 0107) — the camp's medicines: issue to the camp, give with batches, bring back.
+      "camps.dispense",
       // OWNER 2026-10-02 — an item's standing discount to the patient (0 to 25%) is set by the in-charge,
       // whose own discount limit under the 2026-09-30 ruling is 25%. The counter does not hold it.
       "pharmacy.sale_items.discount",

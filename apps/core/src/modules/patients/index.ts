@@ -72,7 +72,7 @@ export type { GuardianAuthority, GuardianRow } from "./guardians";
    `display-name.ts` for why there are two and which surfaces may ask the wider one. */
 export { displayName, displayNameFor, displayNameForRelease } from "./display-name";
 export type { NameablePatient } from "./display-name";
-export { verifyQrScan } from "./qr";
+export { buildQrPayload, verifyQrScan } from "./qr"; // buildQrPayload: MEDICAL CAMPS #1156 prints the patient QR on the camp card
 export type { QrVerifyResult } from "./qr";
 export { isValidUhid, registrationConfigured, PatientError } from "./uhid";
 export type { PatientErrorCode } from "./uhid";

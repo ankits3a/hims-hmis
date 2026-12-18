@@ -127,7 +127,9 @@ export type OpdErrorCode =
   // Spec #1031 — the vitals seat's department move. The seat takes no money, so a fee difference or a
   // bill with more than the consultation sends the patient to the billing counter (409); printing the
   // new token slip while the hospital's setting is off is a state, not a fault (409).
-  | "send_to_billing" | "print_off";
+  | "send_to_billing" | "print_off"
+  // MEDICAL CAMPS #1156 — a pass whose window is empty, or a code that could not be minted (400).
+  | "invalid_visit_pass";
 
 export class OpdError extends Error {
   constructor(

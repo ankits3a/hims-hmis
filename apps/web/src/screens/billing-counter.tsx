@@ -1139,12 +1139,16 @@ export function BillingCounter({ seated = false }: { seated?: boolean } = {}): R
                         <span className="pill" data-testid="fee-branch">
                           {quote.freeReason?.kind === "referral_window"
                             ? t("billing.visitType.referral")
+                            : quote.freeReason?.kind === "camp_pass"
+                            ? t("billing.visitType.campPass")
                             : t(`billing.visitType.${quote.visitType}`)}
                         </span>
                         {quote.free ? (
                           <span data-testid="fee-free" className="pill on">
                             {quote.freeReason?.kind === "referral_window"
                               ? t("billing.counter.freeReferral", { until: quote.freeReason.windowEndsOn })
+                              : quote.freeReason?.kind === "camp_pass"
+                              ? t("billing.counter.freeCampPass", { until: quote.freeReason.windowEndsOn })
                               : t("billing.counter.freeVisit")}
                           </span>
                         ) : (

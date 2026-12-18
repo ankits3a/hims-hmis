@@ -15,6 +15,7 @@ import { guardianRelationLabel } from "../../lib/patients-api";
 import { PhotoPanel } from "./photo";
 import { SearchPreview } from "./search-preview";
 import { CreditChip } from "../../components/patient-credit";
+import { CampPassLine } from "../../components/camp-pass-line";
 import { dateLocale } from "../../lib/date-locale";
 
 /**
@@ -484,6 +485,7 @@ export function Dossier(): React.ReactElement {
         of `opd.visits.read`. So the rail says WHEN, WHERE and HOW IT ENDED, which is what a booking
         decision actually needs, and the clinical detail stays on the clinical screens.
       */}
+      {p === null ? null : <CampPassLine patientId={p.id} />}
       {p === null ? null : <Upcoming patientId={p.id} />}
       {p === null ? null : <History patientId={p.id} />}
 
@@ -491,7 +493,7 @@ export function Dossier(): React.ReactElement {
       <div className="tag" style={{ marginTop: 20 }}>benefits & links</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         {freeReason !== null ? (
-          <span className="pill on">✓ {freeReason.kind === "referral_window" ? "referral" : "review"} free till {freeReason.windowEndsOn}</span>
+          <span className="pill on">✓ {freeReason.kind === "referral_window" ? "referral" : freeReason.kind === "camp_pass" ? "camp pass" : "review"} free till {freeReason.windowEndsOn}</span>
         ) : null}
         {memberships.map((m) => (
           <span key={m.instanceId} className="pill on" title={m.benefits.map((b) => b.title).join(", ")}>
