@@ -45,7 +45,8 @@ rupees.
 - **Access:** no new permission (two approved checks pin `hr_head` and `hr_payroll` exactly). The payroll list needs
   `attendance.all.read` AND the role `hr_head` or `hr_payroll`. Every read and download is audited.
 - **Screens (web):** ask for overtime and see own requests beside My leave; waiting requests in the same "To decide"
-  list as leave; HR → Overtime month list with CSV; the yes/no on the job form. The phone comes later.
+  list as leave; HR → Overtime month list with CSV, showing comp off earned, taken, lapsed and adjusted beside
+  overtime; the yes/no on the job form. The phone comes later.
 
 ## Done means
 

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { earnsOvertime, earnsOvertimeByDefault, hrLeaveRuleBody } from "@hmis/contracts";
 import { setupTestDb, truncateAll } from "../../../test/helpers/db";
-import { attDays, attHolidays, attRoster, attStaff, hrLeaveLedger, rosterHolidays, users } from "../../kernel/db/schema";
+import { attDays, attHolidays, attRoster, attStaff, hrLeaveLedger, rosterHolidays, staffAbsences, users } from "../../kernel/db/schema";
 import { withTx } from "../../kernel/db/client";
 import { createUser } from "../../kernel/auth/identity";
 import { workedDays } from "../attendance";
@@ -11,6 +11,7 @@ import { addDays } from "./dates";
 import { belowZeroByTaken, beyondFor, writeEntry } from "./leave";
 import { adjustLeave, myLeaveReply, openingBalances, staffLeaveReply } from "./leave-desk";
 import { closeLeaveYear } from "./leave-jobs";
+import { overtimeCsvRows, overtimeMonth } from "./overtime";
 import { payableOf, shiftMinutes } from "./overtime-hours";
 import { joinStaff } from "./staff";
 import type { Actor } from "@hmis/contracts";
@@ -117,6 +118,37 @@ describe("comp off in the ledger (#1236)", () => {
     await runCompOff(db, at("2027-03-04"));
     expect(await rowsOf(id)).toEqual([["earned", 1], ["adjustment", 0.5], ["lapse", -1], ["lapse", -0.5]]);
     expect(await myLeaveReply(db, actor, "2027-01-02")).toEqual({ linked: false, balances: [] });
+  });
+
+  it("the month lists comp off earned, taken, lapsed and adjusted, signed as the ledger; a leave taken back leaves no row; the CSV is the same", async () => {
+    const id = await join("EMP-1");
+    const { id: userId } = await createUser(db, { username: "who", fullName: "Who", password: "s3cret-pass" });
+    await db.insert(staffAbsences).values(["a1", "a2", "a3"].map((a, i) => ({
+      id: a, userId, kind: "CL", startsAt: at(`2027-05-0${String(i + 1)}`), endsAt: at(`2027-05-0${String(i + 1)}`, "03:30"), status: "requested", requestedBy: userId, createdBy: userId, updatedBy: userId,
+    })));
+    const write = (onDate: string, days: number, source: Entry["source"], over: { period?: string; absenceId?: string; reason?: string } = {}): Promise<unknown> =>
+      withTx(db, (tx) => writeEntry(tx, actor, { staffId: id, kind: "comp_off", onDate, days, source, ...over }));
+    await write("2027-03-02", 1, "earned", { period: "2027-03-02" });
+    await write("2027-03-05", -1, "taken", { absenceId: "a1" });
+    await write("2027-03-09", -0.5, "taken", { absenceId: "a2" });
+    await write("2027-03-09", 0.5, "returned", { absenceId: "a2" });
+    await write("2027-03-11", -1.5, "lapse", { period: "2027-01-09" });
+    await write("2027-03-11", 0.5, "lapse", { period: "2027-01-09#2" });
+    await write("2027-03-20", 0.5, "adjustment", { reason: "Late punch" });
+    await write("2027-04-01", 1, "earned", { period: "2027-04-01" });
+    await withTx(db, (tx) => writeEntry(tx, actor, { staffId: id, kind: "CL", onDate: "2027-03-15", days: -1, source: "taken", absenceId: "a3" }));
+
+    const reader: Actor = { type: "user", id: "reader" };
+    const list = await withTx(db, (tx) => overtimeMonth(tx, reader, { month: "2027-03" }, "2027-04-02"));
+    const want = [
+      ["2027-03-02", "earned", 1], ["2027-03-05", "taken", -1], ["2027-03-11", "lapsed", -1.5], ["2027-03-11", "lapse_reversed", 0.5], ["2027-03-20", "adjusted", 0.5],
+    ];
+    expect(list.rows.map((r) => [r.onDate, r.status, r.compOffDays])).toEqual(want);
+    expect(list.totals).toEqual({ payableHours: 0, waiting: 0, compOffEarned: 1, compOffTaken: 1, compOffLapsed: 1, compOffAdjusted: 0.5 });
+    expect((await withTx(db, (tx) => overtimeMonth(tx, reader, { month: "2027-03", show: "comp_off" }, "2027-04-02"))).rows).toHaveLength(5);
+    expect(overtimeCsvRows(list.rows).slice(1).map((r) => [r[3], r[5], r[9]])).toEqual([
+      ["2027-03-02", "Earned", "1"], ["2027-03-05", "Taken", "-1"], ["2027-03-11", "Lapsed", "-1.5"], ["2027-03-11", "Lapse taken back", "0.5"], ["2027-03-20", "Adjusted by HR", "0.5"],
+    ]);
   });
 
   it("a short day waits one night for the machine to settle it, so a night shift is not written as half a day; the hospital's own holiday list counts", async () => {

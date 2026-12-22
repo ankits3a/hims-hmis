@@ -12,11 +12,12 @@ const posted: { path: string; body: unknown }[] = [];
 let overtimeStatus = 200;
 let department: Record<string, string[]> = {};
 let earns = false;
+let month: unknown = null;
 
 describe("overtime (#1236)", () => {
   beforeEach(() => {
     setToken("tok-1");
-    posted.length = 0; overtimeStatus = 200; department = {}; earns = false;
+    posted.length = 0; overtimeStatus = 200; department = {}; earns = false; month = null;
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url, "http://x");
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,7 +28,7 @@ describe("overtime (#1236)", () => {
         case "/api/hr/me/overtime": return json({ linked: true, earns, items: [] });
         case "/api/hr/overtime/to-decide": return json({ items: [{ id: "o9", staffId: "s9", name: "Asha Kumari", department: null, onDate: "2026-01-05", hours: 1, reason: "Late case", requestedAt: "2026-01-05T10:00:00.000Z", approveBy: "2026-01-08", canApprove: false }] });
         case "/api/hr/overtime/people": return json({ items: [{ staffId: "s9", staffCode: "EMP-9", fullName: "Asha Kumari" }] });
-        case "/api/hr/overtime": return json({ code: "overtime_readers_only" }, 403);
+        case "/api/hr/overtime": return month !== null ? json(month) : json({ code: "overtime_readers_only" }, 403);
         default: return json({});
       }
     }));
@@ -73,6 +74,23 @@ describe("overtime (#1236)", () => {
     renderWithRouter(<HrOvertime />, "/hr/overtime");
     expect(await screen.findByTestId("hr-overtime-forbidden")).toHaveTextContent("Only the HR head and HR & payroll");
     expect(screen.queryByTestId("hr-overtime-download")).toBeNull();
+  });
+
+  it("comp off taken and lapsed are named and signed, and the totals say each apart", async () => {
+    const row = (id: string, status: string, compOffDays: number) => ({
+      id, kind: "comp_off", staffId: "s1", staffCode: "EMP-1", fullName: "Asha Kumari", departmentName: null, onDate: "2026-01-05", status,
+      hours: null, workedBeyondHours: null, payableHours: null, compOffDays, why: null,
+    });
+    month = {
+      month: "2026-01", departments: [], rows: [row("1", "earned", 1), row("2", "taken", -1), row("3", "lapsed", -0.5), row("4", "lapse_reversed", 0.5), row("5", "adjusted", 0.5)],
+      totals: { payableHours: 2, waiting: 1, compOffEarned: 1, compOffTaken: 1, compOffLapsed: 0, compOffAdjusted: 0.5 },
+    };
+    renderWithRouter(<HrOvertime />, "/hr/overtime");
+    const said = ["Comp off earned", "Comp off taken", "Comp off lapsed", "Comp off lapse taken back", "Comp off adjusted by HR"];
+    for (const [i, words] of said.entries()) expect(await screen.findByTestId(`hr-overtime-row-${String(i + 1)}`)).toHaveTextContent(words);
+    expect(screen.getByTestId("hr-overtime-row-1")).toHaveTextContent("+1");
+    expect(screen.getByTestId("hr-overtime-row-3")).toHaveTextContent("-0.5");
+    expect(screen.getByTestId("hr-overtime-totals")).toHaveTextContent("Overtime payable 2 h, waiting 1. Comp off: earned 1 d, taken 1 d, lapsed 0 d, adjusted +0.5 d");
   });
 
   it("a new job shows what its grade gives, and HR's yes or no is sent only when chosen", async () => {

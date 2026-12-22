@@ -2,20 +2,22 @@ import { and, asc, desc, eq, gt, gte, inArray, lte, ne } from "drizzle-orm";
 import {
   HR_COMP_OFF, HR_OVERTIME_AHEAD_DAYS, HR_OVERTIME_APPROVE_DAYS, earnsOvertime, newId,
 } from "@hmis/contracts";
-import { hrLeaveLedger, hrOvertimeRequests, hrStaff, orgDepartments, roleAssignments, tempRoleGrants, users } from "../../kernel/db/schema";
+import { hrOvertimeRequests, hrStaff, orgDepartments, roleAssignments, tempRoleGrants, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
 import { workedDays } from "../attendance";
 import { homeDepartmentOf, homeDepartmentsOf, mayDecideLeave } from "../roster";
 import { addDays, addMonths, isIsoDate, istMidnight } from "./dates";
 import { HrError } from "./errors";
 import { hrOvertimeCancelled, hrOvertimeDecided, hrOvertimeRead, hrOvertimeRequested } from "./events";
+import { entriesOf } from "./leave";
 import { payableOf } from "./overtime-hours";
 import { jobsForReading, jobsOf } from "./staff";
 import type {
-  Actor, HrMyOvertimeReply, HrOvertimeActReply, HrOvertimeAskBody, HrOvertimeDecideBody, HrOvertimeEnterBody, HrOvertimeMonthReply,
+  Actor, HrCompOffStatus, HrMyOvertimeReply, HrOvertimeActReply, HrOvertimeAskBody, HrOvertimeDecideBody, HrOvertimeEnterBody, HrOvertimeMonthReply,
   HrOvertimePeopleReply, HrOvertimeQuery, HrOvertimeRow, HrOvertimeStatus, HrOvertimeToDecideReply,
 } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
+import type { Entry } from "./leave";
 
 /**
  * HR-9 (#1236) — OVERTIME: ask, decide, and the month for payroll.
@@ -211,15 +213,32 @@ export async function readsOvertimeMonth(exec: Db | Tx, actor: Actor, now: Date)
 
 const half = (n: number): number => Math.round(n * 2) / 2;
 
-/** THE MONTH, by the date of the shift: overtime requests (not the cancelled ones) and comp offs earned. One audit row per read. */
+/** A ledger row as payroll reads it. `null`: not a movement of days. */
+function compOffStatus(e: Entry): HrCompOffStatus | null {
+  if (e.days === 0) return null;
+  if (e.source === "earned" || e.source === "taken") return e.source;
+  if (e.source === "lapse") return e.days < 0 ? "lapsed" : "lapse_reversed";
+  return e.source === "adjustment" ? "adjusted" : null;
+}
+
+/** The month's comp-off movements, by the ledger's date. A leave that was taken back never was: neither of its rows shows. */
+async function compOffMoves(tx: Tx, from: string, to: string): Promise<{ e: Entry; status: HrCompOffStatus }[]> {
+  const all = (await entriesOf(tx, null)).filter((e) => e.kind === HR_COMP_OFF);
+  const returned = new Set(all.filter((e) => e.source === "returned").map((e) => e.absenceId));
+  return all.flatMap((e) => {
+    const status = compOffStatus(e);
+    return status === null || e.onDate < from || e.onDate > to || (e.absenceId !== null && returned.has(e.absenceId)) ? [] : [{ e, status }];
+  });
+}
+
+/** THE MONTH: overtime requests by the date of the shift (not the cancelled ones), and comp off earned, taken, lapsed and adjusted. One audit row per read. */
 export async function overtimeMonth(tx: Tx, actor: Actor, q: HrOvertimeQuery, today: string, format?: "csv"): Promise<HrOvertimeMonthReply> {
   const from = `${q.month}-01`;
   const to = addDays(addMonths(from, 1), -1);
   const requests: Request[] = await tx.select().from(hrOvertimeRequests)
     .where(and(gte(hrOvertimeRequests.onDate, from), lte(hrOvertimeRequests.onDate, to), ne(hrOvertimeRequests.status, "cancelled")));
-  const earned = await tx.select().from(hrLeaveLedger)
-    .where(and(eq(hrLeaveLedger.kind, HR_COMP_OFF), eq(hrLeaveLedger.source, "earned"), gte(hrLeaveLedger.onDate, from), lte(hrLeaveLedger.onDate, to)));
-  const ids = [...new Set([...requests, ...earned].map((r) => r.hrStaffId))];
+  const moves = await compOffMoves(tx, from, to);
+  const ids = [...new Set([...requests.map((r) => r.hrStaffId), ...moves.map((m) => m.e.staffId)])];
   const staff = new Map(ids.length === 0 ? [] : (await tx.select().from(hrStaff).where(inArray(hrStaff.id, ids))).map((s) => [s.id, s]));
   const jobs = await jobsForReading(tx, ids, to);
   const departments = await tx.select({ id: orgDepartments.id, name: orgDepartments.name, active: orgDepartments.active }).from(orgDepartments);
@@ -241,9 +260,9 @@ export async function overtimeMonth(tx: Tx, actor: Actor, q: HrOvertimeQuery, to
       if (r.status === "declined") return { ...base, status: "declined", payableHours: 0, why: null };
       return { ...base, status: "requested", payableHours: 0, why: today > approveBy(r.onDate) ? "not_approved_in_time" : "waiting" };
     }),
-    ...earned.map((e): HrOvertimeRow => ({
-      id: e.id, kind: "comp_off", ...who(e.hrStaffId), onDate: e.onDate, status: "earned", hours: null, workedBeyondHours: null, payableHours: null,
-      compOffDays: Number(e.days), why: null,
+    ...moves.map(({ e, status }): HrOvertimeRow => ({
+      id: e.id, kind: "comp_off", ...who(e.staffId), onDate: e.onDate, status, hours: null, workedBeyondHours: null, payableHours: null,
+      compOffDays: e.days, why: null,
     })),
   ];
   const needle = (q.q ?? "").toLowerCase();
@@ -251,21 +270,26 @@ export async function overtimeMonth(tx: Tx, actor: Actor, q: HrOvertimeQuery, to
     if (q.show === "comp_off" ? r.kind !== "comp_off" : q.show !== undefined && r.status !== (q.show === "waiting" ? "requested" : q.show)) return false;
     if (q.departmentId !== undefined && (jobs.get(r.staffId)?.departmentId ?? null) !== q.departmentId) return false;
     return needle === "" || r.fullName.toLowerCase().includes(needle) || r.staffCode.toLowerCase().includes(needle);
-  }).sort((a, b) => a.fullName.localeCompare(b.fullName) || a.staffCode.localeCompare(b.staffCode) || (a.onDate < b.onDate ? -1 : a.onDate > b.onDate ? 1 : a.kind < b.kind ? 1 : -1));
+  }).sort((a, b) => a.fullName.localeCompare(b.fullName) || a.staffCode.localeCompare(b.staffCode) || (a.onDate < b.onDate ? -1 : a.onDate > b.onDate ? 1 : a.kind === b.kind ? 0 : a.kind < b.kind ? 1 : -1));
+  const daysOf = (...of: HrCompOffStatus[]): number => half(rows.reduce((n, r) => n + ((of as string[]).includes(r.status) ? r.compOffDays ?? 0 : 0), 0));
   await appendEvent(tx, hrOvertimeRead.make({
     actor, payload: { month: q.month, people: new Set(rows.map((r) => r.staffId)).size, rows: rows.length, ...(format === undefined ? {} : { format }) },
   }));
   return {
     month: q.month, departments: departments.filter((d) => d.active).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     totals: {
-      payableHours: half(rows.reduce((n, r) => n + (r.payableHours ?? 0), 0)), compOffDays: half(rows.reduce((n, r) => n + (r.compOffDays ?? 0), 0)),
+      payableHours: half(rows.reduce((n, r) => n + (r.payableHours ?? 0), 0)),
       waiting: rows.filter((r) => r.why === "waiting").length,
+      compOffEarned: daysOf("earned"), compOffTaken: 0 - daysOf("taken"), compOffLapsed: 0 - daysOf("lapsed", "lapse_reversed"), compOffAdjusted: daysOf("adjusted"),
     },
     rows,
   };
 }
 
-const STATUS_WORD: Record<HrOvertimeRow["status"], string> = { requested: "Waiting", approved: "Approved", declined: "Declined", earned: "Earned" };
+const STATUS_WORD: Record<HrOvertimeRow["status"], string> = {
+  requested: "Waiting", approved: "Approved", declined: "Declined",
+  earned: "Earned", taken: "Taken", lapsed: "Lapsed", lapse_reversed: "Lapse taken back", adjusted: "Adjusted by HR",
+};
 const WHY_WORD: Record<NonNullable<HrOvertimeRow["why"]>, string> = {
   waiting: "Not approved yet", not_approved_in_time: "Not approved within 3 days", no_pin: "No attendance PIN", no_day: "No attendance for this day",
   no_hours: "Hours not known (check-in or check-out missing)", not_beyond_shift: "Did not work beyond the shift", under_half_hour: "Less than 30 minutes beyond the shift",

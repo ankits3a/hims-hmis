@@ -324,6 +324,8 @@ Spec: `docs/specs/1236-hr-overtime-comp-off.md` (D1..D7). Contracts: `packages/c
 - The month list needs `attendance.all.read` AND the role (`readsOvertimeMonth`): locked checks pin those roles'
   permissions, so none could be added. The web cannot see roles: the owner, the MS and the committee see the nav row and
   get one sentence.
+- The month's comp-off rows are the ledger's movements by `on_date`, in its sign (earned, taken, lapsed, lapse taken
+  back, adjusted). A leave taken back drops out of its month, also when it is taken back after that month was sent.
 - Payable hours are never stored; a late punch corrects them. `why` says why a row pays 0.
 - Off or holiday: the attendance roster's `off`/`holiday`, the machine's day status, the attendance holiday list, or
   `roster_holidays` (everyone's, not `restricted`). HMIS's own duty roster is not asked.
@@ -336,4 +338,5 @@ Spec: `docs/specs/1236-hr-overtime-comp-off.md` (D1..D7). Contracts: `packages/c
 - Trap: comp-off absences approved before this went live have no `taken` row (the consumer had passed them); cancelling
   one returns nothing.
 - Web: `apps/web/src/screens/hr-overtime.tsx`, `apps/web/src/screens/overtime-requests.tsx` (inside `apps/web/src/screens/my-leave.tsx`) over
-  `apps/web/src/lib/hr-overtime-api.ts`. "To decide" merges two calls, because roster cannot read hr. No phone screen, no notices.
+  `apps/web/src/lib/hr-overtime-api.ts`. "To decide" merges two calls, because roster cannot read hr. No phone screen (only the balance's
+  name, `myLeave.balanceKind.comp_off`), no notices.

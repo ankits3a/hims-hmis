@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { PaperScreen } from "../components/paper-screen";
 import { ApiError } from "../lib/api";
 import { downloadOvertime, overtimeMonth } from "../lib/hr-overtime-api";
+import { signedDays } from "../lib/hr-leave-api";
 import { dateLocale } from "../lib/date-locale";
 import { addMonths } from "../../../../packages/contracts/src/attendance-view";
 import { HrTabs } from "./hr-training";
@@ -14,12 +15,15 @@ import "./hr-staff.css";
 import "./hr-overtime.css";
 
 /**
- * #1236 HR-9 — HR → OVERTIME: the month for the payroll team, in hours and days. Payable hours, comp-off days
+ * #1236 HR-9 — HR → OVERTIME: the month for the payroll team, in hours and days. Payable hours, comp-off days (signed)
  * and the reason a row pays nothing all come from the server; the CSV is the same rows. The server answers only
  * the HR head and HR & payroll, and `/auth/me` does not name roles, so anyone else is told so in one sentence.
  */
 const SHOW: readonly HrOvertimeShow[] = ["approved", "waiting", "declined", "comp_off"];
-const PILL: Record<HrOvertimeRow["status"], string> = { approved: "hr-active", earned: "hr-active", requested: "hr-on_notice", declined: "hr-left" };
+const PILL: Record<HrOvertimeRow["status"], string> = {
+  approved: "hr-active", requested: "hr-on_notice", declined: "hr-left",
+  earned: "hr-active", taken: "hr-joining", lapsed: "hr-left", lapse_reversed: "hr-joining", adjusted: "hr-on_notice",
+};
 
 export function HrOvertime(): React.ReactElement {
   const { t } = useTranslation();
@@ -99,7 +103,11 @@ export function HrOvertime(): React.ReactElement {
                       {rows.map((r) => <Row key={r.id} r={r} />)}
                     </div>
                     <div className="au-foot" data-testid="hr-overtime-totals">
-                      {t("hrOvertime.totals", { hours: list.data.totals.payableHours, days: list.data.totals.compOffDays, waiting: list.data.totals.waiting })}
+                      {t("hrOvertime.totals", {
+                        hours: list.data.totals.payableHours, waiting: list.data.totals.waiting, earned: list.data.totals.compOffEarned,
+                        taken: list.data.totals.compOffTaken, lapsed: list.data.totals.compOffLapsed,
+                      })}
+                      {(list.data.totals.compOffAdjusted ?? 0) !== 0 && t("hrOvertime.totalAdjusted", { days: signedDays(list.data.totals.compOffAdjusted) })}
                     </div>
                   </>
                 )}
@@ -112,7 +120,7 @@ export function HrOvertime(): React.ReactElement {
 }
 
 /** A figure with its column's name beside it on a phone, where the column heads are hidden. */
-function Num({ label, value, strong = false, testId }: { label: string; value: number | null; strong?: boolean; testId?: string }): React.ReactElement {
+function Num({ label, value, strong = false, testId }: { label: string; value: number | string | null; strong?: boolean; testId?: string }): React.ReactElement {
   return (
     <span className={`ot-n${value === null ? " none" : ""}`}>
       <i>{label}</i><span data-testid={testId} style={strong ? { fontWeight: 700 } : undefined}>{value ?? "–"}</span>
@@ -130,13 +138,13 @@ function Row({ r }: { r: HrOvertimeRow }): React.ReactElement {
       </span>
       <span className="ot-date">{showDate(r.onDate)}</span>
       <span className="hr-cell ot-status">
-        <span className={`au-pill ${PILL[r.status]}`}>{r.kind === "comp_off" ? t("hrOvertime.chip.comp_off") : t(`hrOvertime.status.${r.status}`)}</span>
+        <span className={`au-pill ${PILL[r.status]}`}>{r.kind === "comp_off" ? t(`hrOvertime.compOff.${r.status}`) : t(`hrOvertime.status.${r.status}`)}</span>
         {r.why !== null && r.why !== "waiting" && <span className="au-sub">{t(`hrOvertime.why.${r.why}`)}</span>}
       </span>
       <Num label={t("hrOvertime.col.asked")} value={r.hours} />
       <Num label={t("hrOvertime.col.beyond")} value={r.workedBeyondHours} />
       <Num label={t("hrOvertime.col.payable")} value={r.payableHours} strong testId="hr-overtime-payable" />
-      <Num label={t("hrOvertime.col.days")} value={r.compOffDays} strong />
+      <Num label={t("hrOvertime.col.days")} value={r.compOffDays === null ? null : signedDays(r.compOffDays)} strong />
     </div>
   );
 }

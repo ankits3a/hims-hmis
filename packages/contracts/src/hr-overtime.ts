@@ -74,19 +74,27 @@ export const HR_OVERTIME_WHY = [
 ] as const;
 export type HrOvertimeWhy = (typeof HR_OVERTIME_WHY)[number];
 
-/** One line of the month: an overtime request (hours), or a comp off earned (days). */
+/**
+ * What a comp-off row of the month is: a row of the leave ledger, in its own sign. `lapse_reversed` gives a lapsed
+ * day back (a leave inside the 60 days that was approved after them).
+ */
+export type HrCompOffStatus = "earned" | "taken" | "lapsed" | "lapse_reversed" | "adjusted";
+/** One line of the month: an overtime request (hours), or a movement of comp off (days). */
 export type HrOvertimeRow = {
   id: string; kind: "overtime" | "comp_off"; staffId: string; staffCode: string; fullName: string; departmentName: string | null;
-  onDate: string; status: Exclude<HrOvertimeStatus, "cancelled"> | "earned";
+  onDate: string; status: Exclude<HrOvertimeStatus, "cancelled"> | HrCompOffStatus;
   /** The hours asked for (approved, once approved). */
   hours: number | null;
   /** What the machine shows beyond the shift's length, in hours; null when it cannot be told. */
   workedBeyondHours: number | null;
-  payableHours: number | null; compOffDays: number | null; why: HrOvertimeWhy | null;
+  payableHours: number | null;
+  /** Signed: earned +1, taken -1. */
+  compOffDays: number | null; why: HrOvertimeWhy | null;
 };
 export type HrOvertimeMonthReply = {
   month: string; departments: { id: string; name: string }[];
-  totals: { payableHours: number; compOffDays: number; waiting: number };
+  /** Days taken and lapsed are counted as positive days; adjusted keeps its sign. */
+  totals: { payableHours: number; waiting: number; compOffEarned: number; compOffTaken: number; compOffLapsed: number; compOffAdjusted: number };
   rows: HrOvertimeRow[];
 };
 
