@@ -57,7 +57,7 @@ it("groups the round by ward, in the server's order, in the right column", async
     },
   });
   renderWithProviders(<RadiologyPortable />);
-  const right = within(await screen.findByTestId("station-right"));
+  const right = within(await screen.findByTestId("imaging-list"));
   const ward3 = within(await right.findByRole("region", { name: "Ward 3" }));
   expect(ward3.getByText("Asha Devi")).toBeInTheDocument();
   expect(ward3.getByText("Priya M.")).toBeInTheDocument();

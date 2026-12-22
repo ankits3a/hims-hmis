@@ -71,8 +71,8 @@ it("the worklist: one list sorted by urgency — STAT first — with its clock, 
   });
   renderWithProviders(<RadiologyReading studyId={null} />);
   const wl = await screen.findByTestId("reading-worklist");
-  await waitFor(() => expect(within(wl).getAllByRole("button").length).toBe(3));
-  const names = within(wl).getAllByRole("button").map((b) => b.textContent ?? "");
+  await waitFor(() => expect(within(wl).getAllByTestId(/^wl-row-/).length).toBe(3));
+  const names = within(wl).getAllByTestId(/^wl-row-/).map((b) => b.textContent ?? "");
   expect(names[0]).toContain("Stat Sita");
   expect(names[0]).toMatch(/5 min over/);
   expect(names[0]).toContain("Dr Mehta is reading");

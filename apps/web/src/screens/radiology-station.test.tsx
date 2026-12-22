@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { setToken } from "../lib/api";
 import { renderWithProviders } from "../test-utils";
 import { RadiologyStation } from "./radiology-station";
@@ -30,18 +31,22 @@ function me(permissions: string[]): void {
 beforeEach(() => { setToken("t"); });
 afterEach(() => { setToken(null); vi.unstubAllGlobals(); });
 
-it("RS1 — the switch offers the imaging stations this person may work, and marks the one they are on", async () => {
+it("RS1 — the switch offers the imaging stations this person may work, and marks the one they are on (#1224: the workspace's stations as chips, Admin behind its pill)", async () => {
   me(["radiology.schedule", "aerb.registers.read"]);
+  const user = userEvent.setup();
   renderWithProviders(
     <RadiologyStation station="desk" title="Front desk" place="R-01" stats={[]}><p>work</p></RadiologyStation>,
   );
   const sw = within(screen.getByRole("navigation", { name: "Stations" }));
-  await waitFor(() => expect(sw.getByRole("link", { name: "Radiation safety" })).toBeInTheDocument());
+  await waitFor(() => expect(sw.getByRole("link", { name: "Report hand-over" })).toBeInTheDocument());
   expect(sw.getByRole("link", { name: "Imaging reception" })).toHaveAttribute("aria-current", "page");
   expect(sw.getByRole("link", { name: "Imaging reception" })).toHaveAttribute("href", "/radiology/reception");
-  expect(sw.getByRole("link", { name: "Radiation safety" })).toHaveAttribute("href", "/radiology/radiation-safety");
   // No `radiology.worklist.read`, no door to the worklist.
   expect(sw.queryByRole("link", { name: "Imaging worklist" })).toBeNull();
+  // Radiation safety is an Admin station: one pill in the header opens it.
+  expect(sw.queryByRole("link", { name: "Radiation safety" })).toBeNull();
+  await user.click(screen.getByTestId("ws-admin"));
+  expect(within(screen.getByTestId("ws-admin-menu")).getByRole("link", { name: "Radiation safety" })).toHaveAttribute("href", "/radiology/radiation-safety");
 });
 
 it("RS1 — the shell wears the radiology seat scope, not the lab's", () => {
@@ -54,10 +59,10 @@ it("RS1 — the shell wears the radiology seat scope, not the lab's", () => {
   expect(within(shell).getByRole("heading", { level: 1, name: "Worklist" })).toBeInTheDocument();
 });
 
-it("RS1 — the reception screen is a station: the desk's queue sits in the right column", async () => {
+it("RS1 — the reception screen is a station: the desk's queue sits in the list (#1224: in the centre)", async () => {
   me(["radiology.schedule"]);
   renderWithProviders(<RadiologyReception />);
   const shell = await screen.findByTestId("station-shell");
   expect(shell).toHaveAttribute("data-station", "desk");
-  expect(within(screen.getByTestId("station-right")).getByTestId("radiology-desk-queue")).toBeInTheDocument();
+  expect(within(screen.getByTestId("imaging-list")).getByTestId("radiology-desk-queue")).toBeInTheDocument();
 });
