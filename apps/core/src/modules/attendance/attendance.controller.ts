@@ -11,10 +11,10 @@ import { appendEvent } from "../../kernel/events/append";
 import { users } from "../../kernel/db/schema";
 import { contentDisposition, toCsv } from "../../kernel/report/csv";
 import { attendanceRead } from "./events";
-import { isIsoDate, istDate } from "./ist";
+import { addDays, isIsoDate, istDate } from "./ist";
 import { ATTENDANCE_ALL_READ } from "./manifest";
 import {
-  AttendanceRangeError, MAX_PERSON_DAYS, MAX_READ_DAYS, daysOfPins, needsConfirm, peopleOfUsers, personOf, personOfUser, personRange, punchesOf, readRange, selfDays, selfToday, summary, syncState,
+  AttendanceRangeError, MAX_PERSON_DAYS, MAX_READ_DAYS, MY_SHIFTS_DAYS_AHEAD, daysOfPins, needsConfirm, peopleOfUsers, personOf, personOfUser, personRange, punchesOf, readRange, selfDays, selfShifts, selfToday, summary, syncState,
   todayList, todayOf, unlinkedReason,
 } from "./reads";
 import { MAX_OPEN_REQUESTS, NOTE_MAX, RequestError, closeRequest, listRequests, markSeen, ownRequests, requestMeeting } from "./requests";
@@ -30,7 +30,7 @@ import type { AppConfig } from "../../kernel/config";
 import type { Db } from "../../kernel/db/client";
 import type { OwnRequestView, RequestView } from "./requests";
 import type {
-  ConfirmReason, CountsByStatus, DayView, PersonView, SelfWord, PunchView, RangeView, SelfDayView, SelfTodayView, SummaryGroup, SyncStateView, TodayRow, TodayView,
+  ConfirmReason, CountsByStatus, DayView, PersonView, SelfWord, PunchView, RangeView, SelfDayView, SelfTodayView, ShiftDayView, SummaryGroup, SyncStateView, TodayRow, TodayView,
   UnlinkedReason,
 } from "./reads";
 
@@ -154,6 +154,20 @@ export class AttendanceController {
     // With the setting off this is the day's word and NOTHING else: no `punches` key at all.
     const day = (await selfDays(this.db, person, date, date, today, false))[0];
     return { linked: true, date, showsTimes, status: day?.status ?? null, ...(day?.reason === undefined ? {} : { reason: day.reason }), ...(showsTimes ? { punches: await punchesOf(this.db, person.pin, date) } : {}) };
+  }
+
+  /**
+   * "MY SHIFTS" (#1230 ruling 3): the caller's OWN plan, today through today+7 — shift name and start–end, or off,
+   * leave, holiday. Like `/attendance/me`: no permission, and no parameter that could name anybody else (a `pin`
+   * in the query is ignored). Schedule times only, never a punch time.
+   */
+  @Get("me/shifts")
+  async myShifts(@CurrentActor() actor: Actor): Promise<{ linked: false } | { linked: true; from: string; to: string; days: ShiftDayView[] }> {
+    const today = istDate(new Date());
+    const person = actor.type === "user" ? await personOfUser(this.db, actor.id) : null;
+    if (person === null) return { linked: false };
+    const to = addDays(today, MY_SHIFTS_DAYS_AHEAD);
+    return { linked: true, from: today, to, days: await selfShifts(this.db, person, today, to) };
   }
 
   /**
@@ -282,7 +296,7 @@ export class AttendanceController {
       const row = m.person === null ? undefined : list.people.find((p) => p.pin === m.person!.pin);
       return {
         userId: m.userId, name: m.name, linked: m.person !== null, pin: m.person?.pin ?? null,
-        today: row === undefined ? null : { status: row.status, known: row.known, firstIn: row.firstIn, lastOut: row.lastOut, onDuty: row.onDuty },
+        today: row === undefined ? null : { status: row.status, known: row.known, firstIn: row.firstIn, lastOut: row.lastOut, onDuty: row.onDuty, late: row.late, lateMinutes: row.lateMinutes },
         appMark: m.person === null ? null : marks.get(m.person.pin) ?? null,
       };
     });

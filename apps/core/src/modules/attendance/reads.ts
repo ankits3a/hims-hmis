@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { attDays, attHolidays, attLeaves, attOnDuty, attPunches, attRoster, attShifts, attStaff, attSyncState, users } from "../../kernel/db/schema";
-import { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, lateEarly, selfWord } from "@hmis/contracts";
+import { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, isLateDay, lateEarly, minutesOfClock, selfWord } from "@hmis/contracts";
 import { addDays, daysInclusive, isIsoDate } from "./ist";
 import { EXEMPT_LATE_EARLY, exemptPins } from "./exempt";
 import { linkStates, normaliseMobile } from "./linking";
@@ -81,15 +81,28 @@ const toDay = (r: DayRow, le: LateEarly): DayView => ({
 
 /* ═══ #1175 — THE SHIFT'S GRACE AND THE DAY'S PLAN, FOR MINUTES LATE AND EARLY ═══ */
 
-/** The grace of a shift BY NAME (the roster names it): the person's department's shift first, then the hospital-wide one, then any. */
-export type GraceOf = (shiftName: string | null, dept: string | null) => number | null;
+/**
+ * The grace of a shift BY NAME (the roster names it): the person's department's shift first, then the hospital-wide one, then any.
+ * `plan` (#1230 ruling 1) is the same shift's check-in and check-out, by the same choice, for a DAY shift only (not
+ * `crosses_midnight`, both times readable, start before end); null otherwise, so a night shift never lends a time.
+ */
+export type GraceOf = ((shiftName: string | null, dept: string | null) => number | null) & { plan: (shiftName: string | null, dept: string | null) => { start: string; end: string } | null };
 export async function shiftGrace(db: Db): Promise<GraceOf> {
-  const rows = await db.select({ id: attShifts.id, name: attShifts.name, dept: attShifts.dept, grace: attShifts.graceMinutes }).from(attShifts).orderBy(asc(attShifts.id));
-  return (name, dept) => {
-    if (name === null) return null;
+  const rows = await db.select({ id: attShifts.id, name: attShifts.name, dept: attShifts.dept, grace: attShifts.graceMinutes, checkin: attShifts.checkinTime, checkout: attShifts.checkoutTime, night: attShifts.crossesMidnight })
+    .from(attShifts).orderBy(asc(attShifts.id));
+  const pick = (name: string | null, dept: string | null) => {
+    if (name === null) return undefined;
     const named = rows.filter((r) => r.name === name);
-    return (named.find((r) => r.dept !== null && r.dept === dept) ?? named.find((r) => r.dept === null) ?? named[0])?.grace ?? null;
+    return named.find((r) => r.dept !== null && r.dept === dept) ?? named.find((r) => r.dept === null) ?? named[0];
   };
+  const grace = (name: string | null, dept: string | null): number | null => pick(name, dept)?.grace ?? null;
+  const plan = (name: string | null, dept: string | null): { start: string; end: string } | null => {
+    const s = pick(name, dept);
+    if (s === undefined || s.night || s.checkin === null || s.checkout === null) return null;
+    const start = minutesOfClock(s.checkin), end = minutesOfClock(s.checkout);
+    return start === null || end === null || start >= end ? null : { start: s.checkin, end: s.checkout };
+  };
+  return Object.assign(grace, { plan });
 }
 type SlotRow = RosterSlot & { pin: string; date: string; shiftName: string | null };
 /** The roster rows of these pins in the range, keyed `pin|date`. */
@@ -101,13 +114,31 @@ export async function rosterSlots(db: Db, pins: readonly string[], from: string,
   for (const r of rows) out.set(`${r.pin}|${r.date}`, r);
   return out;
 }
+const blank = (t: string | null): boolean => t === null || t.trim() === "";
+/**
+ * THE DAY'S PLAN (#1230 ruling 1): the roster row as bioattend sent it; but when there is no row, or the row has no
+ * start or no end, the times of the shift the row (else the day) names, if `plan` knows it as a day shift. A row
+ * that marks off, leave or a holiday wins as it is. A time that is THERE but unreadable is never replaced: HMIS does
+ * not guess, and that day gives no minutes (it is counted in `/attendance/sync-state`, `rosterBadTimes`).
+ */
+export function planOf(pin: string, date: string, dayShift: string | null, slots: Map<string, SlotRow>, shifts: GraceOf, dept: string | null): SlotRow | undefined {
+  const slot = slots.get(`${pin}|${date}`);
+  if (slot !== undefined && (slot.off || slot.leave || slot.holiday !== null)) return slot;
+  if (slot !== undefined && !blank(slot.start) && !blank(slot.end)) return slot;
+  if (slot !== undefined && ((!blank(slot.start) && minutesOfClock(slot.start) === null) || (!blank(slot.end) && minutesOfClock(slot.end) === null))) return slot;
+  const shiftName = slot?.shiftName ?? dayShift;
+  const times = shifts.plan(shiftName, dept);
+  if (times === null) return slot;
+  return { pin, date, shiftName, start: times.start, end: times.end, off: false, leave: false, holiday: null };
+}
 /**
  * Late and early for one stored day: the roster's shift name first (the plan), the day's own second. A pin in
  * `exempt` (decision 0060 ruling 3, `exemptPins`) has none, whatever the day says.
  */
 export function lateEarlyOf(day: DayRow & { pin: string }, slots: Map<string, SlotRow>, grace: GraceOf, dept: string | null, exempt: ReadonlySet<string>): LateEarly {
   if (exempt.has(day.pin)) return EXEMPT_LATE_EARLY;
-  const slot = slots.get(`${day.pin}|${day.date}`);
+  // #1230 ruling 1: no roster row (or one with no start or end) takes the named day shift's own times.
+  const slot = planOf(day.pin, day.date, day.shiftName, slots, grace, dept);
   return lateEarly(day, slot, grace(slot?.shiftName ?? day.shiftName, dept));
 }
 
@@ -201,6 +232,29 @@ export async function selfDays(db: Db, person: Pick<PersonView, "pin" | "dept">,
   });
 }
 
+/**
+ * ═══ "MY SHIFTS" (#1230 ruling 3) — the caller's own PLAN for today and the next 7 days ═══
+ *
+ * One entry per date: the roster row, with the shift's own times when the row gives none (`planOf`, the same
+ * rule minutes late are counted by). These are SCHEDULE times, which the owner allows a person to see; no punch
+ * time is in here (decision 0060 ruling 1 still holds). A date with no plan reads all null / false.
+ */
+export const MY_SHIFTS_DAYS_AHEAD = 7;
+export type ShiftDayView = { date: string; shiftName: string | null; start: string | null; end: string | null; off: boolean; leave: boolean; holiday: string | null };
+export async function selfShifts(db: Db, person: Pick<PersonView, "pin" | "dept">, from: string, to: string): Promise<ShiftDayView[]> {
+  const { pin } = person;
+  const slots = await rosterSlots(db, [pin], from, to);
+  const shifts = await shiftGrace(db);
+  const named = new Map((await db.select({ date: attDays.date, shiftName: attDays.shiftName }).from(attDays)
+    .where(and(eq(attDays.pin, pin), gte(attDays.date, from), lte(attDays.date, to)))).map((d) => [d.date, d.shiftName] as const));
+  const out: ShiftDayView[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const p = planOf(pin, date, named.get(date) ?? null, slots, shifts, person.dept);
+    out.push({ date, shiftName: p?.shiftName ?? null, start: p?.start ?? null, end: p?.end ?? null, off: p?.off ?? false, leave: p?.leave ?? false, holiday: p?.holiday ?? null });
+  }
+  return out;
+}
+
 /** The person's own days in the last 31 that read `confirm` — so a home card can warn without loading a month. */
 export async function needsConfirm(db: Db, pin: string, today: string): Promise<string[]> {
   const rows = await db.select({ date: attDays.date }).from(attDays)
@@ -226,8 +280,15 @@ export async function punchesOf(db: Db, pin: string, date: string): Promise<Punc
   return rows.map((r) => ({ time: r.ts.slice(11), direction: r.direction, device: r.device, verify: r.verify }));
 }
 
+/**
+ * #1230 D7 — `late` and `lateMinutes` are the REGISTER's judgement of today (decision 0112): minutes past the grace
+ * from the rostered start (`lateEarlyOf`, so the shift's times when the roster has none), never for an exempt
+ * person, and the machine's own `late` only when HMIS cannot judge (`isLateDay`). The lists tag and count by
+ * `late`, not by `status`.
+ */
 export type TodayRow = PersonView & {
   status: string | null; known: boolean; firstIn: string | null; lastOut: string | null; onDuty: boolean; hasLogin: boolean;
+  late: boolean; lateMinutes: number | null;
 };
 export type CountsByStatus = Record<string, number>;
 const NOT_YET = "not_yet";
@@ -252,15 +313,24 @@ export async function todayList(db: Db, today: string, filter: { dept?: string; 
   if (filter.pins !== undefined) conds.push(inArray(attStaff.pin, [...filter.pins]));
   const rows = await db.select({
     pin: attStaff.pin, name: attStaff.name, dept: attStaff.dept, post: attStaff.post, userId: attStaff.userId,
-    status: attDays.status, firstIn: attDays.firstIn, lastOut: attDays.lastOut, dutyPin: attOnDuty.pin,
+    status: attDays.status, firstIn: attDays.firstIn, lastOut: attDays.lastOut, hoursWorked: attDays.hoursWorked, shiftName: attDays.shiftName, locked: attDays.locked, dutyPin: attOnDuty.pin,
   }).from(attStaff)
     .leftJoin(attDays, and(eq(attDays.pin, attStaff.pin), eq(attDays.date, today)))
     .leftJoin(attOnDuty, eq(attOnDuty.pin, attStaff.pin))
     .where(and(...conds)).orderBy(asc(attStaff.dept), asc(attStaff.name), asc(attStaff.pin));
-  const people: TodayRow[] = rows.map((r) => ({
-    pin: r.pin, name: r.name, dept: r.dept, post: r.post, status: r.status, known: r.status === null ? true : isKnownStatus(r.status),
-    firstIn: r.firstIn, lastOut: r.lastOut, onDuty: r.dutyPin !== null, hasLogin: r.userId !== null,
-  }));
+  const pins = rows.map((r) => r.pin);
+  const grace = await shiftGrace(db);
+  const slots = await rosterSlots(db, pins, today, today);
+  const exempt = await exemptPins(db, new Date(), pins);
+  const people: TodayRow[] = rows.map((r) => {
+    const le = r.status === null ? null
+      : lateEarlyOf({ pin: r.pin, date: today, firstIn: r.firstIn, lastOut: r.lastOut, hoursWorked: r.hoursWorked, status: r.status, shiftName: r.shiftName, locked: r.locked ?? false }, slots, grace, r.dept, exempt);
+    return {
+      pin: r.pin, name: r.name, dept: r.dept, post: r.post, status: r.status, known: r.status === null ? true : isKnownStatus(r.status),
+      firstIn: r.firstIn, lastOut: r.lastOut, onDuty: r.dutyPin !== null, hasLogin: r.userId !== null,
+      late: le !== null && r.status !== null && isLateDay({ status: r.status, lateMinutes: le.lateMinutes, lateKnown: le.lateKnown }), lateMinutes: le?.lateMinutes ?? null,
+    };
+  });
   const depts = [...new Set(people.map((p) => p.dept))];
   return {
     people, byStatus: countBy(people),
@@ -316,6 +386,10 @@ export type SyncStateView = {
   stages: Record<string, StageState>;
   /** The outcome NAME of the newest failure still standing (`bad_key`, `ip_not_allowed`, `network`, …), or null. */
   lastErrorClass: string | null;
+  /** #1230 — what the last roster read left standing: `roster_empty` = bioattend answered no rows, so HMIS kept its own. */
+  warnings: "roster_empty"[];
+  /** #1230 — roster rows in the window that plan work but have no usable start or end (HR fixes them in bioattend); null before the first read. */
+  rosterBadTimes: number | null;
 };
 export async function syncState(db: Db): Promise<SyncStateView> {
   const rows = await db.select().from(attSyncState);
@@ -323,15 +397,19 @@ export async function syncState(db: Db): Promise<SyncStateView> {
   let lastErrorClass: string | null = null;
   let newest = 0;
   for (const r of rows) {
-    if (r.stage === "refused") continue;
+    // `roster` is the roster read's own memory (`replaceRoster` in sync.ts), not a stage: it is read below.
+    if (r.stage === "refused" || r.stage === "roster") continue;
     stages[r.stage] = { lastAttemptAt: r.lastAttemptAt?.toISOString() ?? null, lastOkAt: r.lastOkAt?.toISOString() ?? null, lastOutcome: r.lastOutcome };
     const at = r.lastAttemptAt?.getTime() ?? 0;
     if (r.lastOutcome !== null && r.lastOutcome !== "ok" && at >= newest) { newest = at; lastErrorClass = r.lastOutcome; }
   }
+  const roster = rows.find((r) => r.stage === "roster");
   return {
     cursor: rows.find((r) => r.stage === "punches")?.cursor ?? null,
     onDutyAsOf: rows.find((r) => r.stage === "today")?.note ?? null,
     stages, lastErrorClass,
+    warnings: roster?.lastOutcome === "roster_empty" ? ["roster_empty"] : [],
+    rosterBadTimes: roster?.note === undefined || roster.note === null || !/^\d+$/.test(roster.note) ? null : Number(roster.note),
   };
 }
 

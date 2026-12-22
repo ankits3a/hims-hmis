@@ -10,9 +10,10 @@ import { addDays, chunkRange, istDate, istTime, monthStart, previousMonth } from
 import { linkPeople } from "./linking";
 import { closeCorrected } from "./requests";
 import { apiKeyOf } from "./secrets";
+import { minutesOfClock } from "@hmis/contracts";
 import type { Actor } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
-import type { BioDay, BioPunch, BioattendClient, FetchLike } from "./client";
+import type { BioDay, BioPunch, BioRoster, BioattendClient, FetchLike } from "./client";
 import type { AttendanceConfig } from "./secrets";
 
 /**
@@ -25,7 +26,7 @@ import type { AttendanceConfig } from "./secrets";
  *   punches    every run   `after_id` paging from the stored cursor until `more` is false
  *   today      every run   today's `/attendance`, and `/on-duty`
  *   reference  30 minutes  `/staff` (then linking), `/leaves` `/roster` `/holidays` for
- *                          yesterday … today+14, `/shifts`
+ *                          today−31 … today+14 (#1230: late roster edits reach HMIS), `/shifts`
  *   months     nightly     01:30–02:00 IST: `/attendance` for the open month, and the previous one
  *                          while any of its days is not locked. Also on the first run ever.
  *
@@ -46,7 +47,8 @@ export const REFERENCE_EVERY_MS = 30 * 60_000;
 export const NIGHTLY_WINDOW_IST = { from: "01:30", to: "02:00" } as const;
 export const REFUSED_BACKOFF_MS = 10 * 60_000;
 export const REFUSED_EVENT_EVERY_MS = 60 * 60_000;
-const REFERENCE_DAYS_BACK = 1;
+/** #1230 ruling 2: a month back, so an edit bioattend makes to a past roster, leave or holiday is picked up. */
+const REFERENCE_DAYS_BACK = 31;
 const REFERENCE_DAYS_AHEAD = 14;
 
 export type SyncCounts = { punches: number; days: number; onDuty: number; staff: number; leaves: number; roster: number; holidays: number; shifts: number; linked: number };
@@ -175,12 +177,7 @@ async function stageReference(db: Db, client: BioattendClient, now: Date, today:
     for (let i = 0; i < leaves.length; i += 1000) {
       await tx.insert(attLeaves).values(leaves.slice(i, i + 1000).map((l) => ({ pin: l.pin, date: l.date, reason: l.reason, fetchedAt: now }))).onConflictDoNothing();
     }
-    await tx.delete(attRoster).where(and(gte(attRoster.date, from), lte(attRoster.date, to)));
-    for (let i = 0; i < roster.length; i += 1000) {
-      await tx.insert(attRoster).values(roster.slice(i, i + 1000).map((r) => ({
-        pin: r.pin, date: r.date, shiftName: r.shift_name, startTime: r.start, endTime: r.end, off: r.off, holiday: r.holiday, leave: r.leave, fetchedAt: now,
-      }))).onConflictDoNothing();
-    }
+    await replaceRoster(tx, roster, from, to, now);
     await tx.delete(attHolidays).where(and(gte(attHolidays.date, from), lte(attHolidays.date, to)));
     if (holidays.length > 0) await tx.insert(attHolidays).values(holidays.map((h) => ({ date: h.date, name: h.name, dept: h.dept, cancelled: h.cancelled, fetchedAt: now })));
     await tx.delete(attShifts);
@@ -193,6 +190,39 @@ async function stageReference(db: Db, client: BioattendClient, now: Date, today:
     const { linked } = await linkPeople(tx, now);
     return { staff: staffChanged, leaves: leaves.length, roster: roster.length, holidays: holidays.length, shifts: shifts.length, linked };
   });
+}
+
+/**
+ * THE ROSTER, REPLACED CAREFULLY (#1230). For the window read:
+ *   - a day bioattend has LOCKED (`att_days.locked`) keeps the roster row HMIS holds, or the absence of one: it
+ *     is neither deleted nor written over, so a closed day's minutes late cannot move;
+ *   - an EMPTY answer while HMIS holds rows in the window deletes nothing and is recorded as the warning
+ *     `roster_empty` (a broken upstream must not wipe the plan); leaves and holidays are replaced as before;
+ *   - rows that plan work but whose start or end is missing or unreadable (`minutesOfClock`) are COUNTED, so HR
+ *     can fix them in bioattend; they give no minutes.
+ * Both are kept in `att_sync_state` row `roster`: `last_outcome` `ok` | `roster_empty`, `note` the count.
+ */
+/** The `att_sync_state` row `syncState` (reads.ts) reads for `warnings` and `rosterBadTimes`. */
+const ROSTER_STATE = "roster";
+async function replaceRoster(tx: Tx, roster: readonly BioRoster[], from: string, to: string, now: Date): Promise<void> {
+  const inWindow = and(gte(attRoster.date, from), lte(attRoster.date, to));
+  const held = (await tx.select({ n: sql<number>`count(*)::int` }).from(attRoster).where(inWindow))[0]!.n;
+  const empty = roster.length === 0 && held > 0;
+  if (!empty) {
+    const lockedDays = await tx.select({ pin: attDays.pin, date: attDays.date }).from(attDays)
+      .where(and(gte(attDays.date, from), lte(attDays.date, to), eq(attDays.locked, true)));
+    const locked = new Set(lockedDays.map((d) => `${d.pin}|${d.date}`));
+    await tx.delete(attRoster).where(and(inWindow, sql`not exists (select 1 from ${attDays} where ${attDays.pin} = ${attRoster.pin} and ${attDays.date} = ${attRoster.date} and ${attDays.locked} = true)`));
+    const fresh = roster.filter((r) => !locked.has(`${r.pin}|${r.date}`));
+    for (let i = 0; i < fresh.length; i += 1000) {
+      await tx.insert(attRoster).values(fresh.slice(i, i + 1000).map((r) => ({
+        pin: r.pin, date: r.date, shiftName: r.shift_name, startTime: r.start, endTime: r.end, off: r.off, holiday: r.holiday, leave: r.leave, fetchedAt: now,
+      }))).onConflictDoNothing();
+    }
+  }
+  const rows = await tx.select({ start: attRoster.startTime, end: attRoster.endTime, off: attRoster.off, leave: attRoster.leave, holiday: attRoster.holiday }).from(attRoster).where(inWindow);
+  const badTimes = rows.filter((r) => !r.off && !r.leave && r.holiday === null && (minutesOfClock(r.start) === null || minutesOfClock(r.end) === null)).length;
+  await writeState(tx, ROSTER_STATE, { lastAttemptAt: now, lastOutcome: empty ? "roster_empty" : "ok", note: String(badTimes) });
 }
 
 /** The open month to today, and the previous month while any stored day of it is not locked (or none is stored). */

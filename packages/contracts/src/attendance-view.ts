@@ -83,8 +83,15 @@ export function managerDay(status: string, hasPunch: boolean): ManagerDay {
   return { word: dayWord(status, hasPunch), late: status === "late", onePunch: status === "single_punch" };
 }
 
-/** One person on a manager's "today" list, as the server sends it (`/attendance/today`, `/attendance/team/today`). */
-export type TodayPerson = { status: string | null; firstIn: string | null; lastOut: string | null; onDuty: boolean };
+/**
+ * One person on a manager's "today" list, as the server sends it (`/attendance/today`, `/attendance/team/today`).
+ * `late` (#1230 D7) is the server's judgement by the register's rule (decision 0112); an older server sends none.
+ */
+export type TodayPerson = { status: string | null; firstIn: string | null; lastOut: string | null; onDuty: boolean; late?: boolean };
+/** Whether today's row is tagged and counted "Late": the server's `late`, else (an older server) the machine's status. */
+export function todayLate(p: TodayPerson): boolean {
+  return p.late ?? p.status === "late";
+}
 export type TodayPlace = "in" | "not_in" | "leave" | "off";
 /**
  * Where somebody is today. IN = the machine has a first-in for them (or lists them on duty). LEAVE
@@ -113,7 +120,7 @@ export function todayCounts(people: readonly TodayPerson[]): TodayCounts {
   for (const p of people) {
     const place = todayPlace(p);
     if (place === "in") c.in += 1; else if (place === "not_in") c.notIn += 1; else if (place === "leave") c.leave += 1;
-    if (p.status === "late") c.late += 1;
+    if (todayLate(p)) c.late += 1;
   }
   return c;
 }

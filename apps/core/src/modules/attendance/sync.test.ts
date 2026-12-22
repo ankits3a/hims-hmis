@@ -97,9 +97,9 @@ describe("syncAttendance", () => {
     expect(await count(attDays)).toBe(stub.fixture.days.length);
     expect(await count(attStaff)).toBe(30);
     expect(await count(attShifts)).toBe(3);
-    expect(await count(attRoster)).toBe(29 * 16); // 29 active people, yesterday … today+14
-    expect(await count(attHolidays)).toBe(1); // only Diwali (today+5) is inside the window
-    expect(await count(attLeaves)).toBe(2);
+    expect(await count(attRoster)).toBe(29 * 46); // 29 active people, today−31 … today+14 (#1230)
+    expect(await count(attHolidays)).toBe(4); // Founders Day (and its Nursing cancellation), College Annual Day, Diwali
+    expect(await count(attLeaves)).toBe(3); // 302's second conference day, 315 yesterday, 304 in three days
     expect(await count(attOnDuty)).toBeGreaterThan(0);
     expect((await stage("punches"))!.cursor).toBe(stub.fixture.punches[stub.fixture.punches.length - 1]!.id);
     // Every call carried the key, and every one was answered 200.
@@ -344,13 +344,13 @@ describe("syncAttendance", () => {
     // The two who share a mobile are flagged, never linked.
     expect((await db.select({ n: attStaff.needsAttention }).from(attStaff).where(eq(attStaff.pin, "320")))[0]!.n).toBeNull(); // no login has that number yet
 
-    expect(await count(attLeaves)).toBe(2);
+    expect(await count(attLeaves)).toBe(3);
     stub.fixture.leaves.splice(stub.fixture.leaves.findIndex((l) => l.pin === "304"), 1);
     stub.fixture.staff.find((s) => s.pin === "304")!.post = "Assoc Prof";
     const later = await run(new Date(NOW.getTime() + 31 * 60_000));
     if (!later.ran) throw new Error("did not run");
     expect(later.counts.staff).toBe(1);
-    expect(await count(attLeaves)).toBe(1);
+    expect(await count(attLeaves)).toBe(2);
     expect((await db.select().from(attStaff).where(eq(attStaff.pin, "304")))[0]).toMatchObject({ userId: id, linkSource: "mobile", post: "Assoc Prof" });
   });
 });
