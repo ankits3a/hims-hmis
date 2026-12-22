@@ -53,8 +53,11 @@ stored as a place word and metres — evidence beside the machine's record, neve
   `attendance.controller.ts`, all `attendance.all.read`, all audited. Web `apps/web/src/screens/attendance-register.tsx`
   (`/attendance`); phone Year view in `apps/mobile/src/screens/attendance-person.tsx`. Role `hr_payroll` in
   `scripts/seed-roles.ts` holds only `attendance.all.read`.
-- `reads.ts` `shiftGrace`, `rosterSlots`, `lateEarlyOf` — minutes late and early on every MANAGER day (`DayView`),
-  by `lateEarly` in `packages/contracts/src/attendance-view.ts`.
+- `reads.ts` `shiftGrace`, `rosterSlots`, `lateEarlyOf` — minutes late and early on every manager day (`DayView`)
+  and, since #1229, on every OWN day (`selfDays`), by `lateEarly` in `packages/contracts/src/attendance-view.ts`.
+  `lateEarlyOf` takes the exempt set.
+- `exempt.ts` (#1229, decision 0112) — `EXEMPT_ROLES`, `exemptPins` (one query per read), `EXEMPT_LATE_EARLY`: decision
+  0060 ruling 3's people (owner, admin, medical superintendent, attendance committee, current unit heads) are never late.
 - `aadhaar.ts` — `aadhaarHash`: bioattend's keyed hash, key HEX-DECODED. `webhook.ts` —
   `verifyBioattendWebhook`: secret used AS TEXT. Both are pinned by the guide's test vectors.
 - `reads.ts` — every read view, `dayWord` / `selfWord` (the words a person sees of their own day), `readRange`.
@@ -85,10 +88,15 @@ stored as a place word and metres — evidence beside the machine's record, neve
   A suggestion or a Map-panel row carries the matching mobile's last four digits only.
 - The Users list's today word goes only to `attendance.all.read` holders: for anyone else the `today` key is absent from
   `GET /admin/users/identity`, not hidden by the screen.
-- MINUTES LATE AND EARLY are for managers only (decision 0109): late counts from the rostered start and shows only
-  past the shift's grace (`att_shifts.grace_minutes`, by the roster's shift name, the person's department first);
-  early is before the rostered end. None for an overnight shift, off, leave, holiday or no roster. The self shape
-  carries neither. A manager never reads "Partial": `dayNotes` gives the minutes, "One punch" or "Short day".
+- MINUTES LATE AND EARLY (decisions 0109, 0112): late counts from the rostered start and shows only past the shift's
+  grace (`att_shifts.grace_minutes`, by the roster's shift name, the person's department first; none sent =
+  `HOUSE_GRACE_MINUTES` 10, any value bioattend sends wins); early is before the rostered end, no grace. None for an
+  overnight shift, off, leave, holiday, no roster, or an exempt person (`exempt.ts`). `lateKnown` says HMIS could judge:
+  within the grace reads only "Present", even when the machine says `late`; the bare "Late" tag and a late-day count
+  from the machine's status only when it could not (`isLateDay`). Nobody reads "Partial", own screens included
+  (#1229): `dayNotes` / phone `ownNotes` give the minutes, "One punch" or "Short day". The self shape carries the
+  minutes, `late`, `onePunch`, `lateKnown` — never a time (a minutes key is ABSENT when there is none; the locked
+  `spec #1175 D6` asserts no "lateMinutes" text for an on-time self day).
 - READ LENGTHS: 92 days for one's own pages and a team; 366 for a manager reading one person (`MAX_PERSON_DAYS`,
   decided AFTER the who-may check); 31 for the register. The year route reads twelve 31-day registers.
 - The pull's cursor (`att_sync_state`, stage `punches`) is moved only by the pull. The webhook never moves it.

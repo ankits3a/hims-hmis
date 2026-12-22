@@ -475,13 +475,15 @@ describe("staff attendance e2e (HTTP)", () => {
         const days = res.body.days as { date: string; status: string }[];
         expect(days.map((d) => d.date)).toEqual(fixtureDays("304", from, today).map((d) => d.date));
         for (const d of days) {
-          expect(Object.keys(d).sort()).toEqual(d.status === "confirm" ? ["date", "reason", "status"] : ["date", "status"]);
+          // #1229: the word, late / one punch and the minutes (present only when there are some) — never a time.
+          const minutes = ["earlyMinutes", "lateMinutes"].filter((k) => k in d);
+          expect(Object.keys(d).sort()).toEqual([...(d.status === "confirm" ? ["date", "reason", "status"] : ["date", "status"]), "late", "lateKnown", "onePunch", ...minutes].sort());
           expect(["present", "absent", "leave", "off", "partial", "unknown", "confirm"]).toContain(d.status);
         }
         // A past day with one punch reads `confirm` (never `partial`), and the last 31 days' are listed for the home card.
         const forgot = fixtureDays("304", from, addDays(today, -1)).filter((d) => d.status === "single_punch").map((d) => d.date);
         expect(forgot.length).toBeGreaterThan(0);
-        expect(days.filter((d) => d.status === "confirm")).toEqual(forgot.map((date) => ({ date, status: "confirm", reason: "one_punch_only" })));
+        expect(days.filter((d) => d.status === "confirm")).toEqual(forgot.map((date) => expect.objectContaining({ date, status: "confirm", reason: "one_punch_only", onePunch: true })));
         expect(res.body.needsConfirm).toEqual(fixtureDays("304", addDays(today, -31), addDays(today, -1)).filter((d) => d.status === "single_punch").map((d) => d.date));
         // "late days simply show as Present"
         const late = fixtureDays("304", from, today).filter((d) => d.status === "late").map((d) => d.date);
@@ -583,7 +585,7 @@ describe("staff attendance e2e (HTTP)", () => {
         await db.update(users).set({ phone: mobileOf("330") }).where(eq(users.id, ids.unlinked!));
         await db.update(attStaff).set({ userId: ids.unlinked!, linkSource: "mobile", linkedAt: new Date() }).where(eq(attStaff.pin, "330"));
         const own = await get("new.clerk", `/attendance/me?from=${addDays(today, -1)}&to=${addDays(today, -1)}`);
-        expect(own.body.days).toEqual([{ date: addDays(today, -1), status: "unknown" }]);
+        expect(own.body.days).toEqual([{ date: addDays(today, -1), status: "unknown", late: false, lateKnown: false, onePunch: false }]);
       });
 
       it("everyone-routes need attendance.all.read: a plain person, a unit head and a doctor are all refused", async () => {
@@ -899,7 +901,7 @@ describe("staff attendance e2e (HTTP)", () => {
       const date = confirmDays[confirmDays.length - 1]!;
       const id = (await http().post("/attendance/me/requests").set(me).send({ date }).expect(200)).body.request.id as string;
       const before = (await http().get(`/attendance/me?from=${date}&to=${date}`).set(me)).body;
-      expect(before.days).toEqual([{ date, status: "confirm", reason: "one_punch_only" }]);
+      expect(before.days).toEqual([expect.objectContaining({ date, status: "confirm", reason: "one_punch_only", onePunch: true })]);
       expect(before.needsConfirm).toContain(date);
 
       // An admin adds the missing punch in bioattend; the day is no longer `single_punch` (and, if last month's, was open).
@@ -910,7 +912,8 @@ describe("staff attendance e2e (HTTP)", () => {
       expect(out).toMatchObject({ ran: true, stages: { months: "ok" } });
 
       const after = (await http().get(`/attendance/me?from=${date}&to=${date}`).set(me)).body;
-      expect(after.days).toEqual([{ date, status: "present" }]);
+      expect(after.days).toEqual([expect.objectContaining({ date, status: "present", onePunch: false })]);
+      expect(after.days[0]).not.toHaveProperty("reason");
       expect(after.needsConfirm).not.toContain(date);
       expect((await db.select().from(attMeetingRequests).where(eq(attMeetingRequests.id, id)))[0]).toMatchObject({ status: "resolved_by_correction", closedBy: null });
       expect((await http().get("/attendance/me/requests").set(me)).body.requests[0]).toMatchObject({ id, status: "resolved_by_correction" });

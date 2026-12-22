@@ -87,7 +87,7 @@ describe("Mark attendance (decision 0061) — the staff app's backup to the mach
     expect(mockLoc.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
     expect(screen.getByTestId("att-mark")).not.toHaveTextContent(TIME);
     // The day's word is the machine's: the mark does not make it "Present".
-    expect(screen.getByTestId("att-word-2026-10-14")).toHaveTextContent("Partial");
+    expect(screen.getByTestId("att-day-2026-10-14")).toHaveTextContent(/Short day/);
   });
 
   it("marked In already today: the button is 'Out', and the last mark shows", async () => {

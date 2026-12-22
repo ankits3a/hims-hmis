@@ -131,13 +131,14 @@ export class AttendanceController {
    * THE SELF SHAPE (owner 2026-10-09): per day ONE of five words; today only "checked in". The times
    * are not in the payload at all unless `ATTENDANCE_SELF_SHOWS_TIMES` is on — hidden-by-the-app is
    * not hidden. `/attendance/me` and a plain person asking for their own pin both answer with this.
+   * #1229: each day also carries late / one punch and the register's minutes late and early — never a time.
    */
   private async selfRange(userId: string, person: PersonView, from: string, to: string, today: string): Promise<SelfRange> {
     const withTimes = this.cfg.attendance.selfShowsTimes;
     const { leaves, roster, holidays } = await personRange(this.db, person, from, to);
     return {
       person, from, to, today: await selfToday(this.db, person.pin, today, withTimes),
-      days: await selfDays(this.db, person.pin, from, to, today, withTimes),
+      days: await selfDays(this.db, person, from, to, today, withTimes),
       needsConfirm: await needsConfirm(this.db, person.pin, today), marks: await selfMarks(this.db, userId, from, to), leaves, roster, holidays,
     };
   }
@@ -151,7 +152,7 @@ export class AttendanceController {
     const person = actor.type === "user" ? await personOfUser(this.db, actor.id) : null;
     if (person === null) return { linked: false, date, showsTimes, status: null };
     // With the setting off this is the day's word and NOTHING else: no `punches` key at all.
-    const day = (await selfDays(this.db, person.pin, date, date, today, false))[0];
+    const day = (await selfDays(this.db, person, date, date, today, false))[0];
     return { linked: true, date, showsTimes, status: day?.status ?? null, ...(day?.reason === undefined ? {} : { reason: day.reason }), ...(showsTimes ? { punches: await punchesOf(this.db, person.pin, date) } : {}) };
   }
 

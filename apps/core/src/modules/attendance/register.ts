@@ -1,7 +1,8 @@
 import { and, asc, eq, exists, gte, ilike, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { attDays, attStaff } from "../../kernel/db/schema";
-import { MANAGER_WORD_ENGLISH, dayNoteEnglish, dayNotes, dayWord } from "@hmis/contracts";
+import { MANAGER_WORD_ENGLISH, dayNoteEnglish, dayNotes, dayWord, isLateDay } from "@hmis/contracts";
 import { addDays } from "./ist";
+import { exemptPins } from "./exempt";
 import { lateEarlyOf, rosterSlots, shiftGrace, type PersonView } from "./reads";
 import type { DayWord } from "@hmis/contracts";
 import type { Db } from "../../kernel/db/client";
@@ -24,6 +25,8 @@ export const MAX_REGISTER_DAYS = 31;
 export type RegisterDay = {
   date: string; word: DayWord; status: string; firstIn: string | null; lastOut: string | null; hours: number | null;
   lateMinutes: number | null; earlyMinutes: number | null; onePunch: boolean;
+  /** #1229 D8 — HMIS could judge late for this day: a null `lateMinutes` is "within the grace", not "cannot say". */
+  lateKnown: boolean;
 };
 export type RegisterTotals = {
   present: number; absent: number; leave: number; off: number; short: number; unknown: number;
@@ -39,7 +42,9 @@ export function totalsOf(days: readonly RegisterDay[]): RegisterTotals {
   const t = zeroTotals();
   for (const d of days) {
     if (d.word === "partial") t.short += 1; else t[d.word] += 1;
-    if (d.lateMinutes !== null) { t.lateDays += 1; t.lateMinutes += d.lateMinutes; }
+    // #1229 D8: minutes past the grace, or the machine's "late" when HMIS cannot judge.
+    if (isLateDay(d)) t.lateDays += 1;
+    t.lateMinutes += d.lateMinutes ?? 0;
     if (d.earlyMinutes !== null) t.earlyMinutes += d.earlyMinutes;
     t.hours += d.hours ?? 0;
   }
@@ -62,7 +67,8 @@ export async function deptsOf(db: Db): Promise<string[]> {
     .map((r) => r.dept!);
 }
 
-export async function registerOf(db: Db, from: string, to: string, filter: RegisterFilter): Promise<{ people: RegisterPerson[]; depts: string[]; rows: number }> {
+/** `exempt` (decision 0060 ruling 3): the pins with no late or early, if the caller already has them; else read once here. */
+export async function registerOf(db: Db, from: string, to: string, filter: RegisterFilter, exempt?: ReadonlySet<string>): Promise<{ people: RegisterPerson[]; depts: string[]; rows: number }> {
   const hasDay = exists(db.select({ one: sql`1` }).from(attDays).where(and(eq(attDays.pin, attStaff.pin), gte(attDays.date, from), lte(attDays.date, to))));
   const conds = [or(eq(attStaff.status, "active"), hasDay)];
   if (filter.dept !== undefined) conds.push(eq(attStaff.dept, filter.dept));
@@ -84,11 +90,12 @@ export async function registerOf(db: Db, from: string, to: string, filter: Regis
     const grace = await shiftGrace(db);
     const slots = await rosterSlots(db, pins, from, to);
     const deptOf = new Map(staff.map((s) => [s.pin, s.dept] as const));
+    const exempted = exempt ?? await exemptPins(db, new Date(), pins);
     for (const r of dayRows) {
-      const le = lateEarlyOf(r, slots, grace, deptOf.get(r.pin) ?? null);
+      const le = lateEarlyOf(r, slots, grace, deptOf.get(r.pin) ?? null, exempted);
       byPin.get(r.pin)!.push({
         date: r.date, word: dayWord(r.status, r.firstIn !== null), status: r.status, firstIn: r.firstIn, lastOut: r.lastOut, hours: r.hoursWorked,
-        lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, onePunch: r.status === "single_punch",
+        lateMinutes: le.lateMinutes, earlyMinutes: le.earlyMinutes, onePunch: r.status === "single_punch", lateKnown: le.lateKnown,
       });
       rows += 1;
     }
@@ -109,11 +116,12 @@ export async function yearOf(db: Db, year: number, today: string, filter: Regist
   let depts: string[] = [];
   let rows = 0;
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+  const exempt = await exemptPins(db, new Date()); // once for the whole year, not per month
   for (const [i, month] of months.entries()) {
     const from = `${month}-01`;
     if (from > today) continue;
     const next = i === 11 ? `${year + 1}-01-01` : `${months[i + 1]!}-01`;
-    const reg = await registerOf(db, from, addDays(next, -1), filter);
+    const reg = await registerOf(db, from, addDays(next, -1), filter, exempt);
     depts = reg.depts;
     rows += reg.rows;
     for (const p of reg.people) {

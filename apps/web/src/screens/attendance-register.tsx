@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { addDays, addMonths, dayNotes, dayWord, monthDays, monthOf, weekOf } from "../../../../packages/contracts/src/attendance-view";
+import { addDays, addMonths, dayNotes, dayWord, isLateDay, monthDays, monthOf, weekOf } from "../../../../packages/contracts/src/attendance-view";
 import { PaperScreen } from "../components/paper-screen";
 import { todayIst } from "../lib/opd-api";
 import { downloadRegister, downloadYear, readPerson, readRegister, readYear } from "../lib/attendance-register-api";
@@ -59,7 +59,7 @@ function spanText(t: TFunction, minutes: number): string {
 const WORD_COLOUR: Record<DayWord, string> = { present: "var(--green)", absent: "var(--red)", leave: "var(--blue)", off: "var(--faint)", partial: "var(--gold)", unknown: "var(--faint)" };
 
 /** One day as a manager reads it: the word (never "Partial"), then the notes. */
-function DayNotesLine({ d }: { d: Pick<WireRegisterDay, "word" | "status" | "lateMinutes" | "earlyMinutes"> }): React.ReactElement {
+function DayNotesLine({ d }: { d: Pick<WireRegisterDay, "word" | "status" | "lateMinutes" | "earlyMinutes" | "lateKnown"> }): React.ReactElement {
   const { t } = useTranslation();
   const notes = dayNotes(d);
   return (
@@ -392,7 +392,7 @@ function PersonPanel({ pin, name, today, onClose }: { pin: string; name: string;
   );
 }
 
-function PersonYear({ days, year }: { days: readonly { date: string; word: DayWord; lateMinutes: number | null; hours: number | null }[]; year: number }): React.ReactElement {
+function PersonYear({ days, year }: { days: readonly { date: string; word: DayWord; status: string; lateMinutes: number | null; lateKnown?: boolean; hours: number | null }[]; year: number }): React.ReactElement {
   const { t } = useTranslation();
   const rows = MONTHS.map((label, i) => {
     const month = `${String(year)}-${String(i + 1).padStart(2, "0")}`;
@@ -400,7 +400,9 @@ function PersonYear({ days, year }: { days: readonly { date: string; word: DayWo
     const x = { present: 0, absent: 0, leave: 0, off: 0, short: 0, lateDays: 0, lateMinutes: 0, hours: 0 };
     for (const d of inMonth) {
       if (d.word === "partial") x.short += 1; else if (d.word !== "unknown") x[d.word] += 1;
-      if (d.lateMinutes !== null) { x.lateDays += 1; x.lateMinutes += d.lateMinutes; }
+      // #1229 D8: minutes past the grace, or the machine's "late" when HMIS cannot judge — as the server counts.
+      if (isLateDay(d)) x.lateDays += 1;
+      x.lateMinutes += d.lateMinutes ?? 0;
       x.hours += d.hours ?? 0;
     }
     return { label, month, x };
