@@ -1,6 +1,6 @@
 ---
 issue: 1236
-status: approved
+status: built
 approved: 2026-12-22
 ---
 # SPEC — HR-9: overtime approvals and comp off, as hours for the payroll team (#1236)

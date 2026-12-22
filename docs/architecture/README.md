@@ -67,6 +67,7 @@ flowchart LR
   doctor_desk --> patients
   doctor_desk --> radiology
   doctor_desk --> roster
+  hr --> attendance
   hr --> roster
   lab --> billing
   lab --> opd
@@ -120,12 +121,12 @@ flowchart LR
 |---|---|---|
 | [abdm](modules/abdm.md) | lab, opd, patients, radiology | — |
 | [aerb](modules/aerb.md) | patients | radiology |
-| [attendance](modules/attendance.md) | — | — |
+| [attendance](modules/attendance.md) | — | hr |
 | [billing](modules/billing.md) | membership, opd, patients, tariff | lab, opd, ordering, ot, partners, pharmacy, radiology |
 | [cds](modules/cds.md) | formulary | opd |
 | [doctor-desk](modules/doctor-desk.md) | lab, opd, patients, radiology, roster | — |
 | [formulary](modules/formulary.md) | — | cds, materials, opd, pharmacy |
-| [hr](modules/hr.md) | roster | — |
+| [hr](modules/hr.md) | attendance, roster | — |
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, ordering, radiology |
 | [materials](modules/materials.md) | formulary | opd, ot, pharmacy, stores |
 | [membership](modules/membership.md) | patients, tariff | billing, partners, pharmacy |
@@ -171,7 +172,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `ratelimit` | — | — | — |
 | `realtime` | lab, opd, radiology | auth, db, tokens | — |
 | `reminders` | — | alerts, auth, copilot, db, tokens | yes |
-| `report` | attendance, billing, lab, opd, pharmacy, radiology | db | — |
+| `report` | attendance, billing, hr, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, lab, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
 | `search` | billing, formulary, membership, opd, patients, stores, tariff | auth, config, db, events, modules, tokens | yes |
