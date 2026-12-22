@@ -1285,6 +1285,70 @@ describe("PatientDetail — #657 profile reads", () => {
     expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
   });
 
+  /** #1234 — the guardian's number, in the lane and in the drawer's Representative section. */
+  const GUARDIAN_SHOW = "POST /api/patients/p-1/guardians/g-1/mobile-shown";
+  const GUARDIAN_PATCH = "PATCH /api/patients/p-1/guardians/g-1";
+  const representative = async (): Promise<HTMLElement> => {
+    const drawer = await openEdit();
+    await within(drawer).findByText(/Sunita Kumar/);
+    return drawer.querySelector<HTMLElement>("#pf-representative")!;
+  };
+
+  it("#1234 — a number shown in the lane AND the drawer is dropped by an edit, even when the last four stay the same", async () => {
+    stubSeat({ ...OLD, ...BASE, "GET /api/patients/p-1/guardians": GUARDIANS, [GUARDIAN_SHOW]: { phone: "9998887771" }, [GUARDIAN_PATCH]: { ok: true } }, DESK);
+    renderWithProviders(<PatientDetail />);
+    const lane = await screen.findByTestId("profile-lane");
+    fireEvent.click(await within(lane).findByRole("button", { name: "Show mobile of Sunita Kumar" }));
+    await waitFor(() => expect(lane).toHaveTextContent("9998887771"));
+    expect(within(lane).queryByRole("button", { name: "Show mobile of Sunita Kumar" })).toBeNull();
+    const section = await representative();
+    fireEvent.click(within(section).getByRole("button", { name: "Show mobile of Sunita Kumar" }));
+    await waitFor(() => expect(section).toHaveTextContent("9998887771"));
+
+    fireEvent.click(within(section).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(section).getByLabelText("New mobile number"), { target: { value: "9111117771" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(within(section).queryByLabelText("New mobile number")).toBeNull());
+    expect(document.body.textContent).not.toContain("9998887771");
+    // The number alone was changed, so the number alone was sent.
+    expect(JSON.parse(fetchCalls().find((c) => c.method === "PATCH")!.body)).toEqual({ phone: "9111117771" });
+  });
+
+  it("#1234 — a refused Show says so and leaves the mask", async () => {
+    stubSeat({ ...OLD, ...BASE, "GET /api/patients/p-1/guardians": GUARDIANS }, DESK); // no route: the stub answers 404
+    renderWithProviders(<PatientDetail />);
+    const lane = await screen.findByTestId("profile-lane");
+    fireEvent.click(await within(lane).findByRole("button", { name: "Show mobile of Sunita Kumar" }));
+    expect(await within(lane).findByRole("alert")).toBeInTheDocument();
+    expect(lane).toHaveTextContent("•••••• 7771");
+    expect(document.body.textContent).not.toContain("9998887771");
+  });
+
+  it("#1234 — the tick removes the number; a server refusal shows in the panel, which stays open", async () => {
+    stubSeat({ ...OLD, ...BASE, "GET /api/patients/p-1/guardians": GUARDIANS }, DESK); // no PATCH route: refused
+    renderWithProviders(<PatientDetail />);
+    const section = await representative();
+    fireEvent.click(within(section).getByRole("button", { name: "Edit" }));
+    expect(section).toHaveTextContent("On file: •••••• 7771. Leave empty to keep it.");
+    fireEvent.click(within(section).getByRole("checkbox", { name: "Remove this number" }));
+    expect(within(section).getByLabelText("New mobile number")).toBeDisabled();
+    fireEvent.click(within(section).getByRole("button", { name: "Save changes" }));
+    expect(await within(section).findByRole("alert")).toBeInTheDocument();
+    expect(within(section).getByLabelText("New mobile number")).toBeInTheDocument();
+    expect(JSON.parse(fetchCalls().find((c) => c.method === "PATCH")!.body)).toEqual({ phone: null });
+  });
+
+  it("#1234 — a guardian with no number: no Show, the panel says none is on file and offers no removal", async () => {
+    const none = { items: [{ ...GUARDIANS.items[0]!, guardian: { ...GUARDIANS.items[0]!.guardian, phone: null } }] };
+    stubSeat({ ...OLD, ...BASE, "GET /api/patients/p-1/guardians": none }, DESK);
+    renderWithProviders(<PatientDetail />);
+    const section = await representative();
+    fireEvent.click(within(section).getByRole("button", { name: "Edit" }));
+    expect(section).toHaveTextContent("No number on file.");
+    expect(within(section).queryByRole("checkbox", { name: "Remove this number" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeInTheDocument(); // the patient's own, only
+  });
+
   it("Show: a refused POST reveals nothing; a doctor's seat is drawn no Show at all", async () => {
     stubSeat({ ...OLD, ...BASE }, DESK); // no mobile-shown route: the stub answers 404
     const first = renderWithProviders(<PatientDetail />);

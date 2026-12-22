@@ -61,6 +61,7 @@ Source: `apps/core/src/modules/patients/`
   - `correctionEnteredInError`
   - `guardianAuthorityChanged`
   - `guardianLinked`
+  - `guardianMobileChanged`
   - `identityAssuranceChanged`
   - `identityVersionMinted`
   - `patientMerged`

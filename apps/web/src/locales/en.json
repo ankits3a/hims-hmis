@@ -5402,7 +5402,7 @@
     "guardians": "Guardians",
     "addGuardian": "Add guardian",
     "endGuardian": "End",
-    "authority": "Authority",
+    "editGuardian": "Edit",
     "authMessages": "Messages",
     "authConsents": "Consents",
     "authDsr": "Data requests",
@@ -21537,6 +21537,7 @@
     }
   },
   "profile": {
+    "guardianMobile": {"label": "New mobile number", "onFile": "On file: {{number}}. Leave empty to keep it.", "none": "No number on file.", "remove": "Remove this number", "invalid": "Type a 10-digit mobile number.", "show": "Show mobile of {{name}}"},
     "showMobile": "Show",
     "card": {
       "label": "Card",
