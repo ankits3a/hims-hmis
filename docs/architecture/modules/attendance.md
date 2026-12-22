@@ -12,7 +12,7 @@ Source: `apps/core/src/modules/attendance/`
 · Notes: [MAP.md](../../../apps/core/src/modules/attendance/MAP.md)
 
 - **Depends on modules:** —
-- **Used by modules:** —
+- **Used by modules:** `hr`
 - **Kernel used:** `alerts`, `approvals`, `auth`, `config`, `db`, `desk`, `events`, `modules`, `report`, `tokens`, `workflow`
 
 ## Public API (`index.ts`), by declaring file
@@ -76,6 +76,9 @@ Source: `apps/core/src/modules/attendance/`
 - `webhook.ts`
   - `bioattendSignature(secret: string, timestamp: string, raw: Buffer): string`
   - `verifyBioattendWebhook(input: { secret: string; timestamp: string | undefined; signature: string | undefined; raw: Buffer; nowMs: number; s…`
+- `worked.ts`
+  - `workedDays(exec: Db | Tx, pins: readonly string[], from: string, to: string): Promise<Map<string, WorkedDay>>`
+  - types: `WorkedDay`
 
 ## Tables (`kernel/db/schema/attendance.ts`)
 

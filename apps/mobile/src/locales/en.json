@@ -3228,7 +3228,8 @@
       "EL": "EL",
       "CL": "CL",
       "ML": "Sick",
-      "academic": "Academic"
+      "academic": "Academic",
+      "comp_off": "Comp off"
     },
     "kind": {
       "CL": "Casual leave",

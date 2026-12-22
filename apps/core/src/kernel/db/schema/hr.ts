@@ -78,6 +78,8 @@ export const hrStaffJobs = pgTable(
     grade: text("grade"),
     designation: text("designation"),
     managerStaffId: text("manager_staff_id").references((): AnyPgColumn => hrStaff.id),
+    /** #1236 — HR's yes or no on earning overtime. Null: the default for the grade and type (`earnsOvertime`, contracts). */
+    earnsOvertime: boolean("earns_overtime"),
     reason: text("reason").notNull(),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

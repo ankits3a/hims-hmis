@@ -111,3 +111,13 @@ describe("E2.2 my leave — phone", () => {
     for (const code of ["leave_in_past", "leave_overlaps", "absence_self_approval"]) expect(refusal(en)[code]).toBe(refusal(webEn)[code]);
   });
 });
+
+// #1236 HR-9 — comp off is a balance too: every kind the server's ledger holds has a word here, in both languages.
+// `HR_LEDGER_KINDS` in packages/contracts/src/hr-leave.ts, copied: that file pulls in zod, which the app does not have.
+const LEDGER_KINDS = ["EL", "CL", "ML", "academic", "comp_off"];
+it("names every leave balance the server can send, comp off included", () => {
+  for (const words of [en, hi]) {
+    const named = words.myLeave.balanceKind as Record<string, string>;
+    for (const kind of LEDGER_KINDS) expect([kind, named[kind] ?? ""]).toEqual([kind, expect.stringMatching(/\S/)]);
+  }
+});

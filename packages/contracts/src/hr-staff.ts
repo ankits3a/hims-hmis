@@ -59,6 +59,8 @@ export const hrJoinBody = z.object({
   probationEndsOn: isoDate.nullable().optional(),
   contractEndsOn: isoDate.optional(),
   attendancePin: z.string().trim().min(1).max(40).optional(),
+  /** #1236 — HR's yes or no on earning overtime; null or absent: the default for the grade and type. */
+  earnsOvertime: z.boolean().nullable().optional(),
   /** The person is not the one whose mobile matched. */
   confirmDistinct: z.boolean().optional(),
 }).strict();
@@ -73,6 +75,8 @@ export const hrChangeBody = z.object({
   grade: z.string().min(1).max(40).nullable().optional(),
   designation: text(80).nullable().optional(),
   managerStaffId: z.string().min(1).max(40).nullable().optional(),
+  /** #1236 — absent: carried from the job in force; null: back to the default. */
+  earnsOvertime: z.boolean().nullable().optional(),
 }).strict();
 export type HrChangeBody = z.infer<typeof hrChangeBody>;
 
@@ -122,6 +126,8 @@ export type HrJobView = {
   id: string; effectiveFrom: string; employmentType: HrEmploymentType;
   departmentId: string | null; departmentName: string | null; grade: string | null; designation: string | null;
   managerStaffId: string | null; managerName: string | null; reason: string;
+  /** #1236 — HR's own yes or no; null: the default (`earnsOvertime` in `hr-overtime.ts` reads both). */
+  earnsOvertime: boolean | null;
 };
 
 export type HrStaffRow = {

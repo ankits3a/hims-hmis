@@ -8,14 +8,17 @@ import { HR_EMPLOYMENT_TYPES } from "./hr-staff";
  */
 export const HR_LEAVE_KINDS = ["EL", "CL", "ML", "academic"] as const;
 export type HrLeaveKind = (typeof HR_LEAVE_KINDS)[number];
+/** #1236 HR-9 — what the ledger holds: the four entitlements above, and comp off, which is EARNED (no rule, no opening balance). */
+export const HR_LEDGER_KINDS = [...HR_LEAVE_KINDS, "comp_off"] as const;
+export type HrLedgerKind = (typeof HR_LEDGER_KINDS)[number];
 
 /** English names, for the drawer and My leave. ML is shown as "Sick leave" (policy section 8). */
-export const HR_LEAVE_KIND_NAMES: Record<HrLeaveKind, string> = {
-  EL: "Earned leave", CL: "Casual leave", ML: "Sick leave", academic: "Academic leave",
+export const HR_LEAVE_KIND_NAMES: Record<HrLedgerKind, string> = {
+  EL: "Earned leave", CL: "Casual leave", ML: "Sick leave", academic: "Academic leave", comp_off: "Comp off",
 };
 
 export const HR_LEAVE_SOURCES = [
-  "opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list",
+  "opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list", "earned",
 ] as const;
 export type HrLeaveSource = (typeof HR_LEAVE_SOURCES)[number];
 
@@ -40,7 +43,7 @@ export type HrLeaveRuleBody = z.infer<typeof hrLeaveRuleBody>;
 
 /** `POST /hr/staff/:id/leave/adjust` — a correction by HR. The reason stays on the row, never in the event. */
 export const hrLeaveAdjustBody = z.object({
-  kind: z.enum(HR_LEAVE_KINDS),
+  kind: z.enum(HR_LEDGER_KINDS),
   days: halfDays.refine((n) => n !== 0 && Math.abs(n) <= 365, { message: "between -365 and 365, not 0" }),
   reason: z.string().trim().min(1).max(300),
 }).strict();
@@ -70,11 +73,11 @@ export type HrLeaveRuleView = {
  * "usable after N months of service" has not yet passed (EL in the first six months).
  */
 export type HrLeaveBalance = {
-  kind: HrLeaveKind; name: string; balance: number; booked: number; available: number; usableFrom: string | null;
+  kind: HrLedgerKind; name: string; balance: number; booked: number; available: number; usableFrom: string | null;
 };
 
 export type HrLeaveEntry = {
-  id: string; kind: HrLeaveKind; onDate: string; days: number; source: HrLeaveSource; absenceId: string | null;
+  id: string; kind: HrLedgerKind; onDate: string; days: number; source: HrLeaveSource; absenceId: string | null;
   period: string | null; by: { userId: string; name: string } | null; reason: string | null; createdAt: string;
 };
 
@@ -89,7 +92,7 @@ export type HrEncashListReply = { year: number; items: { staffId: string; staffC
 /** Days of leave below zero attributable to `month` (by the leave's first day), per person. */
 export type HrUnpaidReply = {
   month: string;
-  items: { staffId: string; staffCode: string; fullName: string; days: number; kinds: { kind: HrLeaveKind; days: number }[] }[];
+  items: { staffId: string; staffCode: string; fullName: string; days: number; kinds: { kind: HrLedgerKind; days: number }[] }[];
 };
 
 export const HR_LEAVE_OPENING_ERRORS = ["bad_line", "unknown_staff", "bad_kind", "bad_days", "duplicate_line", "opening_exists"] as const;

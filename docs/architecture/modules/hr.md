@@ -11,15 +11,17 @@ generated: { by: tools/arch/gen.mjs }
 Source: `apps/core/src/modules/hr/`
 · Notes: [MAP.md](../../../apps/core/src/modules/hr/MAP.md)
 
-- **Depends on modules:** `roster`
+- **Depends on modules:** `attendance`, `roster`
 - **Used by modules:** —
-- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `printing`, `tokens`
+- **Kernel used:** `alerts`, `approvals`, `auth`, `db`, `events`, `modules`, `printing`, `report`, `tokens`
 
 ## Public API (`index.ts`), by declaring file
 
 - `cases.ts`
   - `NOTICE_CASE_NEEDS_YOU`
   - `sendCaseReminders(db: Db, now: Date = new Date()): Promise<{ due: number; notified: number }>`
+- `comp-off.ts`
+  - `runCompOff(db: Db, now: Date = new Date()): Promise<{ earned: number; lapsed: number }>`
 - `errors.ts`
   - `HR_ERROR_CODES`
   - `class HrError`
@@ -43,6 +45,10 @@ Source: `apps/core/src/modules/hr/`
   - `hrLoginLinked`
   - `hrNoticeRecorded`
   - `hrOccHealthRecorded`
+  - `hrOvertimeCancelled`
+  - `hrOvertimeDecided`
+  - `hrOvertimeRead`
+  - `hrOvertimeRequested`
   - `hrPrivilegeGranted`
   - `hrPrivilegeWithdrawn`
   - `hrStaffChanged`
@@ -86,6 +92,8 @@ Source: `apps/core/src/modules/hr/`
   - `NOTICE_EXPOSURE_REPORTED`
   - `hepbView(doses: readonly Pick<DoseRow, "id" | "dose" | "givenOn">[], titres: readonly Pick<TitreRow, "id" | "valueMiu" | "testedOn">[], asO…`
   - `pepBandOf(minutes: number): HrPepBand`
+- `overtime.ts`
+  - `decideOvertime(tx: Tx, actor: Actor, id: string, body: HrOvertimeDecideBody, today: string): Promise<HrOvertimeActReply>`
 - `reminders.ts`
   - `NOTICE_CREDENTIAL_EXPIRING`
   - `sendCredentialReminders(db: Db, now: Date = new Date()): Promise<{ due: number; reminded: number; notified: number }>`
@@ -109,6 +117,7 @@ Foreign keys into: `auth`, `org`
 - `letters.controller.ts` — `/hr/letters`, `/hr/staff`
 - `me.controller.ts` — `/hr/corrections`, `/hr/me`
 - `occhealth.controller.ts` — `/hr/exposures`, `/hr/occhealth`
+- `overtime.controller.ts` — `/hr/me`, `/hr/overtime`
 - `training.controller.ts` — `/hr/staff`, `/hr/training`
 - `waiting.controller.ts` — `/admin/users`
 

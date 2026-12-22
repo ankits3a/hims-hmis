@@ -6,14 +6,14 @@ import { SubmitButton } from "../components/submit-button";
 import { adminErrorCode, adminErrorMessage } from "../lib/admin-api";
 import { adjustHrLeave, hrOpeningBalances, hrStaffLeave, myLeaveBalances, signedDays } from "../lib/hr-leave-api";
 import { showDate } from "./hr-staff-model";
-import type { HrLeaveBalance, HrLeaveKind, HrLeaveOpeningReply } from "../../../../packages/contracts/src/hr-leave";
+import type { HrLeaveBalance, HrLedgerKind, HrLeaveOpeningReply } from "../../../../packages/contracts/src/hr-leave";
 
 /**
  * #1180 HR-2 — leave balances on the web: the HR drawer's Leave section (balances, the ledger newest first,
  * Adjust for `hr.staff.manage`), the header's Opening balances upload (check first, then apply), and the
  * balances box above My leave's request form. The figures are the server's; the screen only words them.
  */
-const KINDS: readonly HrLeaveKind[] = ["EL", "CL", "ML", "academic"];
+const KINDS: readonly HrLedgerKind[] = ["EL", "CL", "ML", "academic", "comp_off"];
 
 function useErrorText(): (e: unknown) => string {
   const { t } = useTranslation();
@@ -42,7 +42,7 @@ export function LeaveSection({ id, manage, open }: { id: string; manage: boolean
   const data = useQuery({ queryKey: ["hr", "leave", id], queryFn: () => hrStaffLeave(id) });
   const [adjusting, setAdjusting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [kind, setKind] = useState<HrLeaveKind>("EL");
+  const [kind, setKind] = useState<HrLedgerKind>("EL");
   const [days, setDays] = useState("");
   const [reason, setReason] = useState("");
   const n = Number(days);
@@ -74,7 +74,7 @@ export function LeaveSection({ id, manage, open }: { id: string; manage: boolean
       {adjusting && (
         <form className="hr-form" data-testid="hr-leave-adjust-form" onSubmit={(e) => { e.preventDefault(); if (valid) void save(); }}>
           <label className="lbl">{t("hrLeave.kindLabel")}
-            <select className="in" data-testid="hr-leave-adjust-kind" value={kind} onChange={(e) => setKind(e.target.value as HrLeaveKind)}>
+            <select className="in" data-testid="hr-leave-adjust-kind" value={kind} onChange={(e) => setKind(e.target.value as HrLedgerKind)}>
               {KINDS.map((k) => <option key={k} value={k}>{t(`hrLeave.kind.${k}`)}</option>)}
             </select>
           </label>

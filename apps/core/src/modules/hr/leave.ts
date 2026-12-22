@@ -1,14 +1,15 @@
 import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
-import { HR_LEAVE_KINDS, HR_LEAVE_KIND_NAMES, newId } from "@hmis/contracts";
+import { HR_COMP_OFF, HR_LEAVE_KINDS, HR_LEAVE_KIND_NAMES, HR_LEDGER_KINDS, newId } from "@hmis/contracts";
 import { hrLeaveLedger, hrLeaveRules, hrStaff, rosterHolidays, users } from "../../kernel/db/schema";
 import { appendEvent } from "../../kernel/events/append";
 import { dutiesOf } from "../roster";
+import { compOffFree, compOffWalk } from "./comp-off-lots";
 import { addDays, addMonths, istDate, istMidnight } from "./dates";
 import { HrError } from "./errors";
 import { hrLeaveEntryWritten, hrLeaveRuleAdded } from "./events";
 import { jobsForReading } from "./staff";
 import type {
-  Actor, HrLeaveAccrual, HrLeaveBalance, HrLeaveEntry, HrLeaveKind, HrLeaveRuleBody, HrLeaveRuleView, HrLeaveSource,
+  Actor, HrLeaveAccrual, HrLeaveBalance, HrLeaveEntry, HrLeaveKind, HrLeaveRuleBody, HrLeaveRuleView, HrLeaveSource, HrLedgerKind,
 } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
 
@@ -69,7 +70,7 @@ export async function allRules(exec: Db | Tx): Promise<LeaveRule[]> {
 }
 
 /** The rule in force for a type and kind on `date`: the greatest `effective_from` on or before it. A rule of 0 days is no entitlement. */
-export function ruleFor(rules: readonly LeaveRule[], type: string | null | undefined, kind: HrLeaveKind, date: string): LeaveRule | null {
+export function ruleFor(rules: readonly LeaveRule[], type: string | null | undefined, kind: HrLedgerKind, date: string): LeaveRule | null {
   if (type === null || type === undefined) return null;
   let best: LeaveRule | null = null;
   for (const r of rules) {
@@ -96,22 +97,25 @@ export async function addLeaveRule(tx: Tx, actor: Actor, body: HrLeaveRuleBody):
 export const floorHalf = (n: number): number => Math.floor(n * 2 + 1e-9) / 2;
 export const roundHalf = (n: number): number => Math.round(n * 2) / 2;
 const sum = (xs: readonly number[]): number => Math.round(xs.reduce((a, b) => a + b, 0) * 2) / 2;
-export const isTrackedKind = (k: string): k is HrLeaveKind => (HR_LEAVE_KINDS as readonly string[]).includes(k);
+/** A kind the ledger holds: an approved leave of it takes days. */
+export const isTrackedKind = (k: string): k is HrLedgerKind => (HR_LEDGER_KINDS as readonly string[]).includes(k);
+/** A kind with an entitlement (rules, opening balances). Comp off is earned (#1236) and is not one. */
+export const isEntitledKind = (k: string): k is HrLeaveKind => (HR_LEAVE_KINDS as readonly string[]).includes(k);
 
 // ─────────────────────────────────────────── the ledger ───────────────────────────────────────────
 
 type LedgerRow = typeof hrLeaveLedger.$inferSelect;
 export type Entry = {
-  id: string; staffId: string; kind: HrLeaveKind; onDate: string; days: number; source: HrLeaveSource; absenceId: string | null;
+  id: string; staffId: string; kind: HrLedgerKind; onDate: string; days: number; source: HrLeaveSource; absenceId: string | null;
   period: string | null; by: string; reason: string | null; createdAt: Date;
 };
 const entryOf = (r: LedgerRow): Entry => ({
-  id: r.id, staffId: r.hrStaffId, kind: r.kind as HrLeaveKind, onDate: r.onDate, days: Number(r.days), source: r.source as HrLeaveSource,
+  id: r.id, staffId: r.hrStaffId, kind: r.kind as HrLedgerKind, onDate: r.onDate, days: Number(r.days), source: r.source as HrLeaveSource,
   absenceId: r.absenceId, period: r.period, by: r.by, reason: r.reason, createdAt: r.createdAt,
 });
 
 export type NewEntry = {
-  staffId: string; kind: HrLeaveKind; onDate: string; days: number; source: HrLeaveSource;
+  staffId: string; kind: HrLedgerKind; onDate: string; days: number; source: HrLeaveSource;
   absenceId?: string | null; period?: string | null; reason?: string | null;
 };
 
@@ -144,7 +148,7 @@ export async function entriesOf(exec: Db | Tx, staffIds: readonly string[] | nul
 }
 
 /** The sum of the rows dated on or before `date` (all rows when `date` is null). */
-export function balanceAt(entries: readonly Entry[], kind: HrLeaveKind, date: string | null): number {
+export function balanceAt(entries: readonly Entry[], kind: HrLedgerKind, date: string | null): number {
   return sum(entries.filter((e) => e.kind === kind && (date === null || e.onDate <= date)).map((e) => e.days));
 }
 
@@ -158,7 +162,7 @@ export function usableFromOf(rule: LeaveRule | null, joiningDate: string): strin
  * rows of, in the policy's order. `booked` is approved leave dated after `asOf`.
  */
 export function balancesOf(entries: readonly Entry[], rules: readonly LeaveRule[], type: string | null, joiningDate: string, asOf: string): HrLeaveBalance[] {
-  const kinds = HR_LEAVE_KINDS.filter((k) => ruleFor(rules, type, k, asOf) !== null || entries.some((e) => e.kind === k));
+  const kinds = HR_LEDGER_KINDS.filter((k) => ruleFor(rules, type, k, asOf) !== null || entries.some((e) => e.kind === k));
   return kinds.map((kind) => {
     const balance = balanceAt(entries, kind, asOf);
     const booked = -sum(entries.filter((e) => e.kind === kind && e.onDate > asOf && (e.source === "taken" || e.source === "returned")).map((e) => e.days));
@@ -171,13 +175,14 @@ export function balancesOf(entries: readonly Entry[], rules: readonly LeaveRule[
  * The days below zero that each `taken` row pushed its kind's balance to, walking the person's rows in date
  * order (on one date, credits before leave). A taken row that has been returned, and its return, are left
  * out: a cancelled leave never was. Before the kind is usable (EL in the first six months) the balance the
- * leave draws on counts as no more than zero. Keyed by the taken row's id.
+ * leave draws on counts as no more than zero. Comp off (#1236) counts only the days still good on the leave's
+ * date (`comp-off-lots.ts`). Keyed by the taken row's id.
  */
-export function belowZeroByTaken(entries: readonly Entry[], usableFrom: (kind: HrLeaveKind) => string | null): Map<string, number> {
+export function belowZeroByTaken(entries: readonly Entry[], usableFrom: (kind: HrLedgerKind) => string | null): Map<string, number> {
   const returned = new Set(entries.filter((e) => e.source === "returned").map((e) => e.absenceId));
   const live = entries.filter((e) => !(e.absenceId !== null && returned.has(e.absenceId)));
   const order = (e: Entry): number => (e.source === "taken" ? 1 : 0);
-  const out = new Map<string, number>();
+  const out = compOffWalk(entries).short;
   for (const kind of HR_LEAVE_KINDS) {
     const rows = live.filter((e) => e.kind === kind)
       .sort((a, b) => (a.onDate !== b.onDate ? (a.onDate < b.onDate ? -1 : 1) : order(a) - order(b) || a.createdAt.getTime() - b.createdAt.getTime()));
@@ -195,13 +200,23 @@ export function belowZeroByTaken(entries: readonly Entry[], usableFrom: (kind: H
 }
 
 /** What a leave of `days` would go beyond: the balance of every row (approved leave ahead included), at most zero before the kind is usable. */
-export function beyondFor(entries: readonly Entry[], kind: HrLeaveKind, days: number, usableFrom: string | null, from: string): { balance: number; beyond: number } {
+export function beyondFor(entries: readonly Entry[], kind: HrLedgerKind, days: number, usableFrom: string | null, from: string): { balance: number; beyond: number } {
   const balance = balanceAt(entries, kind, null);
+  if (kind === HR_COMP_OFF) return { balance, beyond: Math.max(0, sum([days, -compOffFree(entries, from)])) };
   const available = usableFrom !== null && from < usableFrom ? Math.min(balance, 0) : balance;
   return { balance, beyond: Math.max(0, sum([days, -Math.max(available, 0)])) };
 }
 
 // ─────────────────────────────────────────── counting a leave ───────────────────────────────────────────
+
+/** The hospital's own holidays for everyone, `from` to `to` (see {@link countLeaveDays}; comp off reads them too, #1236). */
+export async function hospitalHolidays(exec: Db | Tx, from: string, to: string): Promise<Set<string>> {
+  const rows = await (exec as Db).select({ istDate: rosterHolidays.istDate }).from(rosterHolidays).where(and(
+    gte(rosterHolidays.istDate, from), lte(rosterHolidays.istDate, to), ne(rosterHolidays.kind, "restricted"),
+    sql`cardinality(${rosterHolidays.appliesTo}) = 0`,
+  ));
+  return new Set(rows.map((h) => h.istDate));
+}
 
 /**
  * THE DAYS A LEAVE TAKES: every calendar day from `from` to `to`, less the hospital's holidays and less
@@ -218,12 +233,7 @@ export async function countLeaveDays(exec: Db | Tx, userId: string | null, from:
   if (to < from) return 0;
   const dates: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
-  const skip = new Set<string>();
-  const holidays = await (exec as Db).select({ istDate: rosterHolidays.istDate }).from(rosterHolidays).where(and(
-    gte(rosterHolidays.istDate, from), lte(rosterHolidays.istDate, to), ne(rosterHolidays.kind, "restricted"),
-    sql`cardinality(${rosterHolidays.appliesTo}) = 0`,
-  ));
-  for (const h of holidays) skip.add(h.istDate);
+  const skip = await hospitalHolidays(exec, from, to);
   if (userId !== null) {
     for (const duty of await dutiesOf(exec, userId, istMidnight(from), istMidnight(addDays(to, 1)))) {
       if (duty.kind !== "off") continue;

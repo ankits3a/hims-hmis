@@ -13,6 +13,7 @@ import { LeaveSection } from "./hr-leave";
 import { LettersSection } from "./hr-staff-letters";
 import { TrainingSection } from "./hr-staff-training";
 import { HR_EXIT_NOW_REASONS, HR_GENDERS_WEB, HR_GRADES, HR_NOTICE_REASONS, HR_TYPES, initials, istToday, showDate } from "./hr-staff-model";
+import { earnsOvertime } from "../../../../packages/contracts/src/hr-overtime";
 import type { HrChecklistItemView, HrDetailsBody, HrJobView, HrStaffRecord } from "../../../../packages/contracts/src/hr-staff";
 
 type Act = "change" | "details" | "confirm" | "pin" | "notice" | "exitNow" | null;
@@ -202,6 +203,7 @@ function JobLines({ job }: { job: HrJobView }): React.ReactElement {
       {job.designation !== null && <KV k={t("hrStaff.designation")} v={job.designation} />}
       {job.grade !== null && <KV k={t("hrStaff.grade")} v={t(`hrStaff.grades.${job.grade}`)} />}
       {job.managerName !== null && <KV k={t("hrStaff.manager")} v={job.managerName} />}
+      <KV k={t("hrOvertime.earns")} v={t(earnsOvertime(job) ? "hrOvertime.yes" : "hrOvertime.no")} />
     </>
   );
 }
@@ -267,6 +269,7 @@ function ChangeForm({ departments, selfId, onSubmit, onCancel }: {
   const [grade, setGrade] = useState("");
   const [type, setType] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+  const [overtime, setOvertime] = useState("");
   const [manager, setManager] = useState<{ id: string; name: string } | null>(null);
   return (
     <form className="hr-form" data-testid="hr-change-form" onSubmit={(e) => {
@@ -278,6 +281,7 @@ function ChangeForm({ departments, selfId, onSubmit, onCancel }: {
         ...(type === "" ? {} : { employmentType: type as (typeof HR_TYPES)[number] }),
         ...(departmentId === "" ? {} : { departmentId }),
         ...(manager === null ? {} : { managerStaffId: manager.id }),
+        ...(overtime === "" ? {} : { earnsOvertime: overtime === "default" ? null : overtime === "yes" }),
       });
     }}>
       <p className="hint" style={{ margin: 0 }}>{t("hrStaff.changeHint")}</p>
@@ -300,6 +304,14 @@ function ChangeForm({ departments, selfId, onSubmit, onCancel }: {
         <select className="in" value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">{t("hrStaff.unchanged")}</option>
           {HR_TYPES.map((k) => <option key={k} value={k}>{t(`hrStaff.types.${k}`)}</option>)}
+        </select>
+      </label>
+      <label className="lbl">{t("hrOvertime.earns")}
+        <select className="in" data-testid="hr-change-overtime" value={overtime} onChange={(e) => setOvertime(e.target.value)}>
+          <option value="">{t("hrStaff.unchanged")}</option>
+          <option value="yes">{t("hrOvertime.yes")}</option>
+          <option value="no">{t("hrOvertime.no")}</option>
+          <option value="default">{t("hrOvertime.byGrade")}</option>
         </select>
       </label>
       <label className="lbl">{t("hrStaff.reason")}<input className="in" required maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>

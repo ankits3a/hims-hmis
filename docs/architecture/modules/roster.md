@@ -196,9 +196,11 @@ Source: `apps/core/src/modules/roster/`
   - `decideLeave(tx: Tx, actor: Actor, absenceId: string, input: { approve: boolean; note?: string | null }): Promise<void>`
   - `fileOwnLeave(tx: Tx, actor: Actor, input: FileLeaveInput, via: RosterVia = "direct"): Promise<{ absenceId: string }>`
   - `homeDepartmentOf(exec: Db | Tx, userId: string, at: Date): Promise<string | null>`
+  - `homeDepartmentsOf(exec: Db | Tx, userIds: readonly string[], at: Date): Promise<Map<string, string>>`
   - `leaveDeciders(exec: Db | Tx, departmentId: string | null, exceptUserId: string): Promise<string[]>`
   - `leaveForAlert(exec: Db | Tx, absenceId: string): Promise<LeaveForAlert | null>`
   - `leaveToDecide(exec: Db | Tx, actor: Actor): Promise<LeaveToDecideView[]>`
+  - `mayDecideLeave(exec: Db | Tx, actor: Actor, departmentId: string | null): Promise<boolean>`
   - `myLeave(exec: Db | Tx, actor: Actor): Promise<MyLeaveView[]>`
   - types: `FileLeaveInput`, `LeaveForAlert`, `LeaveStatus`, `LeaveToDecideView`, `MyLeaveView`, `SelfLeaveKind`
 - `manifest.ts`

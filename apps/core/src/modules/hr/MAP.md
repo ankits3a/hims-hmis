@@ -1,10 +1,10 @@
 ---
 type: module-notes
 title: "hr — module notes"
-description: "The HR module at a glance (HR-0..HR-7 + follow-ups #1200 #1205), then the why and traps per slice: staff record, credentials, leave, training, My HR, letters, case files, occupational health."
+description: "The HR module at a glance (HR-0..HR-7, HR-9 + follow-ups #1200 #1205), then the why and traps per slice: staff record, credentials, leave, training, My HR, letters, case files, occupational health, overtime and comp off."
 resource: apps/core/src/modules/hr
 tags: [hr]
-generated: { by: agent:claude, at: 2026-12-16 }
+generated: { by: agent:claude, at: 2026-12-22 }
 verified: []
 stale_after: 2027-03-10
 ---
@@ -21,7 +21,7 @@ so the list's filtering lives only in `staff.ts`. Admin → Users shows "Waiting
 sends `hrStaffId` with `POST /admin/users`. The list reply's `departments` are the ACTIVE org departments (for the
 filter and the New staff picker), not only the ones in use.
 
-## 0. At a glance — every slice (as of 2026-12-16)
+## 0. At a glance — every slice (as of 2026-12-22)
 
 Start here. Section numbers below are the per-slice WHY and traps. Payroll is NOT here: it is outsourced and HMIS will
 only read it from the bioattend API (owner 2026-12-10, decision 0110; HR-8 spec #1186, blocked on the vendor's API).
@@ -39,6 +39,7 @@ The programme state (PRs, lanes, staging, what the owner still owes) is NOT in t
 | HR-6 case files | #1184 | `hr_cases`, `hr_case_steps`, `hr_case_reads` | `cases` (+ `:id`, `:id/steps`, `people`) | `/hr/cases` | 10 |
 | HR-7 occupational health | #1185 | `hr_hepb_doses`, `hr_hepb_titres`, `hr_exposures`, `hr_health_checks` | `occhealth/due`, `occhealth/staff/:id` (+ `hepb-doses`, `titres`, `checks`), `occhealth/exposures/:id`, `exposures/report` | `/hr/occhealth`; My HR report card | 11 |
 | Follow-ups | #1200, #1205 | — | `me/health` (own due dates only) | My HR Health card; phone report + Health cards | 12 |
+| HR-9 overtime, comp off | #1236 | `hr_overtime_requests`; `hr_staff_jobs.earns_overtime`; ledger kind `comp_off`, source `earned` | `me/overtime` (+ `:id/cancel`), `overtime` (+ `csv`, `to-decide`, `people`, `:id/decide`) | `/hr/overtime`; My leave; job forms | 13 |
 
 - **Permissions → roles** (`scripts/seed-roles.ts`): `hr.staff.read` + `hr.staff.manage` → `hr_head` (exactly these
   plus `attendance.all.read`; spec #1178 D1 pins it). `hr.grievance.manage` → `grievance_committee`;
@@ -47,7 +48,7 @@ The programme state (PRs, lanes, staging, what the owner still owes) is NOT in t
   roles (a login holds several roles). `hr_payroll` reads attendance only. Salary is never stored here.
 - **Worker jobs** (`kernel/worker/jobs.ts`): `closeAccessDue` (closes logins at 23:59 IST on the last working day),
   `sendCredentialReminders` (daily; also runs the case-file clock reminders), `accrueLeave` (1st of the month),
-  `closeLeaveYear` (1 January). Each has an `alerts.yml` liveness term (alerts-parity).
+  `closeLeaveYear` (1 January), `runCompOff` (daily 02:30: comp off earned and lapsed). Each has an `alerts.yml` liveness term (alerts-parity).
 - **Notice kinds** (`kernel/notify/reach.ts`, `kernel/push/phone-push.ts`): `hr_duties_to_cover`,
   `hr_credential_expiring`, `hr_correction_request`, `hr_correction_decided`, `hr_case_needs_you` (empty body),
   `hr_exposure_reported` (name + call-back only; `now` lane).
@@ -58,7 +59,8 @@ The programme state (PRs, lanes, staging, what the owner still owes) is NOT in t
 - **Cross-module seams:** roster owns credentials and duties (`recordCredentialForHr`, `verifyCredentialForHr`,
   `holdsCredential`, `onDutyNow` through roster's `index.ts`); attendance owns the machine PIN feed; roster owns leave requests and approvals —
   ROSTER → HR: `roster.absence_approved` writes a `taken` ledger row and `roster.absence_cancelled` a `returned` one,
-  consumed by `hrLeaveConsumer` (`leave-jobs.ts`).
+  consumed by `hrLeaveConsumer` (`leave-jobs.ts`). HR reads who decides leave (`mayDecideLeave`, `homeDepartmentsOf`)
+  from roster and the worked day (`workedDays`) from attendance, for overtime and comp off.
 
 ## 1. Purpose
 One record per person who works here, with or without a login and with or without an attendance pin: college
@@ -309,3 +311,32 @@ Specs: `docs/specs/1200-hr-bls-training-credential.md`, `docs/specs/1205-hr-expo
 - Web: `Health` in `apps/web/src/screens/my-hr.tsx` (keys `myHr.health.*`). Phone: `ReportExposure`, `HealthCard` and
   `healthLines` in `apps/mobile/src/screens/my-hr.tsx`; both reads happen on the My HR screen only, never on home, so
   the home's pinned sign-in reads (`apps/mobile/__tests__/flow.test.tsx`) are unchanged.
+
+## 13. HR-9 (#1236) — overtime and comp off, in hours and days
+Spec: `docs/specs/1236-hr-overtime-comp-off.md` (D1..D7). Contracts: `packages/contracts/src/hr-overtime.ts`. No money anywhere.
+- `overtime.ts` — ask, enter, decide, cancel, the reads and the month. `overtime-hours.ts` — shift length and payable
+  hours in whole MINUTES (the machine's 8.83 h is 8 h 50 min; decimal arithmetic loses the exact half hour).
+  `comp-off-lots.ts` — pure walk of the `comp_off` rows, day by day. `comp-off.ts` — the job `runCompOff`.
+- Who earns: `earnsOvertime(job)` (contracts): HR's yes/no on the job row, else the grade default. Checked on the job in
+  force on the SHIFT date, when asked and again when approved.
+- Who decides: roster's `mayDecideLeave` on `department_id`, fixed on the request when filed (`homeDepartmentOf`; a
+  person with no login: the HR job's department). No permission guards these routes; the function is the guard.
+- The month list needs `attendance.all.read` AND the role (`readsOvertimeMonth`): locked checks pin those roles'
+  permissions, so none could be added. The web cannot see roles: the owner, the MS and the committee see the nav row and
+  get one sentence.
+- The month's comp-off rows are the ledger's movements by `on_date`, in its sign (earned, taken, lapsed, lapse taken
+  back, adjusted). A leave taken back drops out of its month, also when it is taken back after that month was sent.
+- Payable hours are never stored; a late punch corrects them. `why` says why a row pays 0.
+- Off or holiday: the attendance roster's `off`/`holiday`, the machine's day status, the attendance holiday list, or
+  `roster_holidays` (everyone's, not `restricted`). HMIS's own duty roster is not asked.
+- Comp off is a LEDGER kind (`HR_LEDGER_KINDS`), not an entitlement (`HR_LEAVE_KINDS`): no rule, no opening balance, no
+  year end. HR may adjust it; an added day has its own 60 days.
+- One `earned` row per date, never corrected, so a half day waits until the day is closed or two days old: a night
+  shift's row is only part-filled on the next morning. A wrong day after that is an HR adjustment.
+- Lapse: `lapsesDue` compares what the walk says is unused with what has lapsed and writes the difference (period = the
+  day worked, then `#2`…), so a leave returned after day 60 lapses once and a leave approved late takes the lapse back.
+- Trap: comp-off absences approved before this went live have no `taken` row (the consumer had passed them); cancelling
+  one returns nothing.
+- Web: `apps/web/src/screens/hr-overtime.tsx`, `apps/web/src/screens/overtime-requests.tsx` (inside `apps/web/src/screens/my-leave.tsx`) over
+  `apps/web/src/lib/hr-overtime-api.ts`. "To decide" merges two calls, because roster cannot read hr. No phone screen (only the balance's
+  name, `myLeave.balanceKind.comp_off`), no notices.

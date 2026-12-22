@@ -1,0 +1,20 @@
+/* #1236 HR-9 — the Overtime month list, on admin-users.css and hr-staff.css. */
+.au.hr .ot-grid { display: grid; grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.7fr) 80px 130px 90px 100px; gap: 12px; align-items: center; padding: 0 16px; }
+.au.hr .ot-row { min-height: 54px; padding-top: 6px; padding-bottom: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+.au.hr .ot-row .ot-status { align-items: flex-start; }
+.au.hr .ot-n { text-align: right; font-variant-numeric: tabular-nums; }
+.au.hr .ot-n i { display: none; }
+.au.hr .ot-n.none { color: var(--dim); }
+.au.hr .ot-month { display: flex; align-items: center; gap: 6px; }
+.au.hr .ot-month span { min-width: 130px; text-align: center; font-weight: 600; font-size: 14px; }
+.au.hr .ot-month button { width: 36px; height: 36px; padding: 0; }
+@media (max-width: 640px) {
+  .au.hr .ot-grid.au-colhead { display: none; }
+  .au.hr .ot-month { flex: 1 1 100%; justify-content: space-between; }
+  .au.hr .ot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 12px; }
+  .au.hr .ot-row .ot-date { text-align: right; align-self: start; }
+  .au.hr .ot-row .ot-status { grid-column: 1 / -1; }
+  .au.hr .ot-n { text-align: left; }
+  .au.hr .ot-n i { display: inline; font-style: normal; color: var(--dim); margin-right: 6px; }
+  .au.hr .ot-row .ot-n.none { display: none; }
+}

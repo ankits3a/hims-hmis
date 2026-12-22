@@ -34,7 +34,7 @@ import {
 import { sweepOverdueQa } from "../../modules/aerb";
 import { routingChooserFor, runAliasJob, runDeskRoutingLearning, runFlowLearning } from "../../modules/opd";
 import { syncAttendance } from "../../modules/attendance";
-import { accrueLeave, closeAccessDue, closeLeaveYear, sendCredentialReminders } from "../../modules/hr";
+import { accrueLeave, closeAccessDue, closeLeaveYear, runCompOff, sendCredentialReminders } from "../../modules/hr";
 import { collectResourceKinds } from "../resources/kinds";
 import type { AppConfig } from "../config";
 import type { Scheduler } from "./scheduler";
@@ -77,6 +77,8 @@ const HR_CREDENTIAL_REMINDERS_IST = "07:00";
 const HR_LEAVE_ACCRUAL_IST = "01:00";
 /** HR-2 (#1180) — the leave year end (works on 1 January only), after the accrual has credited December. */
 const HR_LEAVE_YEAR_END_IST = "02:00";
+/** HR-9 (#1236) — comp off earned and lapsed, after the attendance sync's nightly re-read (01:30–02:00). */
+const HR_COMP_OFF_IST = "02:30";
 // Plan 11a D6: an hour after the new month's partitions exist and well inside the quiet window —
 // a partition DROP takes ACCESS EXCLUSIVE on `events`, which is not a lock to take during a
 // clinic. Like its neighbours it is a code constant, not a deployment knob: WHAT retention does
@@ -803,5 +805,15 @@ export function registerAllJobs(
     name: "closeLeaveYear",
     dailyIst: HR_LEAVE_YEAR_END_IST,
     run: async (now) => { await closeLeaveYear(db, now); },
+  });
+  /**
+   * HR-9 (#1236) — COMP OFF at 02:30 IST: one `earned` ledger row per person for each of the last 7 days worked
+   * on a day off or a holiday, and one `lapse` on the 61st day for what was not used. A ledger period per day
+   * worked makes a second run write nothing.
+   */
+  scheduler.register({
+    name: "runCompOff",
+    dailyIst: HR_COMP_OFF_IST,
+    run: async (now) => { await runCompOff(db, now); },
   });
 }

@@ -14,4 +14,6 @@ export { CONFIRM_REASONS, DAY_WORDS, KNOWN_STATUSES, dayWord, selfWord } from ".
 export type { ConfirmReason, DayWord, SelfWord } from "./reads";
 export { NOTICE_MEETING_REQUEST, NOTICE_REQUEST_CLOSED, REQUEST_STATUSES } from "./requests";
 export type { RequestStatus } from "./requests";
+export { workedDays } from "./worked";
+export type { WorkedDay } from "./worked";
 export * from "./events";

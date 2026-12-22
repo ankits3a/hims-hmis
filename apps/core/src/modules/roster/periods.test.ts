@@ -442,6 +442,7 @@ describe("roster — periods, the publication gate and amendments (R2)", () => {
       fairnessOf: "rows in, counts out",
       holdsCredential: "an `at`; a read",
       homeDepartmentOf: "an `at` (the leave's first day); a read",
+      homeDepartmentsOf: "an `at`; the same read for many people (#1236)",
       hoursCarried: "a window",
       istDateOfInstant: "an instant, answering which DAY",
       istMidnightUtc: "a date string, answering which INSTANT",
