@@ -5,6 +5,7 @@ import { defineEvent } from "@hmis/contracts";
  * The NINE catalog names this plan mints (§10.6 — P1 + pass-7 + pass-8 entries), module
  * "patients". No other event name may be emitted by this module in this plan; abha.linked
  * belongs to the real ABDM linking flow (later plan) — ABHA field edits ride patient.updated.
+ * Added since: guardian.mobile_changed (#1234).
  */
 const MODULE = "patients";
 
@@ -82,6 +83,22 @@ export const guardianAuthorityChanged = defineEvent(
     guardianId: z.string().min(1),
     reason: z.enum(["update", "ended", "majority"]),
     authority: authoritySchema, // the EFFECTIVE authority after the change (all-false for ended/majority)
+  }),
+);
+
+/**
+ * #1234 — a guardian's mobile was corrected or removed. Its own event: a guardian is not a field of
+ * the patient row (`patient.updated`), and a new number is not a change of authority. Both numbers
+ * are whole, as `patient.updated` keeps them for the patient's own mobile.
+ */
+export const guardianMobileChanged = defineEvent(
+  "guardian.mobile_changed",
+  MODULE,
+  z.object({
+    patientId: z.string().min(1),
+    guardianId: z.string().min(1),
+    from: z.string().nullable(),
+    to: z.string().nullable(),
   }),
 );
 

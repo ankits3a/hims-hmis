@@ -125,6 +125,39 @@ describe("guardians", () => {
     expect(majorPayload.authority).toEqual(NO_AUTHORITY);
   });
 
+  /** #1234 — the mobile's own event. */
+  async function mobileEventsFor(guardianId: string): Promise<{ from: string | null; to: string | null }[]> {
+    const rows = await db.select().from(events).where(eq(events.name, "guardian.mobile_changed"));
+    return rows.map((e) => e.payload as { guardianId: string; from: string | null; to: string | null })
+      .filter((p) => p.guardianId === guardianId).map(({ from, to }) => ({ from, to }));
+  }
+
+  it("#1234 — removing and adding a mobile event from/to with null; a patch with authority beside it events both", async () => {
+    const { patientId, guardianId } = await minorWithGuardian(dobAged(10));
+    const patch = (p: Parameters<typeof updateGuardianAuthority>[3]) =>
+      withTx(db, (tx) => updateGuardianAuthority(tx, clerk, guardianId, p, patientId));
+    await patch({ phone: null });
+    await patch({ phone: null });
+    expect(await mobileEventsFor(guardianId)).toEqual([{ from: "9800000000", to: null }]);
+    expect(await authorityEventsFor(guardianId)).toHaveLength(0);
+
+    await patch({ phone: "9800000001", dsr: true });
+    expect(await mobileEventsFor(guardianId)).toHaveLength(2);
+    expect(await mobileEventsFor(guardianId)).toContainEqual({ from: null, to: "9800000001" });
+    expect(await authorityEventsFor(guardianId)).toHaveLength(1);
+  });
+
+  it("#1234 — two desks correcting one mobile at once: the second event's `from` is the first one's `to`", async () => {
+    const { patientId, guardianId } = await minorWithGuardian(dobAged(10));
+    await Promise.all(["9800000002", "9800000003"].map((phone) =>
+      withTx(db, (tx) => updateGuardianAuthority(tx, clerk, guardianId, { phone }, patientId))));
+    const evs = await mobileEventsFor(guardianId);
+    expect(evs).toHaveLength(2);
+    const first = evs.find((e) => e.from === "9800000000")!;
+    const second = evs.find((e) => e !== first)!;
+    expect(second.from).toBe(first.to);
+  });
+
   it("sweepGuardianMajority flips exactly the majored guardians, events each, and is idempotent", async () => {
     await minorWithGuardian(dobAged(10)); // stays
     const turned18 = await minorWithGuardian(dobAged(18)); // flips (birthday today)

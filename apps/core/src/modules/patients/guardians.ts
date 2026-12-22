@@ -4,7 +4,7 @@ import type { Actor } from "@hmis/contracts";
 import { appendEvent } from "../../kernel/events/append";
 import { patientGuardians, patients } from "../../kernel/db/schema";
 import { withTx } from "../../kernel/db/client";
-import { guardianAuthorityChanged, guardianLinked } from "./events";
+import { guardianAuthorityChanged, guardianLinked, guardianMobileChanged } from "./events";
 import { MAJORITY_AGE_YEARS, yearsBetween } from "./types";
 import { PatientError } from "./uhid";
 import type { GuardianInput, PatientRow } from "./registration";
@@ -122,6 +122,10 @@ export async function linkGuardian(
  * WASA L-05 — `patientId` (on this and on `endGuardian`) is the CANONICAL id of the patient in the
  * route's path, already resolved through `getPatient` (merge chain + sealed-record gate). A guardian
  * of anybody else is `guardian_not_found` — the same 404 as a missing id — and nothing is written.
+ *
+ * #1234 — a changed `phone` writes `guardian.mobile_changed` with the old and new number; the row is
+ * read under a lock so the old number is the one this write replaced. A patch of the phone alone is
+ * no change of authority, so it writes no `guardian.authority_changed`.
  */
 export async function updateGuardianAuthority(
   tx: Tx,
@@ -136,7 +140,7 @@ export async function updateGuardianAuthority(
   patientId: string,
 ): Promise<void> {
   if (actor.type !== "user") throw new PatientError("user_actor_required");
-  const rows = await tx.select().from(patientGuardians).where(eq(patientGuardians.id, guardianId));
+  const rows = await tx.select().from(patientGuardians).where(eq(patientGuardians.id, guardianId)).for("update");
   const guardian = rows[0];
   if (!guardian || guardian.patientId !== patientId) {
     throw new PatientError("guardian_not_found", `unknown guardian ${guardianId}`);
@@ -153,6 +157,9 @@ export async function updateGuardianAuthority(
   if (patch.validTo !== undefined) set.validTo = patch.validTo;
   if (patch.consentNote !== undefined) set.consentNote = patch.consentNote;
   if (Object.keys(set).length === 0) return;
+  const mobileChanged = patch.phone !== undefined && patch.phone !== guardian.phone;
+  const onlyPhone = Object.keys(set).every((k) => k === "phone");
+  if (onlyPhone && !mobileChanged) return;
 
   const updated = await tx
     .update(patientGuardians)
@@ -160,6 +167,18 @@ export async function updateGuardianAuthority(
     .where(and(eq(patientGuardians.id, guardianId), eq(patientGuardians.status, "active")))
     .returning();
   if (updated.length === 0) throw new PatientError("guardian_not_active", "guardian changed concurrently");
+
+  if (mobileChanged) {
+    await appendEvent(
+      tx,
+      guardianMobileChanged.make({
+        actor,
+        patientId: guardian.patientId,
+        payload: { patientId: guardian.patientId, guardianId, from: guardian.phone, to: patch.phone ?? null },
+      }),
+    );
+  }
+  if (onlyPhone) return;
 
   const patientRows = await tx.select().from(patients).where(eq(patients.id, guardian.patientId));
   await appendEvent(
