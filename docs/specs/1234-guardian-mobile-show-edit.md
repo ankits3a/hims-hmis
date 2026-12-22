@@ -1,11 +1,13 @@
 ---
 issue: 1234
-status: approved
+status: built
 approved: 2026-12-22
 ---
 # SPEC — Patient profile: see and correct a guardian's mobile (#1234)
 
 Status: APPROVED 2026-12-22 by the owner ("Yes go ahead"), with the defaults below.
+
+Built 2026-12-22: the masked list, the logged Show in the lane and in Edit details, and the mobile box in the guardian's edit panel.
 
 ## What
 

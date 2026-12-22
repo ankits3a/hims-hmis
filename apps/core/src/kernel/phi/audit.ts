@@ -24,6 +24,8 @@ export type PhiSurface =
    * Their own names, so the access log tells the profile apart from the merge review's Show.
    */
   | "patient.profile_mobile" | "patient.profile_alias"
+  /** #1234 — the logged "Show" of a GUARDIAN's mobile on the profile: another person's number, so not `patient.profile_mobile`. */
+  | "patient.guardian_mobile"
   /** #849 — the alias variant of the patient card (`GET /patients/:id/qr/alias`): alias, UHID, gender, the signed QR. */
   | "patient.card_alias"
   /** #852 — billing's alias read of a sealed record's bills (`billing/bills-alias.ts`): date, number, status only. */

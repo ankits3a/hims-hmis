@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { TeleMark } from "../components/tele-mark";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ import { abhaCapability, getPatientDocument, listPatientDocuments } from "../lib
 import { completeAllergen, listDepartments, listDoctors, listPatientAppointmentsAll, patientTimeline } from "../lib/opd-api";
 import type { WireAllergenHit, WireAppointment, WireTimelineItem } from "../lib/opd-api";
 import { VisitCard } from "./desk-one/visit-card";
-import { slotClock, upcomingOf } from "../lib/appointment-view";
+import { slotClock, telePhoneOf, upcomingOf } from "../lib/appointment-view";
 import { listDues, listInvoicesFor } from "../lib/billing-api";
 import { fetchPatientDispenses, fetchPatientImaging, fetchPatientResults } from "../lib/brief-history";
 import { reportsForPatient } from "../lib/lab-api";
@@ -857,6 +857,8 @@ function AllergiesSection({ patientId }: { patientId: string }): React.ReactElem
   );
 }
 
+const SHOW_STYLE = { marginLeft: 6, background: "none", border: 0, padding: 0, cursor: "pointer", fontFamily: "'IBM Plex Sans'", color: "var(--green)", fontWeight: 600, fontSize: 11.5 } as const;
+
 /* ——— Guardians / representative: computed effectiveAuthority (never the stored flags), add/end ——— */
 
 function AuthorityBadge({ label, on }: { label: string; on: boolean }): React.ReactElement {
@@ -919,27 +921,139 @@ function AddGuardianDialog({ patientId, open, onOpenChange }: { patientId: strin
   );
 }
 
-function GuardianCard({ patientId, item }: { patientId: string; item: GuardianItem }): React.ReactElement {
+/**
+ * #1234 — a guardian's number, the same way the patient's own is drawn: last four, and "Show" for the
+ * seats whose job is to call. Show posts the logged act first and draws only what it returned.
+ */
+function GuardianMobile({ patientId, guardianId, name, masked }: { patientId: string; guardianId: string; name: string; masked: string }): React.ReactElement {
+  const { t } = useTranslation();
+  const { can } = useAuth();
+  const [shown, setShown] = useState<{ phone: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const show = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      setShown(await api<{ phone: string | null }>("POST", `/patients/${patientId}/guardians/${guardianId}/mobile-shown`));
+    } catch (e) {
+      setError(refusal(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span data-testid="guardian-mobile">
+      <span className="mo">{shown === null ? maskMobile(masked) : shown.phone ?? "—"}</span>
+      {shown === null && (can("patients.register") || can("billing.receipt.record")) && (
+        <button type="button" className="pf-show" aria-label={t("profile.guardianMobile.show", { name })} disabled={busy} onClick={() => void show()} style={SHOW_STYLE}>
+          {t("profile.showMobile")}
+        </button>
+      )}
+      {error !== null && <span role="alert" style={{ display: "block", color: "var(--red)" }}>{error}</span>}
+    </span>
+  );
+}
+
+/**
+ * The lane and the drawer each hold their own shown number, and two numbers can share a last four.
+ * So a saved change moves the KEY of both (`keyOf`), which drops whatever either had revealed.
+ */
+type GuardianMobiles = { keyOf: (g: GuardianItem["guardian"]) => string; changed: () => void };
+function useGuardianMobiles(): GuardianMobiles {
+  const [version, setVersion] = useState(0);
+  return { keyOf: (g) => `${g.id}:${g.phone ?? ""}:${version}`, changed: () => setVersion((v) => v + 1) };
+}
+
+type GuardianPatch = { messages?: boolean; consents?: boolean; dsr?: boolean; bills?: boolean; validTo?: string | null; phone?: string | null };
+
+/** Mounted while open, so it always opens on the saved values with an empty mobile box. Sends only what was changed. */
+function GuardianEditPanel({ guardian: g, busy, error, onSave }: {
+  guardian: GuardianItem["guardian"]; busy: boolean; error: string | null; onSave: (patch: GuardianPatch) => void;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  const id = useId();
+  const valuesOf = (): { messages: boolean; consents: boolean; dsr: boolean; bills: boolean; validTo: string } => ({
+    messages: g.authorityMessages, consents: g.authorityConsents, dsr: g.authorityDsr, bills: g.authorityBills,
+    validTo: g.validTo !== null ? g.validTo.slice(0, 10) : "",
+  });
+  const [opened] = useState(valuesOf);
+  const [v, setV] = useState(opened);
+  const [mobile, setMobile] = useState("");
+  const [remove, setRemove] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+
+  const save = (): void => {
+    const patch: GuardianPatch = {};
+    for (const k of ["messages", "consents", "dsr", "bills"] as const) if (v[k] !== opened[k]) patch[k] = v[k];
+    if (v.validTo !== opened.validTo) patch.validTo = v.validTo === "" ? null : v.validTo;
+    if (remove) patch.phone = null;
+    else if (mobile.trim() !== "") {
+      const phone = telePhoneOf(mobile);
+      if (phone === null) { setInvalid(true); return; }
+      patch.phone = phone;
+    }
+    onSave(patch);
+  };
+  const tick = (k: "messages" | "consents" | "dsr" | "bills", label: string): React.ReactElement => (
+    <label className="flex items-center gap-1"><input type="checkbox" checked={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />{label}</label>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-3" style={{ border: "1px solid var(--line)", borderRadius: 6, padding: 8 }}>
+      <div style={{ flex: "1 1 100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        <label htmlFor={`${id}-mobile`}>{t("profile.guardianMobile.label")}</label>
+        <input
+          id={`${id}-mobile`} type="text" inputMode="tel" autoComplete="off" value={mobile} disabled={remove}
+          aria-invalid={invalid} aria-describedby={`${id}-hint${invalid ? ` ${id}-invalid` : ""}`}
+          onChange={(e) => { setMobile(e.target.value); setInvalid(false); }}
+          style={{ width: "100%", maxWidth: 240, height: 32, padding: "0 8px", border: "1px solid var(--line)", borderRadius: 6, background: "var(--card)" }}
+        />
+        {invalid && <span id={`${id}-invalid`} role="alert" style={{ color: "var(--red)" }}>{t("profile.guardianMobile.invalid")}</span>}
+        <span id={`${id}-hint`} className="note">
+          {g.phone === null ? t("profile.guardianMobile.none") : t("profile.guardianMobile.onFile", { number: maskMobile(g.phone) })}
+        </span>
+        {g.phone !== null && (
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={remove} onChange={(e) => { setRemove(e.target.checked); setInvalid(false); }} />{t("profile.guardianMobile.remove")}
+          </label>
+        )}
+      </div>
+      {tick("messages", t("patient.authMessages"))}
+      {tick("consents", t("patient.authConsents"))}
+      {tick("dsr", t("patient.authDsr"))}
+      {tick("bills", t("patient.authBills"))}
+      <input type="date" aria-label={t("profile.validTo")} value={v.validTo} onChange={(e) => setV({ ...v, validTo: e.target.value })} />
+      <button type="button" className="sec grn" disabled={busy} onClick={save}>{t("patient.save")}</button>
+      {error !== null && <p role="alert" style={{ flex: "1 1 100%", margin: 0, color: "var(--red)" }}>{error}</p>}
+    </div>
+  );
+}
+
+function GuardianCard({ patientId, item, mobiles }: { patientId: string; item: GuardianItem; mobiles: GuardianMobiles }): React.ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const g = item.guardian;
   const ea = item.effectiveAuthority; // ALWAYS the server-computed field — never g.authority*
   const [editing, setEditing] = useState(false);
-  const [messages, setMessages] = useState(g.authorityMessages);
-  const [consents, setConsents] = useState(g.authorityConsents);
-  const [dsr, setDsr] = useState(g.authorityDsr);
-  const [bills, setBills] = useState(g.authorityBills);
-  const [validTo, setValidTo] = useState(g.validTo !== null ? g.validTo.slice(0, 10) : "");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const refresh = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ["patient-guardians", patientId] });
 
-  const saveAuthority = async (): Promise<void> => {
-    await api("PATCH", `/patients/${patientId}/guardians/${g.id}`, {
-      messages, consents, dsr, bills,
-      validTo: validTo === "" ? null : validTo,
-    });
-    await refresh();
-    setEditing(false);
+  const save = async (patch: GuardianPatch): Promise<void> => {
+    if (Object.keys(patch).length === 0) { setEditing(false); return; }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api("PATCH", `/patients/${patientId}/guardians/${g.id}`, patch);
+      if (patch.phone !== undefined) mobiles.changed();
+      await refresh();
+      setEditing(false);
+    } catch (e) {
+      setSaveError(refusal(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const end = async (): Promise<void> => {
@@ -954,7 +1068,9 @@ function GuardianCard({ patientId, item }: { patientId: string; item: GuardianIt
           <p style={{ fontWeight: 600, margin: 0 }}>
             {g.name} <span style={{ fontSize: 12, color: "var(--dim)", fontWeight: 400 }}>· {t(`profile.relationship.${g.relationship}`, g.relationship)}</span>
           </p>
-          <p className="mo" style={{ fontSize: 12, color: "var(--dim)", margin: 0 }}>{g.phone === null ? "—" : maskMobile(g.phone)}</p>
+          <p style={{ fontSize: 12, color: "var(--dim)", margin: 0 }}>
+            {g.phone === null ? "—" : <GuardianMobile key={mobiles.keyOf(g)} patientId={patientId} guardianId={g.id} name={g.name} masked={g.phone} />}
+          </p>
         </div>
         {g.status === "majority_ended" && <Badge variant="outline">{t("patient.majorityEnded")}</Badge>}
       </div>
@@ -966,20 +1082,11 @@ function GuardianCard({ patientId, item }: { patientId: string; item: GuardianIt
       </div>
       {g.status === "active" && (
         <div className="flex gap-2">
-          <button type="button" className="sec" onClick={() => setEditing((v) => !v)}>{t("patient.authority")}</button>
+          <button type="button" className="sec" aria-expanded={editing} disabled={saving} onClick={() => { setSaveError(null); setEditing((v) => !v); }}>{t("patient.editGuardian")}</button>
           <button type="button" className="sec" onClick={() => void end()}>{t("patient.endGuardian")}</button>
         </div>
       )}
-      {editing && (
-        <div className="flex flex-wrap items-center gap-3" style={{ border: "1px solid var(--line)", borderRadius: 6, padding: 8 }}>
-          <label className="flex items-center gap-1"><input type="checkbox" checked={messages} onChange={(e) => setMessages(e.target.checked)} />{t("patient.authMessages")}</label>
-          <label className="flex items-center gap-1"><input type="checkbox" checked={consents} onChange={(e) => setConsents(e.target.checked)} />{t("patient.authConsents")}</label>
-          <label className="flex items-center gap-1"><input type="checkbox" checked={dsr} onChange={(e) => setDsr(e.target.checked)} />{t("patient.authDsr")}</label>
-          <label className="flex items-center gap-1"><input type="checkbox" checked={bills} onChange={(e) => setBills(e.target.checked)} />{t("patient.authBills")}</label>
-          <input type="date" aria-label={t("profile.validTo")} value={validTo} onChange={(e) => setValidTo(e.target.value)} />
-          <button type="button" className="sec grn" onClick={() => void saveAuthority()}>{t("patient.save")}</button>
-        </div>
-      )}
+      {editing && g.status === "active" && <GuardianEditPanel guardian={g} busy={saving} error={saveError} onSave={(p) => void save(p)} />}
     </div>
   );
 }
@@ -992,7 +1099,7 @@ function useGuardians(patientId: string, enabled: boolean): GuardianItem[] | und
   }).data?.items;
 }
 
-function GuardiansSection({ patient }: { patient: PatientRow }): React.ReactElement {
+function GuardiansSection({ patient, mobiles }: { patient: PatientRow; mobiles: GuardianMobiles }): React.ReactElement {
   const { t } = useTranslation();
   const items = useGuardians(patient.id, true);
   const [adding, setAdding] = useState(false);
@@ -1007,7 +1114,7 @@ function GuardiansSection({ patient }: { patient: PatientRow }): React.ReactElem
         <p className="banner" style={{ border: "1px solid var(--red-line)", background: "var(--red-soft)", color: "var(--red)" }}>{t("patient.sealedBanner")}</p>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {items?.map((item) => <GuardianCard key={item.guardian.id} patientId={patient.id} item={item} />)}
+        {items?.map((item) => <GuardianCard key={item.guardian.id} patientId={patient.id} item={item} mobiles={mobiles} />)}
         {items !== undefined && items.length === 0 && <p className="note">{t("profile.noRepresentative")}</p>}
       </div>
     </section>
@@ -1022,7 +1129,7 @@ function GuardiansSection({ patient }: { patient: PatientRow }): React.ReactElem
  * same allergy corrections and guardian acts — moved, not changed. The section chips jump within
  * the one scrolling body (every field stays mounted), so they are anchors, not tabs.
  */
-function EditDrawer({ patient, displayName, onClose }: { patient: PatientRow; displayName: string; onClose: () => void }): React.ReactElement {
+function EditDrawer({ patient, displayName, mobiles, onClose }: { patient: PatientRow; displayName: string; mobiles: GuardianMobiles; onClose: () => void }): React.ReactElement {
   const { t } = useTranslation();
   const [, setDirty] = useState(false);
   useEffect(() => {
@@ -1049,7 +1156,7 @@ function EditDrawer({ patient, displayName, onClose }: { patient: PatientRow; di
           </div>
           <DemographicsForm patient={patient} onSaved={setDirty} />
           <AllergiesSection patientId={patient.id} />
-          {!patient.isConfidential && <GuardiansSection patient={patient} />}
+          {!patient.isConfidential && <GuardiansSection patient={patient} mobiles={mobiles} />}
         </div>
       </aside>
     </>
@@ -1437,6 +1544,7 @@ export function PatientDetail(): React.ReactElement {
   const dispenses = useQuery({ queryKey: ["pf-dispenses", pid], queryFn: () => fetchPatientDispenses(pid!), enabled: on("opd.consult"), retry: false });
   const documents = useQuery({ queryKey: ["pf-documents", pid], queryFn: () => listPatientDocuments(pid!), enabled: on("patients.read"), retry: false });
   const guardians = useGuardians(pid ?? "", pid !== null && !restricted);
+  const guardianMobiles = useGuardianMobiles();
   /* #657 — where in line today (`opd.queue.read`, counts only) and the membership card(s) linked to
      this patient: the counter's existing recognition read, on its own grant (`membership.instrument.recognise`). */
   const queueToday = useQuery({
@@ -1645,7 +1753,7 @@ export function PatientDetail(): React.ReactElement {
         {shown !== undefined && shown !== null ? shown : maskMobile(phone)}
         {withShow && shownMobiles === null && (
           <button type="button" className="pf-show" data-testid="show-mobile" disabled={showBusy} onClick={() => void showMobiles()}
-            style={{ marginLeft: 6, background: "none", border: 0, padding: 0, cursor: "pointer", fontFamily: "'IBM Plex Sans'", color: "var(--green)", fontWeight: 600, fontSize: 11.5 }}>
+            style={SHOW_STYLE}>
             {t("profile.showMobile")}
           </button>
         )}
@@ -1745,6 +1853,11 @@ export function PatientDetail(): React.ReactElement {
                             rep.guardian.validTo !== null ? t("profile.until", { date: dmy(rep.guardian.validTo) }) : null,
                           ].filter((x) => x !== null && x !== "").join(" · ")}
                         </span>
+                        {rep.guardian.phone !== null && (
+                          <span style={{ display: "block" }}>
+                            <GuardianMobile key={guardianMobiles.keyOf(rep.guardian)} patientId={patient.id} guardianId={rep.guardian.id} name={rep.guardian.name} masked={rep.guardian.phone} />
+                          </span>
+                        )}
                       </span>
                     )}
                   </div>
@@ -1961,7 +2074,7 @@ export function PatientDetail(): React.ReactElement {
         </div>
       </div>
 
-      {editing && <EditDrawer key={JSON.stringify(patient)} patient={patient} displayName={name} onClose={() => setEditing(false)} />}
+      {editing && <EditDrawer key={JSON.stringify(patient)} patient={patient} displayName={name} mobiles={guardianMobiles} onClose={() => setEditing(false)} />}
       <PrintCardDialog patientId={patient.id} open={printing} onOpenChange={setPrinting} reissued={reissued} />
       <ReissueDialog patient={patient} open={reissuing} onOpenChange={setReissuing} onReissued={setReissued} />
       <RecordDeathDialog patient={patient} open={recordingDeath} onOpenChange={setRecordingDeath} />

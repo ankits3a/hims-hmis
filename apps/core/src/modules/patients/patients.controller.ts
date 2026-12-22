@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Actor } from "@hmis/contracts";
 import { CONFIG, DB, DOCUMENT_STORE } from "../../kernel/tokens";
 import { CurrentActor, RequirePermission } from "../../kernel/auth/decorators";
+import { hasPermission } from "../../kernel/auth/permissions";
 import { SodViolationError } from "../../kernel/auth/sod";
 import { ApprovalError } from "../../kernel/approvals/types";
 import { WorkflowError } from "../../kernel/workflow/instances";
@@ -31,7 +32,7 @@ import type { DocumentStore } from "../../kernel/documents/store";
 import { addAllergy, listAllergies, markAllergyEnteredInError } from "./allergies";
 import { effectiveGuardianAuthority, endGuardian, linkGuardian, updateGuardianAuthority } from "./guardians";
 import { patientGuardians } from "../../kernel/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { buildQrPayload, reissueQrCard, verifyQrScan } from "./qr";
 import {
   createMergeRequest, executeMerge, executeUnmerge, getMergeRequest, listMergeRequests, requestUnmerge, visitSummaries,
@@ -40,7 +41,7 @@ import type { MergeRequestListItem, VisitSummary } from "./merge";
 import { displayNameFor } from "./display-name";
 import { aliasCard, patientProfile } from "./profile";
 import type { PatientProfile } from "./profile";
-import { maskMergeSnapshotRow, mergeSnapshotDiffers, revealMergeSnapshot } from "./merge-reveal";
+import { maskMergeSnapshotRow, maskPhoneLast4, mergeSnapshotDiffers, revealMergeSnapshot } from "./merge-reveal";
 import type { SnapshotRow } from "./merge-reveal";
 import type { AppConfig } from "../../kernel/config";
 import type { Db } from "../../kernel/db/client";
@@ -954,6 +955,7 @@ export class PatientsController {
     }
   }
 
+  /** #1234 — each guardian's mobile leaves here as its last four; the whole number comes only from the logged Show below. */
   @RequirePermission("patients.read", "hospital")
   @Get(":id/guardians")
   async getGuardians(@CurrentActor() actor: Actor, @Param("id") id: string): Promise<unknown> {
@@ -964,8 +966,43 @@ export class PatientsController {
       .from(patientGuardians)
       .where(eq(patientGuardians.patientId, found.patient.id));
     return {
-      items: rows.map((g) => ({ guardian: g, effectiveAuthority: effectiveGuardianAuthority(found.patient, g) })),
+      items: rows.map((g) => ({
+        guardian: { ...g, phone: maskPhoneLast4(g.phone) },
+        effectiveAuthority: effectiveGuardianAuthority(found.patient, g),
+      })),
     };
+  }
+
+  /**
+   * #1234 — THE LOGGED "SHOW" OF A GUARDIAN'S MOBILE, for the seats whose job is to call: the front
+   * desk (`patients.register`) and the cashier (`billing.receipt.record`), checked here and not only
+   * on the screen. `patients.read` stays the route's own gate, so a cashier who may not read patients
+   * gains nothing. Refusals (seat, sealed record, somebody else's guardian) log nothing. An ended
+   * guardian still answers: the profile still draws the card.
+   */
+  @RequirePermission("patients.read", "hospital")
+  @Post(":id/guardians/:guardianId/mobile-shown")
+  @HttpCode(200)
+  async guardianMobileShown(
+    @CurrentActor() actor: Actor,
+    @Param("id") id: string,
+    @Param("guardianId") guardianId: string,
+  ): Promise<{ phone: string | null }> {
+    const maySee = await hasPermission(this.db, actor.id, "patients.register", "hospital")
+      || await hasPermission(this.db, actor.id, "billing.receipt.record", "hospital");
+    if (!maySee) throw new ForbiddenException("only the front desk or a cashier may see this number");
+    const found = await getPatient(this.db, actor, id);
+    if (!found) throw new NotFoundException(`unknown patient ${id}`);
+    const [guardian] = await this.db
+      .select({ phone: patientGuardians.phone })
+      .from(patientGuardians)
+      .where(and(eq(patientGuardians.id, guardianId), eq(patientGuardians.patientId, found.patient.id)));
+    if (!guardian) toHttp(new PatientError("guardian_not_found", `unknown guardian ${guardianId}`));
+    await recordPhiAccess(this.db, {
+      actor, patientId: found.patient.id, surface: "patient.guardian_mobile",
+      sealed: found.patient.isConfidential, reason: found.breakGlass?.reason ?? null,
+    });
+    return { phone: guardian.phone };
   }
 
   @RequirePermission("patients.update", "hospital")
