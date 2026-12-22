@@ -277,7 +277,7 @@
     "guardians": "Guardians",
     "addGuardian": "Add guardian",
     "endGuardian": "End",
-    "authority": "Authority",
+    "editGuardian": "Edit",
     "authMessages": "Messages",
     "authConsents": "Consents",
     "authDsr": "Data requests",
@@ -15262,6 +15262,7 @@
   },
   "profile": {
     "showMobile": "Show",
+    "guardianMobile": {"label": "New mobile number", "onFile": "On file: {{number}}. Leave empty to keep it.", "none": "No number on file.", "remove": "Remove this number", "invalid": "Type a 10-digit mobile number.", "show": "Show mobile of {{name}}"},
     "card": {"label": "Card", "until": "valid to {{date}}"},
     "queue": {
       "token": "token {{token}}",

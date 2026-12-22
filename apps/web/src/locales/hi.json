@@ -277,7 +277,7 @@
     "guardians": "अभिभावक",
     "addGuardian": "अभिभावक जोड़ें",
     "endGuardian": "समाप्त करें",
-    "authority": "अधिकार",
+    "editGuardian": "बदलें",
     "authMessages": "संदेश",
     "authConsents": "सहमति",
     "authDsr": "डेटा अनुरोध",
@@ -15262,6 +15262,7 @@
   },
   "profile": {
     "showMobile": "दिखाएँ",
+    "guardianMobile": {"label": "नया मोबाइल नंबर", "onFile": "दर्ज नंबर: {{number}}। वही रखना हो तो खाली छोड़ें।", "none": "कोई नंबर दर्ज नहीं।", "remove": "यह नंबर हटाएँ", "invalid": "10 अंकों का मोबाइल नंबर लिखें।", "show": "{{name}} का मोबाइल दिखाएँ"},
     "card": {"label": "कार्ड", "until": "{{date}} तक मान्य"},
     "queue": {
       "token": "टोकन {{token}}",
