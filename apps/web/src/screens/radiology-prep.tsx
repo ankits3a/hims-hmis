@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import {
   fetchPrepBay, fetchPrepStudy, radiologyErrorCode, radiologyErrorText, requestGateOverride, satisfyGate, waiveGate,
 } from "../lib/radiology-api";
@@ -194,6 +195,8 @@ export function RadiologyPrep(): React.ReactElement {
       lane={lane}
       list={list}
       inHand={view !== null}
+      onPutDown={() => take(null)}
+      lateCount={asked.length}
       closeListOn={hand}
       clocks={clocks}
       clocksAlert={asked.length > 0}
@@ -263,7 +266,7 @@ function PrepListRow({ row, inHand, onOpen }: { row: WirePrepRow; inHand: boolea
         className={`w-full rounded border bg-card p-2 text-left text-sm ${inHand ? "border-green-700" : ""}`} onClick={onOpen}>
         <span className="flex justify-between gap-2">
           <b className="min-w-0 truncate">{row.patientName}</b>
-          <span className="mo shrink-0 text-xs">{row.scheduledAt === null ? "—" : fmtIst(row.scheduledAt)}</span>
+          <span className="mo shrink-0 text-xs">{row.scheduledAt === null ? "—" : fmtIstWhen(row.scheduledAt)}</span>
         </span>
         <PatientFacts row={row} />
         <span className="block text-xs text-muted-foreground">
@@ -324,7 +327,7 @@ function PrepLane({ view }: { view: WirePrepStudy }): React.ReactElement {
       </div>
       <div className="text-xs">
         <span className="tag">{t("radiology.bay.studyTag")}</span>
-        <p className="m-0 mt-1">{view.study.studyTypeName} · {view.study.deviceCode ?? "—"} · {view.study.scheduledAt === null ? "—" : fmtIst(view.study.scheduledAt)}</p>
+        <p className="m-0 mt-1">{view.study.studyTypeName} · {view.study.deviceCode ?? "—"} · {view.study.scheduledAt === null ? "—" : fmtIstWhen(view.study.scheduledAt)}</p>
       </div>
     </div>
   );
@@ -335,7 +338,7 @@ function PrepBrief(): React.ReactElement {
   return (
     <div className="space-y-2 rounded border bg-card p-3 text-sm" data-testid="prep-brief">
       <p className="m-0 font-semibold">{t("radiology.bay.briefTitle")}</p>
-      <p className="m-0">{t("radiology.bay.brief")}</p>
+      <RuleWhy>{t("radiology.bay.brief")}</RuleWhy>
     </div>
   );
 }

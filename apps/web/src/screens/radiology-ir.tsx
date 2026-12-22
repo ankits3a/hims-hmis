@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type React from "react";
 import { useAuth } from "../lib/auth";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import { checkInStudy, radiologyErrorCode, radiologyErrorText, startAcquisition } from "../lib/radiology-api";
 import { fetchRoomView, sendAcquired } from "../lib/radiology-room-api";
 import {
@@ -91,7 +91,7 @@ export function IrSuiteView({ views, studyId }: { views: React.ReactNode; studyI
             >
               <span className="flex justify-between gap-2">
                 <b className="min-w-0 truncate">{r.patientName}</b>
-                <span className="mo shrink-0 text-xs">{r.scheduledAt === null ? "—" : fmtIst(r.scheduledAt)}</span>
+                <span className="mo shrink-0 text-xs">{r.scheduledAt === null ? "—" : fmtIstWhen(r.scheduledAt)}</span>
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {r.priority === "stat" ? <b className="text-red-700">STAT · </b> : null}
@@ -126,9 +126,11 @@ export function IrSuiteView({ views, studyId }: { views: React.ReactNode; studyI
       list={list}
       listSummary={inHand === null ? undefined : t("radiology.room.listSummary", { count: rows.length })}
       inHand={studyId !== null}
+      onPutDown={clear}
       closeListOn={studyId}
       clocks={clocks}
       clocksAlert={clocksAlert}
+      lateCount={dueRows.length + statWaiting.length}
       clocksSummary={clocksAlert ? t("radiology.room.clocksSummary", { count: dueRows.length + statWaiting.length }) : t("radiology.room.clocksNone")}
     >
       <div className="flex min-h-full flex-col space-y-3" data-testid="ir-suite">
@@ -310,7 +312,7 @@ function IrCase({ studyId, onDone }: { studyId: string; onDone: () => void }): R
 
   const phaseDone = (p: IrPhase): string | null => {
     const r = c?.phases.find((x) => x.phase === p);
-    return r === undefined ? null : t("radiology.ir.recordedBy", { name: r.recordedByName, at: fmtIst(r.recordedAt) });
+    return r === undefined ? null : t("radiology.ir.recordedBy", { name: r.recordedByName, at: fmtIstWhen(r.recordedAt) });
   };
 
   const karMgy = num(kar);
@@ -474,7 +476,7 @@ function IrCase({ studyId, onDone }: { studyId: string; onDone: () => void }): R
 
       {/* ── Coagulation ── */}
       {coag.required && (
-        <Card title={t("radiology.ir.coag.title")} testid="ir-coag" done={coag.override !== null ? t("radiology.ir.coag.overridden", { name: coag.override.byName, at: fmtIst(coag.override.at) }) : coag.verdicts.length === 0 ? t("radiology.ir.coag.ok") : null}>
+        <Card title={t("radiology.ir.coag.title")} testid="ir-coag" done={coag.override !== null ? t("radiology.ir.coag.overridden", { name: coag.override.byName, at: fmtIstWhen(coag.override.at) }) : coag.verdicts.length === 0 ? t("radiology.ir.coag.ok") : null}>
           <div className="grid gap-2 sm:grid-cols-2">
             <p className="m-0 text-sm" data-testid="ir-inr">
               INR <b className={coag.inr !== null && coag.inr.value > c.thresholds.inrMax ? "text-red-700" : ""}>{coag.inr?.value ?? "—"}</b>
@@ -615,7 +617,7 @@ function IrCase({ studyId, onDone }: { studyId: string; onDone: () => void }): R
                 <tbody>
                   {c.sedation.vitals.length === 0 && <tr><td colSpan={6} className="px-2 py-1 text-muted-foreground">{t("radiology.ir.vitals.none")}</td></tr>}
                   {c.sedation.vitals.map((v) => (
-                    <tr key={v.id} className="border-t"><td className="mo px-2 py-1">{fmtIst(v.recordedAt)}</td><td className="mo px-2">{v.bpSystolic}/{v.bpDiastolic}</td><td className="mo px-2">{v.heartRate}</td><td className="mo px-2">{v.spo2}%</td><td className="mo px-2">{v.rass}</td><td className="px-2">{v.drug ?? "—"}</td></tr>
+                    <tr key={v.id} className="border-t"><td className="mo px-2 py-1">{fmtIstWhen(v.recordedAt)}</td><td className="mo px-2">{v.bpSystolic}/{v.bpDiastolic}</td><td className="mo px-2">{v.heartRate}</td><td className="mo px-2">{v.spo2}%</td><td className="mo px-2">{v.rass}</td><td className="px-2">{v.drug ?? "—"}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -682,7 +684,7 @@ function IrCase({ studyId, onDone }: { studyId: string; onDone: () => void }): R
 
       {/* ── Procedure note, then the recovery hand-off ── */}
       {after && (
-        <Card title={t("radiology.ir.note.title")} done={c.note === null ? null : t("radiology.ir.recordedBy", { name: c.note.byName, at: fmtIst(c.note.at) })} testid="ir-note">
+        <Card title={t("radiology.ir.note.title")} done={c.note === null ? null : t("radiology.ir.recordedBy", { name: c.note.byName, at: fmtIstWhen(c.note.at) })} testid="ir-note">
           {c.handoff === null
             ? (
               <div className="grid gap-2 sm:grid-cols-2">
@@ -699,7 +701,7 @@ function IrCase({ studyId, onDone }: { studyId: string; onDone: () => void }): R
         </Card>
       )}
       {after && c.note !== null && (
-        <Card title={t("radiology.ir.handoff.title")} done={c.handoff === null ? null : t("radiology.ir.handoff.done", { name: c.handoff.byName, at: fmtIst(c.handoff.at), to: c.handoff.detail.receivedBy })} testid="ir-handoff">
+        <Card title={t("radiology.ir.handoff.title")} done={c.handoff === null ? null : t("radiology.ir.handoff.done", { name: c.handoff.byName, at: fmtIstWhen(c.handoff.at), to: c.handoff.detail.receivedBy })} testid="ir-handoff">
           {c.handoff === null
             ? (
               <div className="grid gap-2 sm:grid-cols-4">

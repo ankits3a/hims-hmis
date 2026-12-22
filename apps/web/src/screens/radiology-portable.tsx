@@ -93,7 +93,7 @@ export function RadiologyPortable({ views }: { views?: React.ReactNode } = {}): 
                     <span className="mo shrink-0 text-xs">{slotText(r.scheduledAt)}</span>
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {r.bedsideLocation} · {r.studyTypeCode} · {r.deviceCode ?? ""} · {r.status}
+                    {r.bedsideLocation} · {r.studyTypeCode} · {r.deviceCode ?? ""} · {t(`radiology.room.state.${r.status}`, { defaultValue: r.status.replace(/_/g, " ") })}
                     {r.priority === "stat" ? ` · ${t("radiology.worklist.stat")}` : ""}
                   </span>
                 </button>
@@ -120,6 +120,7 @@ export function RadiologyPortable({ views }: { views?: React.ReactNode } = {}): 
       list={list}
       lane={hand === null ? undefined : <PatientLane studyId={hand} onClear={() => setHand(null)} />}
       inHand={hand !== null}
+      onPutDown={() => setHand(null)}
       closeListOn={hand}
     >
       <div className="space-y-4">

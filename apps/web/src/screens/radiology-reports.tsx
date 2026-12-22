@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { fmtIst, fmtRupees, useDebounced } from "../lib/format";
+import { fmtIst, fmtRupees, useDebounced, fmtIstWhen } from "../lib/format";
 import { radiologyErrorCode, radiologyErrorText } from "../lib/radiology-api";
 import {
   COLLECTOR_ID_TYPES, COLLECTOR_KINDS, askUnpaidRelease, fetchHandoverPrint, fetchMediaQueue, fetchReleaseRegister, handOverReport,
@@ -269,7 +269,7 @@ export function RadiologyReports(): React.ReactElement {
               </div>
               <div className="min-w-0 flex-1 basis-40 text-xs">
                 {r.needs.length > 0 ? <b>{needText(r)}</b> : h !== undefined
-                  ? t("radiology.release.handedTo", { who: h.collectorName ?? t("radiology.release.kind.patient"), at: fmtIst(h.handedAt) })
+                  ? t("radiology.release.handedTo", { who: h.collectorName ?? t("radiology.release.kind.patient"), at: fmtIstWhen(h.handedAt) })
                   : "—"}
                 <span className="block text-muted-foreground">{t(`radiology.release.doctor.${r.doctor}`)}</span>
               </div>
@@ -290,7 +290,7 @@ export function RadiologyReports(): React.ReactElement {
       <h2 className="m-0 text-base font-semibold">{t("radiology.release.held", { amount: fmtRupees(hold.outstandingPaise) })}</h2>
       <p className="m-0 text-sm">{t("radiology.release.heldBill", { bill: hold.invoiceNo })}</p>
       {release?.state !== "granted" && <p className="m-0 text-sm"><SeatLink to="/billing/dues">{t("radiology.release.collectAtBilling")}</SeatLink></p>}
-      {release?.state === "pending" && <p className="m-0 text-sm" role="status">{t("radiology.release.askPending", { at: fmtIst(release.askedAt) })}</p>}
+      {release?.state === "pending" && <p className="m-0 text-sm" role="status">{t("radiology.release.askPending", { at: fmtIstWhen(release.askedAt) })}</p>}
       {release?.state === "granted" && <p className="m-0 text-sm font-semibold text-green-900" role="status">{t("radiology.release.askGranted", { amount: fmtRupees(hold.outstandingPaise) })}</p>}
       {release?.state === "refused" && <p className="m-0 text-sm">{t("radiology.release.askRefused", { note: release.note ?? "—" })}</p>}
       {(release?.state === "none" || release?.state === "refused") && (
@@ -445,11 +445,13 @@ export function RadiologyReports(): React.ReactElement {
       lane={lane}
       list={list}
       inHand={inHand !== null}
+      onPutDown={() => take(null)}
       closeListOn={sel}
       copilot={<ImagingCopilot subject={inHand?.accessionNo ?? null} patientName={inHand?.patientName ?? null} />}
       clocks={clocks ?? undefined}
       clocksSummary={t("radiology.release.clocks", { count: abnormal.length })}
       clocksAlert={abnormal.length > 0}
+      lateCount={abnormal.length}
     >
       <div className="space-y-3">
         {done !== null && <p role="status" className="rounded border border-green-300 bg-green-50 p-2 text-sm">{done}</p>}

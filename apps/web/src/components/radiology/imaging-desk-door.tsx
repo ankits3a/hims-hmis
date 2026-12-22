@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type React from "react";
 import { fetchDeskVisits, fetchImagingDoor } from "../../lib/radiology-api";
 import { searchPatients } from "../../lib/patients-api";
-import { fmtIst } from "../../lib/format";
+import { fmtIstWhen } from "../../lib/format";
 import { ImagingDoorBody, VisitOrders, orderRefusalText } from "./imaging-order-kit";
 import { CreditChip } from "../patient-credit";
 import { ImagingWalkIn } from "./imaging-walk-in";
@@ -174,7 +174,7 @@ export function ImagingDeskDoor({ onOpen }: {
                     className={`rounded border px-2 py-1 text-sm ${visitNo === x.encounterNo ? "border-green-700 bg-green-50" : ""}`}
                     onClick={() => { setVisitPick(x.encounterNo); setPlaced(null); }}
                   >
-                    <span className="mo">{x.encounterNo}</span> · {fmtIst(x.openedAt)}
+                    <span className="mo">{x.encounterNo}</span> · {fmtIstWhen(x.openedAt)}
                   </button>
                 </li>
               ))}

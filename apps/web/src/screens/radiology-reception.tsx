@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { newIdempotencyKey } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fmtIst, fmtRupees } from "../lib/format";
+import { fmtRupees, fmtIstWhen } from "../lib/format";
 import { fetchCurrentSession, previewInvoice } from "../lib/billing-api";
 import {
   NO_SHOW_REASON, deskArrive, deskCollect, deskWalkInNow, fetchCounter, fetchDeskProposal, fetchImagingDevices, fetchNoShowsToRebook,
@@ -360,6 +360,8 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
   /** #1085 — booked, not arrived, 30 minutes past the slot. */
   const late = rows.filter((r) => r.status === "scheduled" && r.scheduledAt !== null && minutesSince(r.scheduledAt, now) > CLOCK_MINUTES);
   const clocksAlert = waitingToBook.length + notReady.length + late.length > 0;
+  /** A study type's name from today's rows, for a no-show from an older server that sends only the code. */
+  const typeName = new Map(rows.filter((r) => r.studyTypeName !== undefined).map((r) => [r.studyTypeCode, r.studyTypeName!]));
 
   const queue = (
     <section aria-label={t("radiology.counter.listTitle")}>
@@ -378,7 +380,7 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
               >
                 <span className="flex justify-between gap-2">
                   <b className="min-w-0 truncate">{r.patientName}</b>
-                  <span className="mo text-xs">{r.scheduledAt === null ? t("radiology.counter.state.toBook") : fmtIst(r.scheduledAt)}</span>
+                  <span className="mo text-xs">{r.scheduledAt === null ? t("radiology.counter.state.toBook") : fmtIstWhen(r.scheduledAt)}</span>
                 </span>
                 <PatientFacts row={r} />
                 <span className="block text-xs text-muted-foreground">
@@ -395,14 +397,14 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
   const clocks = (
     <ul className="m-0 list-none space-y-1 p-0 text-sm" data-testid="desk-clocks">
       {waitingToBook.map((r) => (
-        <li key={`b-${r.studyId}`}>{t("radiology.counter.clockToBook", { name: r.patientName, study: r.studyTypeCode, min: minutesSince(r.createdAt, now) })}</li>
+        <li key={`b-${r.studyId}`}>{t("radiology.counter.clockToBook", { name: r.patientName, study: r.studyTypeName ?? r.studyTypeCode, min: minutesSince(r.createdAt, now) })}</li>
       ))}
       {notReady.map((r) => (
-        <li key={`r-${r.studyId}`}>{t("radiology.counter.clockNotReady", { name: r.patientName, study: r.studyTypeCode, min: minutesSince(r.checkedInAt ?? r.createdAt, now) })}</li>
+        <li key={`r-${r.studyId}`}>{t("radiology.counter.clockNotReady", { name: r.patientName, study: r.studyTypeName ?? r.studyTypeCode, min: minutesSince(r.checkedInAt ?? r.createdAt, now) })}</li>
       ))}
       {late.map((r) => (
         <li key={`l-${r.studyId}`} className="flex flex-wrap items-center justify-between gap-2" data-late={r.studyId}>
-          <span className="min-w-0">{t("radiology.counter.clockLate", { name: r.patientName, study: r.studyTypeCode, min: minutesSince(r.scheduledAt ?? r.createdAt, now) })}</span>
+          <span className="min-w-0">{t("radiology.counter.clockLate", { name: r.patientName, study: r.studyTypeName ?? r.studyTypeCode, min: minutesSince(r.scheduledAt ?? r.createdAt, now) })}</span>
           <button
             type="button" data-testid={`clock-noshow-${r.studyId}`}
             className="rounded border px-2 py-0.5 text-xs disabled:opacity-50"
@@ -421,8 +423,8 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
           <ul className="m-0 mt-1 list-none space-y-1 p-0">
             {toRebook.map((r) => (
               <li key={`n-${r.studyId}`} data-rebook={r.studyId}>
-                {t("radiology.counter.clockRebook", { name: r.patientName, study: r.studyTypeCode, day: fmtIst(r.missedAt) })}
-                {r.paid && <span className="ml-1 text-xs text-green-800">{t("radiology.counter.rebookPaid", { until: fmtIst(r.goodUntil) })}</span>}
+                {t("radiology.counter.clockRebook", { name: r.patientName, study: r.studyTypeName ?? typeName.get(r.studyTypeCode) ?? r.studyTypeCode, day: fmtIstWhen(r.missedAt) })}
+                {r.paid && <span className="ml-1 text-xs text-green-800">{t("radiology.counter.rebookPaid", { until: fmtIstWhen(r.goodUntil) })}</span>}
               </li>
             ))}
           </ul>
@@ -476,6 +478,8 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
       lane={lane}
       list={queue}
       inHand={hand !== null}
+      onPutDown={clear}
+      lateCount={waitingToBook.length + notReady.length + late.length}
       closeListOn={hand === null ? null : `${hand.patientId}:${hand.encounterNo}`}
       copilot={<ImagingCopilot subject={patient.uhid === "" ? null : patient.uhid} patientName={patient.name} />}
       clocks={clocks}
@@ -486,7 +490,7 @@ function DeskCounter({ headerViews }: { headerViews: React.ReactNode }): React.R
         ? (
           <div className="space-y-4">
             <ImagingDeskDoor onOpen={(v) => { void open(v); }} />
-            <p className="text-xs text-muted-foreground">{t("radiology.counter.startHint")}</p>
+            <p className="text-xs text-muted-foreground">{t("radiology.frame.deskHint")}</p>
           </div>
         )
         : (
