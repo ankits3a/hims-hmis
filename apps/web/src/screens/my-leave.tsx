@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { PaperScreen } from "../components/paper-screen";
 import { todayIst } from "../lib/opd-api";
 import { rosterErrorText } from "../lib/roster-api";
 import { SELF_LEAVE_KINDS, cancelLeave, decideLeave, fetchLeaveToDecide, fetchMyLeave, fileLeave } from "../lib/leave-api";
 import type { SelfLeaveKind, WireLeaveToDecide, WireMyLeave } from "../lib/leave-api";
 import { leaveBeyondBalance, previewMyLeave } from "../lib/hr-leave-api";
+import { heldAnywhere, useAuth } from "../lib/auth";
+import { overtimeToDecide } from "../lib/hr-overtime-api";
 import { BeyondLine, MyBalances } from "./hr-leave";
+import { DecideOvertimeRow, EnterOvertime, MyOvertime } from "./overtime-requests";
 
 /**
  * ═══ E2.2 (decision 0069) — MY LEAVE ═══
@@ -17,6 +21,9 @@ import { BeyondLine, MyBalances } from "./hr-leave";
  * its roster) also sees TO DECIDE: Approve, or Refuse with a reason the person will read. The page
  * has no nav row of its own (everybody holds it, so it is linked from the desk's close band and the
  * Waiting-for-me lines, like `/me/reach`).
+ *
+ * #1236 HR-9 — OVERTIME sits beside it (`overtime-requests.tsx`): the same people decide it, so its requests
+ * join the same "To decide" list. That list is two calls, because roster cannot read hr.
  */
 
 type T = (k: string, o?: Record<string, unknown>) => string;
@@ -36,6 +43,10 @@ export function MyLeave(): React.ReactElement {
   const qc = useQueryClient();
   const mine = useQuery({ queryKey: ["leave", "mine"], queryFn: fetchMyLeave });
   const toDecide = useQuery({ queryKey: ["leave", "to-decide"], queryFn: fetchLeaveToDecide });
+  const overtime = useQuery({ queryKey: ["leave", "overtime", "to-decide"], queryFn: overtimeToDecide });
+  const overtimeRows = overtime.data?.items ?? [];
+  const { permissions } = useAuth();
+  const mayEnter = permissions !== null && heldAnywhere(permissions, "roster.periods.publish");
   const [error, setError] = useState<string | null>(null);
   const refresh = (): void => { setError(null); void qc.invalidateQueries({ queryKey: ["leave"] }); };
   const cancel = useMutation({ mutationFn: cancelLeave, onSuccess: refresh, onError: (e) => setError(rosterErrorText(e, t)) });
@@ -47,16 +58,21 @@ export function MyLeave(): React.ReactElement {
   const beyondOf = (id: string): number | undefined => (beyond.data?.items ?? []).find((i) => i.absenceId === id)?.beyondBalanceDays;
 
   return (
-    <div className="page" data-testid="my-leave" style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
+    // The house paper: without it the boxes, buttons and fields have no borders (`.pp` carries them).
+    <PaperScreen testId="my-leave" style={{ padding: "18px clamp(16px, 3vw, 22px) 24px", overflowY: "auto" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 760, width: "100%" }}>
       <h1 style={{ margin: 0, fontSize: 20 }}>{t("myLeave.title")}</h1>
       {error !== null && <p role="alert" className="ro-alert" data-testid="my-leave-error">{error}</p>}
 
-      {(toDecide.data ?? []).length > 0 && (
+      {(toDecide.data ?? []).length + overtimeRows.length > 0 && (
         <section className="box" data-testid="leave-to-decide" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "13px 15px" }}>
           <h2 className="tag" style={{ margin: 0 }}>{t("myLeave.toDecide")}</h2>
-          {toDecide.data!.map((r) => <DecideRow key={r.id} r={r} lang={lang} beyondDays={beyondOf(r.id)} onDone={refresh} onError={(e) => setError(rosterErrorText(e, t))} />)}
+          {(toDecide.data ?? []).map((r) => <DecideRow key={r.id} r={r} lang={lang} beyondDays={beyondOf(r.id)} onDone={refresh} onError={(e) => setError(rosterErrorText(e, t))} />)}
+          {overtimeRows.map((r) => <DecideOvertimeRow key={r.id} r={r} onDone={refresh} />)}
         </section>
       )}
+
+      {mayEnter && <EnterOvertime onEntered={refresh} />}
 
       <MyBalances />
 
@@ -68,7 +84,10 @@ export function MyLeave(): React.ReactElement {
         {mine.data !== undefined && mine.data.length === 0 && <span className="dim" data-testid="my-leave-none">{t("myLeave.none")}</span>}
         {(mine.data ?? []).map((l) => <MineRow key={l.id} l={l} lang={lang} busy={cancel.isPending} onCancel={() => cancel.mutate(l.id)} />)}
       </section>
-    </div>
+
+      <MyOvertime onChanged={refresh} />
+      </div>
+    </PaperScreen>
   );
 }
 
