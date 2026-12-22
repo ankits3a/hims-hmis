@@ -95,7 +95,7 @@ it("F49: the Form F flag is a control that opens the form, not a badge that name
  * The refusal is the product. `form_f_missing` tells a technologist to go and open the register;
  * a re-worded "could not proceed" tells them to press the button again.
  */
-it("shows a gate refusal verbatim, with its code", async () => {
+it("shows a gate refusal verbatim, in words (#1224: the code is not on screen)", async () => {
   mockRoutes({
     "GET /api/radiology/studies/S1": { status: 200, body: { study: STUDY } },
     "GET /api/radiology/studies/S1/readiness": { status: 200, body: READINESS },
@@ -110,8 +110,9 @@ it("shows a gate refusal verbatim, with its code", async () => {
   renderWithProviders(<RadiologyStudy />);
   const formF = await screen.findByTestId("gate-form_f");
   await userEvent.click(formF.querySelector("button")!);
-  expect(await screen.findByRole("alert"))
-    .toHaveTextContent(/the PCPNDT register is the only way past this gate.*form_f_missing/);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/the PCPNDT register is the only way past this gate/);
+  expect(alert).not.toHaveTextContent("form_f_missing");
 });
 
 it("says the study is ready when the server reports no open gates", async () => {
@@ -202,7 +203,7 @@ it("18b T3: opening the images posts to the door and opens the URL the server re
   expect(opened).toHaveBeenCalledWith("https://pacs.example.org/viewer?AccessionNumber=X2608310001", "_blank", "noopener,noreferrer");
 });
 
-it("18b T3: a refusal from the door is shown with its code, and nothing opens", async () => {
+it("18b T3: a refusal from the door is shown in its words (#1224: not its code), and nothing opens", async () => {
   const opened = vi.fn();
   vi.stubGlobal("open", opened);
   mockRoutes({
@@ -212,7 +213,9 @@ it("18b T3: a refusal from the door is shown with its code, and nothing opens", 
   });
   renderWithProviders(<RadiologyStudy />);
   await userEvent.click(await screen.findByRole("button", { name: /open images/i }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/no viewer is published.*pacs_not_configured/);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/no viewer is published/);
+  expect(alert).not.toHaveTextContent("pacs_not_configured");
   expect(opened).not.toHaveBeenCalled();
 });
 
@@ -340,7 +343,7 @@ it("18-S RS12: the console shows what the archive holds and opens the OHIF URL t
     "POST /api/radiology/studies/S1/images/open": { status: 201, body: { url: ohif, viewId: "v3", studyInstanceUid: "1.2.840.1", viewer: "ohif" } },
   });
   renderWithProviders(<RadiologyStudy />);
-  expect(await screen.findByTestId("archive-state")).toHaveTextContent("In the archive: 3 series, 212 images, since 15:02");
+  expect(await screen.findByTestId("archive-state")).toHaveTextContent("In the archive: 3 series, 212 images, since 31 Aug, 15:02");
   await userEvent.click(screen.getByRole("button", { name: /open images/i }));
   expect(opened).toHaveBeenCalledWith(ohif, "_blank", "noopener,noreferrer");
 });

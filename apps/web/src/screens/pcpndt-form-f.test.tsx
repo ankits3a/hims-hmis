@@ -90,7 +90,7 @@ it("a study with no form offers to OPEN one, which mints the serial", async () =
 });
 
 /** An unregistered machine is a 403 the sonologist acts on by calling the in-charge. */
-it("shows an unregistered-machine refusal with the server's own words", async () => {
+it("shows an unregistered-machine refusal with the server's own words, never its code (#1224)", async () => {
   mockRoutes({
     "GET /api/pcpndt/studies/S1/form-f": { status: 200, body: { form: null } },
     "GET /api/radiology/studies/S1": {
@@ -108,6 +108,7 @@ it("shows an unregistered-machine refusal with the server's own words", async ()
   renderWithProviders(<PcpndtFormF />);
   await screen.findByText(/No Form F has been opened/);
   await userEvent.click(screen.getByRole("button", { name: "Open Form F" }));
-  expect(await screen.findByRole("alert"))
-    .toHaveTextContent(/not on an active PCPNDT registration.*machine_not_registered/);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/device D1 is not on an active PCPNDT registration on 2026-08-31/);
+  expect(alert).not.toHaveTextContent("machine_not_registered");
 });

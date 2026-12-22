@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
 import { newIdempotencyKey } from "../lib/api";
-import { fmtIst, fmtRupees } from "../lib/format";
+import { fmtRupees, fmtIstWhen } from "../lib/format";
 import { acknowledgeAlert } from "../lib/alerts-api";
 import { decideOverrideRequest, radiologyErrorCode, radiologyErrorText } from "../lib/radiology-api";
 import {
@@ -289,7 +290,7 @@ function FloorBody({ f }: { f: WireFloor }): React.ReactElement {
                 <td className="p-1">{t(`radiology.setup.status.${r.status}`, { defaultValue: r.status })}{r.licensedNow === false ? <span className="block text-xs text-red-700">{t("radiology.hod.noLicence")}</span> : null}</td>
                 <td className="mo p-1 text-right">{r.queue}</td>
                 <td className="mo p-1">{r.onTable ?? "—"}</td>
-                <td className="mo p-1">{r.nextFreeAt === null ? t("radiology.hod.outOfService") : fmtIst(r.nextFreeAt)}</td>
+                <td className="mo p-1">{r.nextFreeAt === null ? t("radiology.hod.outOfService") : fmtIstWhen(r.nextFreeAt)}</td>
                 <td className="p-1 text-xs text-muted-foreground">—</td>
               </tr>
             ))}
@@ -410,9 +411,9 @@ function EscalationsView({ item }: { item: string | null }): React.ReactElement 
       <b className="block">{t(`radiology.hod.cause.${inHand.cause}`)}</b>
       {inHand.accessionNo !== null && <span className="mo block text-xs">{inHand.accessionNo} · {inHand.studyTypeCode}</span>}
       {inHand.deviceCode !== null && <span className="mo block text-xs">{inHand.deviceCode}</span>}
-      <span className="block text-xs">{t("radiology.hod.since", { at: fmtIst(inHand.since), wait: mins(inHand.ageMin) })}</span>
+      <span className="block text-xs">{t("radiology.hod.since", { at: fmtIstWhen(inHand.since), wait: mins(inHand.ageMin) })}</span>
       <span className="block text-xs text-muted-foreground">
-        {inHand.raisedAt === null ? t("radiology.hod.notRaisedYet") : t("radiology.hod.raisedAt", { at: fmtIst(inHand.raisedAt) })}
+        {inHand.raisedAt === null ? t("radiology.hod.notRaisedYet") : t("radiology.hod.raisedAt", { at: fmtIstWhen(inHand.raisedAt) })}
       </span>
     </div>
   );
@@ -420,7 +421,7 @@ function EscalationsView({ item }: { item: string | null }): React.ReactElement 
   const a = inHand?.myAlert ?? null;
   const centre = inHand === null ? (
     <div className="space-y-2">
-      <p className="m-0 text-sm">{t("radiology.hod.escIntro")}</p>
+      <RuleWhy>{t("radiology.hod.escIntro")}</RuleWhy>
       <Loading q={q} />
       {(q.data?.notActive.length ?? 0) > 0 && (
         <Refusal warn code="escalation_not_active" message={t("radiology.hod.notActive", { causes: q.data!.notActive.map((c) => t(`radiology.hod.cause.${c}`)).join(", ") })} />
@@ -439,7 +440,7 @@ function EscalationsView({ item }: { item: string | null }): React.ReactElement 
         <h3 className="tag m-0">{t("radiology.hod.acts")}</h3>
         {a === null ? <p className="m-0 text-muted-foreground">{t("radiology.hod.notYours")}</p> : (
           <>
-            {a.ackKind !== null && <p className="m-0" role="status">{t(`radiology.hod.state.${a.ackKind}`, { until: a.ownedUntil === null ? "" : fmtIst(a.ownedUntil) })}</p>}
+            {a.ackKind !== null && <p className="m-0" role="status">{t(`radiology.hod.state.${a.ackKind}`, { until: a.ownedUntil === null ? "" : fmtIstWhen(a.ownedUntil) })}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="rounded border px-3 py-1" onClick={() => ack.mutate({ kind: "seen" })} disabled={ack.isPending}>{t("radiology.hod.act.seen")}</button>
               <label className="flex items-center gap-1 text-xs">{t("radiology.hod.act.for")}
@@ -482,7 +483,7 @@ function EscalationsView({ item }: { item: string | null }): React.ReactElement 
         { label: t("radiology.hod.stat.red"), value: rows.filter((e) => RED_CAUSES.has(e.cause)).length, tone: "danger" },
         { label: t("radiology.hod.stat.unanswered"), value: rows.filter((e) => e.myAlert !== null && e.myAlert.ackKind === null).length, tone: "waiting" },
       ]}
-      lane={lane} list={list} inHand={inHand !== null} closeListOn={sel}
+      lane={lane} list={list} inHand={inHand !== null} onPutDown={() => setSel(null)} closeListOn={sel}
       copilot={<ImagingCopilot subject={inHand?.accessionNo ?? null} />}
     >
       {centre}
@@ -556,12 +557,12 @@ function ApprovalsView(): React.ReactElement {
         { label: t("radiology.hod.stat.approvals"), value: rows.length, tone: rows.length > 0 ? "waiting" : "plain" },
         { label: t("radiology.hod.stat.bills"), value: bills.length },
       ]}
-      list={list} inHand={inHand !== null} closeListOn={sel} copilot={<ImagingCopilot />}
+      list={list} inHand={inHand !== null} onPutDown={() => setSel(null)} closeListOn={sel} copilot={<ImagingCopilot />}
       lane={inHand === null ? undefined : (
         <div className="mt-4 space-y-1 border-t pt-3 text-sm">
           <b className="block">{t(`radiology.hod.approvalType.${inHand.typeKey}`, { defaultValue: inHand.typeKey })}</b>
           <span className="block text-xs">{subjectOf(inHand)}</span>
-          <span className="block text-xs">{t("radiology.hod.askedBy", { who: inHand.requesterName ?? "—", at: fmtIst(inHand.requestedAt) })}</span>
+          <span className="block text-xs">{t("radiology.hod.askedBy", { who: inHand.requesterName ?? "—", at: fmtIstWhen(inHand.requestedAt) })}</span>
         </div>
       )}
     >
@@ -636,7 +637,7 @@ function QualityView(): React.ReactElement {
       ]}
     >
       <div className="space-y-3" data-testid="hod-quality">
-        <p className="m-0 text-sm">{t("radiology.hod.qualityIntro")}</p>
+        <RuleWhy>{t("radiology.hod.qualityIntro")}</RuleWhy>
         <Loading q={q} />
         {d !== undefined && (
           <Card title={t("radiology.hod.qualityWeek", { from: d.from, to: d.to })}>
@@ -754,7 +755,7 @@ function MorningSweepCards(): React.ReactElement {
                     {a.enabled ? t("radiology.hod.sweep.on") : t("radiology.hod.sweep.off")}{a.isDefault ? ` · ${t("radiology.hod.sweep.default")}` : ""}
                   </span>
                 </span>
-                {a.reason !== null && <span className="block text-xs text-muted-foreground">{a.changedByName ?? ""} · {a.changedAt === null ? "" : fmtIst(a.changedAt)} — {a.reason}</span>}
+                {a.reason !== null && <span className="block text-xs text-muted-foreground">{a.changedByName ?? ""} · {a.changedAt === null ? "" : fmtIstWhen(a.changedAt)} — {a.reason}</span>}
                 {a.lastRun !== null && <span className="block text-xs text-muted-foreground">{t("radiology.hod.sweep.lastRun", { day: a.lastRun.day })}</span>}
                 <span className="mt-1 flex flex-wrap gap-2">
                   <input
@@ -826,7 +827,7 @@ function EquipmentView(): React.ReactElement {
                     <td className="mo p-1">{m.uptimePct === null ? t("radiology.hod.notMeasured") : `${String(m.uptimePct)} %`}</td>
                     <td className="p-1">{m.licensedNow === null ? "—" : m.licensedNow ? t("radiology.hod.licensed") : <span className="text-red-700">{t("radiology.hod.noLicence")}</span>}</td>
                     <td className="mo p-1 text-right">{m.queue}</td>
-                    <td className="p-1 text-xs">{m.lastChange === null ? "—" : `${t(`radiology.setup.status.${m.lastChange.to}`, { defaultValue: m.lastChange.to })} · ${fmtIst(m.lastChange.at)}${m.lastChange.reason ? ` · ${m.lastChange.reason}` : ""}`}</td>
+                    <td className="p-1 text-xs">{m.lastChange === null ? "—" : `${t(`radiology.setup.status.${m.lastChange.to}`, { defaultValue: m.lastChange.to })} · ${fmtIstWhen(m.lastChange.at)}${m.lastChange.reason ? ` · ${m.lastChange.reason}` : ""}`}</td>
                   </tr>
                 ))}
               </Table>
@@ -928,7 +929,7 @@ function MoneyView(): React.ReactElement {
                 {d.monthToDate.length === 0 && <li className="text-muted-foreground">{t("radiology.hod.nothingBilled")}</li>}
               </ul>
             </Card>
-            <p className="m-0 text-xs text-muted-foreground">{t("radiology.hod.moneyRule")}</p>
+            <RuleWhy>{t("radiology.hod.moneyRule")}</RuleWhy>
           </>
         )}
       </div>
@@ -953,7 +954,7 @@ function AuditView(): React.ReactElement {
         {bg.map((r) => (
           <li key={`${r.at}-${r.who}-${r.what}`} className="rounded border border-red-300 bg-red-50 p-2 text-sm" data-alog={r.at}>
             <b className="block">{r.whoName}</b>
-            <span className="block text-xs">{fmtIst(r.at)} · {r.patientName} · {r.what}</span>
+            <span className="block text-xs">{fmtIstWhen(r.at)} · {r.patientName} · {r.what}</span>
           </li>
         ))}
       </ul>
@@ -969,7 +970,7 @@ function AuditView(): React.ReactElement {
       list={list}
     >
       <div className="space-y-3" data-testid="hod-audit">
-        <p className="m-0 text-sm">{t("radiology.hod.auditIntro")}</p>
+        <RuleWhy>{t("radiology.hod.auditIntro")}</RuleWhy>
         <label className="flex items-center gap-2 text-sm">{t("radiology.hod.day")}
           <input type="date" className="rounded border px-2 py-1" value={day} onChange={(e) => setDay(e.target.value)} />
         </label>
@@ -980,7 +981,7 @@ function AuditView(): React.ReactElement {
               <Table label={t("radiology.hod.whoOpenedLabel")} head={[t("radiology.hod.col.time"), t("radiology.hod.col.who"), t("radiology.hod.col.patient"), t("radiology.hod.col.opened"), t("radiology.hod.col.why")]}>
                 {d.rows.map((r, i) => (
                   <tr key={`${r.at}-${String(i)}`} className={`border-b align-top ${r.breakGlass ? "bg-red-50" : r.context === "none" ? "bg-amber-50" : ""}`} data-alog={r.at}>
-                    <td className="mo p-1 whitespace-nowrap">{fmtIst(r.at)}</td>
+                    <td className="mo p-1 whitespace-nowrap">{fmtIstWhen(r.at)}</td>
                     <td className="p-1">{r.whoName}<span className="block text-xs text-muted-foreground">{r.roles.map((k) => t(`radiology.hod.role.${k}`, { defaultValue: k.replaceAll("_", " ") })).join(", ") || "—"}</span></td>
                     <td className="p-1">{r.patientName}<span className="mo block text-xs text-muted-foreground">{r.patientUhid}</span></td>
                     <td className="p-1">{r.kind === "images" ? t("radiology.hod.images") : t(`radiology.hod.surface.${r.what.replace(".", "_")}`, { defaultValue: r.what })}{r.accessionNo ? <span className="mo block text-xs">{r.accessionNo}</span> : null}</td>

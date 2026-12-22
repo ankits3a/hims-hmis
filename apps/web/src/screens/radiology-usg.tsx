@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
@@ -246,7 +247,7 @@ function ScanRoom({ views }: { views: React.ReactNode }): React.ReactElement {
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {r.priority === "stat" ? <b className="text-red-700">STAT · </b> : null}
-                  {r.studyTypeCode} · {t(`radiology.usg.status.${r.status}`, { defaultValue: r.status })}
+                  {r.studyTypeName ?? r.studyTypeCode} · {t(`radiology.usg.status.${r.status}`, { defaultValue: r.status })}
                   {r.formFRequired
                     ? form === undefined
                       ? <span className="text-red-700"> · {t("radiology.usg.formOwed")}</span>
@@ -281,6 +282,8 @@ function ScanRoom({ views }: { views: React.ReactNode }): React.ReactElement {
       lane={inHand === null ? <RoomLaneEmpty usg={usg} /> : <RoomLane row={inHand} device={byDevice.get(inHand.deviceResourceId ?? "") ?? null} />}
       list={list}
       inHand={inHand !== null}
+      onPutDown={() => setSelected(null)}
+      lateCount={waitingForm.length}
       closeListOn={selected}
       clocks={clocks}
       clocksAlert={waitingForm.length > 0}
@@ -316,7 +319,7 @@ function RoomLane({ row, device }: { row: WireWorklistRow; device: WireImagingDe
       <div>
         <span className="tag">{t("radiology.usg.onCouch")}</span>
         <p className="m-0 mt-1 text-base font-semibold">{row.patientName}</p>
-        <p className="m-0 mo text-xs">{row.accessionNo} · {row.studyTypeCode}</p>
+        <p className="m-0 mo text-xs">{row.accessionNo} · {row.studyTypeName ?? row.studyTypeCode}</p>
         <p className="m-0 text-xs">{device === null ? "—" : `${device.code} · ${device.name}${device.room === null ? "" : ` · ${device.room}`}`}</p>
       </div>
       <div>
@@ -352,7 +355,7 @@ function RoomIdle({ usg }: { usg: WireImagingDevice[] }): React.ReactElement {
           </div>
         ))}
       </div>
-      <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="usg-rule">{t("radiology.usg.rule")}</p>
+      <RuleWhy testId="usg-rule">{t("radiology.usg.rule")}</RuleWhy>
     </div>
   );
 }
@@ -553,7 +556,7 @@ function Couch({ row, device, onDone }: { row: WireWorklistRow; device: WireImag
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <b className="text-base">{row.patientName}</b>
           <span className="text-xs">
-            {s?.studyTypeCode ?? row.studyTypeCode} · <span className="mo">{row.accessionNo}</span>
+            {row.studyTypeName ?? s?.studyTypeCode ?? row.studyTypeCode} · <span className="mo">{row.accessionNo}</span>
             {row.formFRequired ? <b className="ml-2 rounded bg-amber-100 px-1 text-amber-900">PCPNDT</b> : null}
           </span>
         </div>

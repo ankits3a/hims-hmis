@@ -18,6 +18,7 @@ import { RadiologyError } from "./errors";
 import { imagingAutomationSwitched, imagingStudyScheduled } from "./events";
 import { NO_SHOW_REBOOK_DAYS } from "./money";
 import { clearanceOf } from "./read";
+import { studyTypeNameLookup } from "./study-types";
 import { APPOINTMENT_MESSAGE_REF, markNoShow } from "./schedule";
 import type { ImagingAutomationKind } from "../../kernel/db/schema/radiology";
 import type { Actor } from "@hmis/contracts";
@@ -272,6 +273,8 @@ export async function sendPatientReminders(db: Db, now: Date): Promise<ReminderS
 export type NoShowToRebook = {
   studyId: string; accessionNo: string; studyTypeCode: string; patientId: string; patientName: string;
   encounterNo: string; missedAt: string;
+  /** #1224 — the book's study name, so the desk never shows the code where the name is known. */
+  studyTypeName: string;
   /** Ruling 0098 §3 — paid: its invoice is good for a rebooking of the same study until `goodUntil`. */
   paid: boolean; goodUntil: string;
 };
@@ -300,8 +303,9 @@ export async function noShowsToRebook(db: Db, actor: Actor, now: Date = new Date
     actor, patientIds: rows.map((r) => r.s.patientId), surface: "imaging.worklist",
     reason: `imaging no-shows to rebook, ${String(rows.length)} rows`, now,
   });
+  const nameOf = await studyTypeNameLookup(db);
   return rows.map((r) => ({
-    studyId: r.s.id, accessionNo: r.s.accessionNo, studyTypeCode: r.s.studyTypeCode, patientId: r.s.patientId,
+    studyId: r.s.id, accessionNo: r.s.accessionNo, studyTypeCode: r.s.studyTypeCode, studyTypeName: nameOf(r.s.studyTypeCode), patientId: r.s.patientId,
     patientName: displayName({ name: r.name, alias: r.alias, isConfidential: r.isConfidential }, clearance.canSeeConfidential),
     encounterNo: r.s.encounterNo, missedAt: r.s.scheduledAt!.toISOString(), paid: r.s.invoiceLineId !== null,
     goodUntil: new Date(r.s.scheduledAt!.getTime() + NO_SHOW_REBOOK_DAYS * 86_400_000).toISOString(),

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type React from "react";
 import { useAuth } from "../lib/auth";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import { radiologyErrorText } from "../lib/radiology-api";
 import { attachUnmatched, dicomName, fetchPacsInbox, rejectUnmatched } from "../lib/radiology-pacs-api";
 import type { WireInboxRow } from "../lib/radiology-pacs-api";
@@ -65,7 +65,7 @@ export function PacsInboxView({ views }: { views: React.ReactNode }): React.Reac
       <p className="m-0 font-semibold">{dicomName(inHand.dicomPatientName) || t("radiology.pacs.noName")}</p>
       <p className="m-0 text-xs">{t("radiology.pacs.dicomId")}: <span className="mo">{inHand.dicomPatientId ?? "—"}</span></p>
       <p className="m-0 text-xs">{t("radiology.pacs.accession")}: <span className="mo">{inHand.accessionNumber ?? "—"}</span></p>
-      <p className="m-0 text-xs">{t("radiology.pacs.arrived", { at: fmtIst(inHand.receivedAt) })}</p>
+      <p className="m-0 text-xs">{t("radiology.pacs.arrived", { at: fmtIstWhen(inHand.receivedAt) })}</p>
       <button type="button" className="text-xs underline" onClick={() => setOpenId(null)}>{t("radiology.pacs.putDown")}</button>
     </div>
   );
@@ -75,7 +75,7 @@ export function PacsInboxView({ views }: { views: React.ReactNode }): React.Reac
       station="room" views={views}
       title={t("radiology.pacs.title")}
       place={data === undefined ? "" : data.configured
-        ? t("radiology.pacs.lastArrival", { at: data.lastArrivalAt === null ? "—" : fmtIst(data.lastArrivalAt) })
+        ? t("radiology.pacs.lastArrival", { at: data.lastArrivalAt === null ? "—" : fmtIstWhen(data.lastArrivalAt) })
         : t("radiology.pacs.notConfigured")}
       stats={[
         { label: t("radiology.pacs.statOpen"), value: data?.unmatched.length ?? 0, tone: (data?.unmatched.length ?? 0) > 0 ? "waiting" : "plain" },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../lib/api";
-import { fmtIst } from "../../lib/format";
+import { fmtIst, fmtIstWhen } from "../../lib/format";
 import { istDay } from "./desk-time";
 import { fetchReport, openImages, radiologyErrorCode, radiologyErrorText } from "../../lib/radiology-api";
 import { ACTED_OUTCOMES, fetchImagingResults, markReportActed, readBackCritical } from "../../lib/radiology-release-api";
@@ -126,7 +126,7 @@ export function ImagingResultsInbox(): React.ReactElement | null {
         )}
         {r.acted !== null && (
           <div style={{ fontSize: 11.5, color: "var(--green)" }}>
-            ✓ {t(`radiology.results.outcome.${r.acted.outcome}`)} — {r.acted.note} · {fmtIst(r.acted.at)}
+            ✓ {t(`radiology.results.outcome.${r.acted.outcome}`)} — {r.acted.note} · {fmtIstWhen(r.acted.at)}
           </div>
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 3 }}>
@@ -226,7 +226,7 @@ export function ImagingResultsInbox(): React.ReactElement | null {
             )}
             {rep.amendmentReason !== null && <div style={{ fontSize: 11.5, color: "var(--gold)" }}>{t("radiology.results.amendedWhy", { why: rep.amendmentReason })}</div>}
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 6, fontSize: 11.5 }}>
-              {t("radiology.results.signer", { who: r.signerName ?? "—", at: rep.signedAt === null ? "—" : fmtIst(rep.signedAt) })}
+              {t("radiology.results.signer", { who: r.signerName ?? "—", at: rep.signedAt === null ? "—" : fmtIstWhen(rep.signedAt) })}
               <div style={{ color: "var(--dim)" }}>{t("radiology.results.signerNote")}</div>
             </div>
           </>

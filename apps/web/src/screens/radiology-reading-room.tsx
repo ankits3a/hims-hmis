@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/auth";
@@ -163,10 +164,11 @@ export function FollowupsView({ views }: { views: React.ReactNode }): React.Reac
       closeListOn={inHand}
       clocks={clocks}
       clocksAlert={overdue.length > 0}
+      lateCount={overdue.length}
       clocksSummary={overdue.length > 0 ? t("radiology.fu.clocksSummary", { count: overdue.length }) : t("radiology.fu.clocksQuiet")}
     >
       <div className="flex min-h-full flex-col gap-3" data-testid="followups">
-        <p className="m-0 text-sm">{t("radiology.fu.why")}</p>
+        <RuleWhy>{t("radiology.fu.why")}</RuleWhy>
         {/* The lane's stats carry open / overdue / not acted; the centre carries only what they do not (UX 4). */}
         <div className="grid grid-cols-2 gap-2">
           <Tile label={t("radiology.fu.tile.onTime")} value={tiles?.closedOnTime90 == null ? "—" : `${tiles.closedOnTime90}%`} tone="ok" />
@@ -319,10 +321,11 @@ export function PeerView({ views }: { views: React.ReactNode }): React.ReactElem
       closeListOn={inHand}
       clocks={<ul className="m-0 list-none p-0 text-sm">{overdue.length === 0 ? <li className="text-muted-foreground">{t("radiology.peer.clocksQuiet")}</li> : overdue.map((c) => <li key={c.reviewId}>{t("radiology.peer.clockLine", { study: c.studyTypeName, days: c.ageDays })}</li>)}</ul>}
       clocksAlert={overdue.length > 0}
+      lateCount={overdue.length}
       clocksSummary={overdue.length > 0 ? t("radiology.peer.clocksSummary", { count: overdue.length }) : t("radiology.peer.clocksQuiet")}
     >
       <div className="flex min-h-full flex-col gap-3" data-testid="peer-review">
-        <p className="m-0 text-sm">{t("radiology.peer.why")}</p>
+        <RuleWhy>{t("radiology.peer.why")}</RuleWhy>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Tile label={t("radiology.peer.tile.sampled")} value={board === undefined ? "—" : `${board.tiles.sampledThisMonth} + ${board.tiles.triggeredThisMonth}`} />
           <Tile label={t("radiology.peer.tile.agreement")} value={board?.tiles.agreementPct == null ? "—" : `${board.tiles.agreementPct}%`} tone="ok" />
@@ -492,6 +495,7 @@ export function TeleView({ views }: { views: React.ReactNode }): React.ReactElem
       closeListOn={inHand}
       clocks={<ul className="m-0 list-none p-0 text-sm">{late.length === 0 ? <li className="text-muted-foreground">{t("radiology.tele.clocksQuiet")}</li> : late.map((r) => <li key={r.teleReadId}>{t("radiology.tele.clockLine", { name: r.patientName, min: r.tatMinutes ?? 0, target: r.targetMinutes ?? 0 })}</li>)}</ul>}
       clocksAlert={late.length > 0}
+      lateCount={late.length}
       clocksSummary={late.length > 0 ? t("radiology.tele.clocksSummary", { count: late.length }) : t("radiology.tele.clocksQuiet")}
     >
       <div className="flex min-h-full flex-col gap-3" data-testid="tele">

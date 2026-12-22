@@ -51,7 +51,7 @@ describe("machines", () => {
       "POST /api/radiology/setup/devices": { status: 201, body: { deviceResourceId: "D3" } },
     });
     renderWithProviders(<RadiologySetup view="machines" />);
-    const right = within(await screen.findByTestId("station-right"));
+    const right = within(await screen.findByTestId("imaging-list"));
     expect(await right.findByTestId("machine-CT-1")).toHaveTextContent("no AE title");
     expect(right.getByTestId("machine-XR-9")).toHaveTextContent("Retired");
 
@@ -80,7 +80,9 @@ describe("machines", () => {
     await userEvent.type(screen.getByTestId("machine-name"), "CT 2");
     await userEvent.type(screen.getByTestId("machine-ae"), "ct 2");
     await userEvent.click(screen.getByTestId("machine-save"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("invalid_ae_title");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent('"ct 2" is not a DICOM AE title this department uses');
+    expect(alert).not.toHaveTextContent("invalid_ae_title"); // #1224: in its own words, not its code
   });
 
   it("will not set a status without a reason, and lists the studies to move with a link to the diary", async () => {
@@ -190,7 +192,7 @@ describe("prices", () => {
     });
     renderWithProviders(<RadiologySetup view="prices" />);
     expect(await screen.findByTestId("prices-note")).toHaveTextContent(/no tariff screen yet/);
-    const right = within(screen.getByTestId("station-right"));
+    const right = within(screen.getByTestId("imaging-list"));
     expect(await right.findByTestId("price-RAD-CT-HEAD")).toHaveTextContent("no GST category");
     await userEvent.click(right.getByTestId("price-RAD-FILM"));
     const detail = within(screen.getByTestId("price-detail"));
