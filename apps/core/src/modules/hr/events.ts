@@ -72,8 +72,8 @@ export const hrPrivilegeWithdrawn = defineEvent("hr.privilege_withdrawn", MODULE
  * stays on the row and is never in the log.
  */
 export const hrLeaveEntryWritten = defineEvent("hr.leave_entry_written", MODULE, z.object({
-  staffId: id, entryId: id, kind: z.enum(["EL", "CL", "ML", "academic"]),
-  source: z.enum(["opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list"]),
+  staffId: id, entryId: id, kind: z.enum(["EL", "CL", "ML", "academic", "comp_off"]),
+  source: z.enum(["opening", "accrual", "year_credit", "carry_forward", "lapse", "taken", "returned", "adjustment", "encash_list", "earned"]),
   days: z.number(), onDate: isoDate, period: z.string().max(16).nullable(), absenceId: id.nullable(),
 }).strict());
 
@@ -140,6 +140,21 @@ export const hrOccHealthRecorded = defineEvent("hr.occhealth_recorded", MODULE, 
   personId: id, recordId: id, act: z.enum(HR_OCCHEALTH_ACTS),
 }).strict());
 
+/**
+ * #1236 HR-9 — overtime. Ids, the shift date and the hours; the reason asked with and the decline note stay
+ * on the row. One `hr.overtime_decided` per decision (`entered`: the decider entered it for the person).
+ * `hr.overtime_read` is one read of the month list, or one download: counts only.
+ */
+const overtimeHours = z.number().min(0.5).max(12);
+export const hrOvertimeRequested = defineEvent("hr.overtime_requested", MODULE, z.object({ staffId: id, requestId: id, onDate: isoDate, hours: overtimeHours }).strict());
+export const hrOvertimeDecided = defineEvent("hr.overtime_decided", MODULE, z.object({
+  staffId: id, requestId: id, onDate: isoDate, hours: overtimeHours, decision: z.enum(["approved", "declined"]), entered: z.boolean(),
+}).strict());
+export const hrOvertimeCancelled = defineEvent("hr.overtime_cancelled", MODULE, z.object({ staffId: id, requestId: id, onDate: isoDate }).strict());
+export const hrOvertimeRead = defineEvent("hr.overtime_read", MODULE, z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/), people: z.number().int().nonnegative(), rows: z.number().int().nonnegative(), format: z.enum(["csv"]).optional(),
+}).strict());
+
 export const HR_EVENTS = [
   hrStaffJoined, hrStaffChanged, hrStaffConfirmed, hrAttendancePinLinked, hrNoticeRecorded, hrStaffLeft, hrStaffImported, hrLoginLinked, hrChecklistItemUpdated,
   hrCredentialRecorded, hrCredentialVerified, hrPrivilegeGranted, hrPrivilegeWithdrawn,
@@ -149,4 +164,5 @@ export const HR_EVENTS = [
   hrLetterIssued,
   hrCaseOpened, hrCaseStepRecorded, hrCaseRead,
   hrOccHealthRecorded,
+  hrOvertimeRequested, hrOvertimeDecided, hrOvertimeCancelled, hrOvertimeRead,
 ] as const;

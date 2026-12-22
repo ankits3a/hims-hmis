@@ -53,7 +53,7 @@ export const hrLeaveLedger = pgTable(
     days: numeric("days", { precision: 5, scale: 1 }).notNull(),
     source: text("source").notNull(),
     absenceId: text("absence_id").references(() => staffAbsences.id),
-    /** '2027-01' (accrual), '2027' (year end), 'opening' — the idempotency key of the writer. */
+    /** '2027-01' (accrual), '2027' (year end), 'opening', the day worked (comp off earned and lapsed, #1236) — the idempotency key of the writer. */
     period: text("period"),
     by: text("by").notNull(),
     reason: text("reason"),
@@ -63,8 +63,8 @@ export const hrLeaveLedger = pgTable(
     index("hr_leave_ledger_staff_idx").on(t.hrStaffId, t.kind, t.onDate),
     uniqueIndex("hr_leave_ledger_period_ux").on(t.hrStaffId, t.kind, t.source, t.period).where(sql`${t.period} is not null`),
     uniqueIndex("hr_leave_ledger_absence_ux").on(t.absenceId, t.source).where(sql`${t.absenceId} is not null`),
-    check("hr_leave_ledger_kind_ck", sql`${t.kind} in ('EL', 'CL', 'ML', 'academic')`),
-    check("hr_leave_ledger_source_ck", sql`${t.source} in ('opening', 'accrual', 'year_credit', 'carry_forward', 'lapse', 'taken', 'returned', 'adjustment', 'encash_list')`),
+    check("hr_leave_ledger_kind_ck", sql`${t.kind} in ('EL', 'CL', 'ML', 'academic', 'comp_off')`),
+    check("hr_leave_ledger_source_ck", sql`${t.source} in ('opening', 'accrual', 'year_credit', 'carry_forward', 'lapse', 'taken', 'returned', 'adjustment', 'encash_list', 'earned')`),
     check("hr_leave_ledger_half_ck", sql`mod(${t.days} * 2, 1) = 0`),
     check("hr_leave_ledger_reason_ck", sql`${t.source} not in ('opening', 'adjustment') or length(btrim(coalesce(${t.reason}, ''))) > 0`),
     check("hr_leave_ledger_absence_ck", sql`(${t.source} in ('taken', 'returned')) = (${t.absenceId} is not null)`),

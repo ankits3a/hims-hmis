@@ -124,7 +124,7 @@ export async function joinStaff(tx: Tx, actor: Actor, body: HrJoinBody, today: s
   await tx.insert(hrStaffJobs).values({
     id: newId(), staffId: id, effectiveFrom: body.joiningDate, employmentType: body.employmentType,
     departmentId: body.departmentId ?? null, grade: body.grade ?? null, designation: body.designation ?? null,
-    managerStaffId: body.managerStaffId ?? null, reason: "joined", createdBy: actor.id,
+    managerStaffId: body.managerStaffId ?? null, earnsOvertime: body.earnsOvertime ?? null, reason: "joined", createdBy: actor.id,
   });
   await tx.insert(hrChecklistItems).values(HR_JOINING_ITEMS.map((itemKey) => ({ id: newId(), staffId: id, list: "joining", itemKey })));
   await appendEvent(tx, hrStaffJoined.make({
@@ -136,7 +136,7 @@ export async function joinStaff(tx: Tx, actor: Actor, body: HrJoinBody, today: s
   return id;
 }
 
-const JOB_FIELDS = ["employmentType", "departmentId", "grade", "designation", "managerStaffId"] as const;
+const JOB_FIELDS = ["employmentType", "departmentId", "grade", "designation", "managerStaffId", "earnsOvertime"] as const;
 
 /** A DATED job change: a new row from `effectiveFrom`, copying every field the change does not name from the row then in force. */
 export async function changeJob(tx: Tx, actor: Actor, staffId: string, body: HrChangeBody, today: string = istDate(new Date())): Promise<string> {
@@ -154,6 +154,7 @@ export async function changeJob(tx: Tx, actor: Actor, staffId: string, body: HrC
     grade: body.grade === undefined ? base.grade : body.grade,
     designation: body.designation === undefined ? base.designation : body.designation,
     managerStaffId: body.managerStaffId === undefined ? base.managerStaffId : body.managerStaffId,
+    earnsOvertime: body.earnsOvertime === undefined ? base.earnsOvertime : body.earnsOvertime,
   };
   const fields = JOB_FIELDS.filter((f) => next[f] !== base[f]);
   if (fields.length === 0) throw new HrError("no_change");
@@ -255,7 +256,7 @@ function jobView(j: JobRow, depts: Map<string, string>, staffNames: Map<string, 
     id: j.id, effectiveFrom: j.effectiveFrom, employmentType: j.employmentType as HrEmploymentType,
     departmentId: j.departmentId, departmentName: j.departmentId === null ? null : depts.get(j.departmentId) ?? null,
     grade: j.grade, designation: j.designation, managerStaffId: j.managerStaffId,
-    managerName: j.managerStaffId === null ? null : staffNames.get(j.managerStaffId) ?? null, reason: j.reason,
+    managerName: j.managerStaffId === null ? null : staffNames.get(j.managerStaffId) ?? null, reason: j.reason, earnsOvertime: j.earnsOvertime,
   };
 }
 

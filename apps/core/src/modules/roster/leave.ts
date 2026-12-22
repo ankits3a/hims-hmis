@@ -76,19 +76,31 @@ async function dbToday(exec: Db | Tx): Promise<{ now: Date; today: string }> {
  * deciders only), rather than a guess that sends it to the wrong head.
  */
 export async function homeDepartmentOf(exec: Db | Tx, userId: string, at: Date): Promise<string | null> {
-  const units = await (exec as Db).selectDistinct({ departmentId: rosterTeams.departmentId })
+  return (await homeDepartmentsOf(exec, [userId], at)).get(userId) ?? null;
+}
+
+/** The same answer for many people in two reads (#1236: whom a decider may enter overtime for). A person with none is absent. */
+export async function homeDepartmentsOf(exec: Db | Tx, userIds: readonly string[], at: Date): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (userIds.length === 0) return out;
+  const units = await (exec as Db).selectDistinct({ userId: rosterTeamMemberships.userId, departmentId: rosterTeams.departmentId })
     .from(rosterTeamMemberships).innerJoin(rosterTeams, eq(rosterTeams.id, rosterTeamMemberships.teamId))
     .where(and(
-      eq(rosterTeamMemberships.userId, userId), eq(rosterTeamMemberships.kind, "parent"),
+      inArray(rosterTeamMemberships.userId, [...userIds]), eq(rosterTeamMemberships.kind, "parent"),
       sql`${rosterTeamMemberships.startsAt} <= ${at}`,
       or(isNull(rosterTeamMemberships.endsAt), gt(rosterTeamMemberships.endsAt, at)),
     ));
-  if (units.length === 1) return units[0]!.departmentId;
-  if (units.length > 1) return null;
-  const scoped = await (exec as Db).selectDistinct({ scopeId: roleAssignments.scopeId }).from(roleAssignments)
+  const scoped = await (exec as Db).selectDistinct({ userId: roleAssignments.userId, scopeId: roleAssignments.scopeId }).from(roleAssignments)
     .innerJoin(orgDepartments, eq(orgDepartments.id, roleAssignments.scopeId))
-    .where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.scopeType, "department")));
-  return scoped.length === 1 ? scoped[0]!.scopeId : null;
+    .where(and(inArray(roleAssignments.userId, [...userIds]), eq(roleAssignments.scopeType, "department")));
+  for (const id of userIds) {
+    const own = units.filter((u) => u.userId === id);
+    if (own.length > 1) continue;
+    const roles = own.length === 1 ? [] : scoped.filter((r) => r.userId === id);
+    const home = own.length === 1 ? own[0]!.departmentId : roles.length === 1 ? roles[0]!.scopeId : null;
+    if (home !== null) out.set(id, home);
+  }
+  return out;
 }
 
 export type FileLeaveInput = { kind: string; from: string; to: string; reason?: string | null };
@@ -174,7 +186,8 @@ async function namesOf(exec: Db | Tx, ids: readonly string[]): Promise<Map<strin
   return new Map(rows.map((u) => [u.id, u.fullName]));
 }
 
-async function mayDecide(exec: Db | Tx, actor: Actor, departmentId: string | null): Promise<boolean> {
+/** Whether this reader decides leave that waits in `departmentId` (null: hospital-wide). HR asks the same for overtime (#1236). */
+export async function mayDecideLeave(exec: Db | Tx, actor: Actor, departmentId: string | null): Promise<boolean> {
   try {
     await requireRosterAct(exec, actor, "publish", departmentId === null ? {} : { departmentId });
     return true;
@@ -197,7 +210,7 @@ export async function leaveToDecide(exec: Db | Tx, actor: Actor): Promise<LeaveT
   for (const r of rows) {
     if (r.userId === actor.id || r.requestedBy === actor.id) continue;
     const key = r.departmentId ?? "";
-    if (!verdict.has(key)) verdict.set(key, await mayDecide(exec, actor, r.departmentId));
+    if (!verdict.has(key)) verdict.set(key, await mayDecideLeave(exec, actor, r.departmentId));
     if (verdict.get(key) === true) mine.push(r);
   }
   const names = await namesOf(exec, mine.map((r) => r.userId));

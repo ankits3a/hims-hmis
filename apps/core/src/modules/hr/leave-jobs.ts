@@ -6,7 +6,7 @@ import {
   ruleFor, seedLeaveRules, takenRowOf, typeOn, writeEntry,
 } from "./leave";
 import { jobsOf } from "./staff";
-import type { Actor, HrLeaveKind } from "@hmis/contracts";
+import type { Actor, HrLedgerKind } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
 import type { DispatchedEvent, Handler } from "../../kernel/events/subscriptions";
 import type { LeaveRule, LeaveStaff } from "./leave";
@@ -152,11 +152,12 @@ export async function closeLeaveYear(db: Db, now: Date = new Date()): Promise<{ 
 export const HR_LEAVE_CONSUMER = "hr.leave";
 
 /**
- * ROSTER → HR. `roster.absence_approved` of a CL, EL, ML or academic absence of a person with a staff record
+ * ROSTER → HR. `roster.absence_approved` of a CL, EL, ML, academic or comp-off absence of a person with a staff record
  * writes a `taken` row of minus the days it takes (`countLeaveDays`, counted when it is approved), dated its
  * first day. `roster.absence_cancelled` writes a `returned` row of the same days back. Idempotent under
- * at-least-once delivery: one row per absence and source (unique index). Comp-off and the other kinds are
- * not balance-tracked.
+ * at-least-once delivery: one row per absence and source (unique index). The other kinds are not balance-
+ * tracked. A comp off approved before #1236 went live wrote no `taken` row (its event was already consumed),
+ * so cancelling it returns nothing.
  */
 export function hrLeaveConsumer(db: Db): Handler {
   return async (e: DispatchedEvent): Promise<void> => {
@@ -169,7 +170,7 @@ export function hrLeaveConsumer(db: Db): Handler {
       const to = istDate(new Date(Date.parse(p.endsAt) - 1));
       const days = await countLeaveDays(db, p.userId, from, to);
       if (days <= 0) return;
-      const kind: HrLeaveKind = p.kind;
+      const kind: HrLedgerKind = p.kind;
       await withTx(db, (tx) => writeEntry(tx, HR_LEAVE_ACTOR, { staffId: s.id, kind, onDate: from, days: -days, source: "taken", absenceId: p.absenceId }));
       return;
     }

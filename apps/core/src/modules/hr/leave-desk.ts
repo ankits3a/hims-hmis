@@ -1,16 +1,16 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { HR_LEAVE_KINDS } from "@hmis/contracts";
+import { HR_LEDGER_KINDS } from "@hmis/contracts";
 import { hrLeaveLedger, hrStaff, staffAbsences } from "../../kernel/db/schema";
 import { RosterError, requireRosterAct } from "../roster";
 import { addDays, addMonths, daysBetween, istDate } from "./dates";
 import { HrError } from "./errors";
 import {
-  allRules, balancesOf, belowZeroByTaken, beyondFor, countLeaveDays, entriesOf, isTrackedKind, ledgerView, leaveStaff, leaveStaffOfUser,
+  allRules, balancesOf, belowZeroByTaken, beyondFor, countLeaveDays, entriesOf, isEntitledKind, isTrackedKind, ledgerView, leaveStaff, leaveStaffOfUser,
   ruleFor, typeOn, usableFromOf, writeEntry,
 } from "./leave";
 import type {
-  Actor, HrBeyondBalanceReply, HrEncashListReply, HrLeaveAdjustBody, HrLeaveKind, HrLeaveOpeningBody, HrLeaveOpeningError, HrLeaveOpeningReply,
-  HrLeavePreviewBody, HrLeavePreviewReply, HrMyLeaveReply, HrStaffLeaveReply, HrUnpaidReply,
+  Actor, HrBeyondBalanceReply, HrEncashListReply, HrLeaveAdjustBody, HrLeaveOpeningBody, HrLeaveOpeningError, HrLeaveOpeningReply,
+  HrLeavePreviewBody, HrLeavePreviewReply, HrLedgerKind, HrMyLeaveReply, HrStaffLeaveReply, HrUnpaidReply,
 } from "@hmis/contracts";
 import type { Db, Tx } from "../../kernel/db/client";
 import type { LeaveRule, LeaveStaff } from "./leave";
@@ -23,7 +23,7 @@ import type { LeaveRule, LeaveStaff } from "./leave";
 /** How long a preview or a beyond-balance answer may count, in days (roster's longest request is 90). */
 const MAX_PREVIEW_DAYS = 120;
 
-function usableOf(rules: readonly LeaveRule[], type: string | null, s: LeaveStaff, date: string): (k: HrLeaveKind) => string | null {
+function usableOf(rules: readonly LeaveRule[], type: string | null, s: LeaveStaff, date: string): (k: HrLedgerKind) => string | null {
   return (k) => usableFromOf(ruleFor(rules, type, k, date), s.joiningDate);
 }
 
@@ -120,7 +120,7 @@ export async function unpaidFor(exec: Db | Tx, month: string): Promise<HrUnpaidR
     const entries = all.filter((e) => e.staffId === s.id);
     const type = await typeOn(exec, s.id, last);
     const below = belowZeroByTaken(entries, (k) => usableFromOf(ruleFor(rules, type, k, last), s.joiningDate));
-    const kinds = HR_LEAVE_KINDS.map((kind) => ({
+    const kinds = HR_LEDGER_KINDS.map((kind) => ({
       kind,
       days: entries.filter((e) => e.kind === kind && e.source === "taken" && e.onDate >= first && e.onDate <= last).reduce((n, e) => n + (below.get(e.id) ?? 0), 0),
     })).filter((k) => k.days > 0);
@@ -177,7 +177,7 @@ export async function openingBalances(tx: Tx, actor: Actor, body: HrLeaveOpening
     const s = byCode.get(p.code.toLowerCase());
     const days = Number(p.days);
     if (s === undefined) { fail("unknown_staff"); continue; }
-    if (!isTrackedKind(p.kind)) { fail("bad_kind"); continue; }
+    if (!isEntitledKind(p.kind)) { fail("bad_kind"); continue; }
     if (p.days === "" || !Number.isFinite(days) || !Number.isInteger(days * 2) || Math.abs(days) > 365) { fail("bad_days"); continue; }
     const key = `${s.id}:${p.kind}`;
     if (seen.has(key)) { fail("duplicate_line"); continue; }

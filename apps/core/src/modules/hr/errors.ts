@@ -1,8 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 
 /**
  * Every refusal the hr module makes, by code. The controller answers 404 for the `not_found` family,
- * 400 for a bad request and 409 for the rest. A `possible_duplicate` carries its matches (names and
+ * 400 for a bad request, 403 for `not_decider` and 409 for the rest. A `possible_duplicate` carries its matches (names and
  * staff codes, never a mobile).
  */
 export const HR_ERROR_CODES = [
@@ -26,15 +26,21 @@ export const HR_ERROR_CODES = [
   "appeal_window_open",
   // #1185 HR-7 — the occupational health register.
   "exposure_not_found", "dose_recorded", "dose_out_of_order",
+  // #1236 HR-9 — overtime.
+  "overtime_not_found", "overtime_not_earned", "overtime_exists", "overtime_window_passed", "overtime_too_far_ahead", "overtime_not_waiting",
+  "overtime_self_approval", "decline_needs_reason", "not_decider",
 ] as const;
 export type HrErrorCode = (typeof HR_ERROR_CODES)[number];
 
 const NOT_FOUND: readonly HrErrorCode[] = [
   "staff_not_found", "unknown_pin", "unknown_department", "unknown_manager", "unknown_checklist_item", "credential_not_found", "privilege_not_found",
   "course_not_found", "training_record_not_found", "correction_not_found", "letter_not_found", "case_not_found", "exposure_not_found",
+  "overtime_not_found",
 ];
 const BAD: readonly HrErrorCode[] = ["bad_grade", "bad_mobile", "contract_end_required", "bad_dates", "no_change", "last_day_in_future", "change_before_joining",
-  "monthly_gross_required", "monthly_gross_not_for_kind", "complainant_required", "complainant_is_subject", "late_needs_reason"];
+  "monthly_gross_required", "monthly_gross_not_for_kind", "complainant_required", "complainant_is_subject", "late_needs_reason",
+  "overtime_too_far_ahead", "decline_needs_reason"];
+const FORBIDDEN: readonly HrErrorCode[] = ["not_decider"];
 
 export class HrError extends Error {
   constructor(readonly code: HrErrorCode, readonly detail: Record<string, unknown> = {}) { super(code); }
@@ -44,6 +50,7 @@ export function hrHttp(e: unknown): never {
   if (!(e instanceof HrError)) throw e;
   const body = { code: e.code, ...e.detail };
   if (NOT_FOUND.includes(e.code)) throw new NotFoundException(body);
+  if (FORBIDDEN.includes(e.code)) throw new ForbiddenException(body);
   if (BAD.includes(e.code)) throw new BadRequestException(body);
   throw new ConflictException(body);
 }
