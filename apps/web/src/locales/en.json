@@ -5197,6 +5197,7 @@
     }
   },
   "radiology": {
+    "frame": {"brand": "IMAGING", "workspaces": "Workspaces", "ws": {"front": "Front desk", "scan": "Scan", "report": "Report", "admin": "Admin"}, "late": "late", "lateTitle": "Running late", "command": "command", "backToList": "Back to list", "search": "Search this list", "flow": "Where the patient is", "flowStep": {"desk": "Desk", "prep": "Prep", "scan": "Scan", "read": "Read", "handed": "Handed over"}, "agent": "IMAGING AGENT", "paletteTitle": "Imaging stations and views", "paletteFind": "Find a station or view", "allScreens": "All screens and patients…", "why": "why", "view": {"criticals": "Critical calls", "asks": "Override asks"}, "deskHint": "Or open a patient from the list below."},
     "copilot": {
       "placeholder": "Ask: X… held up? next slot? report ready?",
       "idle": "Ask about a study by its accession."
