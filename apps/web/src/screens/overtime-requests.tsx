@@ -16,6 +16,8 @@ const BACK_DAYS = 3;
 const AHEAD_DAYS = 30;
 const line: React.CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid var(--line, #0001)" };
 const box: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 8, padding: "13px 15px" };
+/** A `.pri` beside a `.sec` takes its height. */
+export const PAIRED: React.CSSProperties = { height: 34, padding: "0 13px", fontSize: 12.5 };
 const field: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4 };
 
 function useError(): [React.ReactElement | null, (e: unknown) => void, () => void] {
@@ -84,7 +86,7 @@ function AskOvertime({ onAsked }: { onAsked: () => void }): React.ReactElement {
       onSubmit={(e) => { e.preventDefault(); setDone(false); clearError(); send.mutate(); }}>
       <h2 className="tag" style={{ margin: 0, flexBasis: "100%" }}>{t("hrOvertime.ask")}</h2>
       {f.fields}
-      <button type="submit" className="agdo" disabled={send.isPending || !f.ready} data-testid="overtime-send">{t("myLeave.send")}</button>
+      <button type="submit" className="pri" disabled={send.isPending || !f.ready} data-testid="overtime-send">{t("myLeave.send")}</button>
       {error}
       {done && <span className="dim" role="status" data-testid="overtime-sent" style={{ flexBasis: "100%" }}>{t("myLeave.sent")}</span>}
     </form>
@@ -126,13 +128,13 @@ export function DecideOvertimeRow({ r, onDone }: { r: HrOvertimeToDecide; onDone
       </span>
       {!refusing ? (
         <span style={{ display: "flex", gap: 8 }}>
-          {r.canApprove && <button type="button" className="agdo" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })} data-testid="decide-overtime-approve">{t("myLeave.approve")}</button>}
+          {r.canApprove && <button type="button" className="pri" style={PAIRED} disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })} data-testid="decide-overtime-approve">{t("myLeave.approve")}</button>}
           <button type="button" className="sec" disabled={decide.isPending} onClick={() => setRefusing(true)} data-testid="decide-overtime-refuse">{t("myLeave.refuse")}</button>
         </span>
       ) : (
         <span style={{ display: "flex", flexWrap: "wrap", gap: 8, flexBasis: "100%" }}>
           <input type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t("myLeave.refuseWhy")} placeholder={t("myLeave.refuseWhy")} data-testid="decide-overtime-note" style={{ flex: "1 1 220px" }} />
-          <button type="button" className="agdo" disabled={decide.isPending || note.trim() === ""} onClick={() => decide.mutate({ approve: false, note: note.trim() })} data-testid="decide-overtime-refuse-send">{t("myLeave.refuseSend")}</button>
+          <button type="button" className="pri" style={PAIRED} disabled={decide.isPending || note.trim() === ""} onClick={() => decide.mutate({ approve: false, note: note.trim() })} data-testid="decide-overtime-refuse-send">{t("myLeave.refuseSend")}</button>
           <button type="button" className="sec" onClick={() => { setRefusing(false); setNote(""); }}>{t("myLeave.back")}</button>
         </span>
       )}
@@ -167,7 +169,7 @@ export function EnterOvertime({ onEntered }: { onEntered: () => void }): React.R
                 {list.map((p) => <option key={p.staffId} value={p.staffId}>{p.fullName} · {p.staffCode}</option>)}
               </select></label>
             {f.fields}
-            <button type="submit" className="agdo" disabled={enter.isPending || staffId === "" || !f.ready} data-testid="overtime-enter-save">{t("hrOvertime.enterSave")}</button>
+            <button type="submit" className="pri" style={PAIRED} disabled={enter.isPending || staffId === "" || !f.ready} data-testid="overtime-enter-save">{t("hrOvertime.enterSave")}</button>
           </>
         )}
       <button type="button" className="sec" onClick={() => { setOpen(false); setDone(false); clearError(); }}>{t("hrOvertime.close")}</button>

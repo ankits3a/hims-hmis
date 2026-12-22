@@ -10,7 +10,7 @@ import { leaveBeyondBalance, previewMyLeave } from "../lib/hr-leave-api";
 import { heldAnywhere, useAuth } from "../lib/auth";
 import { overtimeToDecide } from "../lib/hr-overtime-api";
 import { BeyondLine, MyBalances } from "./hr-leave";
-import { DecideOvertimeRow, EnterOvertime, MyOvertime } from "./overtime-requests";
+import { DecideOvertimeRow, EnterOvertime, MyOvertime, PAIRED } from "./overtime-requests";
 
 /**
  * ═══ E2.2 (decision 0069) — MY LEAVE ═══
@@ -154,7 +154,7 @@ function AskForm({ onFiled, onError }: { onFiled: () => void; onError: (e: unkno
         <input type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("myLeave.reasonHint")} data-testid="leave-reason" />
       </label>
       <BeyondLine days={preview.data?.beyondBalanceDays} testId="leave-beyond-balance" />
-      <button type="submit" className="agdo" disabled={file.isPending} data-testid="leave-send">{t("myLeave.send")}</button>
+      <button type="submit" className="pri" disabled={file.isPending} data-testid="leave-send">{t("myLeave.send")}</button>
       {done && <span className="dim" data-testid="leave-sent" style={{ flexBasis: "100%" }}>{t("myLeave.sent")}</span>}
     </form>
   );
@@ -174,13 +174,13 @@ function DecideRow({ r, lang, beyondDays, onDone, onError }: { r: WireLeaveToDec
       <BeyondLine days={beyondDays} testId="decide-beyond-balance" />
       {!refusing ? (
         <span style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="agdo" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })} data-testid="decide-approve">{t("myLeave.approve")}</button>
+          <button type="button" className="pri" style={PAIRED} disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })} data-testid="decide-approve">{t("myLeave.approve")}</button>
           <button type="button" className="sec" disabled={decide.isPending} onClick={() => setRefusing(true)} data-testid="decide-refuse">{t("myLeave.refuse")}</button>
         </span>
       ) : (
         <span style={{ display: "flex", flexWrap: "wrap", gap: 8, flexBasis: "100%" }}>
           <input type="text" maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("myLeave.refuseWhy")} data-testid="decide-note" style={{ flex: "1 1 220px" }} />
-          <button type="button" className="agdo" disabled={decide.isPending || note.trim() === ""} onClick={() => decide.mutate({ approve: false, note: note.trim() })} data-testid="decide-refuse-send">{t("myLeave.refuseSend")}</button>
+          <button type="button" className="pri" style={PAIRED} disabled={decide.isPending || note.trim() === ""} onClick={() => decide.mutate({ approve: false, note: note.trim() })} data-testid="decide-refuse-send">{t("myLeave.refuseSend")}</button>
           <button type="button" className="sec" onClick={() => { setRefusing(false); setNote(""); }}>{t("myLeave.back")}</button>
         </span>
       )}
