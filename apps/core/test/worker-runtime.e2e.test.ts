@@ -235,6 +235,8 @@ const THE_EIGHTEEN = [
   "accrueLeave",
   /** HR-2 (#1180) — `dailyIst("02:00")`: the leave year end, working on 1 January only. */
   "closeLeaveYear",
+  /** HR-9 (#1236) — `dailyIst("02:30")`: comp off earned and lapsed. */
+  "runCompOff",
 ];
 
 type Frame = { type: string } & Record<string, unknown>;

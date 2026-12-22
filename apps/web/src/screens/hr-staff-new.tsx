@@ -5,6 +5,7 @@ import { adminErrorCode, adminErrorMessage } from "../lib/admin-api";
 import { joinHrStaff } from "../lib/hr-api";
 import { CloseIcon } from "./admin-user-drawer";
 import { HR_GRADES, HR_TYPES, istToday } from "./hr-staff-model";
+import { earnsOvertimeByDefault } from "../../../../packages/contracts/src/hr-overtime";
 import type { HrDuplicateMatch, HrJoinBody } from "../../../../packages/contracts/src/hr-staff";
 
 /**
@@ -19,7 +20,7 @@ export function NewStaffDrawer({ departments, onClose, onJoined }: {
   const { t } = useTranslation();
   const [f, setF] = useState({
     staffCode: "", fullName: "", mobile: "", email: "", joiningDate: istToday(), employmentType: "permanent",
-    departmentId: "", designation: "", grade: "", contractEndsOn: "", attendancePin: "", needsLogin: true,
+    departmentId: "", designation: "", grade: "", contractEndsOn: "", attendancePin: "", needsLogin: true, overtime: "",
   });
   const [matches, setMatches] = useState<HrDuplicateMatch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export function NewStaffDrawer({ departments, onClose, onJoined }: {
       employmentType: f.employmentType as HrJoinBody["employmentType"], needsLogin: f.needsLogin,
       mobile: opt(f.mobile), email: opt(f.email), departmentId: opt(f.departmentId), designation: opt(f.designation),
       grade: opt(f.grade), contractEndsOn: opt(f.contractEndsOn), attendancePin: opt(f.attendancePin),
+      ...(f.overtime === "" ? {} : { earnsOvertime: f.overtime === "yes" }),
       ...(confirmDistinct ? { confirmDistinct: true } : {}),
     };
     try {
@@ -107,6 +109,12 @@ export function NewStaffDrawer({ departments, onClose, onJoined }: {
                   {HR_GRADES.map((g) => <option key={g} value={g}>{t(`hrStaff.grades.${g}`)}</option>)}
                 </select></label>
             </div>
+            <label className="field"><span className="lbl">{t("hrOvertime.earns")}</span>
+              <select className="in" data-testid="hr-new-overtime" value={f.overtime} onChange={set("overtime")}>
+                <option value="">{t(earnsOvertimeByDefault(f.grade || null, f.employmentType) ? "hrOvertime.defaultYes" : "hrOvertime.defaultNo")}</option>
+                <option value="yes">{t("hrOvertime.yes")}</option>
+                <option value="no">{t("hrOvertime.no")}</option>
+              </select></label>
             <p className="hint" style={{ margin: 0 }}>{t("hrStaff.probationHint")}</p>
           </section>
           <section>

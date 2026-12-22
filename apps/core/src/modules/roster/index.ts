@@ -65,7 +65,7 @@ export type { RecordCredentialInput, StaffCredentialRow } from "./credentials";
 export { rosterAbsenceApproved, rosterAbsenceCancelled, rosterAbsenceRefused, rosterAbsenceRequested } from "./events";
 export {
   LEAVE_REASON_MAX, MAX_LEAVE_DAYS, SELF_LEAVE_KINDS, cancelOwnLeave, checkLeave, decideLeave, fileOwnLeave,
-  homeDepartmentOf, leaveDeciders, leaveForAlert, leaveToDecide, myLeave,
+  homeDepartmentOf, homeDepartmentsOf, leaveDeciders, leaveForAlert, leaveToDecide, mayDecideLeave, myLeave,
 } from "./leave";
 export type { FileLeaveInput, LeaveForAlert, LeaveStatus, LeaveToDecideView, MyLeaveView, SelfLeaveKind } from "./leave";
 export {

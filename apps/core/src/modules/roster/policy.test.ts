@@ -367,6 +367,9 @@ describe("roster — who may do what (V8, stress test §4)", () => {
     myLeave: "a read of the ACTOR's own leave, asked with the actor's own id",
     leaveToDecide: "a read — the requests waiting for the reader's decision, filtered by the same `publish` check the decision asks",
     leaveDeciders: "a read — who holds `publish` for a department, for the bell; no Actor",
+    // #1236 — hr asks the leave decider rule about overtime.
+    homeDepartmentsOf: "a read — homeDepartmentOf for many people",
+    mayDecideLeave: "a read — whether this reader holds `publish` where a leave waits; decideLeave and leaveToDecide ask it",
     leaveKindOf: "PURE: words in, a leave kind out (E2.2's chat); no database, no clock",
     leaveDaysOf: "PURE: words and today's IST day in, the days out; no database, no clock of its own",
     leaveForAlert: "a read — one leave worded for a bell row (a name, a kind, days; never the reason); called from the kernel alerts consumer, no Actor",

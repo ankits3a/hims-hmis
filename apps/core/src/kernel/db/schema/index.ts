@@ -201,3 +201,6 @@ export * from "./hr-relations";
 // HR-7 (#1185) — the occupational health register (hepatitis B, exposures with PEP, health checks).
 // References `hr_staff`; read and written only by `modules/hr`, under `hr.occhealth.manage`.
 export * from "./hr-occhealth";
+// HR-9 (#1236) — overtime requests and their one decision. References `hr_staff` and `org_departments`;
+// read and written only by `modules/hr`. Comp off lives in the leave ledger (`hr-leave`).
+export * from "./hr-overtime";

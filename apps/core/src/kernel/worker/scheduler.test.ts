@@ -36,6 +36,7 @@ import * as attendanceSyncMod from "../../modules/attendance/sync";
 import * as hrExitMod from "../../modules/hr/exit";
 import * as hrRemindersMod from "../../modules/hr/reminders";
 import * as hrLeaveJobsMod from "../../modules/hr/leave-jobs";
+import * as hrCompOffMod from "../../modules/hr/comp-off";
 import * as doctorDeskReportMod from "../../modules/doctor-desk/report";
 import * as opdTeleMod from "../../modules/opd/tele";
 import * as dispatcherMod from "../events/dispatcher";
@@ -499,6 +500,11 @@ function spyOnTheThirteen(invoked: string[]): jest.SpyInstance[] {
       invoked.push("closeLeaveYear");
       return { ran: false, people: 0 };
     }),
+    // HR-9 (#1236) — the thirty-seventh, stubbed on `modules/hr/comp-off` (the file the index re-exports FROM).
+    jest.spyOn(hrCompOffMod, "runCompOff").mockImplementation(async () => {
+      invoked.push("runCompOff");
+      return { earned: 0, lapsed: 0 };
+    }),
     // TELE-CALL (owner 2026-10-09) — the twenty-eighth, stubbed on `modules/opd/tele` (the file jobs.ts imports FROM).
     jest.spyOn(opdTeleMod, "openDueTeleVisits").mockImplementation(async () => {
       invoked.push("openDueTeleVisits");
@@ -634,6 +640,8 @@ const THE_EIGHTEEN = [
   // HR-2 (#1180) — the THIRTY-FIFTH and THIRTY-SIXTH, `dailyIst("01:00")` and `dailyIst("02:00")`: leave accrual and year end.
   "accrueLeave",
   "closeLeaveYear",
+  // HR-9 (#1236) — the THIRTY-SEVENTH, `dailyIst("02:30")`: comp off earned and lapsed.
+  "runCompOff",
 ];
 
 /**

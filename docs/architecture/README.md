@@ -108,6 +108,7 @@ flowchart LR
   housekeeping --> materials
   housekeeping --> roster
   housekeeping --> tasks
+  hr --> attendance
   hr --> roster
   icu --> ipd
   icu --> radiology
@@ -189,7 +190,7 @@ flowchart LR
 |---|---|---|
 | [abdm](modules/abdm.md) | lab, opd, patients, radiology | — |
 | [aerb](modules/aerb.md) | patients | linen, radiology |
-| [attendance](modules/attendance.md) | — | — |
+| [attendance](modules/attendance.md) | — | hr |
 | [billing](modules/billing.md) | membership, opd, patients, tariff | emergency, ipd, lab, opd, ordering, ot, partners, passes, pharmacy, radiology |
 | [bmw](modules/bmw.md) | tasks | — |
 | [camps](modules/camps.md) | materials, opd, patients | — |
@@ -200,7 +201,7 @@ flowchart LR
 | [emergency](modules/emergency.md) | billing, formulary, ipd, lab, materials, ordering, patients, roster, tariff, tasks | — |
 | [formulary](modules/formulary.md) | — | cds, emergency, ipd, materials, opd, pharmacy |
 | [housekeeping](modules/housekeeping.md) | ipd, linen, materials, roster, tasks | — |
-| [hr](modules/hr.md) | roster | — |
+| [hr](modules/hr.md) | attendance, roster | — |
 | [icu](modules/icu.md) | ipd, radiology | — |
 | [ipd](modules/ipd.md) | billing, formulary, lab, materials, opd, ordering, ot, patients, pharmacy, roster, tariff | canteen, diet, doctor-desk, emergency, housekeeping, icu, linen, maintenance, passes, transport |
 | [lab](modules/lab.md) | billing, opd, patients, roster, tariff | abdm, doctor-desk, emergency, ipd, ordering, radiology |
@@ -253,7 +254,7 @@ Shared platform code in `apps/core/src/kernel/`. Coordinate before editing (see 
 | `ratelimit` | — | — | — |
 | `realtime` | emergency, ipd, lab, opd, radiology | auth, db, tokens | — |
 | `reminders` | — | alerts, auth, copilot, db, tokens | yes |
-| `report` | attendance, billing, bmw, lab, opd, pharmacy, radiology | db | — |
+| `report` | attendance, billing, bmw, hr, lab, opd, pharmacy, radiology | db | — |
 | `resources` | aerb, housekeeping, icu, ipd, lab, linen, materials, opd, ot, pharmacy, radiology, stores | auth, db, events, modules, tokens | yes |
 | `retention` | — | db, events, phi, search, worker | — |
 | `search` | billing, formulary, membership, opd, patients, stores, tariff | auth, config, db, events, modules, tokens | yes |

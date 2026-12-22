@@ -1,4 +1,5 @@
 {
+  "hrOvertime": {"heading": "Overtime", "overtime": "Overtime", "ask": "Ask for overtime", "mine": "My overtime", "date": "Date of the shift", "hours": "Extra hours", "reason": "Reason", "nHours_one": "{{count}} hour", "nHours_other": "{{count}} hours", "approveBy": "Approve by {{date}}", "tooLate": "Too late to approve. The last day was {{date}}.", "enter": "Enter overtime for a person", "enterSave": "Enter and approve", "entered": "Entered and approved.", "person": "Person", "pick": "Choose…", "noPeople": "Nobody in your department earns overtime.", "close": "Close", "status": {"requested": "Waiting", "approved": "Approved", "declined": "Not approved", "cancelled": "Taken back"}, "chip": {"approved": "Approved", "waiting": "Waiting", "declined": "Not approved", "comp_off": "Comp off"}, "why": {"not_approved_in_time": "Not approved within 3 days", "no_pin": "No attendance PIN", "no_day": "No attendance for this day", "no_hours": "Check-in or check-out missing", "not_beyond_shift": "Did not work beyond the shift", "under_half_hour": "Less than 30 minutes beyond the shift"}, "col": {"person": "Person", "date": "Date", "status": "Status", "asked": "Asked, h", "beyond": "Beyond shift, h", "payable": "Payable, h", "days": "Comp off, d"}, "search": "Search name or staff code", "prev": "Previous month", "next": "Next month", "download": "Download CSV", "downloadFailed": "The file could not be downloaded. Try again.", "forbidden": "Only the HR head and HR & payroll can see this list.", "empty": "Nothing for this month.", "totals": "Overtime payable {{hours}} h, waiting {{waiting}}. Comp off: earned {{earned}} d, taken {{taken}} d, lapsed {{lapsed}} d", "earns": "Earns overtime", "yes": "Yes", "no": "No", "defaultYes": "By grade: yes", "defaultNo": "By grade: no", "byGrade": "By grade", "error": {"other": "It did not work. Try again.", "overtime_exists": "There is already a request for this day.", "overtime_not_earned": "This job does not earn overtime.", "overtime_window_passed": "Too late. Overtime is approved within 3 days of the shift.", "overtime_too_far_ahead": "Choose a day within the next 30 days.", "overtime_not_waiting": "This request is already decided.", "overtime_self_approval": "Someone else must approve your overtime.", "overtime_not_found": "Not found.", "not_decider": "You do not decide for this person's department.", "not_linked": "Your HR record is not set up yet. Ask HR.", "bad_dates": "The person was not employed on this day.", "staff_not_found": "Not found."}, "totalAdjusted": ", adjusted {{days}} d", "compOff": {"earned": "Comp off earned", "taken": "Comp off taken", "lapsed": "Comp off lapsed", "lapse_reversed": "Comp off lapse taken back", "adjusted": "Comp off adjusted by HR"}},
   "hrOccHealth": {"heading": "Occupational health", "forbidden": "Only the staff health doctor can see this register.", "find": "Find a person", "findHint": "Name or staff code", "close": "Close", "list": {"hepb": "Hepatitis B dose due", "titre": "Titre due", "followUps": "Exposure follow-ups due", "checks": "Health checks overdue", "none": "Nobody."}, "dueOn": "Due {{date}}", "doneOn": "Done {{date}}", "givenOn": "Given {{date}}", "doseDue": "{{dose}} due {{date}}", "dose": {"1": "Dose 1", "2": "Dose 2", "3": "Dose 3", "booster": "Booster"}, "hepbTitle": "Hepatitis B", "hepb": {"not_started": "Not started", "in_progress": "In progress", "titre_due": "Titre due", "immune": "Immune", "titre_low": "Titre low (re-vaccinate)"}, "titreLine": "Titre {{value}} mIU/mL on {{date}}", "doseLabel": "Dose", "dateGiven": "Given on", "recordDose": "Record dose", "titreValue": "Titre (mIU/mL)", "dateTested": "Tested on", "recordTitre": "Record titre", "exposuresTitle": "Exposures", "noExposures": "No exposures reported.", "kind": {"needle_stick": "Needle-stick", "splash": "Splash", "other": "Other"}, "pepNotStarted": "PEP not started", "pepStarted": "PEP {{band}} ({{minutes}} min)", "pepBand": {"within_2h": "within 2 h", "2_to_72h": "2–72 h", "over_72h": "over 72 h"}, "pepAt": "PEP started at", "save": "Save", "sourceLabel": "Source", "source": {"unrecorded": "Source not recorded", "known": "Source known", "unknown": "Source unknown"}, "followUp": {"6w": "6 weeks", "3m": "3 months", "6m": "6 months"}, "markDone": "Mark done", "doneLabel": "Done on", "checksTitle": "Health check", "nextCheck": "Next due {{date}}", "overdue": "Overdue", "outcomeLabel": "Outcome", "outcome": {"fit": "Fit", "fit_with_advice": "Fit with advice", "referred": "Referred"}, "recordCheck": "Record check", "error": {"dose_recorded": "This dose is already recorded.", "dose_out_of_order": "Record the earlier dose first, on an earlier date.", "bad_dates": "Check the date: not in the future, not before the exposure.", "staff_not_found": "Person not found.", "exposure_not_found": "Exposure not found.", "bad_body": "Check the details."}},
   "hrCases": {"heading": "Cases", "new": "New case", "newHeading": "New case", "forbidden": "Only the case committees can see cases.", "kindLabel": "Kind", "none": "No cases.", "dueSoonOnly": "Due soon only", "dueSoon": "Due soon", "openedOn": "Opened {{date}}", "subject": "About", "charged": "Charged", "complainant": "Complaint by", "pick": "Choose…", "incidentOn": "Happened on", "text": "What happened", "open": "Open case", "cancel": "Cancel", "close": "Close", "lateReason": {"grievance": "Reason if over 1 year late", "posh": "Reason if over 3 months late"}, "lateWhy": "Late because", "ackHint": "Acknowledge within 2 working days.", "addStep": "Add step", "stepLabel": "Step", "onDate": "On", "stepText": "What was done", "save": "Save", "kind": {"grievance": "Grievance", "posh": "POSH complaint", "discipline": "Discipline"}, "clock": {"decide_by": "Decide by", "inquiry_by": "Inquiry by", "action_by": "Act by", "reply_due": "Reply due", "appeal_until": "Appeal until"}, "dates": {"decideBy": "Decide by", "inquiryBy": "Inquiry by", "actionBy": "Act by", "replyDue": "Reply due", "appealUntil": "Appeal until"}, "step": {"received": "Received", "acknowledged": "Acknowledged", "decided": "Decided", "referred": "Referred to conciliation", "closed": "Closed", "inquiry": "Inquiry", "report": "Report", "employer_action": "Action taken", "charge_issued": "Charge issued", "reply_received": "Reply received", "no_reply": "No reply", "findings": "Findings", "decision": "Decision", "appeal_decided": "Appeal decided"}, "error": {"late_needs_reason": "This is late. Write the reason.", "step_out_of_order": "That step cannot come now.", "reply_window_open": "The reply time is still open.", "appeal_window_open": "The appeal time is still open.", "complainant_required": "Choose who complained.", "complainant_is_subject": "The two people must differ.", "bad_dates": "Check the date: not in the future, not before the last step.", "staff_not_found": "Person not found.", "case_not_found": "Case not found.", "bad_body": "Fill in every field."}},
   "hrRequests": {"heading": "Requests", "loading": "Loading…", "none": "No open requests.", "forbidden": "Only HR can see the requests.", "now": "Now", "asked": "Asked", "apply": "Apply", "decline": "Decline", "note": "Why not (the person reads this)", "declineSend": "Decline", "cancel": "Cancel", "error": {"not_open": "This request was already decided.", "no_change": "The record already holds this value. Decline it instead.", "correction_not_found": "Request not found.", "bad_mobile": "The number is not a valid mobile.", "bad_body": "Write a note."}},
@@ -5280,7 +5281,8 @@
     "hrStaff": "Staff",
     "hrTraining": "Training",
     "hrCases": "HR cases",
-    "hrOccHealth": "Occupational health"
+    "hrOccHealth": "Occupational health",
+    "hrOvertime": "Overtime"
   },
   "palette": {
     "title": "Search",
@@ -29556,7 +29558,8 @@
       "training": "Training",
       "requests": "Requests",
       "cases": "Cases",
-      "occhealth": "Occupational health"
+      "occhealth": "Occupational health",
+      "overtime": "Overtime"
     },
     "record": "Record a session",
     "department": "Department",
@@ -29653,7 +29656,8 @@
       "EL": "Earned leave",
       "CL": "Casual leave",
       "ML": "Sick leave",
-      "academic": "Academic leave"
+      "academic": "Academic leave",
+      "comp_off": "Comp off"
     },
     "source": {
       "opening": "Opening balance",
@@ -29664,7 +29668,8 @@
       "taken": "Leave taken",
       "returned": "Leave cancelled, returned",
       "adjustment": "Adjusted by HR",
-      "encash_list": "On the encash list"
+      "encash_list": "On the encash list",
+      "earned": "Earned"
     },
     "error": {
       "opening_exists": "An opening balance is already recorded for this person and kind.",
