@@ -118,7 +118,7 @@ export function ImagingCopilot({ subject, patientName }: {
   return (
     <div data-testid="radiology-copilot" style={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       <AgentDock
-        variant="panel"
+        variant="bar"
         answer={copilot.answer}
         log={log}
         onAsk={ask}

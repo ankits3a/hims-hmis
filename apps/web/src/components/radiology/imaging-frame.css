@@ -1,0 +1,126 @@
+/*
+ * #1224 — the imaging frame: Desk One's geometry (`screens/desk-one/desk-one.css`) for the imaging stations.
+ * Everything here is scoped under `.d1[data-seat="imaging"]`, so Desk One and `/billing` are untouched.
+ */
+
+/*
+ * The station bodies are Tailwind + shadcn. Desk One's reset (`.d1 button { background: none; border: none;
+ * padding: 0 }`, unlayered) would beat every utility on them, so inside the work area the controls roll back
+ * to the layered styles they were written against. `revert-layer` in an unlayered rule falls back to the
+ * Tailwind layers, not to the browser's defaults.
+ */
+.d1[data-seat="imaging"] .ifr-work :is(button, input, select, textarea),
+.d1[data-seat="imaging"] .ifr-list :is(button, input, select, textarea),
+.d1[data-seat="imaging"] .ifr-late-body :is(button, input, select, textarea),
+.d1[data-seat="imaging"] .rail .ifr-rail > :not(.ifr-flow):not(.ifr-figures) :is(button, input, select, textarea) {
+  background: revert-layer; border: revert-layer; padding: revert-layer; text-align: revert-layer;
+  border-radius: revert-layer; font: revert-layer; color: revert-layer; cursor: revert-layer;
+}
+.d1[data-seat="imaging"] .ifr-work :is(.sec, .pri, .agdo, .pill),
+.d1[data-seat="imaging"] .ifr-list :is(.sec, .pri, .agdo, .pill) { padding-inline: 13px; }
+
+/* ── header ── */
+.d1[data-seat="imaging"] .ifr-brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+.d1[data-seat="imaging"] .ifr-brand .mo { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+.d1[data-seat="imaging"] .ifr-dia { width: 10px; height: 10px; border-radius: 2px; background: var(--green); transform: rotate(45deg); }
+.d1[data-seat="imaging"] .ifr-ws { display: flex; align-items: center; gap: 2px; font-size: 12.5px; flex-shrink: 0; }
+.d1[data-seat="imaging"] .ifr-ws a {
+  color: var(--dim); text-decoration: none; padding: 4px 9px; border-radius: 5px; white-space: nowrap;
+}
+.d1[data-seat="imaging"] .ifr-ws a:hover { background: var(--wash); color: var(--ink); }
+.d1[data-seat="imaging"] .ifr-ws a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--green); border-radius: 0; }
+.d1[data-seat="imaging"] .ifr-user { font-size: 12.5px; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.d1[data-seat="imaging"] .top .pill { height: 24px; }
+.d1[data-seat="imaging"] .ifr-stat .mo { font-size: 11.5px; }
+.d1[data-seat="imaging"] .ifr-clock { font-size: 11.5px; color: var(--faint); letter-spacing: .04em; white-space: nowrap; }
+.d1[data-seat="imaging"] .ifr-cmd { border-color: var(--ink); }
+.d1[data-seat="imaging"] .pill:disabled { opacity: .55; }
+.d1[data-seat="imaging"] .ifr-pop-wrap { position: relative; flex-shrink: 0; }
+.d1[data-seat="imaging"] .ifr-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 56; min-width: 220px; padding: 6px;
+  display: flex; flex-direction: column; gap: 2px; box-shadow: 0 18px 50px rgba(19, 36, 32, .22);
+}
+.d1[data-seat="imaging"] .ifr-pop a.pi { color: var(--ink); text-decoration: none; }
+.d1[data-seat="imaging"] .ifr-pop a.pi[aria-current="page"] { background: var(--wash); font-weight: 600; }
+.d1[data-seat="imaging"] .ifr-late { left: auto; right: 0; width: 420px; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto; padding: 12px 14px; gap: 8px; }
+.d1[data-seat="imaging"] .ifr-late-body { font-size: 13px; }
+
+/* ── body: rail + centre ── */
+.d1[data-seat="imaging"] .ifr-rail-late { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--gold-line); background: var(--gold-soft); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+.d1[data-seat="imaging"] .rail .ifr-late-body :is(button, input) { background: revert-layer; border: revert-layer; padding: revert-layer; border-radius: revert-layer; font: revert-layer; }
+.d1[data-seat="imaging"] .ifr-body { flex-grow: 1; min-height: 0; display: flex; }
+.d1[data-seat="imaging"] .ifr-rail { padding: 18px 18px 26px; }
+.d1[data-seat="imaging"] .ifr-title { margin: 6px 0 0; font-size: 19px; line-height: 25px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.d1[data-seat="imaging"] .ifr-figures { list-style: none; margin: 14px 0 0; padding: 0; }
+.d1[data-seat="imaging"] .ifr-figures li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line2); font-size: 12.5px; color: var(--dim); }
+.d1[data-seat="imaging"] .ifr-figures li b { font-size: 15px; color: var(--ink); }
+.d1[data-seat="imaging"] .ifr-figures li[data-tone="danger"] b { color: var(--red); }
+.d1[data-seat="imaging"] .ifr-figures li[data-tone="waiting"] b { color: var(--gold); }
+.d1[data-seat="imaging"] .ifr-figures li[data-tone="live"] b { color: var(--green); }
+
+.d1[data-seat="imaging"] .ifr-flow { list-style: none; margin: 14px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 11px; }
+.d1[data-seat="imaging"] .ifr-flow li { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); padding-right: 8px; white-space: nowrap; }
+.d1[data-seat="imaging"] .ifr-flow li + li::before { content: "→"; color: var(--line); margin-right: 3px; }
+.d1[data-seat="imaging"] .ifr-flow-dot { width: 7px; height: 7px; border-radius: 99px; border: 1.5px solid currentColor; flex-shrink: 0; }
+.d1[data-seat="imaging"] .ifr-flow li[data-done="true"] { color: var(--green); }
+.d1[data-seat="imaging"] .ifr-flow li[data-done="true"] .ifr-flow-dot { background: var(--green); border-color: var(--green); }
+.d1[data-seat="imaging"] .ifr-flow li[aria-current="step"] { color: var(--ink); font-weight: 700; }
+.d1[data-seat="imaging"] .ifr-flow li[aria-current="step"] .ifr-flow-dot { background: var(--gold); border-color: var(--gold); }
+
+.d1[data-seat="imaging"] .ifr-main { flex-grow: 1; min-width: 0; overflow-y: auto; padding: 18px 30px 30px; }
+.d1[data-seat="imaging"] .ifr-centre { max-width: 1180px; display: flex; flex-direction: column; gap: 16px; }
+.d1[data-seat="imaging"] .ifr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.d1[data-seat="imaging"] .ifr-stations,
+.d1[data-seat="imaging"] .ifr-views,
+.d1[data-seat="imaging"] .ifr-views > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.d1[data-seat="imaging"] .ifr-stations { padding-right: 10px; border-right: 1px solid var(--line); }
+.d1[data-seat="imaging"] .ifr-chips .st-nv {
+  height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--card);
+  font-size: 12px; font-weight: 500; color: var(--dim); box-shadow: none;
+}
+.d1[data-seat="imaging"] .ifr-chips .st-nv:hover:not(:disabled) { border-color: var(--faint); color: var(--ink); }
+.d1[data-seat="imaging"] .ifr-chips .st-nv[aria-current="page"] { border-color: var(--green-line); background: var(--green-soft); color: var(--green); font-weight: 600; box-shadow: none; }
+.d1[data-seat="imaging"] .ifr-chips .st-nv:disabled { opacity: .45; }
+.d1[data-seat="imaging"] .ifr-stations .st-nv[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: #f2faf6; }
+.d1[data-seat="imaging"] .ifr-search { width: 240px; height: 32px; font-size: 13px; }
+.d1[data-seat="imaging"] .ifr-back { height: 30px; }
+.d1[data-seat="imaging"] li[data-filtered="true"] { display: none; }
+.d1[data-seat="imaging"] .ifr-list { border-top: 1px solid var(--line2); padding-top: 14px; }
+
+/* "why": the rule folded */
+.d1[data-seat="imaging"] .ifr-why { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.d1[data-seat="imaging"] .ifr-why-btn { font-size: 11.5px; color: var(--dim); text-decoration: underline dotted; text-underline-offset: 3px; }
+.d1[data-seat="imaging"] .ifr-why-text { margin: 0; font-size: 12.5px; color: var(--dim); max-width: 70ch; }
+
+/* ── dock ── */
+.d1[data-seat="imaging"] .ifr-dock { flex-shrink: 0; display: flex; align-items: flex-end; background: var(--agent); color: var(--agent-fg); }
+.d1[data-seat="imaging"] .ifr-dock > [data-testid="radiology-copilot"],
+.d1[data-seat="imaging"] .ifr-dock > .ifr-dock-row { flex: 1 1 auto; min-width: 0; }
+.d1[data-seat="imaging"] .ifr-dock [data-testid="agent-dock"] > div:last-child { min-height: 54px; }
+.d1[data-seat="imaging"] .ifr-dock-row { display: flex; align-items: center; gap: 13px; height: 54px; padding: 0 18px; }
+.d1[data-seat="imaging"] .ifr-dock-actions { display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 18px 0 4px; flex-shrink: 0; }
+.d1[data-seat="imaging"] .ifr-dock-btn { font-size: 10.5px; color: var(--agent-dim); letter-spacing: .1em; }
+
+/* ── the palette ── */
+.d1[data-seat="imaging"] .ifr-palette { width: 560px; max-width: calc(100vw - 24px); max-height: 76vh; display: flex; flex-direction: column; padding: 12px; gap: 10px; box-shadow: 0 18px 50px rgba(19, 36, 32, .3); }
+.d1[data-seat="imaging"] .ifr-palette-list { overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.d1[data-seat="imaging"] .ifr-palette-h { padding: 8px 13px 2px; }
+.d1[data-seat="imaging"] .ifr-palette .pi { padding: 7px 13px; }
+.d1[data-seat="imaging"] .ifr-palette .pi:hover { background: var(--wash); }
+.d1[data-seat="imaging"] .ifr-pi-station { font-weight: 600; }
+.d1[data-seat="imaging"] .ifr-pi-out { border-top: 1px solid var(--line2); margin-top: 6px; color: var(--green); font-weight: 600; }
+
+/* ── narrow ── */
+@media (max-width: 1220px) {
+  .d1[data-seat="imaging"] .ifr-user { display: none; }
+}
+@media (max-width: 900px) {
+  .d1[data-seat="imaging"] .ifr-main { padding: 14px 14px 24px; }
+  .d1[data-seat="imaging"] .ifr-search { width: 100%; }
+  .d1[data-seat="imaging"] .ifr-stations { border-right: none; padding-right: 0; }
+  .d1[data-seat="imaging"] .ifr-dock-actions { display: none; }
+  .d1[data-seat="imaging"] .ifr-menu-out { display: flex; gap: 18px; padding: 6px 4px 2px; }
+  .d1[data-seat="imaging"] .ifr-menu-out .ifr-dock-btn { color: var(--dim); min-height: 44px; }
+  .d1[data-seat="imaging"] .ifr-chips .st-nv { height: 36px; }
+  .d1[data-seat="imaging"] .d1-menu .ifr-ws { flex-wrap: wrap; }
+}

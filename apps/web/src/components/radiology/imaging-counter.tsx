@@ -115,7 +115,7 @@ export function CounterStudies({ studies, views, inRoom }: {
       })}
       {inRoom.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {t("radiology.counter.inRoom", { list: inRoom.map((r) => `${r.studyTypeCode} (${statusWord(t, r)})`).join(", ") })}
+          {t("radiology.counter.inRoom", { list: inRoom.map((r) => `${r.studyTypeName ?? r.studyTypeCode} (${statusWord(t, r)})`).join(", ") })}
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t("radiology.counter.addStudyNote")}</p>

@@ -9,7 +9,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { GateEvidenceForm } from "../components/radiology/prep-gate-forms";
 import { DOSE_UNITS, fetchCumulativeDose } from "../lib/aerb-api";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import { Button } from "@/components/ui/button";
 import { RadiologyStation } from "./radiology-station";
 
@@ -168,7 +168,7 @@ export function RadiologyStudy(): React.ReactElement {
       {s !== null
         ? (
           <p className="text-sm">
-            {s.studyTypeCode} · {s.status}
+            {s.studyTypeName ?? s.studyTypeCode} · {t(`radiology.room.state.${s.status}`, { defaultValue: s.status.replace(/_/g, " ") })}
             {s.formFRequired
               ? (
                 /**
@@ -335,7 +335,7 @@ export function RadiologyStudy(): React.ReactElement {
                 <p className="text-xs text-muted-foreground" data-testid="archive-state">
                   {s.archive == null
                     ? t("radiology.study.archiveNone")
-                    : t("radiology.study.archiveHeld", { series: s.archive.seriesCount, images: s.archive.instanceCount, at: fmtIst(s.archive.arrivedAt) })}
+                    : t("radiology.study.archiveHeld", { series: s.archive.seriesCount, images: s.archive.instanceCount, at: fmtIstWhen(s.archive.arrivedAt) })}
                 </p>
               )}
               {s.studyInstanceUid !== null

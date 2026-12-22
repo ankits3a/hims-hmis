@@ -86,7 +86,9 @@ it("sends a lockout-tripping impression unchanged, and shows the refusal naming 
   await screen.findByRole("status");
 
   await userEvent.click(screen.getByRole("button", { name: "Sign" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/contains "boy".*lexical_lockout/);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/contains "boy"/);
+  expect(alert).not.toHaveTextContent("lexical_lockout"); // #1224: the refusal in words, not its code
   /** …and the text went to the server exactly as typed. */
   expect(JSON.stringify(sent)).toContain("It's a boy.");
 });
@@ -205,6 +207,6 @@ it("pass 2: with only the machine's draft in the chain, Sign is disabled and the
   });
   renderWithProviders(<RadiologyReport />);
   await screen.findByTestId("version-1");
-  expect(screen.getByRole("button", { name: /sign/i })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Sign" })).toBeDisabled(); // "SIGN OUT" is the frame's dock (#1224)
   expect(calls).not.toContain("GET /api/radiology/reports/r1");
 });

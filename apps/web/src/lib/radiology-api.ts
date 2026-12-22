@@ -291,6 +291,8 @@ export const NO_SHOW_REASON = "not arrived";
 export type WireNoShowToRebook = {
   studyId: string; accessionNo: string; studyTypeCode: string; patientId: string; patientName: string;
   encounterNo: string; missedAt: string; paid: boolean; goodUntil: string;
+  /** #1224 — the book's study name (absent from older servers). */
+  studyTypeName?: string;
 };
 export const fetchNoShowsToRebook = () => api<{ rows: WireNoShowToRebook[] }>("GET", "/radiology/desk/no-shows");
 
@@ -425,10 +427,14 @@ export function radiologyErrorDetail(e: unknown): Record<string, unknown> | null
   return d !== null && typeof d === "object" ? d as Record<string, unknown> : null;
 }
 
+/**
+ * The server's own sentence. #1224 (plain words): the refusal code is not appended to what a person reads;
+ * the screens that act on it read it from `radiologyErrorCode` and carry it in `data-refusal`.
+ */
 export function radiologyErrorText(e: unknown): string {
   const body = (e as { body?: { message?: unknown; code?: string } } | undefined)?.body;
   const text = messageText(body?.message);
-  if (text !== null) return body?.code === undefined ? text : `${text} (${body.code})`;
+  if (text !== null) return text;
   return e instanceof Error ? e.message : String(e);
 }
 

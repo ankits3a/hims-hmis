@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type React from "react";
 import { useAuth } from "../lib/auth";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import { checkInStudy, fetchImagingDevices, radiologyErrorText } from "../lib/radiology-api";
 import {
   fetchDoseLog, fetchMachineWorklist, fetchRejects, fetchRoomView, reportBreakdown, resolveBillDecision,
@@ -206,7 +207,7 @@ function ConsoleView({ views, picker, machine, studyId, devicesError }: {
             >
               <span className="flex justify-between gap-2">
                 <b className="min-w-0 truncate">{r.patientName}</b>
-                <span className="mo shrink-0 text-xs">{r.scheduledAt === null ? "—" : fmtIst(r.scheduledAt)}</span>
+                <span className="mo shrink-0 text-xs">{r.scheduledAt === null ? "—" : fmtIstWhen(r.scheduledAt)}</span>
               </span>
               <PatientFacts row={r} />
               <span className="block text-xs text-muted-foreground">
@@ -221,8 +222,8 @@ function ConsoleView({ views, picker, machine, studyId, devicesError }: {
   );
   const clocks = (
     <ul className="m-0 list-none space-y-1 p-0 text-sm" data-testid="room-clocks">
-      {statWaiting.map((r) => <li key={`s-${r.studyId}`} className="text-red-800">{t("radiology.room.clockStat", { name: r.patientName, study: r.studyTypeCode, min: minutesSince(r.createdAt, now) })}</li>)}
-      {readyWaiting.map((r) => <li key={`r-${r.studyId}`}>{t("radiology.room.clockReady", { name: r.patientName, study: r.studyTypeCode, min: minutesSince(r.checkedInAt ?? r.createdAt, now) })}</li>)}
+      {statWaiting.map((r) => <li key={`s-${r.studyId}`} className="text-red-800">{t("radiology.room.clockStat", { name: r.patientName, study: r.studyTypeName ?? r.studyTypeCode, min: minutesSince(r.createdAt, now) })}</li>)}
+      {readyWaiting.map((r) => <li key={`r-${r.studyId}`}>{t("radiology.room.clockReady", { name: r.patientName, study: r.studyTypeName ?? r.studyTypeCode, min: minutesSince(r.checkedInAt ?? r.createdAt, now) })}</li>)}
       {!clocksAlert && <li className="text-muted-foreground">{t("radiology.room.clocksQuiet")}</li>}
     </ul>
   );
@@ -246,9 +247,11 @@ function ConsoleView({ views, picker, machine, studyId, devicesError }: {
       list={list}
       listSummary={inHand === null ? undefined : t("radiology.room.listSummary", { count: rows.length })}
       inHand={studyId !== null}
+      onPutDown={clear}
       closeListOn={studyId}
       copilot={<ImagingCopilot subject={inHand?.accessionNo ?? null} patientName={inHand?.patientName ?? null} />}
       clocks={clocks}
+      lateCount={statWaiting.length + readyWaiting.length}
       clocksAlert={clocksAlert}
       clocksSummary={clocksAlert ? t("radiology.room.clocksSummary", { count: statWaiting.length + readyWaiting.length }) : t("radiology.room.clocksNone")}
     >
@@ -267,11 +270,11 @@ function ConsoleView({ views, picker, machine, studyId, devicesError }: {
           ? (
             <div className="space-y-3" data-testid="machine-idle">
               {next !== null
-                ? <p className="rounded border bg-card p-3 text-sm">{t("radiology.room.nextReady", { name: next.patientName, study: next.studyTypeCode })}</p>
+                ? <p className="rounded border bg-card p-3 text-sm">{t("radiology.room.nextReady", { name: next.patientName, study: next.studyTypeName ?? next.studyTypeCode })}</p>
                 : rows.length > 0
                 ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">{t("radiology.room.noneReady")}</p>
                 : null}
-              <p className="text-xs text-muted-foreground">{t("radiology.room.mwlNote")}</p>
+              <RuleWhy>{t("radiology.room.mwlNote")}</RuleWhy>
             </div>
           )
           : <RoomConsole key={studyId} studyId={studyId} onDone={(acc) => { setSent(acc); clear(); }} />}
@@ -333,7 +336,7 @@ function DoseView({ views, picker, machine }: { views: React.ReactNode; picker: 
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className={`border-t ${r.overDrl === true ? "bg-amber-50" : ""}`} data-over={String(r.overDrl)}>
-                    <td className="mo p-2">{fmtIst(r.occurredAt)}</td><td className="p-2">{r.patientName}</td>
+                    <td className="mo p-2">{fmtIstWhen(r.occurredAt)}</td><td className="p-2">{r.patientName}</td>
                     <td className="mo p-2 text-xs">{r.procedureCode}</td>
                     <td className="mo p-2 text-right">{cell(r.doseCtdivol)}</td><td className="mo p-2 text-right">{cell(r.doseDlp)}</td><td className="mo p-2 text-right">{cell(r.doseDap)}</td>
                     <td className="p-2 text-xs">{r.overDrl === null ? t("radiology.room.dose.noLevelShort") : r.overDrl ? t("radiology.room.dose.overShort", { value: cell(r.drlValue) }) : t("radiology.room.dose.underShort")}</td>
@@ -457,7 +460,7 @@ function RejectsView({ views }: { views: React.ReactNode }): React.ReactElement 
               <tbody>
                 {data!.log.map((l, i) => (
                   <tr key={`${l.studyId}-${i}`} className="border-t">
-                    <td className="mo p-2 text-xs">{fmtIst(l.at)}</td><td className="mo p-2 text-xs">{l.accessionNo}</td>
+                    <td className="mo p-2 text-xs">{fmtIstWhen(l.at)}</td><td className="mo p-2 text-xs">{l.accessionNo}</td>
                     <td className="mo p-2 text-xs">{l.studyTypeCode}</td><td className="mo p-2 text-xs">{l.deviceCode}</td>
                     <td className="p-2">{l.technologistName}</td><td className="p-2">{t(`radiology.room.repeat.reasons.${l.reason}`)}</td>
                   </tr>
@@ -550,7 +553,7 @@ function DowntimeView({ views, devices }: { views: React.ReactNode; devices: Wir
             <div role="status" className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm" data-testid="studies-to-move">
               <p className="m-0">{t("radiology.room.down.toMove", { machine: moved.machine, count: moved.studies.length })}</p>
               <ul className="m-0 mt-1 list-none p-0">
-                {moved.studies.map((s) => <li key={s.accessionNo} className="mo text-xs">{s.accessionNo} · {s.studyTypeCode}{s.scheduledAt === null ? "" : ` · ${fmtIst(s.scheduledAt)}`}</li>)}
+                {moved.studies.map((s) => <li key={s.accessionNo} className="mo text-xs">{s.accessionNo} · {s.studyTypeCode}{s.scheduledAt === null ? "" : ` · ${fmtIstWhen(s.scheduledAt)}`}</li>)}
               </ul>
               <p className="m-0 mt-1"><SeatLink to="/radiology/diary">{t("radiology.room.down.toDiary")}</SeatLink></p>
             </div>

@@ -81,7 +81,7 @@ describe("the scan room", () => {
       "POST /api/pcpndt/form-f": { status: 201, body: { formFId: "F1", serialNo: 418, serialYear: 2026 } },
     }));
     renderWithProviders(<RadiologyUsg view="room" />);
-    const right = within(await screen.findByTestId("station-right"));
+    const right = within(await screen.findByTestId("imaging-list"));
     expect(await right.findByTestId("usg-row-S1")).toHaveTextContent("Form F owed");
     expect(right.queryByTestId("usg-row-S9")).toBeNull();
 
@@ -106,7 +106,7 @@ describe("the scan room", () => {
       "POST /api/radiology/pcpndt/studies/S1/form-f-gate": { status: 201, body: { state: "ready", open: [] } },
     }));
     renderWithProviders(<RadiologyUsg view="room" />);
-    await userEvent.click(await within(await screen.findByTestId("station-right")).findByTestId("usg-row-S1"));
+    await userEvent.click(await within(await screen.findByTestId("imaging-list")).findByTestId("usg-row-S1"));
     await screen.findByTestId("usg-formf-fill");
     const act = screen.getByTestId("usg-dock-act");
     expect(act).toBeDisabled();
@@ -137,7 +137,7 @@ describe("the scan room", () => {
       "POST /api/radiology/studies/S1/reports/draft": { status: 201, body: { reportId: "RP1", version: 1 } },
     }));
     renderWithProviders(<RadiologyUsg view="room" />);
-    await userEvent.click(await within(await screen.findByTestId("station-right")).findByTestId("usg-row-S1"));
+    await userEvent.click(await within(await screen.findByTestId("imaging-list")).findByTestId("usg-row-S1"));
     await screen.findByTestId("usg-biometry");
     for (const [k, v] of [["bpd", "47"], ["hc", "175"], ["ac", "150"], ["fl", "33"], ["fhr", "148"]] as const) {
       await userEvent.type(screen.getByTestId(`bio-${k}-A`), v);
@@ -170,7 +170,7 @@ describe("the scan room", () => {
       },
     }));
     renderWithProviders(<RadiologyUsg view="room" />);
-    await userEvent.click(await within(await screen.findByTestId("station-right")).findByTestId("usg-row-S1"));
+    await userEvent.click(await within(await screen.findByTestId("imaging-list")).findByTestId("usg-row-S1"));
     const totp = within(await screen.findByTestId("usg-totp")).getByRole("textbox");
     const act = screen.getByTestId("usg-dock-act");
     expect(act).toBeDisabled();
@@ -198,7 +198,7 @@ describe("the scan room", () => {
       },
     }));
     renderWithProviders(<RadiologyUsg view="room" />);
-    await userEvent.click(await within(await screen.findByTestId("station-right")).findByTestId("usg-row-S1"));
+    await userEvent.click(await within(await screen.findByTestId("imaging-list")).findByTestId("usg-row-S1"));
     await screen.findByTestId("usg-biometry");
     await userEvent.click(screen.getByTestId("usg-dock-act"));
     const alert = await screen.findByRole("alert");
@@ -243,7 +243,7 @@ describe("the books", () => {
     expect(table).toHaveTextContent("signed, not verified");
     expect(table).toHaveTextContent("referral");
     expect(table).toHaveTextContent("cancelled (serial kept)");
-    expect(within(screen.getByTestId("station-right")).getByTestId("usg-gaps")).toHaveTextContent("no gap");
+    expect(within(screen.getByTestId("imaging-list")).getByTestId("usg-gaps")).toHaveTextContent("no gap");
   });
 
   it("the registration view is the first reader of GET /pcpndt/registrations, naming machines and people", async () => {
@@ -283,7 +283,7 @@ describe("the books", () => {
     renderWithProviders(<RadiologyUsg view="monthly" />);
     expect(await screen.findByTestId("usg-due")).toHaveTextContent("05-10-2026");
     expect(screen.getByTestId("usg-return")).toHaveTextContent("PNDT/JSR/2025/0042");
-    expect(within(screen.getByTestId("station-right")).getByTestId("usg-discrepancies")).toHaveTextContent("US-2/2026/0411");
+    expect(within(screen.getByTestId("imaging-list")).getByTestId("usg-discrepancies")).toHaveTextContent("US-2/2026/0411");
     expect((screen.getByTestId("usg-csv") as HTMLTextAreaElement).value).toBe("month,machine\n2026-09,US-2");
     /** An in-charge sees the books, not the room. */
     expect(screen.queryByTestId("usg-view-room")).toBeNull();

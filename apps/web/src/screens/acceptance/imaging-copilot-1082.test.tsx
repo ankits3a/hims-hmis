@@ -7,6 +7,9 @@ import { RadiologyReading } from "../radiology-reading";
  * ACCEPTANCE — issue #1082, spec docs/specs/1082-imaging-copilot.md (owner APPROVED 2026-11-14), the web
  * half: the imaging stations pass the station shell's `copilot` slot, so with a study in hand the reading
  * room's right column holds the copilot and the list folds to its one line.
+ *
+ * D13 is superseded by spec #1224 D5 (owner APPROVED 2026-12-22): the copilot lives in Desk One's bottom dock
+ * and there is no right-hand column; with a study in hand the list is not on screen.
  */
 type Reply = { status: number; body: unknown };
 function mockRoutes(handlers: Record<string, Reply>): void {
@@ -53,7 +56,7 @@ const CTX = {
 beforeEach(() => { setToken("t"); });
 afterEach(() => { setToken(null); vi.unstubAllGlobals(); });
 
-it("spec #1082 D13: the reading room with a study in hand renders the copilot column and the list folded to one line", async () => {
+it("spec #1082 D13 (superseded by spec #1224 D5): the reading room with a study in hand renders the copilot in the bottom dock, with no right column and no reading list", async () => {
   mockRoutes({
     "GET /api/radiology/reading/worklist": { status: 200, body: { rows: [ROW, NEXT] } },
     "GET /api/radiology/reading/studies/S1": { status: 200, body: { study: CTX } },
@@ -63,11 +66,11 @@ it("spec #1082 D13: the reading room with a study in hand renders the copilot co
     "GET /api/copilot/notice": { status: 200, body: { seen: true } },
   });
   renderWithProviders(<RadiologyReading studyId="S1" />);
-  const right = await screen.findByTestId("station-right");
-  const folded = await within(right).findByTestId("station-list-folded");
-  await waitFor(() => expect(folded.textContent).toContain("Kamla Devi"));
-  const column = within(right).getByTestId("radiology-copilot");
-  expect(within(column).getByTestId("agent-dock")).toBeInTheDocument();
-  expect(within(column).getByTestId("agent-ask")).toBeInTheDocument();
-  expect(within(right).queryByTestId("reading-list")).toBeNull();
+  const dock = await screen.findByTestId("imaging-dock");
+  const copilot = await within(dock).findByTestId("radiology-copilot");
+  expect(within(copilot).getByTestId("agent-dock")).toBeInTheDocument();
+  expect(within(copilot).getByTestId("agent-ask")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("report-workspace")).toBeInTheDocument());
+  expect(screen.queryByTestId("station-right")).toBeNull();
+  expect(screen.queryByTestId("reading-list")).toBeNull();
 });

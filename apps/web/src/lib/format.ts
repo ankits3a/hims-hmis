@@ -69,6 +69,19 @@ export function fmtIst(iso: string): string {
 }
 
 /**
+ * #1224 (plain words) — a time a person reads: today's stays `HH:MM`; any other day carries its date,
+ * `21 Dec, 10:30`, both in IST by the same fixed offset as `fmtIst`. "Missed 18:04" for a no-show of
+ * yesterday read as this evening.
+ */
+export function fmtIstWhen(iso: string, now: number = Date.now()): string {
+  const at = new Date(new Date(iso).getTime() + IST_OFFSET_MS);
+  const today = new Date(now + IST_OFFSET_MS);
+  const sameDay = at.getUTCFullYear() === today.getUTCFullYear() && at.getUTCMonth() === today.getUTCMonth() && at.getUTCDate() === today.getUTCDate();
+  return sameDay ? fmtIst(iso) : `${String(at.getUTCDate())} ${MONTHS_EN_SHORT[at.getUTCMonth()]!}, ${fmtIst(iso)}`;
+}
+const MONTHS_EN_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
  * FD-11 — UTC instant → IST `MMM YYYY`, for "on file since".
  *
  * The same fixed +05:30 arithmetic as `fmtIst` and for the same reason: a hospital desk machine's

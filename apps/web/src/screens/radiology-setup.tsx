@@ -299,7 +299,7 @@ function StatusPanel({ device, onDone }: { device: WireSetupDevice; onDone: () =
                   <ul className="space-y-1 text-sm">
                     {moved.map((s) => (
                       <li key={s.studyId} className="rounded border p-2">
-                        <span className="mo">{s.accessionNo}</span> · {s.studyTypeCode} · {slotText(s.scheduledAt)} · {s.status}
+                        <span className="mo">{s.accessionNo}</span> · {s.studyTypeCode} · {slotText(s.scheduledAt)} · {t(`radiology.room.state.${s.status}`, { defaultValue: s.status.replace(/_/g, " ") })}
                       </li>
                     ))}
                   </ul>

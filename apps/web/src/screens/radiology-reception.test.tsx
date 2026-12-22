@@ -534,7 +534,7 @@ it("mounts the ordering door in the centre, never in the right-hand queue", asyn
   mockRoutes({ "GET /api/radiology/worklist": { status: 200, body: { rows: [ROW] } } });
   renderWithProviders(<RadiologyReception />);
   const door = await screen.findByTestId("imaging-desk-door");
-  expect(screen.getByTestId("station-right")).not.toContainElement(door);
+  expect(screen.getByTestId("imaging-list")).not.toContainElement(door);
   expect(screen.getByLabelText("UHID, phone, name or visit number")).toBeInTheDocument();
 });
 

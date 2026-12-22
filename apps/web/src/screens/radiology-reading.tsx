@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { RuleWhy } from "../components/radiology/imaging-frame";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
@@ -23,7 +24,7 @@ import {
 } from "../lib/imaging-coded";
 import type { CodedSystem, FleischnerInputs, TiradsInputs } from "../lib/imaging-coded";
 import { Refusal, SeatLink } from "../components/radiology/imaging-counter";
-import { fmtIst } from "../lib/format";
+import { fmtIstWhen } from "../lib/format";
 import { ImagingReportPrint } from "../components/radiology/imaging-report-print";
 import { RadiologyStation } from "./radiology-station";
 import { ImagingCopilot } from "../components/radiology/imaging-copilot";
@@ -372,9 +373,11 @@ export function RadiologyReading({ studyId: initialStudy, view: initialView = "l
       list={studyId === null ? undefined : list}
       listSummary={t("radiology.read.listSummary", { count: toRead.length, next: toRead.find((r) => r.studyId !== studyId)?.patientName ?? "—" })}
       inHand={ctx !== null}
+      onPutDown={studyId === null ? undefined : () => open(null)}
       closeListOn={studyId}
       copilot={<ImagingCopilot subject={ctx?.accessionNo ?? null} patientName={ctx?.patient.name ?? null} />}
       clocks={clocks}
+      lateCount={overdue.length + asks.length}
       clocksAlert={overdue.length + asks.length > 0}
       clocksSummary={overdue.length > 0 ? t("radiology.read.clocksSummary", { count: overdue.length })
         : asks.length > 0 ? t("radiology.asks.clockLine", { count: asks.length }) : t("radiology.read.clocksNone")}
@@ -471,6 +474,7 @@ function CriticalCallsView({ views, calls, log, now, loading, error }: {
       inHand={call !== null}
       closeListOn={inHand}
       clocks={clocks}
+      lateCount={overdue.length}
       clocksAlert={overdue.length > 0}
       clocksSummary={overdue.length > 0 ? t("radiology.calls.clocksSummary", { count: overdue.length }) : t("radiology.calls.clocksQuiet")}
     >
@@ -548,7 +552,7 @@ function OverrideAsksView({ views, asks, loading, error }: {
             >
               <span className="flex justify-between gap-2">
                 <b className="min-w-0 truncate">{a.patientName}</b>
-                <span className="mo shrink-0 text-xs">{fmtIst(a.requestedAt)}</span>
+                <span className="mo shrink-0 text-xs">{fmtIstWhen(a.requestedAt)}</span>
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {t("radiology.asks.row", { gate: gateWord(a), who: a.requesterName ?? "—" })}
@@ -575,7 +579,7 @@ function OverrideAsksView({ views, asks, loading, error }: {
             <p className="m-0 text-base font-semibold">{ask.patientName}</p>
             <p className="m-0 mo text-xs">{ask.accessionNo} · {ask.studyTypeCode}</p>
             <p className="m-0 text-xs">{gateWord(ask)}</p>
-            <p className="m-0 text-xs">{t("radiology.asks.askedBy", { who: ask.requesterName ?? "—", at: fmtIst(ask.requestedAt) })}</p>
+            <p className="m-0 text-xs">{t("radiology.asks.askedBy", { who: ask.requesterName ?? "—", at: fmtIstWhen(ask.requestedAt) })}</p>
           </div>
         )}
       list={list}
@@ -665,7 +669,6 @@ function WorklistCentre({ rows, now, sort, onSort, onOpen, loading, error, summa
         <p className="m-0 text-sm">{t("radiology.read.summary", summary)}</p>
         <SortControl value={sort} onChange={onSort} />
       </div>
-      <p className="m-0 text-xs text-muted-foreground">{t("radiology.read.targets")}</p>
       {error !== null && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {loading && <p>{t("common.loading")}</p>}
       {!loading && rows.length === 0 && <p className="text-sm text-muted-foreground">{t("radiology.read.empty")}</p>}
@@ -699,6 +702,7 @@ function WorklistCentre({ rows, now, sort, onSort, onOpen, loading, error, summa
           );
         })}
       </ul>
+      <RuleWhy>{t("radiology.read.targets")}</RuleWhy>
     </div>
   );
 }
@@ -1073,7 +1077,7 @@ function ReportWorkspace({ ctx, now, pickerRef, signRef, dockRef, onNext, onChan
   if (amend.open) {
     dock = {
       label: totp.asked ? t("radiology.read.dock.signWithCode") : t("radiology.read.amend.dock"),
-      hint: refusals.length > 0 ? refusals.map((r) => r.code).join(" · ")
+      hint: refusals.length > 0 ? refusals.map((r) => r.words).join(" · ")
         : unacked.length > 0 ? t("radiology.read.dock.ackHint", { count: unacked.length }) : t("radiology.read.amend.dockHint"),
       run: amend.note.trim() !== "" && amend.impression.trim() !== "" && refusals.length === 0 && unacked.length === 0 && factorReady && !amendM.isPending
         ? () => amendM.mutate() : null,
@@ -1082,7 +1086,7 @@ function ReportWorkspace({ ctx, now, pickerRef, signRef, dockRef, onNext, onChan
     dock = { label: t("radiology.read.dock.next"), hint: t("radiology.read.dock.awaitingHint"), run: onNext };
   } else if (awaitingId !== null && signedId === null) {
     dock = refusals.length > 0
-      ? { label: t("radiology.read.dock.fix"), hint: refusals.map((r) => r.code).join(" · "), run: null }
+      ? { label: t("radiology.read.dock.fix"), hint: refusals.map((r) => r.words).join(" · "), run: null }
       : unacked.length > 0
         ? { label: t("radiology.read.dock.ack"), hint: t("radiology.read.dock.ackHint", { count: unacked.length }), run: null }
         : {
@@ -1095,7 +1099,7 @@ function ReportWorkspace({ ctx, now, pickerRef, signRef, dockRef, onNext, onChan
   } else if (signedId !== null) {
     dock = { label: t("radiology.read.dock.next"), hint: t("radiology.read.dock.doneHint"), run: onNext };
   } else if (refusals.length > 0) {
-    dock = { label: t("radiology.read.dock.fix"), hint: refusals.map((r) => r.code).join(" · "), run: null };
+    dock = { label: t("radiology.read.dock.fix"), hint: refusals.map((r) => r.words).join(" · "), run: null };
   } else if (unacked.length > 0) {
     dock = { label: t("radiology.read.dock.ack"), hint: t("radiology.read.dock.ackHint", { count: unacked.length }), run: null };
   } else if (totp.asked) {
@@ -1146,7 +1150,7 @@ function ReportWorkspace({ ctx, now, pickerRef, signRef, dockRef, onNext, onChan
       {findings.length === 0 && !checksQ.isError && <p className="m-0 text-sm text-green-800" data-testid="checks-clear">✓ {t("radiology.read.checksClear")}</p>}
       {refusals.map((f) => (
         <p key={f.code} className="m-0 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900" data-check={f.code}>
-          ✕ {f.words} <span className="mo text-xs">{f.code}</span>
+          ✕ {f.words}
         </p>
       ))}
       {warnings.map((f) => (
@@ -1155,7 +1159,7 @@ function ReportWorkspace({ ctx, now, pickerRef, signRef, dockRef, onNext, onChan
             type="checkbox" className="mt-1" checked={acked.has(f.code)} data-testid={`ack-${f.code}`}
             onChange={(e) => setAcked((p) => { const n = new Set(p); if (e.target.checked) n.add(f.code); else n.delete(f.code); return n; })}
           />
-          <span>{f.words} <span className="mo text-xs">{f.code}</span> — {t("radiology.read.ackLabel")}</span>
+          <span>{f.words} — {t("radiology.read.ackLabel")}</span>
         </label>
       ))}
     </section>
