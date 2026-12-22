@@ -1,12 +1,14 @@
 ---
 issue: 1224
-status: approved
+status: built
 approved: 2026-12-22
 ---
 # SPEC — Imaging redesign U1: every imaging station on Desk One's frame (#1224)
 
 Status: APPROVED 2026-12-22 by the owner ("Yes go ahead"). Programme #1223, ruling 0111 (three workspaces on Desk
 One's UI), precedent 0032 (`/billing` wears Desk One's frame without its body being rewritten).
+
+Built 2026-12-22: `components/radiology/imaging-frame.tsx` (`ImagingFrame`, `RuleWhy`) rendered by `screens/radiology-station.tsx`; D1–D7 were all red first. Changes against the spec are under "Built: what changed".
 
 ## What
 
@@ -55,6 +57,19 @@ Merging the separate lists into one waits for U3 and U4.
 - D5: the copilot sits in the bottom dock (ask F2), and the clocks are one "late" pill that opens the late list.
 - D6: no internal code appears in the rendered text of any imaging workspace (a test reads every screen).
 - D7: rule text is hidden behind "why" until opened, and a time that is not today carries its date.
+
+## Built: what changed against the spec
+
+- With nobody in hand the rail also shows a "Running late" box: the approved `spec #1085 D2` check expects the desk's
+  late items on screen at load. The "N late" pill opens the full late list, which holds the no-shows to rebook.
+- The centre column is capped at 1180px, not Desk One's 860px, because the reading worklist and the HOD floor need the
+  width.
+- The server's no-shows to rebook now carry the study name (`radiology/automation.ts` `NoShowToRebook.studyTypeName`), so
+  the desk shows the name instead of the code. No other server change.
+- On a phone, PRINTING and SIGN OUT sit in the Menu.
+- Owed, not in U1: radiation safety's tabs are not yet F8 entries, and its refusal messages still end in their code;
+  report hand-over shows the frame's list filter beside its own "Find a report" box (U3 merges them); the reading rail
+  shows the referrer's doctor code instead of a name (U2).
 
 ## Verify
 

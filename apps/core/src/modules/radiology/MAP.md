@@ -84,7 +84,15 @@ ACTED UPON by the treating doctor; signed-but-unread does not count (`north-star
   `imaging:read`, `imaging:release`; `RADIOLOGY_REALTIME_NAMES`. Web `apps/web/src/lib/radiology-live.ts` `useImagingLive`
   refetches list queries only; polling stays as the fallback; a new order is read again after 4 s (#1098).
 
-## 4b. Stations (web, #1087)
+## 4b. Stations (web, #1087; Desk One frame #1224)
+- Since #1224 (ruling 0111) every station renders inside `apps/web/src/components/radiology/imaging-frame.tsx`
+  `ImagingFrame`, Desk One's frame (`.d1`), through `apps/web/src/screens/radiology-station.tsx` `RadiologyStation`.
+  The header holds the workspaces (`WORKSPACES`: Front desk = desk + reports, Scan = prep + room + usg, Report = read)
+  and one Admin pill (setup, safety, hod); `STATION_WORKSPACE` maps every screen to its workspace, `STATION_FLOW` to its
+  flow-strip step, `RADIOLOGY_VIEWS` is the one registry of the chips over the list and the F8 palette entries. The
+  copilot sits in the bottom dock; the clocks are one "N late" pill. `RuleWhy` folds a rule paragraph behind "why";
+  `apps/web/src/lib/format.ts` `fmtIstWhen` dates a time that is not today. `apps/web/src/components/station/station-shell.tsx` is
+  no longer used by imaging (the lab and others still use it): do not change it for imaging.
 - The station switch (`apps/web/src/screens/radiology-station.tsx`) has 9 stations: desk, reports (hand-over),
   prep, room, read, usg, safety, setup, hod. Each person sees only the ones their grants open.
 - Five old addresses redirect and have no menu row: diary (Desk header view), portable (Rooms header view),

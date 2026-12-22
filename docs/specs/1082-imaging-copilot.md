@@ -56,6 +56,8 @@ Status: APPROVED 2026-11-14 by the owner ("go ahead"), from the imaging module r
 - **D11** The contracts answer-key list contains every radiology key the tools return.
 - **D12** The radiology intents declared `act` are exactly those four.
 - **D13** (web) The reading room with a study in hand renders the copilot column and the list folded to one line.
+  SUPERSEDED 2026-12-22 by spec #1224 D5 (owner approved): the copilot sits in Desk One's bottom dock and there is no
+  right-hand column; the D13 check was rewritten to the dock under the owner's `owner-approved-checks` label.
 
 ## Out of scope
 
