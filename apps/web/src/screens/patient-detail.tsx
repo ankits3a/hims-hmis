@@ -1022,7 +1022,13 @@ function GuardianEditPanel({ guardian: g, busy, error, onSave }: {
       {tick("consents", t("patient.authConsents"))}
       {tick("dsr", t("patient.authDsr"))}
       {tick("bills", t("patient.authBills"))}
-      <input type="date" aria-label={t("profile.validTo")} value={v.validTo} onChange={(e) => setV({ ...v, validTo: e.target.value })} />
+      <div style={{ flex: "1 1 100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        <label htmlFor={`${id}-valid-to`}>{t("profile.validTo")}</label>
+        <input
+          id={`${id}-valid-to`} type="date" value={v.validTo} onChange={(e) => setV({ ...v, validTo: e.target.value })}
+          style={{ width: "100%", maxWidth: 240, height: 32, padding: "0 8px", border: "1px solid var(--line)", borderRadius: 6, background: "var(--card)" }}
+        />
+      </div>
       <button type="button" className="sec grn" disabled={busy} onClick={save}>{t("patient.save")}</button>
       {error !== null && <p role="alert" style={{ flex: "1 1 100%", margin: 0, color: "var(--red)" }}>{error}</p>}
     </div>
